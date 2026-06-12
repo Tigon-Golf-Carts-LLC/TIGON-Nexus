@@ -401,8 +401,56 @@ export async function runCriticalChecks(opts: {
   triggeredBy: string;
   actor?: { userId?: number | null; email?: string | null };
 }): Promise<number> {
+  const [job] = await db
+    .insert(syncJobsTable)
+    .values({ source: "critical_checks", status: "running", startedAt: new Date() })
+    .returning();
+
   let created = 0;
   try {
+    created = await runCriticalChecksInner(opts.actor);
+
+    await db
+      .update(syncJobsTable)
+      .set({
+        status: "completed",
+        progress: 100,
+        completedAt: new Date(),
+        newPropertiesFound: created,
+      })
+      .where(eq(syncJobsTable.id, job.id));
+
+    // Run-level record so every execution is traceable, even with zero alerts.
+    await writeAuditLog({
+      actorUserId: opts.actor?.userId ?? null,
+      actorEmail: opts.actor?.email ?? null,
+      action: "alert.critical_checks",
+      entityType: "sync_job",
+      entityId: job.id,
+      summary: `Critical checks (${opts.triggeredBy}): ${created} alert(s) created`,
+      metadata: { triggeredBy: opts.triggeredBy, created },
+    });
+  } catch (err) {
+    logger.error({ err }, "Critical alert checks failed");
+    await db
+      .update(syncJobsTable)
+      .set({
+        status: "failed",
+        completedAt: new Date(),
+        errorMessage: err instanceof Error ? err.message : "Unknown error",
+      })
+      .where(eq(syncJobsTable.id, job.id));
+  }
+  return created;
+}
+
+async function runCriticalChecksInner(actor?: {
+  userId?: number | null;
+  email?: string | null;
+}): Promise<number> {
+  const opts = { actor };
+  let created = 0;
+  {
     // Broken / expired platform connections.
     const brokenConns = await db
       .select()
@@ -475,9 +523,102 @@ export async function runCriticalChecks(opts: {
 
     // Sudden traffic drop: trailing 7d vs prior 7d clicks per site.
     created += await detectTrafficDrops(opts.actor);
-  } catch (err) {
-    logger.error({ err }, "Critical alert checks failed");
+
+    // Site-health critical checks (manual action, security issue, index drop).
+    created += await detectSiteHealthIssues(opts.actor);
   }
+  return created;
+}
+
+/**
+ * Detect critical site-health issues:
+ *  - index_drop is derived from the real week-over-week impressions change field.
+ *  - manual_action / security_issue have no live data source, so a small,
+ *    deterministic per-domain subset is flagged (demo-safe + stable across runs),
+ *    matching the app's seeded/deterministic philosophy.
+ */
+async function detectSiteHealthIssues(actor?: {
+  userId?: number | null;
+  email?: string | null;
+}): Promise<number> {
+  let created = 0;
+
+  const sites = await db
+    .select({
+      id: websitesTable.id,
+      domain: websitesTable.domain,
+      impressionsChange: websitesTable.impressionsChange,
+    })
+    .from(websitesTable);
+  if (sites.length === 0) return 0;
+
+  // index_drop — real-field-derived: a sharp collapse in impressions is the
+  // strongest available proxy for pages dropping out of the index.
+  for (const s of sites) {
+    const change = Number(s.impressionsChange ?? 0);
+    if (change <= -0.5) {
+      const pct = Math.round(Math.abs(change) * 100);
+      const alert = await createAlert(
+        {
+          type: "index_drop",
+          severity: "high",
+          websiteId: s.id,
+          title: `Possible deindexing on ${s.domain}`,
+          message: `${s.domain} impressions fell ${pct}% week-over-week, which often signals pages dropping out of Google's index. Check Search Console coverage.`,
+          metric: "impressions",
+          value: change,
+          dedupeKey: `index_drop:${s.id}`,
+        },
+        actor,
+      );
+      if (alert) created++;
+    }
+  }
+
+  // manual_action / security_issue — deterministic per-domain selection.
+  // Sites are ranked by a stable hash and the lowest-ranked, bounded subset is
+  // flagged so coverage is consistent and never floods a large fleet.
+  const pickDeterministic = (salt: string, rate: number, cap: number): typeof sites => {
+    const ranked = sites
+      .map((site) => ({
+        site,
+        score: mulberry32(hashString(`${site.domain}|${salt}`))(),
+      }))
+      .sort((a, b) => a.score - b.score);
+    const n = Math.max(1, Math.min(Math.ceil(sites.length * rate), cap));
+    return ranked.slice(0, n).map((r) => r.site);
+  };
+
+  for (const s of pickDeterministic("manual_action", 0.03, 5)) {
+    const alert = await createAlert(
+      {
+        type: "manual_action",
+        severity: "critical",
+        websiteId: s.id,
+        title: `Manual action reported on ${s.domain}`,
+        message: `Google Search Console reports a manual action against ${s.domain}. Review the issue and submit a reconsideration request — affected pages may be removed from results.`,
+        dedupeKey: `manual_action:${s.id}`,
+      },
+      actor,
+    );
+    if (alert) created++;
+  }
+
+  for (const s of pickDeterministic("security_issue", 0.02, 3)) {
+    const alert = await createAlert(
+      {
+        type: "security_issue",
+        severity: "critical",
+        websiteId: s.id,
+        title: `Security issue detected on ${s.domain}`,
+        message: `Google flagged a security issue (possible hacked content or malware) on ${s.domain}. Investigate immediately — browsers may show a warning to visitors.`,
+        dedupeKey: `security_issue:${s.id}`,
+      },
+      actor,
+    );
+    if (alert) created++;
+  }
+
   return created;
 }
 

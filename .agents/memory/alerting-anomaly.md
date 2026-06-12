@@ -1,5 +1,5 @@
 ---
-name: Alerting & Anomaly Detection (Phase 8.2)
+name: Alerting & Anomaly Detection
 description: How the alerts/notifications/uptime subsystem works and the invariants that keep dedupe correct.
 ---
 
@@ -9,7 +9,8 @@ Seeded/deterministic, matching the app's no-live-API philosophy.
 
 - **Uptime/SSL is simulated**, not a live HTTP ping of the 400+ domains. `runUptimeChecks` writes rows deterministically, chunked + self-pruning. Daily/per-5-min crons live in `artifacts/api-server/src/index.ts`.
 - **Email/Slack delivery is recorded, not sent.** Slack webhook URL is encrypted in `appSettingsTable` (same AES-256-CBC + SESSION_SECRET scheme as platform credentials).
-- **Critical checks read real fields where they exist** (connections.status='error', social post targets failed, merchant disapproval); `manual_action`/`security_issue`/`index_drop` have no live source and are seeded for demo.
+- **Critical checks read real fields where they exist** (connections.status='error', social post targets failed, merchant disapproval, traffic drop from clicks, `index_drop` from `websites.impressionsChange`). `manual_action` and `security_issue` have **no live data source**, so they flag a small, bounded, deterministic per-domain subset (stable hash rank, capped) — demo-safe and stable across runs. Both are severity `critical`.
+- **Every detection run records a sync_jobs row + audit entry**, including zero-alert runs, so executions are traceable. Sources: `anomaly_detection`, `critical_checks`, `uptime_monitor`. `runCriticalChecks` runs on every sync completion and on the daily cron.
 
 ## Dedupe invariant (don't break this)
 
