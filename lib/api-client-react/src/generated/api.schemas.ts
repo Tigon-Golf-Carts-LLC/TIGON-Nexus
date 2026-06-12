@@ -1721,6 +1721,96 @@ export interface PaidRunResult {
   message?: string;
 }
 
+/**
+ * annotation = editable timeline event; algorithm = read-only Google algorithm update derived from the reference table
+ */
+export type AnnotationKind = typeof AnnotationKind[keyof typeof AnnotationKind];
+
+
+export const AnnotationKind = {
+  annotation: 'annotation',
+  algorithm: 'algorithm',
+} as const;
+
+export type AnnotationScope = typeof AnnotationScope[keyof typeof AnnotationScope];
+
+
+export const AnnotationScope = {
+  global: 'global',
+  site: 'site',
+} as const;
+
+export type AnnotationSource = typeof AnnotationSource[keyof typeof AnnotationSource];
+
+
+export const AnnotationSource = {
+  manual: 'manual',
+  auto: 'auto',
+} as const;
+
+export interface Annotation {
+  id: number;
+  /** annotation = editable timeline event; algorithm = read-only Google algorithm update derived from the reference table */
+  kind: AnnotationKind;
+  scope: AnnotationScope;
+  /** @nullable */
+  websiteId?: number | null;
+  date: string;
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  source: AnnotationSource;
+  category: string;
+  /** @nullable */
+  createdByEmail?: string | null;
+  /** @nullable */
+  createdAt?: string | null;
+}
+
+export type AnnotationInputScope = typeof AnnotationInputScope[keyof typeof AnnotationInputScope];
+
+
+export const AnnotationInputScope = {
+  global: 'global',
+  site: 'site',
+} as const;
+
+export interface AnnotationInput {
+  scope: AnnotationInputScope;
+  /**
+     * Required when scope is "site"
+     * @nullable
+     */
+  websiteId?: number | null;
+  date: string;
+  /** @minLength 1 */
+  title: string;
+  /** @nullable */
+  description?: string | null;
+  /** Free-text classifier, e.g. redesign | migration | campaign | content | technical | other */
+  category?: string;
+}
+
+export type AnnotationUpdateScope = typeof AnnotationUpdateScope[keyof typeof AnnotationUpdateScope];
+
+
+export const AnnotationUpdateScope = {
+  global: 'global',
+  site: 'site',
+} as const;
+
+export interface AnnotationUpdate {
+  scope?: AnnotationUpdateScope;
+  /** @nullable */
+  websiteId?: number | null;
+  date?: string;
+  /** @minLength 1 */
+  title?: string;
+  /** @nullable */
+  description?: string | null;
+  category?: string;
+}
+
 export interface ConnectedApp {
   id: number;
   clientName: string;
@@ -1973,6 +2063,24 @@ export type GetCallConversionsPeriod = typeof GetCallConversionsPeriod[keyof typ
 
 
 export const GetCallConversionsPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export type ListAnnotationsParams = {
+/**
+ * When provided, returns that site's annotations plus all global annotations. Omit for the portfolio change log (globals only).
+ */
+websiteId?: number;
+period?: ListAnnotationsPeriod;
+};
+
+export type ListAnnotationsPeriod = typeof ListAnnotationsPeriod[keyof typeof ListAnnotationsPeriod];
+
+
+export const ListAnnotationsPeriod = {
   '7d': '7d',
   '30d': '30d',
   '90d': '90d',

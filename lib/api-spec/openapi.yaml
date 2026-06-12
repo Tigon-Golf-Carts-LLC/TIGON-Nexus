@@ -32,6 +32,8 @@ tags:
     description: AI Search Visibility — AI crawler activity, robots/llms audit, AI Overview citations, score
   - name: paid
     description: Paid Channels & Call Tracking — ad accounts, campaign performance, blended paid+organic, call conversions
+  - name: annotations
+    description: Change Log & Annotations — manual/auto timeline events and Google algorithm updates correlated with traffic shifts
 
 paths:
   /healthz:
@@ -956,6 +958,116 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaidRunResult"
+
+  # ─── Change Log & Annotations ────────────────────────────────────────────────
+
+  /annotations:
+    get:
+      operationId: listAnnotations
+      tags: [annotations]
+      summary: List timeline annotations (global change log, or a site's annotations plus globals)
+      parameters:
+        - name: websiteId
+          in: query
+          required: false
+          description: When provided, returns that site's annotations plus all global annotations. Omit for the portfolio change log (globals only).
+          schema:
+            type: integer
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, all]
+      responses:
+        "200":
+          description: Annotation timeline
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Annotation"
+    post:
+      operationId: createAnnotation
+      tags: [annotations]
+      summary: Create a manual annotation (per-site or global)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnotationInput"
+      responses:
+        "201":
+          description: Created annotation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Annotation"
+        "400":
+          description: Invalid input
+
+  /annotations/{annotationId}:
+    patch:
+      operationId: updateAnnotation
+      tags: [annotations]
+      summary: Update a manual annotation (creator or admin)
+      parameters:
+        - name: annotationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnotationUpdate"
+      responses:
+        "200":
+          description: Updated annotation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Annotation"
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteAnnotation
+      tags: [annotations]
+      summary: Delete a manual annotation (creator or admin)
+      parameters:
+        - name: annotationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Forbidden
+        "404":
+          description: Not found
+
+  /algorithm-updates:
+    get:
+      operationId: listAlgorithmUpdates
+      tags: [annotations]
+      summary: List known Google algorithm updates (seeded reference, surfaced as global annotations)
+      responses:
+        "200":
+          description: Algorithm updates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Annotation"
 
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
@@ -4228,6 +4340,80 @@ components:
         sitesIngested:
           type: integer
         message:
+          type: string
+
+    Annotation:
+      type: object
+      required: [id, kind, scope, date, title, source, category]
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+          enum: [annotation, algorithm]
+          description: "annotation = editable timeline event; algorithm = read-only Google algorithm update derived from the reference table"
+        scope:
+          type: string
+          enum: [global, site]
+        websiteId:
+          type: ["integer", "null"]
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        source:
+          type: string
+          enum: [manual, auto]
+        category:
+          type: string
+        createdByEmail:
+          type: ["string", "null"]
+        createdAt:
+          type: ["string", "null"]
+          format: date-time
+
+    AnnotationInput:
+      type: object
+      required: [scope, date, title]
+      properties:
+        scope:
+          type: string
+          enum: [global, site]
+        websiteId:
+          type: ["integer", "null"]
+          description: Required when scope is "site"
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+          description: "Free-text classifier, e.g. redesign | migration | campaign | content | technical | other"
+
+    AnnotationUpdate:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum: [global, site]
+        websiteId:
+          type: ["integer", "null"]
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+          minLength: 1
+        description:
+          type: ["string", "null"]
+        category:
           type: string
 
     ConnectedApp:

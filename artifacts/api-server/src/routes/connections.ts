@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { decrypt } from "../lib/crypto";
 import { writeAuditLog } from "../lib/auditLog";
+import { logConnectionAnnotation } from "../lib/annotationService";
 
 const router = Router();
 
@@ -165,6 +166,12 @@ router.delete("/connections/:connectionId", requireAuth, async (req, res) => {
       metadata: { platform: connection.platform },
     });
 
+    await logConnectionAnnotation(
+      "disconnected",
+      connection.platform,
+      connection.accountName,
+    );
+
     res.status(204).send();
   } catch (err) {
     req.log.error({ err }, "Failed to delete connection");
@@ -200,6 +207,12 @@ router.post("/connections/:connectionId/refresh", requireAuth, async (req, res) 
       summary: `Reconnected ${updated.platform} account "${updated.accountName}"`,
       metadata: { platform: updated.platform },
     });
+
+    await logConnectionAnnotation(
+      "reconnected",
+      updated.platform,
+      updated.accountName,
+    );
 
     res.json(formatConnection(updated));
   } catch (err) {

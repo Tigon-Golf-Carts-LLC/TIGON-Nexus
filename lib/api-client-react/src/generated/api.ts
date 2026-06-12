@@ -36,6 +36,9 @@ import type {
   AlertPreferences,
   AlertPreferencesInput,
   AlertTestInput,
+  Annotation,
+  AnnotationInput,
+  AnnotationUpdate,
   AttributionReport,
   AuditLog,
   CallConversionsReport,
@@ -60,6 +63,7 @@ import type {
   KeywordInput,
   ListAiInsightsParams,
   ListAlertsParams,
+  ListAnnotationsParams,
   ListAuditLogsParams,
   ListNotificationsParams,
   ListPostsParams,
@@ -3513,6 +3517,380 @@ export const useRunPaidIngestion = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRunPaidIngestionMutationOptions(options));
     }
+
+export const getListAnnotationsUrl = (params?: ListAnnotationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/annotations?${stringifiedParams}` : `/api/annotations`
+}
+
+/**
+ * @summary List timeline annotations (global change log, or a site's annotations plus globals)
+ */
+export const listAnnotations = async (params?: ListAnnotationsParams, options?: RequestInit): Promise<Annotation[]> => {
+
+  return customFetch<Annotation[]>(getListAnnotationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAnnotationsQueryKey = (params?: ListAnnotationsParams,) => {
+    return [
+    `/api/annotations`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAnnotationsQueryOptions = <TData = Awaited<ReturnType<typeof listAnnotations>>, TError = ErrorType<unknown>>(params?: ListAnnotationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAnnotations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnnotationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnnotations>>> = ({ signal }) => listAnnotations(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnnotations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAnnotationsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnnotations>>>
+export type ListAnnotationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List timeline annotations (global change log, or a site's annotations plus globals)
+ */
+
+export function useListAnnotations<TData = Awaited<ReturnType<typeof listAnnotations>>, TError = ErrorType<unknown>>(
+ params?: ListAnnotationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAnnotations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAnnotationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateAnnotationUrl = () => {
+
+
+
+
+  return `/api/annotations`
+}
+
+/**
+ * @summary Create a manual annotation (per-site or global)
+ */
+export const createAnnotation = async (annotationInput: AnnotationInput, options?: RequestInit): Promise<Annotation> => {
+
+  return customFetch<Annotation>(getCreateAnnotationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      annotationInput,)
+  }
+);}
+
+
+
+
+export const getCreateAnnotationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAnnotation>>, TError,{data: BodyType<AnnotationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAnnotation>>, TError,{data: BodyType<AnnotationInput>}, TContext> => {
+
+const mutationKey = ['createAnnotation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAnnotation>>, {data: BodyType<AnnotationInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAnnotation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAnnotationMutationResult = NonNullable<Awaited<ReturnType<typeof createAnnotation>>>
+    export type CreateAnnotationMutationBody = BodyType<AnnotationInput>
+    export type CreateAnnotationMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a manual annotation (per-site or global)
+ */
+export const useCreateAnnotation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAnnotation>>, TError,{data: BodyType<AnnotationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAnnotation>>,
+        TError,
+        {data: BodyType<AnnotationInput>},
+        TContext
+      > => {
+      return useMutation(getCreateAnnotationMutationOptions(options));
+    }
+
+export const getUpdateAnnotationUrl = (annotationId: number,) => {
+
+
+
+
+  return `/api/annotations/${annotationId}`
+}
+
+/**
+ * @summary Update a manual annotation (creator or admin)
+ */
+export const updateAnnotation = async (annotationId: number,
+    annotationUpdate: AnnotationUpdate, options?: RequestInit): Promise<Annotation> => {
+
+  return customFetch<Annotation>(getUpdateAnnotationUrl(annotationId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      annotationUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateAnnotationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotation>>, TError,{annotationId: number;data: BodyType<AnnotationUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotation>>, TError,{annotationId: number;data: BodyType<AnnotationUpdate>}, TContext> => {
+
+const mutationKey = ['updateAnnotation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotation>>, {annotationId: number;data: BodyType<AnnotationUpdate>}> = (props) => {
+          const {annotationId,data} = props ?? {};
+
+          return  updateAnnotation(annotationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotation>>>
+    export type UpdateAnnotationMutationBody = BodyType<AnnotationUpdate>
+    export type UpdateAnnotationMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a manual annotation (creator or admin)
+ */
+export const useUpdateAnnotation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotation>>, TError,{annotationId: number;data: BodyType<AnnotationUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotation>>,
+        TError,
+        {annotationId: number;data: BodyType<AnnotationUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationMutationOptions(options));
+    }
+
+export const getDeleteAnnotationUrl = (annotationId: number,) => {
+
+
+
+
+  return `/api/annotations/${annotationId}`
+}
+
+/**
+ * @summary Delete a manual annotation (creator or admin)
+ */
+export const deleteAnnotation = async (annotationId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteAnnotationUrl(annotationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteAnnotationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAnnotation>>, TError,{annotationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAnnotation>>, TError,{annotationId: number}, TContext> => {
+
+const mutationKey = ['deleteAnnotation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAnnotation>>, {annotationId: number}> = (props) => {
+          const {annotationId} = props ?? {};
+
+          return  deleteAnnotation(annotationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAnnotationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAnnotation>>>
+
+    export type DeleteAnnotationMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete a manual annotation (creator or admin)
+ */
+export const useDeleteAnnotation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAnnotation>>, TError,{annotationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAnnotation>>,
+        TError,
+        {annotationId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteAnnotationMutationOptions(options));
+    }
+
+export const getListAlgorithmUpdatesUrl = () => {
+
+
+
+
+  return `/api/algorithm-updates`
+}
+
+/**
+ * @summary List known Google algorithm updates (seeded reference, surfaced as global annotations)
+ */
+export const listAlgorithmUpdates = async ( options?: RequestInit): Promise<Annotation[]> => {
+
+  return customFetch<Annotation[]>(getListAlgorithmUpdatesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAlgorithmUpdatesQueryKey = () => {
+    return [
+    `/api/algorithm-updates`
+    ] as const;
+    }
+
+
+export const getListAlgorithmUpdatesQueryOptions = <TData = Awaited<ReturnType<typeof listAlgorithmUpdates>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAlgorithmUpdates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAlgorithmUpdatesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAlgorithmUpdates>>> = ({ signal }) => listAlgorithmUpdates({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAlgorithmUpdates>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAlgorithmUpdatesQueryResult = NonNullable<Awaited<ReturnType<typeof listAlgorithmUpdates>>>
+export type ListAlgorithmUpdatesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List known Google algorithm updates (seeded reference, surfaced as global annotations)
+ */
+
+export function useListAlgorithmUpdates<TData = Awaited<ReturnType<typeof listAlgorithmUpdates>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAlgorithmUpdates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAlgorithmUpdatesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListDiscoveriesUrl = () => {
 

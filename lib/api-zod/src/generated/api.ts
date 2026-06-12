@@ -1143,6 +1143,107 @@ export const GetCallConversionsResponse = zod.object({
 
 
 /**
+ * @summary List timeline annotations (global change log, or a site's annotations plus globals)
+ */
+export const ListAnnotationsQueryParams = zod.object({
+  "websiteId": zod.coerce.number().optional().describe('When provided, returns that site\'s annotations plus all global annotations. Omit for the portfolio change log (globals only).'),
+  "period": zod.enum(['7d', '30d', '90d', 'all']).optional()
+})
+
+export const ListAnnotationsResponseItem = zod.object({
+  "id": zod.number(),
+  "kind": zod.enum(['annotation', 'algorithm']).describe('annotation = editable timeline event; algorithm = read-only Google algorithm update derived from the reference table'),
+  "scope": zod.enum(['global', 'site']),
+  "websiteId": zod.number().nullish(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "source": zod.enum(['manual', 'auto']),
+  "category": zod.string(),
+  "createdByEmail": zod.string().nullish(),
+  "createdAt": zod.coerce.date().nullish()
+})
+export const ListAnnotationsResponse = zod.array(ListAnnotationsResponseItem)
+
+
+/**
+ * @summary Create a manual annotation (per-site or global)
+ */
+
+
+
+export const CreateAnnotationBody = zod.object({
+  "scope": zod.enum(['global', 'site']),
+  "websiteId": zod.number().nullish().describe('Required when scope is \"site\"'),
+  "date": zod.coerce.date(),
+  "title": zod.string().min(1),
+  "description": zod.string().nullish(),
+  "category": zod.string().optional().describe('Free-text classifier, e.g. redesign | migration | campaign | content | technical | other')
+})
+
+
+/**
+ * @summary Update a manual annotation (creator or admin)
+ */
+export const UpdateAnnotationParams = zod.object({
+  "annotationId": zod.coerce.number()
+})
+
+
+
+
+export const UpdateAnnotationBody = zod.object({
+  "scope": zod.enum(['global', 'site']).optional(),
+  "websiteId": zod.number().nullish(),
+  "date": zod.coerce.date().optional(),
+  "title": zod.string().min(1).optional(),
+  "description": zod.string().nullish(),
+  "category": zod.string().optional()
+})
+
+export const UpdateAnnotationResponse = zod.object({
+  "id": zod.number(),
+  "kind": zod.enum(['annotation', 'algorithm']).describe('annotation = editable timeline event; algorithm = read-only Google algorithm update derived from the reference table'),
+  "scope": zod.enum(['global', 'site']),
+  "websiteId": zod.number().nullish(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "source": zod.enum(['manual', 'auto']),
+  "category": zod.string(),
+  "createdByEmail": zod.string().nullish(),
+  "createdAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Delete a manual annotation (creator or admin)
+ */
+export const DeleteAnnotationParams = zod.object({
+  "annotationId": zod.coerce.number()
+})
+
+
+/**
+ * @summary List known Google algorithm updates (seeded reference, surfaced as global annotations)
+ */
+export const ListAlgorithmUpdatesResponseItem = zod.object({
+  "id": zod.number(),
+  "kind": zod.enum(['annotation', 'algorithm']).describe('annotation = editable timeline event; algorithm = read-only Google algorithm update derived from the reference table'),
+  "scope": zod.enum(['global', 'site']),
+  "websiteId": zod.number().nullish(),
+  "date": zod.coerce.date(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "source": zod.enum(['manual', 'auto']),
+  "category": zod.string(),
+  "createdByEmail": zod.string().nullish(),
+  "createdAt": zod.coerce.date().nullish()
+})
+export const ListAlgorithmUpdatesResponse = zod.array(ListAlgorithmUpdatesResponseItem)
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({

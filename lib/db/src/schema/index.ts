@@ -22,3 +22,4 @@ export * from "./alerts";
 export * from "./technicalSeo";
 export * from "./aiVisibility";
 export * from "./paidChannels";
+export * from "./annotations";

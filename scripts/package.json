@@ -14,6 +14,7 @@
     "seed:phase84": "tsx ./src/seedPhase84.ts",
     "seed:phase85": "tsx ./src/seedPhase85.ts",
     "seed:phase86": "tsx ./src/seedPhase86.ts",
+    "seed:phase87": "tsx ./src/seedPhase87.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

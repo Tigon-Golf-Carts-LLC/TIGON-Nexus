@@ -22,6 +22,9 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target } from "lucide-react";
 import { Link } from "wouter";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
+import { useListAnnotations, getListAnnotationsQueryKey } from "@workspace/api-client-react";
+import { AnnotationsTimeline } from "@/components/AnnotationsTimeline";
+import { annotationMarkers } from "@/lib/annotationMarkers";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
@@ -47,6 +50,12 @@ export default function WebsiteDetail() {
   });
 
   const dailySeries = (metrics?.daily ?? []).slice(-period);
+
+  const annotationParams = { websiteId: id, period: "all" as const };
+  const { data: annotations } = useListAnnotations(annotationParams, {
+    query: { enabled: !!id, queryKey: getListAnnotationsQueryKey(annotationParams) },
+  });
+  const visibleDates = dailySeries.map((d) => d.date);
 
   const { data: breakdowns, isLoading: isLoadingBreakdowns } = useGetWebsiteBreakdowns(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteBreakdownsQueryKey(id) }
@@ -213,6 +222,7 @@ export default function WebsiteDetail() {
                       <Legend />
                       <Line yAxisId="left" type="monotone" dataKey="clicks" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Clicks" />
                       <Line yAxisId="right" type="monotone" dataKey="impressions" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Impressions" />
+                      {annotationMarkers(annotations, visibleDates)}
                     </LineChart>
                   </ResponsiveContainer>
                 ) : (
@@ -313,6 +323,13 @@ export default function WebsiteDetail() {
 
           {/* Paid Channels */}
           <PaidPerformancePanel websiteId={id} />
+
+          {/* Change Log */}
+          <AnnotationsTimeline
+            websiteId={id}
+            title="Change Log"
+            description="Site events and Google algorithm updates correlated with this site's traffic. Markers appear on the trends chart above."
+          />
         </div>
 
         {/* Right Column - Edge, Flags, Breakdowns */}

@@ -17,6 +17,7 @@ import Connections from "@/pages/Connections";
 import SearchSurfaces from "@/pages/SearchSurfaces";
 import Discoveries from "@/pages/Discoveries";
 import TechnicalIssues from "@/pages/TechnicalIssues";
+import ChangeLog from "@/pages/ChangeLog";
 import AiSearch from "@/pages/AiSearch";
 import PaidChannels from "@/pages/PaidChannels";
 import PlatformCredentials from "@/pages/PlatformCredentials";
@@ -183,6 +184,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/oauth/authorize" component={OAuthConsent} />
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
+          <Route path="/changelog"><ProtectedRoute component={ChangeLog} /></Route>
           <Route path="/technical"><ProtectedRoute component={TechnicalIssues} /></Route>
           <Route path="/ai-search"><ProtectedRoute component={AiSearch} /></Route>
           <Route path="/paid"><ProtectedRoute component={PaidChannels} /></Route>

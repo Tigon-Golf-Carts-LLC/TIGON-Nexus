@@ -8,6 +8,7 @@ import {
 import { eq, inArray } from "drizzle-orm";
 import { decrypt } from "./crypto";
 import { logger } from "./logger";
+import { logDiscoveryAnnotation } from "./annotationService";
 
 export interface DiscoveryResult {
   discovered: number;
@@ -155,6 +156,13 @@ export async function runDiscovery(): Promise<DiscoveryResult> {
           status: "new",
           message: `Found in ${connection.accountName} (${connection.platform})`,
         });
+
+        // Auto-annotation so the new property shows on the change-log timeline.
+        await logDiscoveryAnnotation(
+          website?.id ?? null,
+          domain,
+          connection.platform,
+        );
 
         known.add(domain);
         pendingSet.add(domain);

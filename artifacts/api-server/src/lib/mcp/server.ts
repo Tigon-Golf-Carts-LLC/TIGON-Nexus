@@ -29,6 +29,7 @@ import { getShareOfVoice, getCompetitorMovements } from "../serpService";
 import { getTechnicalHealth } from "../technicalSeoService";
 import { getAiVisibility } from "../aiVisibilityService";
 import { getPostAttribution, type AttributionPeriod } from "../attributionService";
+import { getAnnotations, type AnnotationPeriod } from "../annotationService";
 import {
   getPaidPerformance,
   getWebsitePaidPerformance,
@@ -79,6 +80,8 @@ export function createMcpServer(user: User): McpServer {
         "Use get_paid_performance for paid-ad spend/ROAS across Google Ads & Microsoft Advertising (portfolio " +
         "or per-site with a blended paid+organic wasted-spend view), and get_call_conversions for tracked " +
         "phone-call conversions by source. " +
+        "Use get_annotations for the change-log timeline (manual events plus auto-logged Google algorithm " +
+        "updates, discoveries, and connection changes) to attribute traffic shifts to known events. " +
         "Reference domains by their exact domain string or numeric websiteId.",
     },
   );
@@ -842,6 +845,31 @@ export function createMcpServer(user: User): McpServer {
       }
       const report = await getCallConversions({ period, websiteId });
       return json(report);
+    },
+  );
+
+  registerReadTool(
+    "get_annotations",
+    {
+      title: "Get change-log annotations",
+      description:
+        "Timeline of events correlated with traffic shifts over a period (7d/30d/90d/all). Includes manual annotations (redesigns, migrations, content pushes, campaigns), auto-logged Google algorithm updates, new-site discoveries, and connection changes. Without a domain, returns global/portfolio events only. With a websiteId or exact domain, returns that site's annotations plus all global events. Use it to attribute a traffic gain or drop to a known event.",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+        period: z.enum(["7d", "30d", "90d", "all"]).optional(),
+      },
+    },
+    async (args) => {
+      const period = (args?.period ?? "90d") as AnnotationPeriod;
+      let websiteId: number | undefined;
+      if (args?.websiteId != null || args?.domain) {
+        const w = await resolveWebsite(args);
+        if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+        websiteId = w.id;
+      }
+      const items = await getAnnotations({ websiteId: websiteId ?? null, period });
+      return json({ annotations: items });
     },
   );
 

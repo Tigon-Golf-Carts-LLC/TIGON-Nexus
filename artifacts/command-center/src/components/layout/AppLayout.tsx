@@ -26,7 +26,8 @@ import {
   Wrench,
   Sparkles,
   Link2,
-  Megaphone
+  Megaphone,
+  CalendarClock
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -121,6 +122,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/discoveries">
                         <Radar />
                         <span>Discoveries</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/changelog"}>
+                      <Link href="/changelog">
+                        <CalendarClock />
+                        <span>Change Log</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
