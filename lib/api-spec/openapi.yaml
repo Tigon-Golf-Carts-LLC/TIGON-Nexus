@@ -34,6 +34,8 @@ tags:
     description: Paid Channels & Call Tracking — ad accounts, campaign performance, blended paid+organic, call conversions
   - name: annotations
     description: Change Log & Annotations — manual/auto timeline events and Google algorithm updates correlated with traffic shifts
+  - name: reviews
+    description: Reviews & Local Reputation — Google Business Profile reviews, local-search performance, and AI-drafted responses requiring human approval
 
 paths:
   /healthz:
@@ -2030,6 +2032,117 @@ paths:
       responses:
         "204":
           description: Deleted
+
+  # ─── Reviews & Local Reputation ──────────────────────────────────────────────
+
+  /local-reputation:
+    get:
+      operationId: getLocalReputation
+      tags: [reviews]
+      summary: Local reputation overview — KPI totals, rating trend, per-location summaries, recent reviews
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, all]
+      responses:
+        "200":
+          description: Local reputation overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalReputation"
+
+  /reviews:
+    get:
+      operationId: listReviews
+      tags: [reviews]
+      summary: List Google Business Profile reviews (filterable by location, status, period)
+      parameters:
+        - name: locationId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          description: Filter by response state
+          schema:
+            type: string
+            enum: [unanswered, answered, negative]
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, all]
+      responses:
+        "200":
+          description: Review list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewList"
+
+  /reviews/{id}/draft-response:
+    post:
+      operationId: draftReviewResponse
+      tags: [reviews]
+      summary: Generate an AI brand-voice draft response for a review (does NOT post it)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Draft response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewResponse"
+
+  /reviews/{id}/approve-response:
+    post:
+      operationId: approveReviewResponse
+      tags: [reviews]
+      summary: Approve a drafted response and post it to Google (simulated). A draft must exist first — never auto-posts.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveReviewResponseInput"
+      responses:
+        "200":
+          description: Posted response result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewResponsePosted"
+
+  /reviews/run-ingestion:
+    post:
+      operationId: runReviewsIngestion
+      tags: [reviews]
+      summary: Manually run reviews & local-performance ingestion across tracked locations (admin only)
+      responses:
+        "202":
+          description: Reviews ingestion run result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewsRunResult"
 
 components:
   schemas:
@@ -4620,4 +4733,213 @@ components:
       required: [url]
       properties:
         url:
+          type: string
+
+    GbpLocationSummary:
+      type: object
+      required:
+        [
+          locationId,
+          websiteId,
+          domain,
+          locationName,
+          city,
+          state,
+          phone,
+          avgRating,
+          reviewCount,
+          velocity30d,
+          unanswered,
+          responseRate,
+          searchViews,
+          mapViews,
+          directionRequests,
+          calls,
+        ]
+      properties:
+        locationId:
+          type: integer
+        websiteId:
+          type: ["integer", "null"]
+        domain:
+          type: ["string", "null"]
+        locationName:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        phone:
+          type: string
+        avgRating:
+          type: number
+        reviewCount:
+          type: integer
+        velocity30d:
+          type: integer
+        unanswered:
+          type: integer
+        responseRate:
+          type: integer
+        searchViews:
+          type: integer
+        mapViews:
+          type: integer
+        directionRequests:
+          type: integer
+        calls:
+          type: integer
+
+    RatingTrendPoint:
+      type: object
+      required: [date, avgRating, count]
+      properties:
+        date:
+          type: string
+        avgRating:
+          type: number
+        count:
+          type: integer
+
+    Review:
+      type: object
+      required:
+        [
+          id,
+          locationId,
+          locationName,
+          domain,
+          authorName,
+          rating,
+          text,
+          responseStatus,
+          reviewedAt,
+          draftText,
+          responsePostedAt,
+        ]
+      properties:
+        id:
+          type: integer
+        locationId:
+          type: integer
+        locationName:
+          type: string
+        domain:
+          type: ["string", "null"]
+        authorName:
+          type: string
+        rating:
+          type: integer
+        text:
+          type: string
+        responseStatus:
+          type: string
+          enum: [none, draft, approved, posted]
+        reviewedAt:
+          type: string
+        draftText:
+          type: ["string", "null"]
+        responsePostedAt:
+          type: ["string", "null"]
+
+    ReviewList:
+      type: object
+      required: [reviews]
+      properties:
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+
+    LocalReputation:
+      type: object
+      required: [totals, locations, ratingTrend, recentReviews]
+      properties:
+        totals:
+          type: object
+          required:
+            [
+              avgRating,
+              reviewCount,
+              unanswered,
+              negative,
+              responseRate,
+              searchViews,
+              mapViews,
+              directionRequests,
+              calls,
+            ]
+          properties:
+            avgRating:
+              type: number
+            reviewCount:
+              type: integer
+            unanswered:
+              type: integer
+            negative:
+              type: integer
+            responseRate:
+              type: integer
+            searchViews:
+              type: integer
+            mapViews:
+              type: integer
+            directionRequests:
+              type: integer
+            calls:
+              type: integer
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/GbpLocationSummary"
+        ratingTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/RatingTrendPoint"
+        recentReviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/Review"
+
+    ReviewResponse:
+      type: object
+      required: [reviewId, draftText, status, generatedByAi]
+      properties:
+        reviewId:
+          type: integer
+        draftText:
+          type: string
+        status:
+          type: string
+        generatedByAi:
+          type: boolean
+
+    ApproveReviewResponseInput:
+      type: object
+      properties:
+        editedText:
+          type: string
+
+    ReviewResponsePosted:
+      type: object
+      required: [reviewId, status, postedAt]
+      properties:
+        reviewId:
+          type: integer
+        status:
+          type: string
+        postedAt:
+          type: string
+
+    ReviewsRunResult:
+      type: object
+      required: [locationsIngested, newReviews, alertsRaised, message]
+      properties:
+        locationsIngested:
+          type: integer
+        newReviews:
+          type: integer
+        alertsRaised:
+          type: integer
+        message:
           type: string

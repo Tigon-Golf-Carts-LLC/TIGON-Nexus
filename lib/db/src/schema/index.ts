@@ -23,3 +23,4 @@ export * from "./technicalSeo";
 export * from "./aiVisibility";
 export * from "./paidChannels";
 export * from "./annotations";
+export * from "./reviews";

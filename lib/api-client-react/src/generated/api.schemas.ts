@@ -1997,6 +1997,107 @@ export interface SlackWebhookInput {
   url: string;
 }
 
+export interface GbpLocationSummary {
+  locationId: number;
+  /** @nullable */
+  websiteId: number | null;
+  /** @nullable */
+  domain: string | null;
+  locationName: string;
+  city: string;
+  state: string;
+  phone: string;
+  avgRating: number;
+  reviewCount: number;
+  velocity30d: number;
+  unanswered: number;
+  responseRate: number;
+  searchViews: number;
+  mapViews: number;
+  directionRequests: number;
+  calls: number;
+}
+
+export interface RatingTrendPoint {
+  date: string;
+  avgRating: number;
+  count: number;
+}
+
+export type ReviewResponseStatus = typeof ReviewResponseStatus[keyof typeof ReviewResponseStatus];
+
+
+export const ReviewResponseStatus = {
+  none: 'none',
+  draft: 'draft',
+  approved: 'approved',
+  posted: 'posted',
+} as const;
+
+export interface Review {
+  id: number;
+  locationId: number;
+  locationName: string;
+  /** @nullable */
+  domain: string | null;
+  authorName: string;
+  rating: number;
+  text: string;
+  responseStatus: ReviewResponseStatus;
+  reviewedAt: string;
+  /** @nullable */
+  draftText: string | null;
+  /** @nullable */
+  responsePostedAt: string | null;
+}
+
+export interface ReviewList {
+  reviews: Review[];
+}
+
+export type LocalReputationTotals = {
+  avgRating: number;
+  reviewCount: number;
+  unanswered: number;
+  negative: number;
+  responseRate: number;
+  searchViews: number;
+  mapViews: number;
+  directionRequests: number;
+  calls: number;
+};
+
+export interface LocalReputation {
+  totals: LocalReputationTotals;
+  locations: GbpLocationSummary[];
+  ratingTrend: RatingTrendPoint[];
+  recentReviews: Review[];
+}
+
+export interface ReviewResponse {
+  reviewId: number;
+  draftText: string;
+  status: string;
+  generatedByAi: boolean;
+}
+
+export interface ApproveReviewResponseInput {
+  editedText?: string;
+}
+
+export interface ReviewResponsePosted {
+  reviewId: number;
+  status: string;
+  postedAt: string;
+}
+
+export interface ReviewsRunResult {
+  locationsIngested: number;
+  newReviews: number;
+  alertsRaised: number;
+  message: string;
+}
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;
@@ -2200,4 +2301,46 @@ export type ListNotificationsParams = {
 unreadOnly?: boolean;
 limit?: number;
 };
+
+export type GetLocalReputationParams = {
+period?: GetLocalReputationPeriod;
+};
+
+export type GetLocalReputationPeriod = typeof GetLocalReputationPeriod[keyof typeof GetLocalReputationPeriod];
+
+
+export const GetLocalReputationPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export type ListReviewsParams = {
+locationId?: number;
+/**
+ * Filter by response state
+ */
+status?: ListReviewsStatus;
+period?: ListReviewsPeriod;
+};
+
+export type ListReviewsStatus = typeof ListReviewsStatus[keyof typeof ListReviewsStatus];
+
+
+export const ListReviewsStatus = {
+  unanswered: 'unanswered',
+  answered: 'answered',
+  negative: 'negative',
+} as const;
+
+export type ListReviewsPeriod = typeof ListReviewsPeriod[keyof typeof ListReviewsPeriod];
+
+
+export const ListReviewsPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
 

@@ -21,6 +21,7 @@ import aiVisibilityRouter from "./aiVisibility";
 import paidChannelsRouter from "./paidChannels";
 import attributionRouter from "./attribution";
 import annotationsRouter from "./annotations";
+import reviewsRouter from "./reviews";
 import { oauthApiRouter } from "./oauth";
 
 const router: IRouter = Router();
@@ -47,6 +48,7 @@ router.use(aiVisibilityRouter);
 router.use(paidChannelsRouter);
 router.use(attributionRouter);
 router.use(annotationsRouter);
+router.use(reviewsRouter);
 router.use(oauthApiRouter);
 
 export default router;

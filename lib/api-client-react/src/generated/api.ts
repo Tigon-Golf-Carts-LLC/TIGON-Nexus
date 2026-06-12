@@ -39,6 +39,7 @@ import type {
   Annotation,
   AnnotationInput,
   AnnotationUpdate,
+  ApproveReviewResponseInput,
   AttributionReport,
   AuditLog,
   CallConversionsReport,
@@ -58,6 +59,7 @@ import type {
   GenerateAiInsightsResult,
   GetAttributionParams,
   GetCallConversionsParams,
+  GetLocalReputationParams,
   GetPaidPerformanceParams,
   HealthStatus,
   KeywordInput,
@@ -67,8 +69,10 @@ import type {
   ListAuditLogsParams,
   ListNotificationsParams,
   ListPostsParams,
+  ListReviewsParams,
   ListTechnicalIssuesParams,
   ListWebsitesParams,
+  LocalReputation,
   MediaAsset,
   MerchantOverview,
   Notification,
@@ -83,6 +87,10 @@ import type {
   PortfolioSummary,
   PriorityKeyword,
   RegenerateAttribution200,
+  ReviewList,
+  ReviewResponse,
+  ReviewResponsePosted,
+  ReviewsRunResult,
   SearchQuery,
   SerpConfig,
   SerpConfigInput,
@@ -7612,5 +7620,385 @@ export const useDeleteSlackWebhook = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteSlackWebhookMutationOptions(options));
+    }
+
+export const getGetLocalReputationUrl = (params?: GetLocalReputationParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/local-reputation?${stringifiedParams}` : `/api/local-reputation`
+}
+
+/**
+ * @summary Local reputation overview — KPI totals, rating trend, per-location summaries, recent reviews
+ */
+export const getLocalReputation = async (params?: GetLocalReputationParams, options?: RequestInit): Promise<LocalReputation> => {
+
+  return customFetch<LocalReputation>(getGetLocalReputationUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLocalReputationQueryKey = (params?: GetLocalReputationParams,) => {
+    return [
+    `/api/local-reputation`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetLocalReputationQueryOptions = <TData = Awaited<ReturnType<typeof getLocalReputation>>, TError = ErrorType<unknown>>(params?: GetLocalReputationParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocalReputation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLocalReputationQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLocalReputation>>> = ({ signal }) => getLocalReputation(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLocalReputation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLocalReputationQueryResult = NonNullable<Awaited<ReturnType<typeof getLocalReputation>>>
+export type GetLocalReputationQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Local reputation overview — KPI totals, rating trend, per-location summaries, recent reviews
+ */
+
+export function useGetLocalReputation<TData = Awaited<ReturnType<typeof getLocalReputation>>, TError = ErrorType<unknown>>(
+ params?: GetLocalReputationParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocalReputation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLocalReputationQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListReviewsUrl = (params?: ListReviewsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/reviews?${stringifiedParams}` : `/api/reviews`
+}
+
+/**
+ * @summary List Google Business Profile reviews (filterable by location, status, period)
+ */
+export const listReviews = async (params?: ListReviewsParams, options?: RequestInit): Promise<ReviewList> => {
+
+  return customFetch<ReviewList>(getListReviewsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReviewsQueryKey = (params?: ListReviewsParams,) => {
+    return [
+    `/api/reviews`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListReviewsQueryOptions = <TData = Awaited<ReturnType<typeof listReviews>>, TError = ErrorType<unknown>>(params?: ListReviewsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReviewsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReviews>>> = ({ signal }) => listReviews(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListReviewsQueryResult = NonNullable<Awaited<ReturnType<typeof listReviews>>>
+export type ListReviewsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List Google Business Profile reviews (filterable by location, status, period)
+ */
+
+export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = ErrorType<unknown>>(
+ params?: ListReviewsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListReviewsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDraftReviewResponseUrl = (id: number,) => {
+
+
+
+
+  return `/api/reviews/${id}/draft-response`
+}
+
+/**
+ * @summary Generate an AI brand-voice draft response for a review (does NOT post it)
+ */
+export const draftReviewResponse = async (id: number, options?: RequestInit): Promise<ReviewResponse> => {
+
+  return customFetch<ReviewResponse>(getDraftReviewResponseUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getDraftReviewResponseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftReviewResponse>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftReviewResponse>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['draftReviewResponse'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftReviewResponse>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  draftReviewResponse(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftReviewResponseMutationResult = NonNullable<Awaited<ReturnType<typeof draftReviewResponse>>>
+
+    export type DraftReviewResponseMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate an AI brand-voice draft response for a review (does NOT post it)
+ */
+export const useDraftReviewResponse = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftReviewResponse>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof draftReviewResponse>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDraftReviewResponseMutationOptions(options));
+    }
+
+export const getApproveReviewResponseUrl = (id: number,) => {
+
+
+
+
+  return `/api/reviews/${id}/approve-response`
+}
+
+/**
+ * @summary Approve a drafted response and post it to Google (simulated). A draft must exist first — never auto-posts.
+ */
+export const approveReviewResponse = async (id: number,
+    approveReviewResponseInput?: ApproveReviewResponseInput, options?: RequestInit): Promise<ReviewResponsePosted> => {
+
+  return customFetch<ReviewResponsePosted>(getApproveReviewResponseUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveReviewResponseInput,)
+  }
+);}
+
+
+
+
+export const getApproveReviewResponseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveReviewResponse>>, TError,{id: number;data?: BodyType<ApproveReviewResponseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveReviewResponse>>, TError,{id: number;data?: BodyType<ApproveReviewResponseInput>}, TContext> => {
+
+const mutationKey = ['approveReviewResponse'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveReviewResponse>>, {id: number;data?: BodyType<ApproveReviewResponseInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveReviewResponse(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveReviewResponseMutationResult = NonNullable<Awaited<ReturnType<typeof approveReviewResponse>>>
+    export type ApproveReviewResponseMutationBody = BodyType<ApproveReviewResponseInput> | undefined
+    export type ApproveReviewResponseMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Approve a drafted response and post it to Google (simulated). A draft must exist first — never auto-posts.
+ */
+export const useApproveReviewResponse = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveReviewResponse>>, TError,{id: number;data?: BodyType<ApproveReviewResponseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveReviewResponse>>,
+        TError,
+        {id: number;data?: BodyType<ApproveReviewResponseInput>},
+        TContext
+      > => {
+      return useMutation(getApproveReviewResponseMutationOptions(options));
+    }
+
+export const getRunReviewsIngestionUrl = () => {
+
+
+
+
+  return `/api/reviews/run-ingestion`
+}
+
+/**
+ * @summary Manually run reviews & local-performance ingestion across tracked locations (admin only)
+ */
+export const runReviewsIngestion = async ( options?: RequestInit): Promise<ReviewsRunResult> => {
+
+  return customFetch<ReviewsRunResult>(getRunReviewsIngestionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunReviewsIngestionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runReviewsIngestion>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runReviewsIngestion>>, TError,void, TContext> => {
+
+const mutationKey = ['runReviewsIngestion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runReviewsIngestion>>, void> = () => {
+
+
+          return  runReviewsIngestion(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunReviewsIngestionMutationResult = NonNullable<Awaited<ReturnType<typeof runReviewsIngestion>>>
+
+    export type RunReviewsIngestionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually run reviews & local-performance ingestion across tracked locations (admin only)
+ */
+export const useRunReviewsIngestion = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runReviewsIngestion>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runReviewsIngestion>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunReviewsIngestionMutationOptions(options));
     }
 

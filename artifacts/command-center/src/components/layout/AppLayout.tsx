@@ -27,7 +27,8 @@ import {
   Sparkles,
   Link2,
   Megaphone,
-  CalendarClock
+  CalendarClock,
+  Star
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -154,6 +155,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/paid">
                         <Megaphone />
                         <span>Paid Channels</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/reviews"}>
+                      <Link href="/reviews">
+                        <Star />
+                        <span>Reviews</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

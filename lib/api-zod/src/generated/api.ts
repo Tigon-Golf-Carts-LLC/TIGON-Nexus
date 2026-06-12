@@ -2360,3 +2360,120 @@ export const SetSlackWebhookResponse = zod.object({
 })
 
 
+/**
+ * @summary Local reputation overview — KPI totals, rating trend, per-location summaries, recent reviews
+ */
+export const GetLocalReputationQueryParams = zod.object({
+  "period": zod.enum(['7d', '30d', '90d', 'all']).optional()
+})
+
+export const GetLocalReputationResponse = zod.object({
+  "totals": zod.object({
+  "avgRating": zod.number(),
+  "reviewCount": zod.number(),
+  "unanswered": zod.number(),
+  "negative": zod.number(),
+  "responseRate": zod.number(),
+  "searchViews": zod.number(),
+  "mapViews": zod.number(),
+  "directionRequests": zod.number(),
+  "calls": zod.number()
+}),
+  "locations": zod.array(zod.object({
+  "locationId": zod.number(),
+  "websiteId": zod.number().nullable(),
+  "domain": zod.string().nullable(),
+  "locationName": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "phone": zod.string(),
+  "avgRating": zod.number(),
+  "reviewCount": zod.number(),
+  "velocity30d": zod.number(),
+  "unanswered": zod.number(),
+  "responseRate": zod.number(),
+  "searchViews": zod.number(),
+  "mapViews": zod.number(),
+  "directionRequests": zod.number(),
+  "calls": zod.number()
+})),
+  "ratingTrend": zod.array(zod.object({
+  "date": zod.string(),
+  "avgRating": zod.number(),
+  "count": zod.number()
+})),
+  "recentReviews": zod.array(zod.object({
+  "id": zod.number(),
+  "locationId": zod.number(),
+  "locationName": zod.string(),
+  "domain": zod.string().nullable(),
+  "authorName": zod.string(),
+  "rating": zod.number(),
+  "text": zod.string(),
+  "responseStatus": zod.enum(['none', 'draft', 'approved', 'posted']),
+  "reviewedAt": zod.string(),
+  "draftText": zod.string().nullable(),
+  "responsePostedAt": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary List Google Business Profile reviews (filterable by location, status, period)
+ */
+export const ListReviewsQueryParams = zod.object({
+  "locationId": zod.coerce.number().optional(),
+  "status": zod.enum(['unanswered', 'answered', 'negative']).optional().describe('Filter by response state'),
+  "period": zod.enum(['7d', '30d', '90d', 'all']).optional()
+})
+
+export const ListReviewsResponse = zod.object({
+  "reviews": zod.array(zod.object({
+  "id": zod.number(),
+  "locationId": zod.number(),
+  "locationName": zod.string(),
+  "domain": zod.string().nullable(),
+  "authorName": zod.string(),
+  "rating": zod.number(),
+  "text": zod.string(),
+  "responseStatus": zod.enum(['none', 'draft', 'approved', 'posted']),
+  "reviewedAt": zod.string(),
+  "draftText": zod.string().nullable(),
+  "responsePostedAt": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Generate an AI brand-voice draft response for a review (does NOT post it)
+ */
+export const DraftReviewResponseParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DraftReviewResponseResponse = zod.object({
+  "reviewId": zod.number(),
+  "draftText": zod.string(),
+  "status": zod.string(),
+  "generatedByAi": zod.boolean()
+})
+
+
+/**
+ * @summary Approve a drafted response and post it to Google (simulated). A draft must exist first — never auto-posts.
+ */
+export const ApproveReviewResponseParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ApproveReviewResponseBody = zod.object({
+  "editedText": zod.string().optional()
+})
+
+export const ApproveReviewResponseResponse = zod.object({
+  "reviewId": zod.number(),
+  "status": zod.string(),
+  "postedAt": zod.string()
+})
+
+

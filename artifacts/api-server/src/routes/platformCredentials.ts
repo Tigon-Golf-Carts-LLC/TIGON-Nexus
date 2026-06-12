@@ -172,6 +172,19 @@ const PLATFORMS: PlatformDef[] = [
     ],
   },
   {
+    platform: "google_business",
+    displayName: "Google Business Profile (Reviews)",
+    oauthSupported: false,
+    consoleUrl: "https://console.cloud.google.com/",
+    setupSteps: [
+      "Open Google Cloud Console and enable the Business Profile APIs",
+      "Request access to the Business Profile API (Google approval required)",
+      "Create a service account or OAuth token with Business Profile scope",
+      "Note your Business Account / Location group ID",
+      "Paste your API Token below (Client ID can be left blank)",
+    ],
+  },
+  {
     platform: "anthropic",
     displayName: "Anthropic Claude (AI Insights)",
     oauthSupported: false,

@@ -8,6 +8,7 @@ import { runTechnicalCrawl } from "./lib/technicalSeoService";
 import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
 import { regenerateAllAttribution } from "./lib/attributionService";
 import { runPaidIngestion } from "./lib/paidChannelsService";
+import { runReviewsIngestion } from "./lib/reviewsService";
 import {
   runAnomalyDetection,
   runCriticalChecks,
@@ -126,4 +127,14 @@ app.listen(port, (err) => {
     });
   });
   logger.info("Paid channel ingestion scheduled (daily 07:15)");
+
+  // Reviews & local reputation: daily at 07:30 UTC. Appends today's local-search
+  // performance + new GBP reviews per tracked location and raises ≤3★ negative
+  // review alerts. Seeded/deterministic — never auto-posts responses.
+  cron.schedule("30 7 * * *", () => {
+    runReviewsIngestion({ triggeredBy: "schedule" }).catch((err) => {
+      logger.error({ err }, "Scheduled reviews ingestion failed");
+    });
+  });
+  logger.info("Reviews ingestion scheduled (daily 07:30)");
 });
