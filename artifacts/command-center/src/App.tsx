@@ -22,6 +22,7 @@ import Digest from "@/pages/Digest";
 import Results from "@/pages/Results";
 import Publisher from "@/pages/Publisher";
 import AiUsage from "@/pages/AiUsage";
+import AuditLog from "@/pages/AuditLog";
 import AppLayout from "@/components/layout/AppLayout";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
@@ -181,6 +182,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/settings/users"><ProtectedRoute component={Users} /></Route>
           <Route path="/settings/sync"><ProtectedRoute component={SyncStatus} /></Route>
           <Route path="/settings/ai-usage"><ProtectedRoute component={AiUsage} /></Route>
+          <Route path="/settings/audit"><ProtectedRoute component={AuditLog} /></Route>
           <Route component={NotFound} />
         </Switch>
       </QueryClientProvider>

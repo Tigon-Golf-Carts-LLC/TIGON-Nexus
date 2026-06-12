@@ -28,10 +28,12 @@ import type {
   AiInsightUpdateInput,
   AiResult,
   AiUsage,
+  AuditLog,
   Connection,
   CreateMediaInput,
   CreateSocialPostInput,
   CredentialTestResult,
+  DataSourceSetting,
   Discovery,
   DiscoveryRunResult,
   DiscoveryUpdateInput,
@@ -39,6 +41,7 @@ import type {
   GenerateAiInsightsResult,
   HealthStatus,
   ListAiInsightsParams,
+  ListAuditLogsParams,
   ListPostsParams,
   ListWebsitesParams,
   MediaAsset,
@@ -54,6 +57,7 @@ import type {
   SocialPost,
   SyncJobStatus,
   SyncTriggerInput,
+  UpdateDataSourceInput,
   UpdatePostStatusInput,
   UpdateSocialPostInput,
   User,
@@ -3580,5 +3584,238 @@ export const useAiAssist = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAiAssistMutationOptions(options));
+    }
+
+export const getListAuditLogsUrl = (params?: ListAuditLogsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/audit-logs?${stringifiedParams}` : `/api/audit-logs`
+}
+
+/**
+ * @summary List audit log entries (admin), optionally filtered
+ */
+export const listAuditLogs = async (params?: ListAuditLogsParams, options?: RequestInit): Promise<AuditLog[]> => {
+
+  return customFetch<AuditLog[]>(getListAuditLogsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAuditLogsQueryKey = (params?: ListAuditLogsParams,) => {
+    return [
+    `/api/audit-logs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<unknown>>(params?: ListAuditLogsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuditLogsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuditLogs>>> = ({ signal }) => listAuditLogs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAuditLogsQueryResult = NonNullable<Awaited<ReturnType<typeof listAuditLogs>>>
+export type ListAuditLogsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List audit log entries (admin), optionally filtered
+ */
+
+export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs>>, TError = ErrorType<unknown>>(
+ params?: ListAuditLogsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAuditLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListDataSourcesUrl = () => {
+
+
+
+
+  return `/api/data-sources`
+}
+
+/**
+ * @summary List data source settings and quota usage
+ */
+export const listDataSources = async ( options?: RequestInit): Promise<DataSourceSetting[]> => {
+
+  return customFetch<DataSourceSetting[]>(getListDataSourcesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDataSourcesQueryKey = () => {
+    return [
+    `/api/data-sources`
+    ] as const;
+    }
+
+
+export const getListDataSourcesQueryOptions = <TData = Awaited<ReturnType<typeof listDataSources>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDataSources>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDataSourcesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDataSources>>> = ({ signal }) => listDataSources({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDataSources>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDataSourcesQueryResult = NonNullable<Awaited<ReturnType<typeof listDataSources>>>
+export type ListDataSourcesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List data source settings and quota usage
+ */
+
+export function useListDataSources<TData = Awaited<ReturnType<typeof listDataSources>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDataSources>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDataSourcesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateDataSourceUrl = (source: string,) => {
+
+
+
+
+  return `/api/data-sources/${source}`
+}
+
+/**
+ * @summary Update a data source's sync frequency or enabled state (admin)
+ */
+export const updateDataSource = async (source: string,
+    updateDataSourceInput: UpdateDataSourceInput, options?: RequestInit): Promise<DataSourceSetting> => {
+
+  return customFetch<DataSourceSetting>(getUpdateDataSourceUrl(source),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateDataSourceInput,)
+  }
+);}
+
+
+
+
+export const getUpdateDataSourceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDataSource>>, TError,{source: string;data: BodyType<UpdateDataSourceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDataSource>>, TError,{source: string;data: BodyType<UpdateDataSourceInput>}, TContext> => {
+
+const mutationKey = ['updateDataSource'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDataSource>>, {source: string;data: BodyType<UpdateDataSourceInput>}> = (props) => {
+          const {source,data} = props ?? {};
+
+          return  updateDataSource(source,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDataSourceMutationResult = NonNullable<Awaited<ReturnType<typeof updateDataSource>>>
+    export type UpdateDataSourceMutationBody = BodyType<UpdateDataSourceInput>
+    export type UpdateDataSourceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a data source's sync frequency or enabled state (admin)
+ */
+export const useUpdateDataSource = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDataSource>>, TError,{source: string;data: BodyType<UpdateDataSourceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateDataSource>>,
+        TError,
+        {source: string;data: BodyType<UpdateDataSourceInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateDataSourceMutationOptions(options));
     }
 

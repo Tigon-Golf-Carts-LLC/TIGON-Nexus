@@ -11,6 +11,7 @@ import {
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { CreatePostBody, UpdatePostBody, UpdatePostStatusBody } from "@workspace/api-zod";
+import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
@@ -318,6 +319,16 @@ router.post("/posts/:postId/status", requireAuth, async (req, res) => {
       .where(eq(socialPostsTable.id, postId))
       .returning();
 
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: `post.${body.status}`,
+      entityType: "social_post",
+      entityId: postId,
+      summary: `Post "${updated.title}" moved to ${body.status}`,
+      metadata: { from: existing.status, to: body.status },
+    });
+
     res.json(await loadPostResponse(updated));
   } catch (err) {
     req.log.error({ err }, "Failed to update post status");
@@ -373,6 +384,16 @@ router.post("/posts/:postId/publish", requireAuth, async (req, res) => {
       .set({ status: "published", publishedAt: now, updatedAt: now })
       .where(eq(socialPostsTable.id, postId))
       .returning();
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "post.published",
+      entityType: "social_post",
+      entityId: postId,
+      summary: `Published "${updated.title}" to ${targets.length} platform(s)`,
+      metadata: { platforms: targets.map((t) => t.platform) },
+    });
 
     res.json(await loadPostResponse(updated));
   } catch (err) {

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, syncJobsTable } from "@workspace/db";
 import { desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
@@ -53,6 +54,16 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
         startedAt: new Date(),
       })
       .returning();
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "sync.triggered",
+      entityType: "sync_job",
+      entityId: job.id,
+      summary: `Triggered manual sync for ${source.replace(/_/g, " ")}`,
+      metadata: { source },
+    });
 
     // Simulate async sync job starting
     const jobId = job.id;

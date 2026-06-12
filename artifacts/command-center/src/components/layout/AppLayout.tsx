@@ -1,7 +1,8 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useGetMe } from "@workspace/api-client-react";
+import { getStoredTheme, setStoredTheme, type Theme } from "@/lib/theme";
 import {
   LayoutDashboard,
   Globe,
@@ -17,7 +18,8 @@ import {
   TrendingUp,
   Cpu,
   Layers,
-  Send
+  Send,
+  ScrollText
 } from "lucide-react";
 import {
   Sidebar,
@@ -48,8 +50,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
     signOut({ redirectUrl: "/" });
   };
 
+  const [theme, setTheme] = useState<Theme>(() => getStoredTheme());
+
   const toggleTheme = () => {
-    document.documentElement.classList.toggle("dark");
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setStoredTheme(next);
+    setTheme(next);
   };
 
   return (
@@ -168,6 +174,16 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )}
+                  {user?.role === 'admin' && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild isActive={location === "/settings/audit"}>
+                        <Link href="/settings/audit">
+                          <ScrollText />
+                          <span>Audit Log</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -179,7 +195,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
                 <SidebarMenuButton onClick={toggleTheme}>
                   <Sun className="h-4 w-4 dark:hidden" />
                   <Moon className="h-4 w-4 hidden dark:block" />
-                  <span>Toggle Theme</span>
+                  <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>

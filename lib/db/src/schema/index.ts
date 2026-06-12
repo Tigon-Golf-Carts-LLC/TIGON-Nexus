@@ -13,3 +13,5 @@ export * from "./aiInsights";
 export * from "./socialPosts";
 export * from "./socialPostTargets";
 export * from "./mediaAssets";
+export * from "./auditLogs";
+export * from "./dataSources";

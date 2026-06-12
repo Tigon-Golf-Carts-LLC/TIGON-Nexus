@@ -3,3 +3,4 @@
 - [Command Center runs on seeded data](data-is-seeded-not-live.md) — only property discovery is live; metrics/sync/token-refresh/Bing/Yandex/GA4 are seeded or stubbed.
 - [AI insights cost control & authz](ai-cost-control.md) — live Claude spend gated by 6h cache + in-flight locks (409) + admin-only force/digest; results deltas are positive=better (position inverted).
 - [Social Publisher (Phase 5)](social-publisher.md) — posts/media mutations are publisher/admin-only server-side; create only allows draft/approved; PATCH validates before write + tx; SiLinkedin doesn't exist.
+- [Audit log, exports & theme (Phase 6)](audit-and-exports.md) — writeAuditLog best-effort w/ actor snapshot; CSV export is client-only w/ central formula-injection guard in escapeCell; :root=light, .dark=dark, theme persisted in localStorage.

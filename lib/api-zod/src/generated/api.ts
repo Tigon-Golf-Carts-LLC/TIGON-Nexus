@@ -1196,3 +1196,74 @@ export const AiAssistResponse = zod.object({
 })
 
 
+/**
+ * @summary List audit log entries (admin), optionally filtered
+ */
+export const listAuditLogsQueryLimitDefault = 200;
+
+export const ListAuditLogsQueryParams = zod.object({
+  "action": zod.coerce.string().optional(),
+  "entityType": zod.coerce.string().optional(),
+  "from": zod.date().optional(),
+  "to": zod.date().optional(),
+  "limit": zod.coerce.number().default(listAuditLogsQueryLimitDefault)
+})
+
+export const ListAuditLogsResponseItem = zod.object({
+  "id": zod.number(),
+  "actorUserId": zod.number().nullish(),
+  "actorEmail": zod.string().nullish(),
+  "action": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string().nullish(),
+  "summary": zod.string(),
+  "metadata": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListAuditLogsResponse = zod.array(ListAuditLogsResponseItem)
+
+
+/**
+ * @summary List data source settings and quota usage
+ */
+export const ListDataSourcesResponseItem = zod.object({
+  "id": zod.number(),
+  "source": zod.string(),
+  "label": zod.string(),
+  "syncFrequency": zod.enum(['manual', 'hourly', 'every_6h', 'every_12h', 'daily']),
+  "enabled": zod.boolean(),
+  "lastSyncAt": zod.coerce.date().nullish(),
+  "quotaUsed": zod.number(),
+  "quotaLimit": zod.number(),
+  "quotaResetAt": zod.coerce.date().nullish(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListDataSourcesResponse = zod.array(ListDataSourcesResponseItem)
+
+
+/**
+ * @summary Update a data source's sync frequency or enabled state (admin)
+ */
+export const UpdateDataSourceParams = zod.object({
+  "source": zod.coerce.string()
+})
+
+export const UpdateDataSourceBody = zod.object({
+  "syncFrequency": zod.enum(['manual', 'hourly', 'every_6h', 'every_12h', 'daily']).optional(),
+  "enabled": zod.boolean().optional()
+})
+
+export const UpdateDataSourceResponse = zod.object({
+  "id": zod.number(),
+  "source": zod.string(),
+  "label": zod.string(),
+  "syncFrequency": zod.enum(['manual', 'hourly', 'every_6h', 'every_12h', 'daily']),
+  "enabled": zod.boolean(),
+  "lastSyncAt": zod.coerce.date().nullish(),
+  "quotaUsed": zod.number(),
+  "quotaLimit": zod.number(),
+  "quotaResetAt": zod.coerce.date().nullish(),
+  "updatedAt": zod.coerce.date()
+})
+
+

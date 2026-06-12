@@ -7,6 +7,7 @@
     "hello": "tsx ./src/hello.ts",
     "seed:phase4": "tsx ./src/seedPhase4.ts",
     "seed:phase5": "tsx ./src/seedPhase5.ts",
+    "seed:phase6": "tsx ./src/seedPhase6.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

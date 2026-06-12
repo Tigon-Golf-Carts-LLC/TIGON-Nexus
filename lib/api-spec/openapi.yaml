@@ -970,6 +970,92 @@ paths:
               schema:
                 $ref: "#/components/schemas/AiAssistResult"
 
+  # ─── System & Admin (Audit log, Data source settings) ────────────────────────
+
+  /audit-logs:
+    get:
+      operationId: listAuditLogs
+      tags: [audit]
+      summary: List audit log entries (admin), optionally filtered
+      parameters:
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: entityType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 200
+      responses:
+        "200":
+          description: Audit log entries (most recent first)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+
+  /data-sources:
+    get:
+      operationId: listDataSources
+      tags: [data-sources]
+      summary: List data source settings and quota usage
+      responses:
+        "200":
+          description: Data source settings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DataSourceSetting"
+
+  /data-sources/{source}:
+    patch:
+      operationId: updateDataSource
+      tags: [data-sources]
+      summary: Update a data source's sync frequency or enabled state (admin)
+      parameters:
+        - name: source
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDataSourceInput"
+      responses:
+        "200":
+          description: Updated data source setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSourceSetting"
+
 components:
   schemas:
     HealthStatus:
@@ -2133,3 +2219,69 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AiAssistVariation"
+
+    # ── System & Admin ──────────────────────────────────────────────────────
+
+    AuditLog:
+      type: object
+      required: [id, action, entityType, summary, createdAt]
+      properties:
+        id:
+          type: integer
+        actorUserId:
+          type: ["integer", "null"]
+        actorEmail:
+          type: ["string", "null"]
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: ["string", "null"]
+        summary:
+          type: string
+        metadata:
+          type: ["object", "null"]
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+
+    DataSourceSetting:
+      type: object
+      required:
+        [id, source, label, syncFrequency, enabled, quotaUsed, quotaLimit, updatedAt]
+      properties:
+        id:
+          type: integer
+        source:
+          type: string
+        label:
+          type: string
+        syncFrequency:
+          type: string
+          enum: [manual, hourly, every_6h, every_12h, daily]
+        enabled:
+          type: boolean
+        lastSyncAt:
+          type: ["string", "null"]
+          format: date-time
+        quotaUsed:
+          type: integer
+        quotaLimit:
+          type: integer
+        quotaResetAt:
+          type: ["string", "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    UpdateDataSourceInput:
+      type: object
+      properties:
+        syncFrequency:
+          type: string
+          enum: [manual, hourly, every_6h, every_12h, daily]
+        enabled:
+          type: boolean

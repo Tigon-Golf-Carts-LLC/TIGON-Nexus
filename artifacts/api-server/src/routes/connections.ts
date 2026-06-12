@@ -3,6 +3,7 @@ import { db, connectionsTable, platformCredentialsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { decrypt } from "../lib/crypto";
+import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
@@ -153,6 +154,17 @@ router.delete("/connections/:connectionId", requireAuth, async (req, res) => {
     }
 
     await db.delete(connectionsTable).where(eq(connectionsTable.id, connectionId));
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "connection.disconnected",
+      entityType: "connection",
+      entityId: connectionId,
+      summary: `Disconnected ${connection.platform} account "${connection.accountName}"`,
+      metadata: { platform: connection.platform },
+    });
+
     res.status(204).send();
   } catch (err) {
     req.log.error({ err }, "Failed to delete connection");
@@ -178,6 +190,16 @@ router.post("/connections/:connectionId/refresh", requireAuth, async (req, res) 
       .set({ status: "connected", errorMessage: null, updatedAt: new Date() })
       .where(eq(connectionsTable.id, connectionId))
       .returning();
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "connection.reconnected",
+      entityType: "connection",
+      entityId: connectionId,
+      summary: `Reconnected ${updated.platform} account "${updated.accountName}"`,
+      metadata: { platform: updated.platform },
+    });
 
     res.json(formatConnection(updated));
   } catch (err) {

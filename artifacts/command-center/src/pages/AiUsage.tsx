@@ -3,8 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { format, parseISO } from "date-fns";
-import { Coins, Database, Cpu } from "lucide-react";
+import { Coins, Database, Cpu, Download } from "lucide-react";
+import { exportToCsv } from "@/lib/exportCsv";
 
 export default function AiUsage() {
   const { data: usage, isLoading } = useGetAiUsage({
@@ -82,8 +84,30 @@ export default function AiUsage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Recent Runs</CardTitle>
-          <CardDescription>Detailed log of recent LLM invocations.</CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Recent Runs</CardTitle>
+              <CardDescription>Detailed log of recent LLM invocations.</CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                exportToCsv("ai-usage-runs", usage.recentRuns, [
+                  { header: "Time", accessor: (r) => r.createdAt },
+                  { header: "Scope", accessor: (r) => r.scope },
+                  { header: "Triggered By", accessor: (r) => r.triggeredBy },
+                  { header: "Model", accessor: (r) => r.model },
+                  { header: "Input Tokens", accessor: (r) => r.inputTokens },
+                  { header: "Output Tokens", accessor: (r) => r.outputTokens },
+                  { header: "Cost USD", accessor: (r) => r.costUsd },
+                ])
+              }
+              disabled={usage.recentRuns.length === 0}
+            >
+              <Download className="h-4 w-4 mr-2" /> Export CSV
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>

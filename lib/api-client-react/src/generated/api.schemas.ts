@@ -896,6 +896,69 @@ export interface AiAssistResult {
   variations: AiAssistVariation[];
 }
 
+/**
+ * @nullable
+ */
+export type AuditLogMetadata = { [key: string]: unknown } | null;
+
+export interface AuditLog {
+  id: number;
+  /** @nullable */
+  actorUserId?: number | null;
+  /** @nullable */
+  actorEmail?: string | null;
+  action: string;
+  entityType: string;
+  /** @nullable */
+  entityId?: string | null;
+  summary: string;
+  /** @nullable */
+  metadata?: AuditLogMetadata;
+  createdAt: string;
+}
+
+export type DataSourceSettingSyncFrequency = typeof DataSourceSettingSyncFrequency[keyof typeof DataSourceSettingSyncFrequency];
+
+
+export const DataSourceSettingSyncFrequency = {
+  manual: 'manual',
+  hourly: 'hourly',
+  every_6h: 'every_6h',
+  every_12h: 'every_12h',
+  daily: 'daily',
+} as const;
+
+export interface DataSourceSetting {
+  id: number;
+  source: string;
+  label: string;
+  syncFrequency: DataSourceSettingSyncFrequency;
+  enabled: boolean;
+  /** @nullable */
+  lastSyncAt?: string | null;
+  quotaUsed: number;
+  quotaLimit: number;
+  /** @nullable */
+  quotaResetAt?: string | null;
+  updatedAt: string;
+}
+
+export type UpdateDataSourceInputSyncFrequency = typeof UpdateDataSourceInputSyncFrequency[keyof typeof UpdateDataSourceInputSyncFrequency];
+
+
+export const UpdateDataSourceInputSyncFrequency = {
+  manual: 'manual',
+  hourly: 'hourly',
+  every_6h: 'every_6h',
+  every_12h: 'every_12h',
+  daily: 'daily',
+} as const;
+
+export interface UpdateDataSourceInput {
+  syncFrequency?: UpdateDataSourceInputSyncFrequency;
+  enabled?: boolean;
+}
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;
@@ -976,4 +1039,12 @@ export const ListPostsStatus = {
   published: 'published',
   failed: 'failed',
 } as const;
+
+export type ListAuditLogsParams = {
+action?: string;
+entityType?: string;
+from?: string;
+to?: string;
+limit?: number;
+};
 

@@ -54,6 +54,10 @@ A unified AI marketing intelligence and publishing platform for Tigon Golf Carts
 - **AI Results** (`/results`) — tracks metric improvement after insights are marked Done (baseline snapshot vs. current)
 - **AI Usage** (`/settings/ai-usage`, admin) — token/cost accounting per Claude run
 - **Publisher** (`/publisher`) — Social publishing: composer (write once, customize per platform: Meta/X/LinkedIn/YouTube), Queue/Calendar/Media Library tabs, AI-assist copy variations, approval workflow (draft → approved → scheduled → published). Publishing is simulated; per-target analytics are seeded. Post/media mutations are publisher/admin-only. See `.agents/memory/social-publisher.md`.
+- **Audit Log** (`/settings/audit`, admin) — Chronological record of connections (connect/disconnect/reconnect), syncs, post status/publish changes, role changes, and data-source edits. Filterable by entity type + free-text; CSV export. Events written best-effort via `writeAuditLog` with an actor email snapshot; system events show "system".
+- **Sync Status enhancements** (`/settings/sync`) — Per-data-source API quota meters and admin-editable sync frequency (manual/hourly/every_6h/every_12h/daily) + enable toggle; CSV export of sync job history.
+- **CSV export** — Client-side only (`src/lib/exportCsv.ts`); buttons on Audit Log, Sync Status, Dashboard fleet, and AI Usage. Central formula-injection guard in `escapeCell`. See `.agents/memory/audit-and-exports.md`.
+- **Theme** — Real light/dark themes (`:root` light, `.dark` dark) persisted in localStorage (`src/lib/theme.ts`), initialized in `main.tsx` before render.
 
 ## User preferences
 

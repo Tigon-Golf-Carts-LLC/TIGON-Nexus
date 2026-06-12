@@ -11,6 +11,8 @@ import syncRouter from "./sync";
 import aiRouter from "./ai";
 import postsRouter from "./posts";
 import mediaRouter from "./media";
+import auditLogsRouter from "./auditLogs";
+import dataSourcesRouter from "./dataSources";
 
 const router: IRouter = Router();
 
@@ -26,5 +28,7 @@ router.use(syncRouter);
 router.use(aiRouter);
 router.use(postsRouter);
 router.use(mediaRouter);
+router.use(auditLogsRouter);
+router.use(dataSourcesRouter);
 
 export default router;

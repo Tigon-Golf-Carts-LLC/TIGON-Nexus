@@ -12,10 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpRight, ArrowDownRight, ArrowUp, ArrowDown, Search, Star, Globe, Radar, ChevronRight, Link2 } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, ArrowUp, ArrowDown, Search, Star, Globe, Radar, ChevronRight, Link2, Download } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToggleWebsiteStar } from "@workspace/api-client-react";
 import { AiInsights } from "@/components/AiInsights";
+import { exportToCsv } from "@/lib/exportCsv";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
@@ -224,6 +225,26 @@ export default function Dashboard() {
           <div className="flex items-center justify-between">
             <CardTitle>Fleet Directory</CardTitle>
             <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  exportToCsv("fleet-directory", sortedWebsites, [
+                    { header: "Domain", accessor: (w) => w.domain },
+                    { header: "Status", accessor: (w) => w.dataStatus },
+                    { header: "Health", accessor: (w) => w.healthScore },
+                    { header: "Clicks (7d)", accessor: (w) => w.clicks7d },
+                    { header: "Impressions (7d)", accessor: (w) => w.impressions7d },
+                    { header: "CTR (7d)", accessor: (w) => w.ctr7d },
+                    { header: "Avg Position (7d)", accessor: (w) => w.avgPosition7d },
+                    { header: "Starred", accessor: (w) => (w.starred ? "yes" : "no") },
+                  ])
+                }
+                disabled={sortedWebsites.length === 0}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export CSV
+              </Button>
               <Button 
                 variant={showStarred ? "secondary" : "outline"} 
                 size="sm"

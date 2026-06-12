@@ -8,6 +8,7 @@ declare global {
     interface Request {
       userId?: number;
       userRole?: string;
+      userEmail?: string;
       clerkUserId?: string;
     }
   }
@@ -35,6 +36,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   req.userId = user.id;
   req.userRole = user.role;
+  req.userEmail = user.email;
   next();
 }
 

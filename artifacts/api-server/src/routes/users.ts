@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
+import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
@@ -36,6 +37,10 @@ router.patch("/users/:userId/role", requireAuth, requireAdmin, async (req, res) 
       return;
     }
 
+    const previous = await db.query.usersTable.findFirst({
+      where: eq(usersTable.id, userId),
+    });
+
     const [updated] = await db
       .update(usersTable)
       .set({ role: role as (typeof validRoles)[number] })
@@ -46,6 +51,16 @@ router.patch("/users/:userId/role", requireAuth, requireAdmin, async (req, res) 
       res.status(404).json({ error: "User not found" });
       return;
     }
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "user.role_changed",
+      entityType: "user",
+      entityId: updated.id,
+      summary: `Changed role for ${updated.email} to ${updated.role}`,
+      metadata: { from: previous?.role ?? null, to: updated.role },
+    });
 
     res.json({
       id: updated.id,

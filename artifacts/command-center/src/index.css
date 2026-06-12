@@ -56,52 +56,52 @@
 }
 
 :root {
-  --background: 224 71.4% 4.1%;
-  --foreground: 210 20% 98%;
+  --background: 210 40% 98%;
+  --foreground: 222 47% 11%;
 
-  --card: 222 47% 11%;
-  --card-foreground: 210 20% 98%;
-  --card-border: 216 34% 17%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --card-border: 214 32% 91%;
 
-  --popover: 224 71.4% 4.1%;
-  --popover-foreground: 210 20% 98%;
-  --popover-border: 216 34% 17%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --popover-border: 214 32% 91%;
 
-  --primary: 184 100% 40%;
-  --primary-foreground: 222 47% 11%;
-  
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 20% 98%;
+  --primary: 184 100% 32%;
+  --primary-foreground: 0 0% 100%;
 
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
+  --secondary: 210 40% 94%;
+  --secondary-foreground: 222 47% 11%;
 
-  --accent: 217.2 32.6% 17.5%;
-  --accent-foreground: 210 20% 98%;
+  --muted: 210 40% 94%;
+  --muted-foreground: 215 16% 47%;
 
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 20% 98%;
+  --accent: 210 40% 94%;
+  --accent-foreground: 222 47% 11%;
 
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 184 100% 40%;
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 100%;
 
-  --sidebar: 224 71.4% 4.1%;
-  --sidebar-foreground: 210 20% 98%;
-  --sidebar-border: 216 34% 17%;
-  --sidebar-primary: 184 100% 40%;
-  --sidebar-primary-foreground: 222 47% 11%;
-  --sidebar-accent: 217.2 32.6% 17.5%;
-  --sidebar-accent-foreground: 210 20% 98%;
-  --sidebar-ring: 184 100% 40%;
+  --border: 214 32% 91%;
+  --input: 214 32% 91%;
+  --ring: 184 100% 32%;
+
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 222 47% 11%;
+  --sidebar-border: 214 32% 91%;
+  --sidebar-primary: 184 100% 32%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 210 40% 94%;
+  --sidebar-accent-foreground: 222 47% 11%;
+  --sidebar-ring: 184 100% 32%;
 
   --radius: 0.25rem;
 
-  --chart-1: 184 100% 40%;
-  --chart-2: 210 100% 60%;
-  --chart-3: 310 100% 60%;
-  --chart-4: 150 100% 40%;
-  --chart-5: 45 100% 50%;
+  --chart-1: 184 100% 32%;
+  --chart-2: 210 100% 50%;
+  --chart-3: 310 80% 50%;
+  --chart-4: 150 80% 35%;
+  --chart-5: 45 100% 45%;
 }
 
 .dark {
