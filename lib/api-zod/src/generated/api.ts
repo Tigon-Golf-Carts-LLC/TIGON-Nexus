@@ -1267,3 +1267,25 @@ export const UpdateDataSourceResponse = zod.object({
 })
 
 
+/**
+ * @summary List the current user's connected MCP apps (active OAuth tokens)
+ */
+export const ListConnectedAppsResponseItem = zod.object({
+  "id": zod.number(),
+  "clientName": zod.string(),
+  "scope": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "lastUsedAt": zod.coerce.date().nullable(),
+  "accessExpiresAt": zod.coerce.date()
+})
+export const ListConnectedAppsResponse = zod.array(ListConnectedAppsResponseItem)
+
+
+/**
+ * @summary Revoke a connected MCP app (invalidate its tokens)
+ */
+export const RevokeConnectedAppParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+

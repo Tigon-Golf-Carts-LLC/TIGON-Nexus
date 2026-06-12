@@ -13,6 +13,8 @@ import postsRouter from "./posts";
 import mediaRouter from "./media";
 import auditLogsRouter from "./auditLogs";
 import dataSourcesRouter from "./dataSources";
+import connectedAppsRouter from "./connectedApps";
+import { oauthApiRouter } from "./oauth";
 
 const router: IRouter = Router();
 
@@ -30,5 +32,7 @@ router.use(postsRouter);
 router.use(mediaRouter);
 router.use(auditLogsRouter);
 router.use(dataSourcesRouter);
+router.use(connectedAppsRouter);
+router.use(oauthApiRouter);
 
 export default router;

@@ -1056,6 +1056,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/DataSourceSetting"
 
+  # ─── Connected Apps (MCP / OAuth) ────────────────────────────────────────────
+  /connected-apps:
+    get:
+      operationId: listConnectedApps
+      tags: [connected-apps]
+      summary: List the current user's connected MCP apps (active OAuth tokens)
+      responses:
+        "200":
+          description: List of connected apps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConnectedApp"
+
+  /connected-apps/{id}:
+    delete:
+      operationId: revokeConnectedApp
+      tags: [connected-apps]
+      summary: Revoke a connected MCP app (invalidate its tokens)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Revoked
+
 components:
   schemas:
     HealthStatus:
@@ -2285,3 +2316,23 @@ components:
           enum: [manual, hourly, every_6h, every_12h, daily]
         enabled:
           type: boolean
+
+    ConnectedApp:
+      type: object
+      required: [id, clientName, scope, createdAt, lastUsedAt, accessExpiresAt]
+      properties:
+        id:
+          type: integer
+        clientName:
+          type: string
+        scope:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: ["string", "null"]
+          format: date-time
+        accessExpiresAt:
+          type: string
+          format: date-time

@@ -15,3 +15,4 @@ export * from "./socialPostTargets";
 export * from "./mediaAssets";
 export * from "./auditLogs";
 export * from "./dataSources";
+export * from "./mcp";

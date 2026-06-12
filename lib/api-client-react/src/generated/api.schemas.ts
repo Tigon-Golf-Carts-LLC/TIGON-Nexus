@@ -959,6 +959,17 @@ export interface UpdateDataSourceInput {
   enabled?: boolean;
 }
 
+export interface ConnectedApp {
+  id: number;
+  clientName: string;
+  /** @nullable */
+  scope: string | null;
+  createdAt: string;
+  /** @nullable */
+  lastUsedAt: string | null;
+  accessExpiresAt: string;
+}
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;

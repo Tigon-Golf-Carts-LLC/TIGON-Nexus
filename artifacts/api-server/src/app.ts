@@ -9,6 +9,8 @@ import {
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
 import router from "./routes";
+import { oauthPublicRouter } from "./routes/oauth";
+import { handleMcpRequest } from "./lib/mcp/handler";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -47,6 +49,25 @@ app.use(
     ),
   })),
 );
+
+// Public OAuth 2.1 protocol routes (well-known discovery, DCR, token, revoke)
+// and the remote MCP endpoint. These live at the host root, outside `/api`.
+app.use(oauthPublicRouter);
+app.post("/mcp", handleMcpRequest);
+app.get("/mcp", (_req, res) => {
+  res.status(405).json({
+    jsonrpc: "2.0",
+    error: { code: -32000, message: "Method not allowed. Use POST." },
+    id: null,
+  });
+});
+app.delete("/mcp", (_req, res) => {
+  res.status(405).json({
+    jsonrpc: "2.0",
+    error: { code: -32000, message: "Method not allowed. Use POST." },
+    id: null,
+  });
+});
 
 app.use("/api", router);
 

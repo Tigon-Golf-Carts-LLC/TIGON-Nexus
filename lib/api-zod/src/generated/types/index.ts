@@ -27,6 +27,7 @@ export * from './aiUsage';
 export * from './auditLog';
 export * from './auditLogMetadata';
 export * from './breakdownItem';
+export * from './connectedApp';
 export * from './connection';
 export * from './connectionStatus';
 export * from './createMediaInput';

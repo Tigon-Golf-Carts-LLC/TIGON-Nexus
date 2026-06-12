@@ -19,7 +19,8 @@ import {
   Cpu,
   Layers,
   Send,
-  ScrollText
+  ScrollText,
+  Bot
 } from "lucide-react";
 import {
   Sidebar,
@@ -140,6 +141,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
               <SidebarGroupLabel>Settings</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/connect-claude"}>
+                      <Link href="/settings/connect-claude">
+                        <Bot />
+                        <span>Connect to Claude</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild isActive={location === "/settings/platform-credentials"}>
                       <Link href="/settings/platform-credentials">

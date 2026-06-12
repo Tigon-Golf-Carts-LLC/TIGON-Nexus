@@ -29,6 +29,7 @@ import type {
   AiResult,
   AiUsage,
   AuditLog,
+  ConnectedApp,
   Connection,
   CreateMediaInput,
   CreateSocialPostInput,
@@ -3817,5 +3818,152 @@ export const useUpdateDataSource = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateDataSourceMutationOptions(options));
+    }
+
+export const getListConnectedAppsUrl = () => {
+
+
+
+
+  return `/api/connected-apps`
+}
+
+/**
+ * @summary List the current user's connected MCP apps (active OAuth tokens)
+ */
+export const listConnectedApps = async ( options?: RequestInit): Promise<ConnectedApp[]> => {
+
+  return customFetch<ConnectedApp[]>(getListConnectedAppsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConnectedAppsQueryKey = () => {
+    return [
+    `/api/connected-apps`
+    ] as const;
+    }
+
+
+export const getListConnectedAppsQueryOptions = <TData = Awaited<ReturnType<typeof listConnectedApps>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConnectedApps>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConnectedAppsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConnectedApps>>> = ({ signal }) => listConnectedApps({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConnectedApps>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConnectedAppsQueryResult = NonNullable<Awaited<ReturnType<typeof listConnectedApps>>>
+export type ListConnectedAppsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the current user's connected MCP apps (active OAuth tokens)
+ */
+
+export function useListConnectedApps<TData = Awaited<ReturnType<typeof listConnectedApps>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConnectedApps>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConnectedAppsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRevokeConnectedAppUrl = (id: number,) => {
+
+
+
+
+  return `/api/connected-apps/${id}`
+}
+
+/**
+ * @summary Revoke a connected MCP app (invalidate its tokens)
+ */
+export const revokeConnectedApp = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getRevokeConnectedAppUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeConnectedAppMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeConnectedApp>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeConnectedApp>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['revokeConnectedApp'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeConnectedApp>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeConnectedApp(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeConnectedAppMutationResult = NonNullable<Awaited<ReturnType<typeof revokeConnectedApp>>>
+
+    export type RevokeConnectedAppMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Revoke a connected MCP app (invalidate its tokens)
+ */
+export const useRevokeConnectedApp = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeConnectedApp>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeConnectedApp>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getRevokeConnectedAppMutationOptions(options));
     }
 

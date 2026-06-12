@@ -23,6 +23,8 @@ import Results from "@/pages/Results";
 import Publisher from "@/pages/Publisher";
 import AiUsage from "@/pages/AiUsage";
 import AuditLog from "@/pages/AuditLog";
+import ConnectClaude from "@/pages/ConnectClaude";
+import OAuthConsent from "@/pages/OAuthConsent";
 import AppLayout from "@/components/layout/AppLayout";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
@@ -170,6 +172,7 @@ function ClerkProviderWithRoutes() {
         <Switch>
           <Route path="/" component={HomeRedirect} />
           <Route path="/sign-in/*?" component={SignInPage} />
+          <Route path="/oauth/authorize" component={OAuthConsent} />
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
           <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
@@ -178,6 +181,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/publisher"><ProtectedRoute component={Publisher} /></Route>
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>
           <Route path="/results"><ProtectedRoute component={Results} /></Route>
+          <Route path="/settings/connect-claude"><ProtectedRoute component={ConnectClaude} /></Route>
           <Route path="/settings/platform-credentials"><ProtectedRoute component={PlatformCredentials} /></Route>
           <Route path="/settings/users"><ProtectedRoute component={Users} /></Route>
           <Route path="/settings/sync"><ProtectedRoute component={SyncStatus} /></Route>
