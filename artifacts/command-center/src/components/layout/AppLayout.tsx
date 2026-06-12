@@ -1,0 +1,149 @@
+import { ReactNode } from "react";
+import { Link, useLocation } from "wouter";
+import { useClerk } from "@clerk/react";
+import {
+  LayoutDashboard,
+  Globe,
+  Link as LinkIcon,
+  Settings,
+  Users,
+  RefreshCw,
+  LogOut,
+  Moon,
+  Sun
+} from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+
+interface AppLayoutProps {
+  children: ReactNode;
+}
+
+export default function AppLayout({ children }: AppLayoutProps) {
+  const [location] = useLocation();
+  const { signOut } = useClerk();
+
+  const handleLogout = () => {
+    signOut({ redirectUrl: "/" });
+  };
+
+  const toggleTheme = () => {
+    document.documentElement.classList.toggle("dark");
+  };
+
+  return (
+    <SidebarProvider>
+      <div className="flex min-h-screen w-full bg-background">
+        <Sidebar className="border-r border-border">
+          <SidebarHeader className="flex items-center justify-between px-4 py-4">
+            <div className="flex items-center space-x-2">
+              <div className="h-6 w-6 rounded bg-primary flex items-center justify-center">
+                <span className="text-primary-foreground font-bold text-xs">CC</span>
+              </div>
+              <span className="text-sm font-bold uppercase tracking-wider text-foreground">Command Center</span>
+            </div>
+          </SidebarHeader>
+          
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupLabel>Main</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/dashboard"}>
+                      <Link href="/dashboard">
+                        <LayoutDashboard />
+                        <span>Dashboard</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/connections"}>
+                      <Link href="/connections">
+                        <LinkIcon />
+                        <span>Connections</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+
+            <SidebarGroup>
+              <SidebarGroupLabel>Settings</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/platform-credentials"}>
+                      <Link href="/settings/platform-credentials">
+                        <Settings />
+                        <span>Platform Credentials</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/users"}>
+                      <Link href="/settings/users">
+                        <Users />
+                        <span>Users</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/sync"}>
+                      <Link href="/settings/sync">
+                        <RefreshCw />
+                        <span>Sync Status</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+
+          <SidebarFooter>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={toggleTheme}>
+                  <Sun className="h-4 w-4 dark:hidden" />
+                  <Moon className="h-4 w-4 hidden dark:block" />
+                  <span>Toggle Theme</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={handleLogout} className="text-destructive">
+                  <LogOut className="h-4 w-4" />
+                  <span>Logout</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarFooter>
+        </Sidebar>
+
+        <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <header className="flex h-14 items-center border-b border-border px-4 lg:px-6">
+            <SidebarTrigger className="-ml-2 mr-2" />
+            <div className="flex-1" />
+          </header>
+          <div className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
+            {children}
+          </div>
+        </main>
+      </div>
+    </SidebarProvider>
+  );
+}

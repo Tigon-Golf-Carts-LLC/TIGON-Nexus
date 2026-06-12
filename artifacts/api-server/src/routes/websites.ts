@@ -1,0 +1,272 @@
+import { Router } from "express";
+import { db, websitesTable, websiteDailyMetricsTable, websiteTopQueriesTable } from "@workspace/db";
+import { eq, desc, asc, ilike, and } from "drizzle-orm";
+import { requireAuth } from "../middlewares/requireAuth";
+
+const router = Router();
+
+function formatWebsite(w: typeof websitesTable.$inferSelect) {
+  return {
+    id: w.id,
+    domain: w.domain,
+    displayName: w.displayName ?? null,
+    starred: w.starred,
+    healthScore: w.healthScore,
+    dataStatus: w.dataStatus,
+    clicks7d: w.clicks7d,
+    impressions7d: w.impressions7d,
+    ctr7d: Number(w.ctr7d),
+    avgPosition7d: Number(w.avgPosition7d),
+    sessions7d: w.sessions7d ?? null,
+    clicksChange: Number(w.clicksChange),
+    impressionsChange: Number(w.impressionsChange),
+    sessionsChange: w.sessionsChange != null ? Number(w.sessionsChange) : null,
+    lastSynced: w.lastSynced?.toISOString() ?? null,
+    tags: w.tags ?? [],
+    gscPropertyUrl: w.gscPropertyUrl ?? null,
+    ga4PropertyId: w.ga4PropertyId ?? null,
+    createdAt: w.createdAt.toISOString(),
+  };
+}
+
+router.get("/websites", requireAuth, async (req, res) => {
+  try {
+    const { starred, search, sortBy, sortDir } = req.query as {
+      starred?: string;
+      search?: string;
+      sortBy?: string;
+      sortDir?: string;
+    };
+
+    let query = db.select().from(websitesTable);
+    const conditions = [];
+
+    if (starred === "true") {
+      conditions.push(eq(websitesTable.starred, true));
+    }
+    if (search) {
+      conditions.push(ilike(websitesTable.domain, `%${search}%`));
+    }
+
+    const filteredQuery = conditions.length > 0 ? query.where(and(...conditions)) : query;
+
+    const validSortFields: Record<string, any> = {
+      domain: websitesTable.domain,
+      clicks: websitesTable.clicks7d,
+      impressions: websitesTable.impressions7d,
+      sessions: websitesTable.sessions7d,
+      healthScore: websitesTable.healthScore,
+      lastSynced: websitesTable.lastSynced,
+    };
+
+    const sortField = validSortFields[sortBy ?? ""] ?? websitesTable.clicks7d;
+    const ordered =
+      sortDir === "asc"
+        ? filteredQuery.orderBy(asc(sortField))
+        : filteredQuery.orderBy(desc(sortField));
+
+    const websites = await ordered;
+    res.json(websites.map(formatWebsite));
+  } catch (err) {
+    req.log.error({ err }, "Failed to list websites");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const topQueries = await db
+      .select()
+      .from(websiteTopQueriesTable)
+      .where(eq(websiteTopQueriesTable.websiteId, websiteId))
+      .orderBy(desc(websiteTopQueriesTable.clicks))
+      .limit(20);
+
+    const recentMetrics = await db
+      .select()
+      .from(websiteDailyMetricsTable)
+      .where(eq(websiteDailyMetricsTable.websiteId, websiteId))
+      .orderBy(asc(websiteDailyMetricsTable.date))
+      .limit(28);
+
+    const opportunityFlags = [];
+
+    if (website.avgPosition7d && Number(website.avgPosition7d) >= 5 && Number(website.avgPosition7d) <= 15) {
+      opportunityFlags.push({
+        type: "striking_distance",
+        label: "Striking Distance",
+        description: `Average position ${Number(website.avgPosition7d).toFixed(1)} — just outside top 5. Small content improvements could move it up.`,
+        priority: "high",
+        affectedQuery: null,
+      });
+    }
+
+    if (website.ctr7d && Number(website.ctr7d) < 0.02 && website.impressions7d > 100) {
+      opportunityFlags.push({
+        type: "low_ctr",
+        label: "Low CTR",
+        description: `CTR is ${(Number(website.ctr7d) * 100).toFixed(2)}% with ${website.impressions7d.toLocaleString()} impressions. Improving title/meta could significantly boost clicks.`,
+        priority: "high",
+        affectedQuery: null,
+      });
+    }
+
+    if (Number(website.clicksChange) < -20) {
+      opportunityFlags.push({
+        type: "traffic_drop",
+        label: "Traffic Drop",
+        description: `Clicks dropped ${Math.abs(Number(website.clicksChange)).toFixed(0)}% vs previous period.`,
+        priority: "high",
+        affectedQuery: null,
+      });
+    }
+
+    res.json({
+      website: formatWebsite(website),
+      topQueries: topQueries.map((q) => ({
+        query: q.query,
+        clicks: q.clicks,
+        impressions: q.impressions,
+        ctr: Number(q.ctr),
+        position: Number(q.position),
+        trend: q.trend,
+      })),
+      topPages: [],
+      recentMetrics: recentMetrics.map((m) => ({
+        date: m.date,
+        clicks: m.clicks,
+        impressions: m.impressions,
+        ctr: Number(m.ctr),
+        avgPosition: Number(m.avgPosition),
+        sessions: m.sessions ?? null,
+      })),
+      opportunityFlags,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to get website");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/websites/:websiteId/star", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const [updated] = await db
+      .update(websitesTable)
+      .set({ starred: !website.starred, updatedAt: new Date() })
+      .where(eq(websitesTable.id, websiteId))
+      .returning();
+
+    res.json(formatWebsite(updated));
+  } catch (err) {
+    req.log.error({ err }, "Failed to toggle website star");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId/metrics", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const daily = await db
+      .select()
+      .from(websiteDailyMetricsTable)
+      .where(eq(websiteDailyMetricsTable.websiteId, websiteId))
+      .orderBy(asc(websiteDailyMetricsTable.date))
+      .limit(28);
+
+    const totals = daily.reduce(
+      (acc, m) => ({
+        clicks: acc.clicks + m.clicks,
+        impressions: acc.impressions + m.impressions,
+        sessions: acc.sessions + (m.sessions ?? 0),
+        ctrSum: acc.ctrSum + Number(m.ctr),
+        positionSum: acc.positionSum + Number(m.avgPosition),
+        count: acc.count + 1,
+      }),
+      { clicks: 0, impressions: 0, sessions: 0, ctrSum: 0, positionSum: 0, count: 0 },
+    );
+
+    res.json({
+      websiteId,
+      period: 28,
+      daily: daily.map((m) => ({
+        date: m.date,
+        clicks: m.clicks,
+        impressions: m.impressions,
+        ctr: Number(m.ctr),
+        avgPosition: Number(m.avgPosition),
+        sessions: m.sessions ?? null,
+      })),
+      totals: {
+        clicks: totals.clicks,
+        impressions: totals.impressions,
+        avgCtr: totals.count > 0 ? totals.ctrSum / totals.count : 0,
+        avgPosition: totals.count > 0 ? totals.positionSum / totals.count : 0,
+        sessions: totals.sessions > 0 ? totals.sessions : null,
+      },
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to get website metrics");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId/queries", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const queries = await db
+      .select()
+      .from(websiteTopQueriesTable)
+      .where(eq(websiteTopQueriesTable.websiteId, websiteId))
+      .orderBy(desc(websiteTopQueriesTable.clicks))
+      .limit(20);
+
+    res.json(
+      queries.map((q) => ({
+        query: q.query,
+        clicks: q.clicks,
+        impressions: q.impressions,
+        ctr: Number(q.ctr),
+        position: Number(q.position),
+        trend: q.trend,
+      })),
+    );
+  } catch (err) {
+    req.log.error({ err }, "Failed to get top queries");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+export default router;

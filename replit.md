@@ -1,10 +1,11 @@
-# [Project name]
+# Command Center
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A unified AI marketing intelligence and publishing platform for Tigon Golf Carts' internal team. Manage and monitor performance across 400+ websites from a single mission-control interface.
 
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/command-center run dev` — run the frontend (port auto-assigned)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
@@ -16,21 +17,36 @@ _Replace the heading above with the project's name, and this line with one sente
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
+- Auth: Clerk (Google-only, restricted to @tigongolfcarts.com)
+- Frontend: React + Vite, Tailwind v4, shadcn/ui, Recharts
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — Source of truth for all API endpoints
+- `lib/db/src/schema/` — Database schema (users, connections, websites, metrics, sync jobs)
+- `artifacts/api-server/src/routes/` — All API route handlers
+- `artifacts/command-center/src/pages/` — All frontend pages
+- `artifacts/command-center/src/components/` — Shared UI components
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Clerk auth with Google-only sign-in; domain restricted to @tigongolfcarts.com server-side via `/me/provision` endpoint
+- First user to provision becomes Admin; subsequent users default to Viewer role
+- Platform credentials (OAuth client ID/secret) are AES-256-CBC encrypted at rest using SESSION_SECRET
+- API routes require Clerk JWT via cookie (no Bearer token in browser calls — cookie-based per Clerk docs)
+- Portfolio data is computed on-the-fly from website aggregates (no separate portfolio table)
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Dashboard** — Portfolio overview: KPI tiles, website fleet table (sortable/filterable/star-able), movers panel
+- **Website Detail** — Per-site metrics chart, top search queries, opportunity flags (striking distance, low CTR, traffic drop)
+- **Connections Hub** — OAuth connection cards per platform, status badges, reconnect flow
+- **Platform Credentials** — Admin wizard to store/test OAuth client credentials for 5+ platforms
+- **User Management** — Admin interface to manage team roles
+- **Sync Status** — View sync job history and trigger manual syncs
 
 ## User preferences
 
@@ -38,8 +54,12 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- The API server uses cookie-based Clerk auth. Do NOT add Authorization headers or Bearer tokens for browser API calls.
+- `pnpm --filter @workspace/db run push` must be run after schema changes before the API server picks them up
+- The Clerk proxy middleware must be mounted BEFORE body parsers in app.ts
+- Credentials are encrypted with `SESSION_SECRET` — changing this env var will invalidate all stored platform credentials
 
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See the `clerk-auth` skill for auth setup and customization details

@@ -1,0 +1,152 @@
+# Replit Build Prompt: Unified AI Marketing Intelligence & Publishing Platform
+
+Copy everything below this line into Replit Agent.
+
+---
+
+Build a full-stack web application called **"Command Center"** — a unified digital marketing intelligence and publishing platform that manages 400+ websites across multiple data sources, with AI-powered analysis and a social media scheduling system.
+
+## Tech Stack
+- **Frontend:** React + TypeScript, Tailwind CSS, Recharts for visualizations, TanStack Query for data fetching
+- **Backend:** Node.js + Express (or Python FastAPI)
+- **Database:** PostgreSQL (Replit's built-in Postgres) with a job queue table for scheduled posts and sync jobs
+- **Auth:** "Sign in with Google" restricted to the tigongolfcarts.com domain (see Module 0); OAuth 2.0 flows for all third-party connections, managed entirely from inside the app UI
+- **Background jobs:** node-cron (or BullMQ) for data syncing, auto-discovery, and post publishing
+- **AI:** Anthropic Claude API for analysis, insights, and recommendations
+
+## Core Module 0: App Access — Restricted to tigongolfcarts.com
+- Sign-up and sign-in use **"Sign in with Google"** ONLY.
+- Enforce a hard domain allowlist: only Google accounts ending in **@tigongolfcarts.com** can create an account or log in. Enforce this on the backend (verify the email domain and the `hd` claim in the Google ID token), not just in the UI — pass `hd=tigongolfcarts.com` in the OAuth request AND re-verify server-side, since the hd parameter alone can be bypassed.
+- Anyone signing in with a non-tigongolfcarts.com address sees: "Access restricted to Tigon Golf Carts team members."
+- First user to sign in becomes Admin; Admin can manage roles for everyone else.
+- No password-based signup at all — this keeps access automatically tied to active company Google accounts (when an employee's account is disabled, their access dies with it).
+
+## Core Module 1: Connections Hub (100% Inside the App — No Code or Env-File Setup)
+A single "Connections" page inside the dashboard where EVERYTHING is connected by clicking buttons — no editing environment variables, no code changes, no redeploys. Two layers:
+
+**Layer 1 — One-Time Platform Setup (Admin only, done once ever, inside the app):**
+Some platforms (Google, Meta, etc.) require a developer app's Client ID + Client Secret before OAuth can work. Build an in-app **Setup Wizard** under Settings → Platform Credentials that:
+- Lists each platform with a status badge (Configured / Not Configured)
+- For each platform, shows simple step-by-step instructions with direct links (e.g., "1. Open Google Cloud Console → 2. Create OAuth client → 3. Paste this exact Redirect URI (auto-generated and shown with a copy button) → 4. Paste your Client ID and Secret below")
+- Stores credentials encrypted in the database — never in code or .env files
+- Validates credentials immediately with a "Test" button
+- Once a platform is configured, it never needs touching again
+
+**Layer 2 — Click-to-Connect (any authorized user, anytime):**
+Once a platform is configured, connecting an account is one click: press "Connect Google Account," the OAuth consent popup opens, approve, done — the account and all its properties appear in the dashboard within seconds. Each connection card shows status (connected / expired / error), account name, and number of properties discovered. Support multiple accounts per platform (e.g., 5 different Google accounts each with their own Search Console properties). For platforms that use API tokens instead of OAuth (Cloudflare), show a simple in-app form: paste token → Test → Save.
+
+If a token expires, show a "Reconnect" button right on the card — one click to fix.
+
+Integrations to build:
+1. **Google Search Console** (Search Console API) — multiple Google accounts
+2. **Google Analytics 4** (Analytics Data API + Admin API) — multiple accounts/properties
+3. **Cloudflare** (API token per account) — zones, traffic, security, Web Analytics
+4. **Bing Webmaster Tools** (Bing Webmaster API)
+5. **Yandex Webmaster** (Yandex Webmaster API)
+6. **YouTube** (YouTube Data API + YouTube Analytics API)
+7. **Google Merchant Center** (Content API for Shopping) — product status, disapprovals, shopping performance
+8. **Google Business Profile** (Business Profile APIs) — local search performance
+
+Store all tokens and platform credentials encrypted in the database. Build automatic token refresh. If a token expires, flag it in the UI with a one-click Reconnect button and notify me.
+
+## Core Module 2: Auto-Discovery Engine
+- Run a scheduled job (every 6–12 hours) that re-scans every connected Google account, Analytics account, and Cloudflare account.
+- When a NEW website/property/zone appears in Search Console, GA4, or Cloudflare, automatically add it to the system, begin syncing its data, and tag it as "New — Unreviewed."
+- Show a notification feed: "3 new properties discovered and added."
+- Attempt automatic matching: if `example.com` exists in Search Console, GA4, and Cloudflare, link them into ONE unified "Website" record. Provide a manual merge/link UI for mismatches.
+
+## Core Module 3: The Dashboard
+**Portfolio Overview (all 400+ sites):**
+- Total clicks, impressions, CTR, average position (Search Console, all sites combined)
+- Total sessions, users, conversions, revenue (GA4)
+- Traffic + threats + cache performance (Cloudflare)
+- Trend charts: 7/28/90-day comparisons with % change indicators
+- Sortable/filterable table of ALL websites with key metrics, traffic-change sparklines, and health scores
+- "Movers & Shakers": biggest gainers and biggest losers this week
+- Star/favorite system: star important sites; a "Starred" view shows only those
+
+**Single-Site Deep Dive (click any site):**
+- Top queries people use to find the site, with clicks, impressions, CTR, position, and trend arrows
+- Top pages, top countries, devices
+- Query-level opportunity flags: high impressions + low CTR (title/meta fix), position 5–15 (striking distance keywords), rising queries (trends)
+- Traffic sources breakdown (organic, paid, social, referral, direct) from GA4
+- Cloudflare layer: bot traffic vs human, performance, security events
+- Bing + Yandex search data side-by-side with Google for the same site
+- YouTube performance if a channel is linked
+- Merchant Center: product approval status, shopping clicks/impressions
+
+**Search Surface / Positioning Tabs (per site and portfolio-wide):**
+- **Web Search positioning** — classic rankings and position distribution
+- **Image Search** — performance filtered by searchAppearance/image search type from Search Console
+- **AI Overviews & SGE visibility** — track which queries trigger AI Overviews and whether we appear (use available Search Console appearance data; supplement with a SERP-tracking integration like DataForSEO or SerpApi as an optional connector)
+- **Shopping** — Merchant Center + Search Console shopping appearance data
+- **Video** — YouTube + video appearance in search
+- **Semantic/Topical coverage** — AI-generated topical maps per site: what topics we cover, what topics competitors in our space cover, where the gaps are
+
+## Core Module 4: AI Analysis Engine (Claude-powered)
+Build an "AI Insights" panel on both the portfolio level and the per-site level. On demand (and on a weekly schedule), send the synced data to the Claude API with structured prompts and display:
+
+1. **What's working:** queries/pages gaining traction, channels driving growth
+2. **What's declining:** lost rankings, traffic drops, with likely causes
+3. **Gap analysis:** queries we get impressions for but no clicks; topics with search demand we have no content for; sites in the portfolio underperforming their peers
+4. **Quick wins:** striking-distance keywords, CTR fixes, internal linking suggestions
+5. **Marketing trend detection:** rising query themes across the whole portfolio ("searches containing X are up 40% across 12 of your sites")
+6. **Agentic action plans:** for each insight, generate a prioritized, step-by-step action list (e.g., "Rewrite title tag on /page-x targeting query Y; current CTR 1.2%, expected 4%+")
+7. **Weekly AI Digest:** an automatic Monday-morning report summarizing the entire portfolio: top 10 actions ranked by expected impact
+
+Make insights interactive: each AI recommendation can be marked "Done," "Dismissed," or "Snoozed," and the system tracks whether metrics improved after completion.
+
+## Core Module 5: Social Publishing & Scheduling
+A separate "Publisher" tab with:
+- A composer: write a post once, customize per platform (character limits, hashtags, image cropping per platform spec)
+- Calendar view (month/week) with drag-and-drop rescheduling
+- Queue view per platform and per brand/website
+- Media library for images/video
+- AI assist: generate post copy variations per platform from a URL or topic
+- Post analytics pulled back after publishing (likes, reach, clicks where APIs allow)
+- Approval workflow (draft → approved → scheduled → published)
+
+**Direct API integrations to build (platforms with official publishing APIs):**
+1. Facebook Pages — Meta Graph API
+2. Instagram (Business/Creator accounts) — Instagram Graph API
+3. Threads — Threads API
+4. X (Twitter) — X API v2 (note paid tier required for meaningful volume)
+5. LinkedIn (personal + company pages) — LinkedIn Marketing API
+6. YouTube (video uploads + Shorts + community posts where available) — YouTube Data API
+7. Pinterest — Pinterest API
+8. TikTok — TikTok Content Posting API
+9. Google Business Profile posts — Business Profile API
+10. Mastodon — open API
+11. Bluesky — AT Protocol API
+12. Telegram (channels) — Bot API
+13. Discord (channels via webhooks)
+14. Reddit — Reddit API
+15. Tumblr — Tumblr API
+16. Medium — via RSS/Integration token
+17. WordPress sites (self-hosted + .com) — REST API, for publishing blog posts to our own 400+ sites
+
+Build the publishing engine with a retry queue, per-platform rate-limit handling, and failure notifications.
+
+## Core Module 6: System & Admin
+- Role-based access (Admin, Analyst, Publisher, Viewer)
+- Audit log of all connections, syncs, and published posts
+- Data sync status page: last sync time per source, API quota usage meters (Search Console and GA4 have daily quotas — show consumption)
+- Configurable sync frequency per data source
+- Export any table/chart to CSV
+- Dark mode
+
+## Data Architecture Notes
+- Sync data into local Postgres tables (don't hit APIs live on every page load) — dashboard reads from the database for speed
+- Search Console: pull daily query/page/country/device/searchAppearance data per property
+- Handle 400+ properties with batched, rate-limit-aware sync jobs spread across the day
+- Unified "Website" entity links: GSC property + GA4 property + Cloudflare zone + Bing site + Yandex site + Merchant feed + YouTube channel + social accounts
+
+## Build Order (do it in phases)
+1. Phase 1: Google sign-in restricted to @tigongolfcarts.com, in-app Platform Credentials Setup Wizard, Connections Hub with click-to-connect, Google Search Console + GA4 sync, basic portfolio dashboard with starring
+2. Phase 2: Cloudflare, Bing, Yandex, auto-discovery engine, single-site deep dive
+3. Phase 3: AI Insights engine + weekly digest
+4. Phase 4: YouTube, Merchant Center, search-surface tabs (Images, AI Overviews, Shopping)
+5. Phase 5: Social Publisher with Meta, X, LinkedIn, YouTube first; then remaining platforms
+6. Phase 6: Roles, audit logs, exports, polish
+
+Start with Phase 1. All platform credentials and account connections must be manageable from inside the running app's UI — never require me to edit code, environment variables, or redeploy to add a connection.

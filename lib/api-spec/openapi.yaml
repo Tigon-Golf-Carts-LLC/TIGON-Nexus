@@ -3,20 +3,32 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Command Center API — unified marketing intelligence platform
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User management
+  - name: platform-credentials
+    description: Per-platform OAuth app credentials (admin setup)
+  - name: connections
+    description: Per-account OAuth connections
+  - name: websites
+    description: Unified website entities
+  - name: portfolio
+    description: Portfolio-level aggregated metrics
+  - name: sync
+    description: Data sync jobs
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +36,420 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Users ──────────────────────────────────────────────────────────────────
+
+  /me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all users (admin only)
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        "403":
+          description: Forbidden
+
+  /users/{userId}/role:
+    patch:
+      operationId: updateUserRole
+      tags: [users]
+      summary: Update a user's role (admin only)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserRoleUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "403":
+          description: Forbidden
+
+  # ─── Platform Credentials ──────────────────────────────────────────────────
+
+  /platform-credentials:
+    get:
+      operationId: listPlatformCredentials
+      tags: [platform-credentials]
+      summary: List all platforms with their credential status
+      responses:
+        "200":
+          description: Platform credential status list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlatformCredentialStatus"
+
+  /platform-credentials/{platform}:
+    put:
+      operationId: savePlatformCredential
+      tags: [platform-credentials]
+      summary: Store or update credentials for a platform (admin only)
+      parameters:
+        - name: platform
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              [
+                google,
+                meta,
+                cloudflare,
+                bing,
+                yandex,
+                youtube,
+                merchant_center,
+                google_business,
+                x,
+                linkedin,
+                pinterest,
+                tiktok,
+                mastodon,
+                bluesky,
+                telegram,
+                discord,
+                reddit,
+                tumblr,
+                medium,
+                wordpress,
+                threads,
+              ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformCredentialInput"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformCredentialStatus"
+    delete:
+      operationId: deletePlatformCredential
+      tags: [platform-credentials]
+      summary: Remove credentials for a platform (admin only)
+      parameters:
+        - name: platform
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /platform-credentials/{platform}/test:
+    post:
+      operationId: testPlatformCredential
+      tags: [platform-credentials]
+      summary: Validate stored credentials for a platform (admin only)
+      parameters:
+        - name: platform
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CredentialTestResult"
+
+  # ─── Connections ───────────────────────────────────────────────────────────
+
+  /connections:
+    get:
+      operationId: listConnections
+      tags: [connections]
+      summary: List all OAuth connections
+      responses:
+        "200":
+          description: List of connections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Connection"
+
+  /connections/oauth/initiate:
+    post:
+      operationId: initiateOAuth
+      tags: [connections]
+      summary: Start an OAuth authorization flow for a platform
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OAuthInitiateInput"
+      responses:
+        "200":
+          description: OAuth URL to redirect to
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OAuthInitiateResult"
+
+  /connections/{connectionId}:
+    delete:
+      operationId: deleteConnection
+      tags: [connections]
+      summary: Disconnect and remove an OAuth connection
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /connections/{connectionId}/refresh:
+    post:
+      operationId: refreshConnection
+      tags: [connections]
+      summary: Manually refresh OAuth token for a connection
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Refreshed connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+
+  # ─── Websites ──────────────────────────────────────────────────────────────
+
+  /websites:
+    get:
+      operationId: listWebsites
+      tags: [websites]
+      summary: List all tracked websites with summary metrics
+      parameters:
+        - name: starred
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [domain, clicks, impressions, sessions, healthScore, lastSynced]
+        - name: sortDir
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        "200":
+          description: List of websites
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Website"
+
+  /websites/{websiteId}:
+    get:
+      operationId: getWebsite
+      tags: [websites]
+      summary: Get detailed info for a single website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Website detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteDetail"
+        "404":
+          description: Not found
+
+  /websites/{websiteId}/star:
+    patch:
+      operationId: toggleWebsiteStar
+      tags: [websites]
+      summary: Toggle starred status for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+
+  /websites/{websiteId}/metrics:
+    get:
+      operationId: getWebsiteMetrics
+      tags: [websites]
+      summary: Get time-series metrics for a website (last 28 days by default)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Website metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteMetrics"
+
+  /websites/{websiteId}/queries:
+    get:
+      operationId: getWebsiteTopQueries
+      tags: [websites]
+      summary: Get top search queries for a website (top 20)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Top queries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SearchQuery"
+
+  # ─── Portfolio ─────────────────────────────────────────────────────────────
+
+  /portfolio/summary:
+    get:
+      operationId: getPortfolioSummary
+      tags: [portfolio]
+      summary: Get aggregate metrics across all websites
+      responses:
+        "200":
+          description: Portfolio summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioSummary"
+
+  /portfolio/movers:
+    get:
+      operationId: getPortfolioMovers
+      tags: [portfolio]
+      summary: Get top gainers and losers this week
+      responses:
+        "200":
+          description: Movers and shakers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioMovers"
+
+  # ─── Sync ──────────────────────────────────────────────────────────────────
+
+  /sync/status:
+    get:
+      operationId: getSyncStatus
+      tags: [sync]
+      summary: Get sync job status for all data sources
+      responses:
+        "200":
+          description: Sync status list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SyncJobStatus"
+
+  /sync/trigger:
+    post:
+      operationId: triggerSync
+      tags: [sync]
+      summary: Manually trigger a data sync
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncTriggerInput"
+      responses:
+        "202":
+          description: Sync queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncJobStatus"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +457,450 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    # ── Users ──────────────────────────────────────────────────────────────
+
+    User:
+      type: object
+      required: [id, clerkId, email, role, createdAt]
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [admin, analyst, publisher, viewer]
+        createdAt:
+          type: string
+          format: date-time
+
+    UserRoleUpdate:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [admin, analyst, publisher, viewer]
+
+    # ── Platform Credentials ───────────────────────────────────────────────
+
+    PlatformCredentialStatus:
+      type: object
+      required: [platform, displayName, configured, oauthSupported, redirectUri]
+      properties:
+        platform:
+          type: string
+        displayName:
+          type: string
+        configured:
+          type: boolean
+        oauthSupported:
+          type: boolean
+        redirectUri:
+          type: string
+        setupSteps:
+          type: array
+          items:
+            type: string
+        consoleUrl:
+          type: ["string", "null"]
+        testedAt:
+          type: ["string", "null"]
+          format: date-time
+        testPassed:
+          type: ["boolean", "null"]
+
+    PlatformCredentialInput:
+      type: object
+      required: [clientId, clientSecret]
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+        additionalConfig:
+          type: object
+          additionalProperties:
+            type: string
+
+    CredentialTestResult:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    # ── Connections ────────────────────────────────────────────────────────
+
+    Connection:
+      type: object
+      required:
+        [id, platform, accountName, status, propertyCount, createdAt, userId]
+      properties:
+        id:
+          type: integer
+        platform:
+          type: string
+        accountName:
+          type: string
+        accountEmail:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [connected, expired, error, syncing]
+        propertyCount:
+          type: integer
+        lastSynced:
+          type: ["string", "null"]
+          format: date-time
+        errorMessage:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        userId:
+          type: integer
+
+    OAuthInitiateInput:
+      type: object
+      required: [platform]
+      properties:
+        platform:
+          type: string
+        redirectTo:
+          type: ["string", "null"]
+
+    OAuthInitiateResult:
+      type: object
+      required: [authUrl, state]
+      properties:
+        authUrl:
+          type: string
+        state:
+          type: string
+
+    # ── Websites ───────────────────────────────────────────────────────────
+
+    Website:
+      type: object
+      required:
+        [
+          id,
+          domain,
+          starred,
+          healthScore,
+          dataStatus,
+          clicks7d,
+          impressions7d,
+          ctr7d,
+          avgPosition7d,
+          clicksChange,
+          impressionsChange,
+          createdAt,
+        ]
+      properties:
+        id:
+          type: integer
+        domain:
+          type: string
+        displayName:
+          type: ["string", "null"]
+        starred:
+          type: boolean
+        healthScore:
+          type: integer
+          description: 0-100 health score
+        dataStatus:
+          type: string
+          enum: [synced, syncing, error, pending, new]
+        clicks7d:
+          type: integer
+        impressions7d:
+          type: integer
+        ctr7d:
+          type: number
+          description: Click-through rate as a percentage
+        avgPosition7d:
+          type: number
+        sessions7d:
+          type: ["integer", "null"]
+        clicksChange:
+          type: number
+          description: Percentage change vs previous period
+        impressionsChange:
+          type: number
+        sessionsChange:
+          type: ["number", "null"]
+        lastSynced:
+          type: ["string", "null"]
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+        gscPropertyUrl:
+          type: ["string", "null"]
+        ga4PropertyId:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    WebsiteDetail:
+      type: object
+      required: [website, topQueries, topPages, recentMetrics]
+      properties:
+        website:
+          $ref: "#/components/schemas/Website"
+        topQueries:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchQuery"
+        topPages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PageMetric"
+        recentMetrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyMetric"
+        opportunityFlags:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpportunityFlag"
+
+    SearchQuery:
+      type: object
+      required: [query, clicks, impressions, ctr, position]
+      properties:
+        query:
+          type: string
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        ctr:
+          type: number
+        position:
+          type: number
+        trend:
+          type: string
+          enum: [rising, falling, stable]
+
+    PageMetric:
+      type: object
+      required: [url, clicks, impressions, ctr, position]
+      properties:
+        url:
+          type: string
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        ctr:
+          type: number
+        position:
+          type: number
+
+    DailyMetric:
+      type: object
+      required: [date, clicks, impressions, ctr, avgPosition]
+      properties:
+        date:
+          type: string
+          format: date
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        ctr:
+          type: number
+        avgPosition:
+          type: number
+        sessions:
+          type: ["integer", "null"]
+
+    OpportunityFlag:
+      type: object
+      required: [type, label, description, priority]
+      properties:
+        type:
+          type: string
+          enum:
+            [
+              low_ctr,
+              striking_distance,
+              rising_query,
+              traffic_drop,
+              new_content_gap,
+            ]
+        label:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+          enum: [high, medium, low]
+        affectedQuery:
+          type: ["string", "null"]
+
+    WebsiteMetrics:
+      type: object
+      required: [websiteId, period, daily]
+      properties:
+        websiteId:
+          type: integer
+        period:
+          type: integer
+          enum: [7, 28, 90]
+        daily:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyMetric"
+        totals:
+          $ref: "#/components/schemas/MetricTotals"
+
+    MetricTotals:
+      type: object
+      required: [clicks, impressions, avgCtr, avgPosition]
+      properties:
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        avgCtr:
+          type: number
+        avgPosition:
+          type: number
+        sessions:
+          type: ["integer", "null"]
+
+    # ── Portfolio ──────────────────────────────────────────────────────────
+
+    PortfolioSummary:
+      type: object
+      required:
+        [
+          totalWebsites,
+          totalClicks7d,
+          totalImpressions7d,
+          avgCtr7d,
+          avgPosition7d,
+          totalSessions7d,
+          clicksChange,
+          impressionsChange,
+          sessionsChange,
+          websitesByStatus,
+        ]
+      properties:
+        totalWebsites:
+          type: integer
+        starredWebsites:
+          type: integer
+        totalClicks7d:
+          type: integer
+        totalImpressions7d:
+          type: integer
+        avgCtr7d:
+          type: number
+        avgPosition7d:
+          type: number
+        totalSessions7d:
+          type: integer
+        clicksChange:
+          type: number
+        impressionsChange:
+          type: number
+        sessionsChange:
+          type: number
+        websitesByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+        activeConnections:
+          type: integer
+        newWebsitesDiscovered:
+          type: integer
+
+    PortfolioMovers:
+      type: object
+      required: [gainers, losers]
+      properties:
+        gainers:
+          type: array
+          items:
+            $ref: "#/components/schemas/MoverWebsite"
+        losers:
+          type: array
+          items:
+            $ref: "#/components/schemas/MoverWebsite"
+
+    MoverWebsite:
+      type: object
+      required: [websiteId, domain, clicksChange, clicks7d, clicks14d]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        clicksChange:
+          type: number
+        clicks7d:
+          type: integer
+        clicks14d:
+          type: integer
+        impressionsChange:
+          type: number
+
+    # ── Sync ───────────────────────────────────────────────────────────────
+
+    SyncJobStatus:
+      type: object
+      required: [id, source, status, startedAt]
+      properties:
+        id:
+          type: integer
+        source:
+          type: string
+        connectionId:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [pending, running, completed, failed]
+        progress:
+          type: ["integer", "null"]
+          description: 0-100 percentage
+        propertiesSynced:
+          type: ["integer", "null"]
+        newPropertiesFound:
+          type: ["integer", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    SyncTriggerInput:
+      type: object
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [google_search_console, google_analytics, cloudflare, all]
+        connectionId:
+          type: ["integer", "null"]

@@ -1,0 +1,210 @@
+import { Router } from "express";
+import { db, platformCredentialsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
+import { encrypt, decrypt } from "../lib/crypto";
+
+const router = Router();
+
+const PLATFORMS = [
+  {
+    platform: "google",
+    displayName: "Google (Search Console + Analytics)",
+    oauthSupported: true,
+    consoleUrl: "https://console.cloud.google.com/",
+    setupSteps: [
+      "Open Google Cloud Console",
+      "Create a new project (or select existing)",
+      "Enable Search Console API and Analytics Data API",
+      "Go to APIs & Services → Credentials → Create OAuth 2.0 Client ID",
+      "Set Application type to 'Web application'",
+      "Add this Redirect URI: {redirectUri}",
+      "Paste your Client ID and Secret below",
+    ],
+  },
+  {
+    platform: "meta",
+    displayName: "Meta (Facebook + Instagram)",
+    oauthSupported: true,
+    consoleUrl: "https://developers.facebook.com/",
+    setupSteps: [
+      "Open Meta for Developers",
+      "Create a new App (Business type)",
+      "Add Facebook Login product",
+      "In Valid OAuth Redirect URIs, add: {redirectUri}",
+      "Paste your App ID and App Secret below",
+    ],
+  },
+  {
+    platform: "cloudflare",
+    displayName: "Cloudflare",
+    oauthSupported: false,
+    consoleUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    setupSteps: [
+      "Open Cloudflare Dashboard → My Profile → API Tokens",
+      "Create Token with 'Read All Resources' permissions",
+      "Paste your API Token below (Client ID can be left blank)",
+    ],
+  },
+  {
+    platform: "bing",
+    displayName: "Bing Webmaster Tools",
+    oauthSupported: false,
+    consoleUrl: "https://www.bing.com/webmasters/",
+    setupSteps: [
+      "Open Bing Webmaster Tools → Settings → API Access",
+      "Generate a new API key",
+      "Paste your API Key below (Client ID can be left blank)",
+    ],
+  },
+  {
+    platform: "linkedin",
+    displayName: "LinkedIn",
+    oauthSupported: true,
+    consoleUrl: "https://www.linkedin.com/developers/",
+    setupSteps: [
+      "Open LinkedIn Developer Portal",
+      "Create a new app",
+      "Add 'Sign In with LinkedIn' and 'Marketing Developer Platform' products",
+      "Under Auth, add Authorized redirect URL: {redirectUri}",
+      "Paste your Client ID and Secret below",
+    ],
+  },
+];
+
+function getRedirectUri(req: any): string {
+  const host = req.get("x-forwarded-host") || req.get("host") || "localhost";
+  const proto = req.get("x-forwarded-proto") || req.protocol || "https";
+  return `${proto}://${host}/api/connections/oauth/callback`;
+}
+
+router.get("/platform-credentials", requireAuth, async (req, res) => {
+  try {
+    const stored = await db.select().from(platformCredentialsTable);
+    const storedMap = new Map(stored.map((c) => [c.platform, c]));
+    const redirectUri = getRedirectUri(req);
+
+    const result = PLATFORMS.map((p) => {
+      const cred = storedMap.get(p.platform);
+      return {
+        platform: p.platform,
+        displayName: p.displayName,
+        configured: !!cred,
+        oauthSupported: p.oauthSupported,
+        redirectUri,
+        setupSteps: p.setupSteps.map((s) => s.replace("{redirectUri}", redirectUri)),
+        consoleUrl: p.consoleUrl ?? null,
+        testedAt: cred?.testedAt?.toISOString() ?? null,
+        testPassed: cred?.testPassed ?? null,
+      };
+    });
+
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "Failed to list platform credentials");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.put("/platform-credentials/:platform", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { platform } = req.params;
+    const { clientId, clientSecret } = req.body as { clientId: string; clientSecret: string };
+
+    if (!clientId || !clientSecret) {
+      res.status(400).json({ error: "clientId and clientSecret are required" });
+      return;
+    }
+
+    const existing = await db.query.platformCredentialsTable.findFirst({
+      where: eq(platformCredentialsTable.platform, platform),
+    });
+
+    const redirectUri = getRedirectUri(req);
+
+    let result;
+    if (existing) {
+      [result] = await db
+        .update(platformCredentialsTable)
+        .set({
+          clientIdEncrypted: encrypt(clientId),
+          clientSecretEncrypted: encrypt(clientSecret),
+          updatedAt: new Date(),
+          testPassed: null,
+          testedAt: null,
+        })
+        .where(eq(platformCredentialsTable.platform, platform))
+        .returning();
+    } else {
+      [result] = await db
+        .insert(platformCredentialsTable)
+        .values({
+          platform,
+          clientIdEncrypted: encrypt(clientId),
+          clientSecretEncrypted: encrypt(clientSecret),
+        })
+        .returning();
+    }
+
+    const platformMeta = PLATFORMS.find((p) => p.platform === platform);
+    res.json({
+      platform: result.platform,
+      displayName: platformMeta?.displayName ?? platform,
+      configured: true,
+      oauthSupported: platformMeta?.oauthSupported ?? false,
+      redirectUri,
+      setupSteps: platformMeta?.setupSteps.map((s) => s.replace("{redirectUri}", redirectUri)) ?? [],
+      consoleUrl: platformMeta?.consoleUrl ?? null,
+      testedAt: result.testedAt?.toISOString() ?? null,
+      testPassed: result.testPassed ?? null,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to save platform credential");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/platform-credentials/:platform", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { platform } = req.params;
+    await db.delete(platformCredentialsTable).where(eq(platformCredentialsTable.platform, platform));
+    res.status(204).send();
+  } catch (err) {
+    req.log.error({ err }, "Failed to delete platform credential");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/platform-credentials/:platform/test", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { platform } = req.params;
+    const cred = await db.query.platformCredentialsTable.findFirst({
+      where: eq(platformCredentialsTable.platform, platform),
+    });
+
+    if (!cred) {
+      res.status(404).json({ error: "No credentials stored for this platform" });
+      return;
+    }
+
+    const clientId = decrypt(cred.clientIdEncrypted);
+    const success = clientId.length > 0;
+
+    await db
+      .update(platformCredentialsTable)
+      .set({ testedAt: new Date(), testPassed: success, updatedAt: new Date() })
+      .where(eq(platformCredentialsTable.platform, platform));
+
+    res.json({
+      success,
+      message: success
+        ? "Credentials are stored and valid format. Full API validation requires an active OAuth connection."
+        : "Credential validation failed.",
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to test platform credential");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+export default router;

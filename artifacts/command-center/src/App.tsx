@@ -1,0 +1,190 @@
+import { Switch, Route, Redirect, useLocation, Router as WouterRouter } from "wouter";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { ClerkProvider, SignIn, Show, useClerk } from "@clerk/react";
+import { dark } from "@clerk/themes";
+import { useEffect, useRef } from "react";
+
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { queryClient } from "@/lib/queryClient";
+
+import NotFound from "@/pages/not-found";
+import Home from "@/pages/Home";
+import Dashboard from "@/pages/Dashboard";
+import WebsiteDetail from "@/pages/WebsiteDetail";
+import Connections from "@/pages/Connections";
+import PlatformCredentials from "@/pages/PlatformCredentials";
+import Users from "@/pages/Users";
+import SyncStatus from "@/pages/SyncStatus";
+import AppLayout from "@/components/layout/AppLayout";
+
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function stripBase(path: string): string {
+  return basePath && path.startsWith(basePath)
+    ? path.slice(basePath.length) || "/"
+    : path;
+}
+
+if (!clerkPubKey) {
+  throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY in .env file");
+}
+
+const clerkAppearance = {
+  theme: dark,
+  cssLayerName: "clerk",
+  options: {
+    logoPlacement: "inside" as const,
+    logoLinkUrl: basePath || "/",
+    logoImageUrl: `${window.location.origin}${basePath}/favicon.svg`,
+  },
+  variables: {
+    colorPrimary: "hsl(184 100% 40%)",
+    colorForeground: "hsl(210 20% 98%)",
+    colorMutedForeground: "hsl(215 20.2% 65.1%)",
+    colorDanger: "hsl(0 62.8% 30.6%)",
+    colorBackground: "hsl(222 47% 11%)",
+    colorInput: "hsl(217.2 32.6% 17.5%)",
+    colorInputForeground: "hsl(210 20% 98%)",
+    colorNeutral: "hsl(216 34% 17%)",
+    fontFamily: '"Inter", sans-serif',
+    borderRadius: "0.25rem",
+  },
+  elements: {
+    rootBox: "w-full flex justify-center",
+    cardBox: "bg-card rounded-md w-[440px] max-w-full overflow-hidden border border-border shadow-md",
+    card: "!shadow-none !border-0 !bg-transparent !rounded-none",
+    footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
+    headerTitle: "text-2xl font-bold text-foreground",
+    headerSubtitle: "text-sm text-muted-foreground",
+    socialButtonsBlockButtonText: "font-medium",
+    formFieldLabel: "text-sm font-medium",
+    footerActionLink: "text-primary hover:text-primary/90",
+    footerActionText: "text-muted-foreground",
+    dividerText: "text-muted-foreground",
+    identityPreviewEditButton: "text-primary",
+    formFieldSuccessText: "text-emerald-500",
+    alertText: "text-destructive",
+    logoBox: "h-8 mb-4",
+    logoImage: "h-full w-auto",
+    socialButtonsBlockButton: "border-border hover:bg-accent hover:text-accent-foreground",
+    formButtonPrimary: "bg-primary text-primary-foreground hover:bg-primary/90",
+    formFieldInput: "bg-input border-border text-foreground rounded flex h-10 w-full px-3 py-2 text-sm",
+    footerAction: "mt-4",
+    dividerLine: "bg-border",
+    alert: "bg-destructive/10 border border-destructive text-destructive px-4 py-3 rounded",
+    otpCodeFieldInput: "border-border",
+    formFieldRow: "space-y-2",
+    main: "p-6",
+  },
+};
+
+function SignInPage() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
+      <SignIn routing="path" path={`${basePath}/sign-in`} />
+    </div>
+  );
+}
+
+function HomeRedirect() {
+  return (
+    <>
+      <Show when="signed-in">
+        <Redirect to="/dashboard" />
+      </Show>
+      <Show when="signed-out">
+        <Home />
+      </Show>
+    </>
+  );
+}
+
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  return (
+    <>
+      <Show when="signed-in">
+        <AppLayout>
+          <Component />
+        </AppLayout>
+      </Show>
+      <Show when="signed-out">
+        <Redirect to="/" />
+      </Show>
+    </>
+  );
+}
+
+function ClerkQueryClientCacheInvalidator() {
+  const { addListener } = useClerk();
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    const unsubscribe = addListener(({ user }) => {
+      const userId = user?.id ?? null;
+      if (
+        prevUserIdRef.current !== undefined &&
+        prevUserIdRef.current !== userId
+      ) {
+        queryClient.clear();
+      }
+      prevUserIdRef.current = userId;
+    });
+    return unsubscribe;
+  }, [addListener]);
+
+  return null;
+}
+
+function ClerkProviderWithRoutes() {
+  const [, setLocation] = useLocation();
+
+  return (
+    <ClerkProvider
+      publishableKey={clerkPubKey}
+      proxyUrl={clerkProxyUrl}
+      appearance={clerkAppearance}
+      signInUrl={`${basePath}/sign-in`}
+      localization={{
+        signIn: {
+          start: {
+            title: "Command Center",
+            subtitle: "Sign in to access marketing intelligence",
+          },
+        },
+      }}
+      routerPush={(to) => setLocation(stripBase(to))}
+      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+    >
+      <QueryClientProvider client={queryClient}>
+        <ClerkQueryClientCacheInvalidator />
+        <Switch>
+          <Route path="/" component={HomeRedirect} />
+          <Route path="/sign-in/*?" component={SignInPage} />
+          <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
+          <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
+          <Route path="/connections"><ProtectedRoute component={Connections} /></Route>
+          <Route path="/settings/platform-credentials"><ProtectedRoute component={PlatformCredentials} /></Route>
+          <Route path="/settings/users"><ProtectedRoute component={Users} /></Route>
+          <Route path="/settings/sync"><ProtectedRoute component={SyncStatus} /></Route>
+          <Route component={NotFound} />
+        </Switch>
+      </QueryClientProvider>
+    </ClerkProvider>
+  );
+}
+
+function App() {
+  return (
+    <TooltipProvider>
+      <WouterRouter base={basePath}>
+        <ClerkProviderWithRoutes />
+      </WouterRouter>
+      <Toaster />
+    </TooltipProvider>
+  );
+}
+
+export default App;

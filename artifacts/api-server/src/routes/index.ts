@@ -1,8 +1,22 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import meRouter from "./me";
+import usersRouter from "./users";
+import platformCredentialsRouter from "./platformCredentials";
+import connectionsRouter from "./connections";
+import websitesRouter from "./websites";
+import portfolioRouter from "./portfolio";
+import syncRouter from "./sync";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(meRouter);
+router.use(usersRouter);
+router.use(platformCredentialsRouter);
+router.use(connectionsRouter);
+router.use(websitesRouter);
+router.use(portfolioRouter);
+router.use(syncRouter);
 
 export default router;

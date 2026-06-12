@@ -1,0 +1,52 @@
+import {
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  boolean,
+  integer,
+  numeric,
+  pgEnum,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const websiteDataStatusEnum = pgEnum("website_data_status", [
+  "synced",
+  "syncing",
+  "error",
+  "pending",
+  "new",
+]);
+
+export const websitesTable = pgTable("websites", {
+  id: serial("id").primaryKey(),
+  domain: text("domain").notNull().unique(),
+  displayName: text("display_name"),
+  starred: boolean("starred").notNull().default(false),
+  healthScore: integer("health_score").notNull().default(50),
+  dataStatus: websiteDataStatusEnum("data_status").notNull().default("pending"),
+  gscPropertyUrl: text("gsc_property_url"),
+  ga4PropertyId: text("ga4_property_id"),
+  cloudflareZoneId: text("cloudflare_zone_id"),
+  tags: text("tags").array(),
+  clicks7d: integer("clicks_7d").notNull().default(0),
+  impressions7d: integer("impressions_7d").notNull().default(0),
+  ctr7d: numeric("ctr_7d", { precision: 6, scale: 4 }).notNull().default("0"),
+  avgPosition7d: numeric("avg_position_7d", { precision: 6, scale: 2 }).notNull().default("0"),
+  sessions7d: integer("sessions_7d"),
+  clicksChange: numeric("clicks_change", { precision: 8, scale: 4 }).notNull().default("0"),
+  impressionsChange: numeric("impressions_change", { precision: 8, scale: 4 }).notNull().default("0"),
+  sessionsChange: numeric("sessions_change", { precision: 8, scale: 4 }),
+  lastSynced: timestamp("last_synced"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertWebsiteSchema = createInsertSchema(websitesTable).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertWebsite = z.infer<typeof insertWebsiteSchema>;
+export type Website = typeof websitesTable.$inferSelect;

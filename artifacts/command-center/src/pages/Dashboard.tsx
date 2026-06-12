@@ -1,0 +1,249 @@
+import { useState, useMemo } from "react";
+import { Link } from "wouter";
+import { 
+  useGetPortfolioSummary, 
+  useGetPortfolioMovers, 
+  useListWebsites 
+} from "@workspace/api-client-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ArrowUpRight, ArrowDownRight, Search, Star, Globe } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToggleWebsiteStar } from "@workspace/api-client-react";
+
+export default function Dashboard() {
+  const [search, setSearch] = useState("");
+  const [showStarred, setShowStarred] = useState(false);
+
+  const { data: summary, isLoading: isLoadingSummary } = useGetPortfolioSummary();
+  const { data: movers, isLoading: isLoadingMovers } = useGetPortfolioMovers();
+  const { data: websites = [], isLoading: isLoadingWebsites } = useListWebsites({
+    query: {
+      queryKey: ["useListWebsites", showStarred, search],
+    },
+    request: {
+      // @ts-ignore - ignoring params type strictly for now
+      params: { search: search || undefined, starred: showStarred || undefined }
+    }
+  });
+
+  const queryClient = useQueryClient();
+  const toggleStar = useToggleWebsiteStar();
+
+  const handleToggleStar = (websiteId: number) => {
+    toggleStar.mutate(
+      { data: { websiteId } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ["useListWebsites"] });
+        }
+      }
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold tracking-tight">Portfolio Overview</h1>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Websites</CardTitle>
+            <Globe className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {isLoadingSummary ? <Skeleton className="h-7 w-20" /> : (
+              <div className="text-2xl font-bold">{summary?.totalWebsites ?? 0}</div>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Clicks (7d)</CardTitle>
+            <ArrowUpRight className="h-4 w-4 text-emerald-500" />
+          </CardHeader>
+          <CardContent>
+            {isLoadingSummary ? <Skeleton className="h-7 w-20" /> : (
+              <>
+                <div className="text-2xl font-bold">{summary?.totalClicks7d?.toLocaleString() ?? 0}</div>
+                <p className="text-xs text-muted-foreground">
+                  {summary?.clicksChange ? (summary.clicksChange > 0 ? "+" : "") + summary.clicksChange.toFixed(1) + "%" : "0%"} from last week
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Avg CTR (7d)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoadingSummary ? <Skeleton className="h-7 w-20" /> : (
+              <div className="text-2xl font-bold">{summary?.avgCtr7d?.toFixed(2) ?? 0}%</div>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Connections</CardTitle>
+            <Link className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {isLoadingSummary ? <Skeleton className="h-7 w-20" /> : (
+              <div className="text-2xl font-bold">{summary?.activeConnections ?? 0}</div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-emerald-500 flex items-center gap-2">
+              <ArrowUpRight className="h-5 w-5" /> Top Gainers
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoadingMovers ? <Skeleton className="h-32 w-full" /> : (
+              <div className="space-y-4">
+                {movers?.gainers?.map(site => (
+                  <div key={site.websiteId} className="flex items-center justify-between">
+                    <div>
+                      <Link href={`/websites/${site.websiteId}`} className="font-medium hover:underline">
+                        {site.domain}
+                      </Link>
+                      <div className="text-xs text-muted-foreground">{site.clicks7d} clicks</div>
+                    </div>
+                    <Badge variant="outline" className="text-emerald-500 border-emerald-500/20 bg-emerald-500/10">
+                      +{site.clicksChange}%
+                    </Badge>
+                  </div>
+                ))}
+                {!movers?.gainers?.length && <div className="text-sm text-muted-foreground">No data available</div>}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-destructive flex items-center gap-2">
+              <ArrowDownRight className="h-5 w-5" /> Top Losers
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoadingMovers ? <Skeleton className="h-32 w-full" /> : (
+              <div className="space-y-4">
+                {movers?.losers?.map(site => (
+                  <div key={site.websiteId} className="flex items-center justify-between">
+                    <div>
+                      <Link href={`/websites/${site.websiteId}`} className="font-medium hover:underline">
+                        {site.domain}
+                      </Link>
+                      <div className="text-xs text-muted-foreground">{site.clicks7d} clicks</div>
+                    </div>
+                    <Badge variant="outline" className="text-destructive border-destructive/20 bg-destructive/10">
+                      {site.clicksChange}%
+                    </Badge>
+                  </div>
+                ))}
+                {!movers?.losers?.length && <div className="text-sm text-muted-foreground">No data available</div>}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>Fleet Directory</CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant={showStarred ? "secondary" : "outline"} 
+                size="sm"
+                onClick={() => setShowStarred(!showStarred)}
+              >
+                <Star className={`h-4 w-4 mr-2 ${showStarred ? "fill-primary" : ""}`} />
+                Starred
+              </Button>
+              <div className="relative">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Search domains..." 
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="pl-8 h-9 w-[200px] lg:w-[300px]"
+                />
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[50px]"></TableHead>
+                  <TableHead>Domain</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Health</TableHead>
+                  <TableHead className="text-right">Clicks (7d)</TableHead>
+                  <TableHead className="text-right">Impressions</TableHead>
+                  <TableHead className="text-right">Pos</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoadingWebsites ? (
+                  <TableRow><TableCell colSpan={7} className="text-center py-8"><Skeleton className="h-8 w-[200px] mx-auto" /></TableCell></TableRow>
+                ) : websites.length === 0 ? (
+                  <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No websites found.</TableCell></TableRow>
+                ) : (
+                  websites.map((site) => (
+                    <TableRow key={site.id}>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8"
+                          onClick={() => handleToggleStar(site.id)}
+                        >
+                          <Star className={`h-4 w-4 ${site.starred ? "fill-primary text-primary" : "text-muted-foreground"}`} />
+                        </Button>
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/websites/${site.id}`} className="hover:underline">
+                          {site.domain}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={site.dataStatus === 'synced' ? 'default' : 'secondary'}>
+                          {site.dataStatus}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">{site.healthScore}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="font-medium">{site.clicks7d?.toLocaleString() ?? 0}</div>
+                        <div className={`text-xs ${site.clicksChange > 0 ? "text-emerald-500" : site.clicksChange < 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                          {site.clicksChange > 0 ? "+" : ""}{site.clicksChange}%
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">{site.impressions7d?.toLocaleString() ?? 0}</TableCell>
+                      <TableCell className="text-right">{site.avgPosition7d?.toFixed(1) ?? "-"}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
