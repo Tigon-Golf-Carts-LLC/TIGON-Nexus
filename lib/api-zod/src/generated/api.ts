@@ -556,6 +556,223 @@ export const GetWebsiteMerchantResponse = zod.object({
 
 
 /**
+ * @summary List a website's tracked priority keywords
+ */
+export const ListPriorityKeywordsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const ListPriorityKeywordsResponseItem = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "keyword": zod.string(),
+  "source": zod.enum(['manual', 'promoted']),
+  "createdAt": zod.coerce.date()
+})
+export const ListPriorityKeywordsResponse = zod.array(ListPriorityKeywordsResponseItem)
+
+
+/**
+ * @summary Add a priority keyword to a website (admin/analyst only)
+ */
+export const AddPriorityKeywordParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+
+
+export const AddPriorityKeywordBody = zod.object({
+  "keyword": zod.string().min(1),
+  "source": zod.enum(['manual', 'promoted']).optional()
+})
+
+
+/**
+ * @summary Remove a priority keyword (admin/analyst only)
+ */
+export const DeletePriorityKeywordParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "keywordId": zod.coerce.number()
+})
+
+
+/**
+ * @summary List a website's named competitors
+ */
+export const ListCompetitorsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const ListCompetitorsResponseItem = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListCompetitorsResponse = zod.array(ListCompetitorsResponseItem)
+
+
+/**
+ * @summary Add a competitor to a website (admin/analyst only)
+ */
+export const AddCompetitorParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+
+
+export const AddCompetitorBody = zod.object({
+  "domain": zod.string().min(1),
+  "label": zod.string().nullish()
+})
+
+
+/**
+ * @summary Remove a competitor (admin/analyst only)
+ */
+export const DeleteCompetitorParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "competitorId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Get a website's SERP tracking config with cost estimate
+ */
+export const GetSerpConfigParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetSerpConfigResponse = zod.object({
+  "websiteId": zod.number(),
+  "frequency": zod.enum(['daily', 'weekly']),
+  "enabled": zod.boolean(),
+  "lastTrackedAt": zod.coerce.date().nullish(),
+  "keywordCount": zod.number(),
+  "competitorCount": zod.number(),
+  "costPerQueryUsd": zod.number(),
+  "estimatedMonthlyQueries": zod.number().optional(),
+  "estimatedMonthlyCostUsd": zod.number()
+})
+
+
+/**
+ * @summary Update a website's SERP tracking config (admin/analyst only)
+ */
+export const UpdateSerpConfigParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const UpdateSerpConfigBody = zod.object({
+  "frequency": zod.enum(['daily', 'weekly']).optional(),
+  "enabled": zod.boolean().optional()
+})
+
+export const UpdateSerpConfigResponse = zod.object({
+  "websiteId": zod.number(),
+  "frequency": zod.enum(['daily', 'weekly']),
+  "enabled": zod.boolean(),
+  "lastTrackedAt": zod.coerce.date().nullish(),
+  "keywordCount": zod.number(),
+  "competitorCount": zod.number(),
+  "costPerQueryUsd": zod.number(),
+  "estimatedMonthlyQueries": zod.number().optional(),
+  "estimatedMonthlyCostUsd": zod.number()
+})
+
+
+/**
+ * @summary Share-of-voice trend (us vs each competitor, % of top-10 positions)
+ */
+export const GetShareOfVoiceParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetShareOfVoiceResponse = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "keywordCount": zod.number(),
+  "latestDate": zod.string().nullish(),
+  "entities": zod.array(zod.object({
+  "domain": zod.string(),
+  "label": zod.string().nullish(),
+  "isUs": zod.boolean(),
+  "sov": zod.number()
+})),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "entries": zod.array(zod.object({
+  "domain": zod.string(),
+  "sov": zod.number()
+}))
+}))
+})
+
+
+/**
+ * @summary Position-change attribution — keywords where competitors overtook us
+ */
+export const GetCompetitorMovementsParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "period": zod.enum(['week', 'month'])
+})
+
+export const GetCompetitorMovementsResponse = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "period": zod.enum(['week', 'month']),
+  "fromDate": zod.string().nullish(),
+  "toDate": zod.string().nullish(),
+  "keywordsLost": zod.number(),
+  "movements": zod.array(zod.object({
+  "keyword": zod.string(),
+  "ourPreviousPosition": zod.number().nullable(),
+  "ourCurrentPosition": zod.number().nullable(),
+  "delta": zod.number(),
+  "takenByDomain": zod.string().nullable(),
+  "takenByLabel": zod.string().nullish(),
+  "takenByPreviousPosition": zod.number().nullish(),
+  "takenByCurrentPosition": zod.number().nullish()
+})),
+  "byCompetitor": zod.array(zod.object({
+  "domain": zod.string(),
+  "label": zod.string().nullish(),
+  "keywordsTaken": zod.number()
+}))
+})
+
+
+/**
+ * @summary SERP-feature ownership per priority keyword (latest snapshot)
+ */
+export const GetSerpFeaturesParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetSerpFeaturesResponse = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "latestDate": zod.string().nullish(),
+  "features": zod.array(zod.string()),
+  "rows": zod.array(zod.object({
+  "keyword": zod.string(),
+  "features": zod.record(zod.string(), zod.string().nullable())
+})),
+  "ownership": zod.object({
+  "us": zod.number(),
+  "other": zod.number(),
+  "byCompetitor": zod.array(zod.object({
+  "domain": zod.string(),
+  "count": zod.number()
+}))
+})
+})
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({

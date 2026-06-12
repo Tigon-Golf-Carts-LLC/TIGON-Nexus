@@ -959,6 +959,193 @@ export interface UpdateDataSourceInput {
   enabled?: boolean;
 }
 
+export type PriorityKeywordSource = typeof PriorityKeywordSource[keyof typeof PriorityKeywordSource];
+
+
+export const PriorityKeywordSource = {
+  manual: 'manual',
+  promoted: 'promoted',
+} as const;
+
+export interface PriorityKeyword {
+  id: number;
+  websiteId: number;
+  keyword: string;
+  source: PriorityKeywordSource;
+  createdAt: string;
+}
+
+export type KeywordInputSource = typeof KeywordInputSource[keyof typeof KeywordInputSource];
+
+
+export const KeywordInputSource = {
+  manual: 'manual',
+  promoted: 'promoted',
+} as const;
+
+export interface KeywordInput {
+  /** @minLength 1 */
+  keyword: string;
+  source?: KeywordInputSource;
+}
+
+export interface Competitor {
+  id: number;
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  label?: string | null;
+  createdAt: string;
+}
+
+export interface CompetitorInput {
+  /** @minLength 1 */
+  domain: string;
+  /** @nullable */
+  label?: string | null;
+}
+
+export type SerpConfigFrequency = typeof SerpConfigFrequency[keyof typeof SerpConfigFrequency];
+
+
+export const SerpConfigFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export interface SerpConfig {
+  websiteId: number;
+  frequency: SerpConfigFrequency;
+  enabled: boolean;
+  /** @nullable */
+  lastTrackedAt?: string | null;
+  keywordCount: number;
+  competitorCount: number;
+  costPerQueryUsd: number;
+  estimatedMonthlyQueries?: number;
+  estimatedMonthlyCostUsd: number;
+}
+
+export type SerpConfigInputFrequency = typeof SerpConfigInputFrequency[keyof typeof SerpConfigInputFrequency];
+
+
+export const SerpConfigInputFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export interface SerpConfigInput {
+  frequency?: SerpConfigInputFrequency;
+  enabled?: boolean;
+}
+
+export interface ShareOfVoiceEntity {
+  domain: string;
+  /** @nullable */
+  label?: string | null;
+  isUs: boolean;
+  sov: number;
+}
+
+export type ShareOfVoiceTrendPointEntriesItem = {
+  domain: string;
+  sov: number;
+};
+
+export interface ShareOfVoiceTrendPoint {
+  date: string;
+  entries: ShareOfVoiceTrendPointEntriesItem[];
+}
+
+export interface ShareOfVoice {
+  websiteId: number;
+  domain: string;
+  keywordCount: number;
+  /** @nullable */
+  latestDate?: string | null;
+  entities: ShareOfVoiceEntity[];
+  trend: ShareOfVoiceTrendPoint[];
+}
+
+export interface CompetitorMovement {
+  keyword: string;
+  /** @nullable */
+  ourPreviousPosition: number | null;
+  /** @nullable */
+  ourCurrentPosition: number | null;
+  delta: number;
+  /** @nullable */
+  takenByDomain: string | null;
+  /** @nullable */
+  takenByLabel?: string | null;
+  /** @nullable */
+  takenByPreviousPosition?: number | null;
+  /** @nullable */
+  takenByCurrentPosition?: number | null;
+}
+
+export interface CompetitorMovementSummary {
+  domain: string;
+  /** @nullable */
+  label?: string | null;
+  keywordsTaken: number;
+}
+
+export type CompetitorMovementsPeriod = typeof CompetitorMovementsPeriod[keyof typeof CompetitorMovementsPeriod];
+
+
+export const CompetitorMovementsPeriod = {
+  week: 'week',
+  month: 'month',
+} as const;
+
+export interface CompetitorMovements {
+  websiteId: number;
+  domain: string;
+  period: CompetitorMovementsPeriod;
+  /** @nullable */
+  fromDate?: string | null;
+  /** @nullable */
+  toDate?: string | null;
+  keywordsLost: number;
+  movements: CompetitorMovement[];
+  byCompetitor: CompetitorMovementSummary[];
+}
+
+export type SerpFeatureRowFeatures = {[key: string]: string | null};
+
+export interface SerpFeatureRow {
+  keyword: string;
+  features: SerpFeatureRowFeatures;
+}
+
+export type SerpFeatureOwnershipOwnershipByCompetitorItem = {
+  domain: string;
+  count: number;
+};
+
+export type SerpFeatureOwnershipOwnership = {
+  us: number;
+  other: number;
+  byCompetitor: SerpFeatureOwnershipOwnershipByCompetitorItem[];
+};
+
+export interface SerpFeatureOwnership {
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  latestDate?: string | null;
+  features: string[];
+  rows: SerpFeatureRow[];
+  ownership: SerpFeatureOwnershipOwnership;
+}
+
+export interface SerpTrackingRunResult {
+  sitesTracked: number;
+  snapshotsWritten: number;
+  message?: string;
+}
+
 export interface ConnectedApp {
   id: number;
   clientName: string;

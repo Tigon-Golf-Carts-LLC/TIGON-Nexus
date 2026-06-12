@@ -47,3 +47,11 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
   }
   next();
 }
+
+export function requireAnalyst(req: Request, res: Response, next: NextFunction): void {
+  if (req.userRole !== "admin" && req.userRole !== "analyst") {
+    res.status(403).json({ error: "Admin or analyst access required" });
+    return;
+  }
+  next();
+}

@@ -8,6 +8,7 @@
     "seed:phase4": "tsx ./src/seedPhase4.ts",
     "seed:phase5": "tsx ./src/seedPhase5.ts",
     "seed:phase6": "tsx ./src/seedPhase6.ts",
+    "seed:phase8": "tsx ./src/seedPhase8.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

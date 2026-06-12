@@ -29,6 +29,9 @@ import type {
   AiResult,
   AiUsage,
   AuditLog,
+  Competitor,
+  CompetitorInput,
+  CompetitorMovements,
   ConnectedApp,
   Connection,
   CreateMediaInput,
@@ -41,6 +44,7 @@ import type {
   GenerateAiInsightsInput,
   GenerateAiInsightsResult,
   HealthStatus,
+  KeywordInput,
   ListAiInsightsParams,
   ListAuditLogsParams,
   ListPostsParams,
@@ -54,7 +58,13 @@ import type {
   PortfolioMovers,
   PortfolioSearchSurfaces,
   PortfolioSummary,
+  PriorityKeyword,
   SearchQuery,
+  SerpConfig,
+  SerpConfigInput,
+  SerpFeatureOwnership,
+  SerpTrackingRunResult,
+  ShareOfVoice,
   SocialPost,
   SyncJobStatus,
   SyncTriggerInput,
@@ -1655,6 +1665,903 @@ export function useGetWebsiteMerchant<TData = Awaited<ReturnType<typeof getWebsi
 
 
 
+
+export const getListPriorityKeywordsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/keywords`
+}
+
+/**
+ * @summary List a website's tracked priority keywords
+ */
+export const listPriorityKeywords = async (websiteId: number, options?: RequestInit): Promise<PriorityKeyword[]> => {
+
+  return customFetch<PriorityKeyword[]>(getListPriorityKeywordsUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPriorityKeywordsQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/keywords`
+    ] as const;
+    }
+
+
+export const getListPriorityKeywordsQueryOptions = <TData = Awaited<ReturnType<typeof listPriorityKeywords>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriorityKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPriorityKeywordsQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPriorityKeywords>>> = ({ signal }) => listPriorityKeywords(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriorityKeywords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPriorityKeywordsQueryResult = NonNullable<Awaited<ReturnType<typeof listPriorityKeywords>>>
+export type ListPriorityKeywordsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List a website's tracked priority keywords
+ */
+
+export function useListPriorityKeywords<TData = Awaited<ReturnType<typeof listPriorityKeywords>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPriorityKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPriorityKeywordsQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAddPriorityKeywordUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/keywords`
+}
+
+/**
+ * @summary Add a priority keyword to a website (admin/analyst only)
+ */
+export const addPriorityKeyword = async (websiteId: number,
+    keywordInput: KeywordInput, options?: RequestInit): Promise<PriorityKeyword> => {
+
+  return customFetch<PriorityKeyword>(getAddPriorityKeywordUrl(websiteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      keywordInput,)
+  }
+);}
+
+
+
+
+export const getAddPriorityKeywordMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPriorityKeyword>>, TError,{websiteId: number;data: BodyType<KeywordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addPriorityKeyword>>, TError,{websiteId: number;data: BodyType<KeywordInput>}, TContext> => {
+
+const mutationKey = ['addPriorityKeyword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPriorityKeyword>>, {websiteId: number;data: BodyType<KeywordInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  addPriorityKeyword(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddPriorityKeywordMutationResult = NonNullable<Awaited<ReturnType<typeof addPriorityKeyword>>>
+    export type AddPriorityKeywordMutationBody = BodyType<KeywordInput>
+    export type AddPriorityKeywordMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a priority keyword to a website (admin/analyst only)
+ */
+export const useAddPriorityKeyword = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPriorityKeyword>>, TError,{websiteId: number;data: BodyType<KeywordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addPriorityKeyword>>,
+        TError,
+        {websiteId: number;data: BodyType<KeywordInput>},
+        TContext
+      > => {
+      return useMutation(getAddPriorityKeywordMutationOptions(options));
+    }
+
+export const getDeletePriorityKeywordUrl = (websiteId: number,
+    keywordId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/keywords/${keywordId}`
+}
+
+/**
+ * @summary Remove a priority keyword (admin/analyst only)
+ */
+export const deletePriorityKeyword = async (websiteId: number,
+    keywordId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeletePriorityKeywordUrl(websiteId,keywordId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeletePriorityKeywordMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePriorityKeyword>>, TError,{websiteId: number;keywordId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePriorityKeyword>>, TError,{websiteId: number;keywordId: number}, TContext> => {
+
+const mutationKey = ['deletePriorityKeyword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePriorityKeyword>>, {websiteId: number;keywordId: number}> = (props) => {
+          const {websiteId,keywordId} = props ?? {};
+
+          return  deletePriorityKeyword(websiteId,keywordId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePriorityKeywordMutationResult = NonNullable<Awaited<ReturnType<typeof deletePriorityKeyword>>>
+
+    export type DeletePriorityKeywordMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a priority keyword (admin/analyst only)
+ */
+export const useDeletePriorityKeyword = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePriorityKeyword>>, TError,{websiteId: number;keywordId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deletePriorityKeyword>>,
+        TError,
+        {websiteId: number;keywordId: number},
+        TContext
+      > => {
+      return useMutation(getDeletePriorityKeywordMutationOptions(options));
+    }
+
+export const getListCompetitorsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors`
+}
+
+/**
+ * @summary List a website's named competitors
+ */
+export const listCompetitors = async (websiteId: number, options?: RequestInit): Promise<Competitor[]> => {
+
+  return customFetch<Competitor[]>(getListCompetitorsUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCompetitorsQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/competitors`
+    ] as const;
+    }
+
+
+export const getListCompetitorsQueryOptions = <TData = Awaited<ReturnType<typeof listCompetitors>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompetitors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCompetitorsQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompetitors>>> = ({ signal }) => listCompetitors(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompetitors>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCompetitorsQueryResult = NonNullable<Awaited<ReturnType<typeof listCompetitors>>>
+export type ListCompetitorsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List a website's named competitors
+ */
+
+export function useListCompetitors<TData = Awaited<ReturnType<typeof listCompetitors>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCompetitors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCompetitorsQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAddCompetitorUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors`
+}
+
+/**
+ * @summary Add a competitor to a website (admin/analyst only)
+ */
+export const addCompetitor = async (websiteId: number,
+    competitorInput: CompetitorInput, options?: RequestInit): Promise<Competitor> => {
+
+  return customFetch<Competitor>(getAddCompetitorUrl(websiteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      competitorInput,)
+  }
+);}
+
+
+
+
+export const getAddCompetitorMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompetitor>>, TError,{websiteId: number;data: BodyType<CompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCompetitor>>, TError,{websiteId: number;data: BodyType<CompetitorInput>}, TContext> => {
+
+const mutationKey = ['addCompetitor'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCompetitor>>, {websiteId: number;data: BodyType<CompetitorInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  addCompetitor(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCompetitorMutationResult = NonNullable<Awaited<ReturnType<typeof addCompetitor>>>
+    export type AddCompetitorMutationBody = BodyType<CompetitorInput>
+    export type AddCompetitorMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a competitor to a website (admin/analyst only)
+ */
+export const useAddCompetitor = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompetitor>>, TError,{websiteId: number;data: BodyType<CompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCompetitor>>,
+        TError,
+        {websiteId: number;data: BodyType<CompetitorInput>},
+        TContext
+      > => {
+      return useMutation(getAddCompetitorMutationOptions(options));
+    }
+
+export const getDeleteCompetitorUrl = (websiteId: number,
+    competitorId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors/${competitorId}`
+}
+
+/**
+ * @summary Remove a competitor (admin/analyst only)
+ */
+export const deleteCompetitor = async (websiteId: number,
+    competitorId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteCompetitorUrl(websiteId,competitorId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteCompetitorMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompetitor>>, TError,{websiteId: number;competitorId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCompetitor>>, TError,{websiteId: number;competitorId: number}, TContext> => {
+
+const mutationKey = ['deleteCompetitor'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompetitor>>, {websiteId: number;competitorId: number}> = (props) => {
+          const {websiteId,competitorId} = props ?? {};
+
+          return  deleteCompetitor(websiteId,competitorId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCompetitorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCompetitor>>>
+
+    export type DeleteCompetitorMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a competitor (admin/analyst only)
+ */
+export const useDeleteCompetitor = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompetitor>>, TError,{websiteId: number;competitorId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCompetitor>>,
+        TError,
+        {websiteId: number;competitorId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteCompetitorMutationOptions(options));
+    }
+
+export const getGetSerpConfigUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-config`
+}
+
+/**
+ * @summary Get a website's SERP tracking config with cost estimate
+ */
+export const getSerpConfig = async (websiteId: number, options?: RequestInit): Promise<SerpConfig> => {
+
+  return customFetch<SerpConfig>(getGetSerpConfigUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSerpConfigQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/serp-config`
+    ] as const;
+    }
+
+
+export const getGetSerpConfigQueryOptions = <TData = Awaited<ReturnType<typeof getSerpConfig>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSerpConfigQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpConfig>>> = ({ signal }) => getSerpConfig(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSerpConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getSerpConfig>>>
+export type GetSerpConfigQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get a website's SERP tracking config with cost estimate
+ */
+
+export function useGetSerpConfig<TData = Awaited<ReturnType<typeof getSerpConfig>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSerpConfigQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateSerpConfigUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-config`
+}
+
+/**
+ * @summary Update a website's SERP tracking config (admin/analyst only)
+ */
+export const updateSerpConfig = async (websiteId: number,
+    serpConfigInput: SerpConfigInput, options?: RequestInit): Promise<SerpConfig> => {
+
+  return customFetch<SerpConfig>(getUpdateSerpConfigUrl(websiteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      serpConfigInput,)
+  }
+);}
+
+
+
+
+export const getUpdateSerpConfigMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSerpConfig>>, TError,{websiteId: number;data: BodyType<SerpConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSerpConfig>>, TError,{websiteId: number;data: BodyType<SerpConfigInput>}, TContext> => {
+
+const mutationKey = ['updateSerpConfig'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSerpConfig>>, {websiteId: number;data: BodyType<SerpConfigInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  updateSerpConfig(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSerpConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateSerpConfig>>>
+    export type UpdateSerpConfigMutationBody = BodyType<SerpConfigInput>
+    export type UpdateSerpConfigMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a website's SERP tracking config (admin/analyst only)
+ */
+export const useUpdateSerpConfig = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSerpConfig>>, TError,{websiteId: number;data: BodyType<SerpConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSerpConfig>>,
+        TError,
+        {websiteId: number;data: BodyType<SerpConfigInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateSerpConfigMutationOptions(options));
+    }
+
+export const getGetShareOfVoiceUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/share-of-voice`
+}
+
+/**
+ * @summary Share-of-voice trend (us vs each competitor, % of top-10 positions)
+ */
+export const getShareOfVoice = async (websiteId: number, options?: RequestInit): Promise<ShareOfVoice> => {
+
+  return customFetch<ShareOfVoice>(getGetShareOfVoiceUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShareOfVoiceQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/share-of-voice`
+    ] as const;
+    }
+
+
+export const getGetShareOfVoiceQueryOptions = <TData = Awaited<ReturnType<typeof getShareOfVoice>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShareOfVoice>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShareOfVoiceQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShareOfVoice>>> = ({ signal }) => getShareOfVoice(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShareOfVoice>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShareOfVoiceQueryResult = NonNullable<Awaited<ReturnType<typeof getShareOfVoice>>>
+export type GetShareOfVoiceQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Share-of-voice trend (us vs each competitor, % of top-10 positions)
+ */
+
+export function useGetShareOfVoice<TData = Awaited<ReturnType<typeof getShareOfVoice>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShareOfVoice>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShareOfVoiceQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCompetitorMovementsUrl = (websiteId: number,
+    period: 'week' | 'month',) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitor-movements/${period}`
+}
+
+/**
+ * @summary Position-change attribution — keywords where competitors overtook us
+ */
+export const getCompetitorMovements = async (websiteId: number,
+    period: 'week' | 'month', options?: RequestInit): Promise<CompetitorMovements> => {
+
+  return customFetch<CompetitorMovements>(getGetCompetitorMovementsUrl(websiteId,period),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCompetitorMovementsQueryKey = (websiteId: number,
+    period: 'week' | 'month',) => {
+    return [
+    `/api/websites/${websiteId}/competitor-movements/${period}`
+    ] as const;
+    }
+
+
+export const getGetCompetitorMovementsQueryOptions = <TData = Awaited<ReturnType<typeof getCompetitorMovements>>, TError = ErrorType<unknown>>(websiteId: number,
+    period: 'week' | 'month', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompetitorMovements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCompetitorMovementsQueryKey(websiteId,period);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompetitorMovements>>> = ({ signal }) => getCompetitorMovements(websiteId,period, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId && period), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompetitorMovements>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCompetitorMovementsQueryResult = NonNullable<Awaited<ReturnType<typeof getCompetitorMovements>>>
+export type GetCompetitorMovementsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Position-change attribution — keywords where competitors overtook us
+ */
+
+export function useGetCompetitorMovements<TData = Awaited<ReturnType<typeof getCompetitorMovements>>, TError = ErrorType<unknown>>(
+ websiteId: number,
+    period: 'week' | 'month', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompetitorMovements>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCompetitorMovementsQueryOptions(websiteId,period,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetSerpFeaturesUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-features`
+}
+
+/**
+ * @summary SERP-feature ownership per priority keyword (latest snapshot)
+ */
+export const getSerpFeatures = async (websiteId: number, options?: RequestInit): Promise<SerpFeatureOwnership> => {
+
+  return customFetch<SerpFeatureOwnership>(getGetSerpFeaturesUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSerpFeaturesQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/serp-features`
+    ] as const;
+    }
+
+
+export const getGetSerpFeaturesQueryOptions = <TData = Awaited<ReturnType<typeof getSerpFeatures>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpFeatures>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSerpFeaturesQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpFeatures>>> = ({ signal }) => getSerpFeatures(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpFeatures>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSerpFeaturesQueryResult = NonNullable<Awaited<ReturnType<typeof getSerpFeatures>>>
+export type GetSerpFeaturesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary SERP-feature ownership per priority keyword (latest snapshot)
+ */
+
+export function useGetSerpFeatures<TData = Awaited<ReturnType<typeof getSerpFeatures>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpFeatures>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSerpFeaturesQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunSerpTrackingUrl = () => {
+
+
+
+
+  return `/api/serp-tracking/run`
+}
+
+/**
+ * @summary Manually trigger a SERP tracking run for due websites (admin/analyst only)
+ */
+export const runSerpTracking = async ( options?: RequestInit): Promise<SerpTrackingRunResult> => {
+
+  return customFetch<SerpTrackingRunResult>(getRunSerpTrackingUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunSerpTrackingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSerpTracking>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runSerpTracking>>, TError,void, TContext> => {
+
+const mutationKey = ['runSerpTracking'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSerpTracking>>, void> = () => {
+
+
+          return  runSerpTracking(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunSerpTrackingMutationResult = NonNullable<Awaited<ReturnType<typeof runSerpTracking>>>
+
+    export type RunSerpTrackingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually trigger a SERP tracking run for due websites (admin/analyst only)
+ */
+export const useRunSerpTracking = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSerpTracking>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runSerpTracking>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunSerpTrackingMutationOptions(options));
+    }
 
 export const getListDiscoveriesUrl = () => {
 

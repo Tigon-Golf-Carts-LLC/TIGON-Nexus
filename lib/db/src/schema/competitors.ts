@@ -1,0 +1,164 @@
+import {
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  integer,
+  boolean,
+  date,
+  pgEnum,
+  unique,
+  index,
+} from "drizzle-orm/pg-core";
+import { websitesTable } from "./websites";
+import { usersTable } from "./users";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const serpTrackingFrequencyEnum = pgEnum("serp_tracking_frequency", [
+  "daily",
+  "weekly",
+]);
+
+export const keywordSourceEnum = pgEnum("keyword_source", ["manual", "promoted"]);
+
+export const serpFeatureEnum = pgEnum("serp_feature", [
+  "ai_overview",
+  "featured_snippet",
+  "image_pack",
+  "shopping",
+  "local_pack",
+]);
+
+// ── Per-site priority keywords ───────────────────────────────────────────────
+export const websitePriorityKeywordsTable = pgTable(
+  "website_priority_keywords",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    keyword: text("keyword").notNull(),
+    source: keywordSourceEnum("source").notNull().default("manual"),
+    createdByUserId: integer("created_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [unique("website_keyword_unique").on(t.websiteId, t.keyword)],
+);
+
+export const insertPriorityKeywordSchema = createInsertSchema(
+  websitePriorityKeywordsTable,
+).omit({ id: true, createdAt: true });
+export type InsertPriorityKeyword = z.infer<typeof insertPriorityKeywordSchema>;
+export type PriorityKeyword = typeof websitePriorityKeywordsTable.$inferSelect;
+
+// ── Per-site named competitors ───────────────────────────────────────────────
+export const websiteCompetitorsTable = pgTable(
+  "website_competitors",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    domain: text("domain").notNull(),
+    label: text("label"),
+    createdByUserId: integer("created_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [unique("website_competitor_unique").on(t.websiteId, t.domain)],
+);
+
+export const insertCompetitorSchema = createInsertSchema(
+  websiteCompetitorsTable,
+).omit({ id: true, createdAt: true });
+export type InsertCompetitor = z.infer<typeof insertCompetitorSchema>;
+export type Competitor = typeof websiteCompetitorsTable.$inferSelect;
+
+// ── Per-site SERP tracking config (1:1 with website) ─────────────────────────
+export const websiteSerpConfigTable = pgTable("website_serp_config", {
+  id: serial("id").primaryKey(),
+  websiteId: integer("website_id")
+    .notNull()
+    .unique()
+    .references(() => websitesTable.id, { onDelete: "cascade" }),
+  frequency: serpTrackingFrequencyEnum("frequency").notNull().default("weekly"),
+  enabled: boolean("enabled").notNull().default(true),
+  lastTrackedAt: timestamp("last_tracked_at"),
+  updatedByUserId: integer("updated_by_user_id").references(() => usersTable.id, {
+    onDelete: "set null",
+  }),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertSerpConfigSchema = createInsertSchema(
+  websiteSerpConfigTable,
+).omit({ id: true, updatedAt: true });
+export type InsertSerpConfig = z.infer<typeof insertSerpConfigSchema>;
+export type SerpConfig = typeof websiteSerpConfigTable.$inferSelect;
+
+// ── SERP rank snapshots (our + each competitor position per keyword per date) ─
+export const serpRankSnapshotsTable = pgTable(
+  "serp_rank_snapshots",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    keywordId: integer("keyword_id")
+      .notNull()
+      .references(() => websitePriorityKeywordsTable.id, { onDelete: "cascade" }),
+    snapshotDate: date("snapshot_date").notNull(),
+    // The ranking entity's domain (our site's domain when isUs is true).
+    entityDomain: text("entity_domain").notNull(),
+    isUs: boolean("is_us").notNull().default(false),
+    // Organic position; null means not ranking in the tracked window (top 100).
+    position: integer("position"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("serp_snapshot_unique").on(t.keywordId, t.entityDomain, t.snapshotDate),
+    index("serp_snapshot_site_date_idx").on(t.websiteId, t.snapshotDate),
+  ],
+);
+
+export const insertSerpSnapshotSchema = createInsertSchema(
+  serpRankSnapshotsTable,
+).omit({ id: true, createdAt: true });
+export type InsertSerpSnapshot = z.infer<typeof insertSerpSnapshotSchema>;
+export type SerpSnapshot = typeof serpRankSnapshotsTable.$inferSelect;
+
+// ── SERP feature ownership per keyword (latest snapshot per feature) ──────────
+export const serpFeatureOwnershipTable = pgTable(
+  "serp_feature_ownership",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    keywordId: integer("keyword_id")
+      .notNull()
+      .references(() => websitePriorityKeywordsTable.id, { onDelete: "cascade" }),
+    snapshotDate: date("snapshot_date").notNull(),
+    feature: serpFeatureEnum("feature").notNull(),
+    // Domain that owns the feature; null means the feature is absent for the query.
+    ownerDomain: text("owner_domain"),
+    isUs: boolean("is_us").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("serp_feature_unique").on(t.keywordId, t.feature, t.snapshotDate),
+    index("serp_feature_site_date_idx").on(t.websiteId, t.snapshotDate),
+  ],
+);
+
+export const insertSerpFeatureOwnershipSchema = createInsertSchema(
+  serpFeatureOwnershipTable,
+).omit({ id: true, createdAt: true });
+export type InsertSerpFeatureOwnership = z.infer<
+  typeof insertSerpFeatureOwnershipSchema
+>;
+export type SerpFeatureOwnership = typeof serpFeatureOwnershipTable.$inferSelect;

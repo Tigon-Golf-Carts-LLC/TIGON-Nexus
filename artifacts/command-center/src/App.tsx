@@ -12,6 +12,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import Dashboard from "@/pages/Dashboard";
 import WebsiteDetail from "@/pages/WebsiteDetail";
+import ShareOfVoice from "@/pages/ShareOfVoice";
 import Connections from "@/pages/Connections";
 import SearchSurfaces from "@/pages/SearchSurfaces";
 import Discoveries from "@/pages/Discoveries";
@@ -176,6 +177,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
           <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
+          <Route path="/websites/:id/competitors"><ProtectedRoute component={ShareOfVoice} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
           <Route path="/connections"><ProtectedRoute component={Connections} /></Route>
           <Route path="/publisher"><ProtectedRoute component={Publisher} /></Route>

@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target } from "lucide-react";
 import { Link } from "wouter";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -109,9 +109,16 @@ export default function WebsiteDetail() {
             </div>
           </div>
         </div>
-        <a href={`https://${website.domain}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary hover:underline text-sm font-medium">
-          Visit Site <ExternalLink className="h-4 w-4" />
-        </a>
+        <div className="flex items-center gap-4">
+          <Link href={`/websites/${id}/competitors`}>
+            <Button variant="outline" size="sm">
+              <Target className="h-4 w-4 mr-2" /> Share of Voice
+            </Button>
+          </Link>
+          <a href={`https://${website.domain}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary hover:underline text-sm font-medium">
+            Visit Site <ExternalLink className="h-4 w-4" />
+          </a>
+        </div>
       </div>
 
       {/* KPI Cards */}

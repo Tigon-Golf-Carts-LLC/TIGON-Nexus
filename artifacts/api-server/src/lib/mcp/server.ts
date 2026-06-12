@@ -25,6 +25,7 @@ import {
   computeSearchSurfaces,
 } from "../aggregations";
 import { listInsights } from "../aiService";
+import { getShareOfVoice, getCompetitorMovements } from "../serpService";
 import { writeAuditLog } from "../auditLog";
 
 function json(data: unknown): CallToolResult {
@@ -672,6 +673,49 @@ export function createMcpServer(user: User): McpServer {
           createdAt: p.createdAt,
         })),
       });
+    },
+  );
+
+  // ── Competitors & Share of Voice ───────────────────────────────────────────
+
+  registerReadTool(
+    "get_share_of_voice",
+    {
+      title: "Get share of voice",
+      description:
+        "Share-of-voice leaderboard for a tracked website (by websiteId or exact domain): for each tracked priority keyword, the % we and each named competitor rank in the top 10, at the latest snapshot, plus the trend over time.",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+      },
+    },
+    async (args) => {
+      const w = await resolveWebsite(args);
+      if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+      const sov = await getShareOfVoice(w.id);
+      if (!sov) return errorResult("Website not found.");
+      return json(sov);
+    },
+  );
+
+  registerReadTool(
+    "get_competitor_movements",
+    {
+      title: "Get competitor movements",
+      description:
+        "Keywords where a named competitor overtook us over the selected period (week or month) for a tracked website (by websiteId or exact domain): our previous/current position, who took the slot, and a per-competitor tally.",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+        period: z.enum(["week", "month"]).optional().describe("Comparison window (default week)"),
+      },
+    },
+    async (args) => {
+      const w = await resolveWebsite(args);
+      if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+      const movements = await getCompetitorMovements(w.id, args.period ?? "week");
+      if (!movements) return errorResult("Website not found.");
+      return json(movements);
     },
   );
 

@@ -3,6 +3,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { runDiscovery } from "./lib/discoveryEngine";
 import { generateInsights, generateDigest } from "./lib/aiService";
+import { runSerpTracking } from "./lib/serpService";
 
 const rawPort = process.env["PORT"];
 
@@ -47,4 +48,13 @@ app.listen(port, (err) => {
     });
   });
   logger.info("Weekly AI digest scheduled (Mondays 08:00)");
+
+  // SERP tracking: run hourly and let each site's config (daily/weekly cadence)
+  // decide whether it is actually due. Seeded, deterministic — no live API calls.
+  cron.schedule("0 * * * *", () => {
+    runSerpTracking({ triggeredBy: "schedule" }).catch((err) => {
+      logger.error({ err }, "Scheduled SERP tracking run failed");
+    });
+  });
+  logger.info("SERP tracking scheduled (hourly, per-site cadence)");
 });

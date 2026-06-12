@@ -16,6 +16,7 @@ import {
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
+import { buildCompetitorContext } from "./serpService";
 
 const MODEL = "claude-sonnet-4-6";
 const MAX_TOKENS = 8192;
@@ -197,6 +198,8 @@ async function buildSiteContext(websiteId: number): Promise<Record<string, unkno
     .from(websiteBreakdownsTable)
     .where(eq(websiteBreakdownsTable.websiteId, websiteId));
 
+  const competitors = await buildCompetitorContext(websiteId);
+
   const firstHalf = daily.slice(14);
   const secondHalf = daily.slice(0, 14);
   const sum = (rows: typeof daily, key: "clicks" | "impressions") =>
@@ -235,6 +238,7 @@ async function buildSiteContext(websiteId: number): Promise<Record<string, unkno
       sessions: b.sessions ?? null,
       percentage: b.percentage != null ? Number(b.percentage) : null,
     })),
+    competitors,
   };
 }
 
@@ -264,7 +268,7 @@ Produce specific, actionable insights across these five categories:
 - "quick_win": low-effort, high-impact fixes (striking-distance keywords, CTR/title fixes, internal linking)
 - "trend": rising themes${scope === "portfolio" ? " across the portfolio" : " for this site"}
 
-For each insight, write a concrete title, a 1-2 sentence summary grounded in the numbers provided, a priority ("high" | "medium" | "low"), an expectedImpact statement, and an actionPlan: an ordered list of concrete steps. Each step has: "step" (short imperative), "detail" (how to do it), and "expectedImpact" (what it should achieve).
+${scope === "site" ? `When the data includes a "competitors" object, weigh share-of-voice standing and any keywords where a named competitor overtook us recently — treat losses as "declining" insights and contested keywords where we trail as "gap" or "quick_win" opportunities.\n\n` : ""}For each insight, write a concrete title, a 1-2 sentence summary grounded in the numbers provided, a priority ("high" | "medium" | "low"), an expectedImpact statement, and an actionPlan: an ordered list of concrete steps. Each step has: "step" (short imperative), "detail" (how to do it), and "expectedImpact" (what it should achieve).
 
 Respond with ONLY a JSON object, no markdown fences, of the exact shape:
 {

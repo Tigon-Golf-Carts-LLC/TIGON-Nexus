@@ -1,0 +1,397 @@
+import { Router } from "express";
+import {
+  db,
+  websitesTable,
+  websitePriorityKeywordsTable,
+  websiteCompetitorsTable,
+  type PriorityKeyword,
+  type Competitor,
+} from "@workspace/db";
+import { and, asc, eq } from "drizzle-orm";
+import { requireAuth, requireAnalyst } from "../middlewares/requireAuth";
+import { AddPriorityKeywordBody, AddCompetitorBody, UpdateSerpConfigBody } from "@workspace/api-zod";
+import { writeAuditLog } from "../lib/auditLog";
+import {
+  getSerpConfigWithCost,
+  upsertSerpConfig,
+  ensureSerpConfig,
+  getShareOfVoice,
+  getCompetitorMovements,
+  getSerpFeatureOwnership,
+  runSerpTracking,
+} from "../lib/serpService";
+
+const router = Router();
+
+function formatKeyword(k: PriorityKeyword) {
+  return {
+    id: k.id,
+    websiteId: k.websiteId,
+    keyword: k.keyword,
+    source: k.source,
+    createdAt: k.createdAt.toISOString(),
+  };
+}
+
+function formatCompetitor(c: Competitor) {
+  return {
+    id: c.id,
+    websiteId: c.websiteId,
+    domain: c.domain,
+    label: c.label ?? null,
+    createdAt: c.createdAt.toISOString(),
+  };
+}
+
+async function findWebsite(websiteId: number) {
+  return db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) });
+}
+
+// ── Priority keywords ────────────────────────────────────────────────────────
+router.get("/websites/:websiteId/keywords", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const rows = await db
+      .select()
+      .from(websitePriorityKeywordsTable)
+      .where(eq(websitePriorityKeywordsTable.websiteId, websiteId))
+      .orderBy(asc(websitePriorityKeywordsTable.keyword));
+    res.json(rows.map(formatKeyword));
+  } catch (err) {
+    req.log.error({ err }, "Failed to list priority keywords");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/websites/:websiteId/keywords", requireAuth, requireAnalyst, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const website = await findWebsite(websiteId);
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    const parsed = AddPriorityKeywordBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+      return;
+    }
+    const keyword = parsed.data.keyword.trim();
+    if (!keyword) {
+      res.status(400).json({ error: "Keyword cannot be empty" });
+      return;
+    }
+
+    const siteKeywords = await db
+      .select()
+      .from(websitePriorityKeywordsTable)
+      .where(eq(websitePriorityKeywordsTable.websiteId, websiteId));
+    if (siteKeywords.some((k) => k.keyword.toLowerCase() === keyword.toLowerCase())) {
+      res.status(409).json({ error: "Keyword already tracked" });
+      return;
+    }
+
+    const [created] = await db
+      .insert(websitePriorityKeywordsTable)
+      .values({
+        websiteId,
+        keyword,
+        source: parsed.data.source ?? "manual",
+        createdByUserId: req.userId ?? null,
+      })
+      .returning();
+
+    // Ensure a SERP config row exists so the site is picked up by the tracker.
+    await ensureSerpConfig(websiteId, req.userId ?? null);
+
+    await writeAuditLog({
+      actorUserId: req.userId ?? null,
+      actorEmail: req.userEmail ?? null,
+      action: "competitor.keyword_add",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Added priority keyword "${keyword}" to ${website.domain}`,
+      metadata: { keyword, source: created.source },
+    });
+
+    res.status(201).json(formatKeyword(created));
+  } catch (err) {
+    req.log.error({ err }, "Failed to add priority keyword");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete(
+  "/websites/:websiteId/keywords/:keywordId",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const keywordId = Number(req.params.keywordId);
+      const [deleted] = await db
+        .delete(websitePriorityKeywordsTable)
+        .where(
+          and(
+            eq(websitePriorityKeywordsTable.id, keywordId),
+            eq(websitePriorityKeywordsTable.websiteId, websiteId),
+          ),
+        )
+        .returning();
+      if (!deleted) {
+        res.status(404).json({ error: "Keyword not found" });
+        return;
+      }
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.keyword_remove",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Removed priority keyword "${deleted.keyword}"`,
+        metadata: { keyword: deleted.keyword },
+      });
+      res.status(204).end();
+    } catch (err) {
+      req.log.error({ err }, "Failed to delete priority keyword");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// ── Competitors ──────────────────────────────────────────────────────────────
+router.get("/websites/:websiteId/competitors", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const rows = await db
+      .select()
+      .from(websiteCompetitorsTable)
+      .where(eq(websiteCompetitorsTable.websiteId, websiteId))
+      .orderBy(asc(websiteCompetitorsTable.domain));
+    res.json(rows.map(formatCompetitor));
+  } catch (err) {
+    req.log.error({ err }, "Failed to list competitors");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/websites/:websiteId/competitors", requireAuth, requireAnalyst, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const website = await findWebsite(websiteId);
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    const parsed = AddCompetitorBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+      return;
+    }
+    const domain = parsed.data.domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+    if (!domain) {
+      res.status(400).json({ error: "Domain cannot be empty" });
+      return;
+    }
+
+    const existing = await db.query.websiteCompetitorsTable.findFirst({
+      where: and(
+        eq(websiteCompetitorsTable.websiteId, websiteId),
+        eq(websiteCompetitorsTable.domain, domain),
+      ),
+    });
+    if (existing) {
+      res.status(409).json({ error: "Competitor already tracked" });
+      return;
+    }
+
+    const [created] = await db
+      .insert(websiteCompetitorsTable)
+      .values({
+        websiteId,
+        domain,
+        label: parsed.data.label ?? null,
+        createdByUserId: req.userId ?? null,
+      })
+      .returning();
+
+    // Ensure a SERP config row exists so the site is picked up by the tracker.
+    await ensureSerpConfig(websiteId, req.userId ?? null);
+
+    await writeAuditLog({
+      actorUserId: req.userId ?? null,
+      actorEmail: req.userEmail ?? null,
+      action: "competitor.add",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Added competitor ${domain} to ${website.domain}`,
+      metadata: { domain },
+    });
+
+    res.status(201).json(formatCompetitor(created));
+  } catch (err) {
+    req.log.error({ err }, "Failed to add competitor");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete(
+  "/websites/:websiteId/competitors/:competitorId",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const competitorId = Number(req.params.competitorId);
+      const [deleted] = await db
+        .delete(websiteCompetitorsTable)
+        .where(
+          and(
+            eq(websiteCompetitorsTable.id, competitorId),
+            eq(websiteCompetitorsTable.websiteId, websiteId),
+          ),
+        )
+        .returning();
+      if (!deleted) {
+        res.status(404).json({ error: "Competitor not found" });
+        return;
+      }
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.remove",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Removed competitor ${deleted.domain}`,
+        metadata: { domain: deleted.domain },
+      });
+      res.status(204).end();
+    } catch (err) {
+      req.log.error({ err }, "Failed to delete competitor");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// ── SERP config ──────────────────────────────────────────────────────────────
+router.get("/websites/:websiteId/serp-config", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const config = await getSerpConfigWithCost(websiteId);
+    if (!config) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    res.json(config);
+  } catch (err) {
+    req.log.error({ err }, "Failed to get SERP config");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.put("/websites/:websiteId/serp-config", requireAuth, requireAnalyst, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const website = await findWebsite(websiteId);
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    const parsed = UpdateSerpConfigBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+      return;
+    }
+    await upsertSerpConfig(
+      websiteId,
+      { frequency: parsed.data.frequency, enabled: parsed.data.enabled },
+      req.userId ?? null,
+    );
+    await writeAuditLog({
+      actorUserId: req.userId ?? null,
+      actorEmail: req.userEmail ?? null,
+      action: "competitor.config_update",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Updated SERP tracking config for ${website.domain}`,
+      metadata: { frequency: parsed.data.frequency, enabled: parsed.data.enabled },
+    });
+    const config = await getSerpConfigWithCost(websiteId);
+    res.json(config);
+  } catch (err) {
+    req.log.error({ err }, "Failed to update SERP config");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Share of voice + movements + features ────────────────────────────────────
+router.get("/websites/:websiteId/share-of-voice", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const sov = await getShareOfVoice(websiteId);
+    if (!sov) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    res.json(sov);
+  } catch (err) {
+    req.log.error({ err }, "Failed to get share of voice");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get(
+  "/websites/:websiteId/competitor-movements/:period",
+  requireAuth,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      if (req.params.period !== "week" && req.params.period !== "month") {
+        res.status(400).json({ error: "Invalid period. Expected 'week' or 'month'." });
+        return;
+      }
+      const period = req.params.period;
+      const movements = await getCompetitorMovements(websiteId, period);
+      if (!movements) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+      res.json(movements);
+    } catch (err) {
+      req.log.error({ err }, "Failed to get competitor movements");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+router.get("/websites/:websiteId/serp-features", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const features = await getSerpFeatureOwnership(websiteId);
+    if (!features) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    res.json(features);
+  } catch (err) {
+    req.log.error({ err }, "Failed to get SERP features");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/serp-tracking/run", requireAuth, requireAnalyst, async (req, res) => {
+  try {
+    const result = await runSerpTracking({
+      force: true,
+      actorUserId: req.userId ?? null,
+      actorEmail: req.userEmail ?? null,
+      triggeredBy: "manual",
+    });
+    res.status(202).json(result);
+  } catch (err) {
+    req.log.error({ err }, "Failed to run SERP tracking");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+export default router;

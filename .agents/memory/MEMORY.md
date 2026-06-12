@@ -1,7 +1,1 @@
-- [Auth provisioning model](auth-provisioning.md) — new Clerk users 403 until POST /api/me/provision (body needs {email}); frontend never auto-calls it; for tests, provision after sign-in.
-- [Google platform-ID normalization](google-platform-ids.md) — GSC+GA collapse to "google"; google/youtube/merchant_center each need a googleScopes entry in oauth/initiate or they fall to a stub URL.
-- [Command Center runs on seeded data](data-is-seeded-not-live.md) — only property discovery is live; metrics/sync/token-refresh/Bing/Yandex/GA4 are seeded or stubbed.
-- [AI insights cost control & authz](ai-cost-control.md) — live Claude spend gated by 6h cache + in-flight locks (409) + admin-only force/digest; results deltas are positive=better (position inverted).
-- [Social Publisher (Phase 5)](social-publisher.md) — posts/media mutations are publisher/admin-only server-side; create only allows draft/approved; PATCH validates before write + tx; SiLinkedin doesn't exist.
-- [Audit log, exports & theme (Phase 6)](audit-and-exports.md) — writeAuditLog best-effort w/ actor snapshot; CSV export is client-only w/ central formula-injection guard in escapeCell; :root=light, .dark=dark, theme persisted in localStorage.
-- [MCP OAuth Connector (Phase 7)](mcp-oauth-connector.md) — security rules for the /mcp + OAuth 2.1/DCR connector: deny goes server-side (no open-redirect), https-only DCR, hashed tokens, all tools read-only.
+- [SERP / Share of Voice](serp-share-of-voice.md) — deterministic seeded SERP tracking; seed must mirror serpService rng/hash exactly or data diverges.
