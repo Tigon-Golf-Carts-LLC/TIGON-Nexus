@@ -5,11 +5,16 @@ import {
   websiteDailyMetricsTable,
   websiteTopQueriesTable,
   websiteBreakdownsTable,
+  websiteSearchSurfacesTable,
+  youtubeVideosTable,
+  merchantProductsTable,
 } from "@workspace/db";
 import { eq, desc, asc, ilike, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router = Router();
+
+const SURFACE_ORDER = ["web", "image", "ai_overview", "shopping", "video"] as const;
 
 function formatWebsite(w: typeof websitesTable.$inferSelect) {
   return {
@@ -41,6 +46,17 @@ function formatWebsite(w: typeof websitesTable.$inferSelect) {
     cfThreatsBlocked7d: w.cfThreatsBlocked7d ?? null,
     cfCachePercent: w.cfCachePercent != null ? Number(w.cfCachePercent) : null,
     cfBotPercent: w.cfBotPercent != null ? Number(w.cfBotPercent) : null,
+    youtubeChannelId: w.youtubeChannelId ?? null,
+    ytSubscribers: w.ytSubscribers ?? null,
+    ytViews28d: w.ytViews28d ?? null,
+    ytWatchHours28d: w.ytWatchHours28d != null ? Number(w.ytWatchHours28d) : null,
+    ytVideos: w.ytVideos ?? null,
+    merchantCenterId: w.merchantCenterId ?? null,
+    mcProductsActive: w.mcProductsActive ?? null,
+    mcProductsDisapproved: w.mcProductsDisapproved ?? null,
+    mcProductsPending: w.mcProductsPending ?? null,
+    mcShoppingClicks7d: w.mcShoppingClicks7d ?? null,
+    mcShoppingImpressions7d: w.mcShoppingImpressions7d ?? null,
     createdAt: w.createdAt.toISOString(),
   };
 }
@@ -332,6 +348,140 @@ router.get("/websites/:websiteId/queries", requireAuth, async (req, res) => {
     );
   } catch (err) {
     req.log.error({ err }, "Failed to get top queries");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId/search-surfaces", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const rows = await db
+      .select()
+      .from(websiteSearchSurfacesTable)
+      .where(eq(websiteSearchSurfacesTable.websiteId, websiteId));
+
+    const surfaces = rows
+      .map((r) => ({
+        surface: r.surface,
+        clicks7d: r.clicks7d,
+        impressions7d: r.impressions7d,
+        ctr: Number(r.ctr),
+        avgPosition: Number(r.avgPosition),
+        clicksChange: Number(r.clicksChange),
+        presencePct: r.presencePct != null ? Number(r.presencePct) : null,
+      }))
+      .sort((a, b) => SURFACE_ORDER.indexOf(a.surface) - SURFACE_ORDER.indexOf(b.surface));
+
+    res.json({ websiteId, surfaces });
+  } catch (err) {
+    req.log.error({ err }, "Failed to get website search surfaces");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId/youtube", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const connected = !!website.youtubeChannelId;
+
+    const videos = connected
+      ? await db
+          .select()
+          .from(youtubeVideosTable)
+          .where(eq(youtubeVideosTable.websiteId, websiteId))
+          .orderBy(desc(youtubeVideosTable.views))
+          .limit(10)
+      : [];
+
+    res.json({
+      websiteId,
+      connected,
+      channelId: website.youtubeChannelId ?? null,
+      subscribers: website.ytSubscribers ?? null,
+      views28d: website.ytViews28d ?? null,
+      watchHours28d: website.ytWatchHours28d != null ? Number(website.ytWatchHours28d) : null,
+      videoCount: website.ytVideos ?? null,
+      topVideos: videos.map((v) => ({
+        title: v.title,
+        views: v.views,
+        watchHours: Number(v.watchHours),
+        likes: v.likes,
+        comments: v.comments,
+        impressions: v.impressions,
+        ctr: Number(v.ctr),
+        publishedAt: v.publishedAt?.toISOString() ?? null,
+      })),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to get website youtube overview");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId/merchant", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const connected = !!website.merchantCenterId;
+
+    const products = connected
+      ? await db
+          .select()
+          .from(merchantProductsTable)
+          .where(eq(merchantProductsTable.websiteId, websiteId))
+          .orderBy(desc(merchantProductsTable.impressions7d))
+          .limit(25)
+      : [];
+
+    res.json({
+      websiteId,
+      connected,
+      merchantCenterId: website.merchantCenterId ?? null,
+      productsActive: website.mcProductsActive ?? null,
+      productsDisapproved: website.mcProductsDisapproved ?? null,
+      productsPending: website.mcProductsPending ?? null,
+      shoppingClicks7d: website.mcShoppingClicks7d ?? null,
+      shoppingImpressions7d: website.mcShoppingImpressions7d ?? null,
+      products: products.map((p) => ({
+        title: p.title,
+        status: p.status,
+        issue: p.issue ?? null,
+        price: p.price != null ? Number(p.price) : null,
+        clicks7d: p.clicks7d,
+        impressions7d: p.impressions7d,
+      })),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to get website merchant overview");
     res.status(500).json({ error: "Internal server error" });
   }
 });

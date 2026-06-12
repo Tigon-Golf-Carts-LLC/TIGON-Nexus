@@ -235,6 +235,17 @@ export const ListWebsitesResponseItem = zod.object({
   "cfThreatsBlocked7d": zod.number().nullish(),
   "cfCachePercent": zod.number().nullish(),
   "cfBotPercent": zod.number().nullish(),
+  "youtubeChannelId": zod.string().nullish(),
+  "ytSubscribers": zod.number().nullish(),
+  "ytViews28d": zod.number().nullish(),
+  "ytWatchHours28d": zod.number().nullish(),
+  "ytVideos": zod.number().nullish(),
+  "merchantCenterId": zod.string().nullish(),
+  "mcProductsActive": zod.number().nullish(),
+  "mcProductsDisapproved": zod.number().nullish(),
+  "mcProductsPending": zod.number().nullish(),
+  "mcShoppingClicks7d": zod.number().nullish(),
+  "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const ListWebsitesResponse = zod.array(ListWebsitesResponseItem)
@@ -277,6 +288,17 @@ export const GetWebsiteResponse = zod.object({
   "cfThreatsBlocked7d": zod.number().nullish(),
   "cfCachePercent": zod.number().nullish(),
   "cfBotPercent": zod.number().nullish(),
+  "youtubeChannelId": zod.string().nullish(),
+  "ytSubscribers": zod.number().nullish(),
+  "ytViews28d": zod.number().nullish(),
+  "ytWatchHours28d": zod.number().nullish(),
+  "ytVideos": zod.number().nullish(),
+  "merchantCenterId": zod.string().nullish(),
+  "mcProductsActive": zod.number().nullish(),
+  "mcProductsDisapproved": zod.number().nullish(),
+  "mcProductsPending": zod.number().nullish(),
+  "mcShoppingClicks7d": zod.number().nullish(),
+  "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
 }),
   "topQueries": zod.array(zod.object({
@@ -348,6 +370,17 @@ export const ToggleWebsiteStarResponse = zod.object({
   "cfThreatsBlocked7d": zod.number().nullish(),
   "cfCachePercent": zod.number().nullish(),
   "cfBotPercent": zod.number().nullish(),
+  "youtubeChannelId": zod.string().nullish(),
+  "ytSubscribers": zod.number().nullish(),
+  "ytViews28d": zod.number().nullish(),
+  "ytWatchHours28d": zod.number().nullish(),
+  "ytVideos": zod.number().nullish(),
+  "merchantCenterId": zod.string().nullish(),
+  "mcProductsActive": zod.number().nullish(),
+  "mcProductsDisapproved": zod.number().nullish(),
+  "mcProductsPending": zod.number().nullish(),
+  "mcShoppingClicks7d": zod.number().nullish(),
+  "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -447,6 +480,82 @@ export const GetWebsiteBreakdownsResponse = zod.object({
 
 
 /**
+ * @summary Get per-surface positioning (web, image, AI overviews, shopping, video) for a website
+ */
+export const GetWebsiteSearchSurfacesParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetWebsiteSearchSurfacesResponse = zod.object({
+  "websiteId": zod.number(),
+  "surfaces": zod.array(zod.object({
+  "surface": zod.enum(['web', 'image', 'ai_overview', 'shopping', 'video']),
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number(),
+  "ctr": zod.number().describe('Click-through rate as a percentage'),
+  "avgPosition": zod.number(),
+  "clicksChange": zod.number().describe('Percentage change vs previous period'),
+  "presencePct": zod.number().nullish().describe('For ai_overview, percentage of tracked queries where the site appears')
+}))
+})
+
+
+/**
+ * @summary Get YouTube channel performance and top videos for a website
+ */
+export const GetWebsiteYoutubeParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetWebsiteYoutubeResponse = zod.object({
+  "websiteId": zod.number(),
+  "connected": zod.boolean(),
+  "channelId": zod.string().nullish(),
+  "subscribers": zod.number().nullish(),
+  "views28d": zod.number().nullish(),
+  "watchHours28d": zod.number().nullish(),
+  "videoCount": zod.number().nullish(),
+  "topVideos": zod.array(zod.object({
+  "title": zod.string(),
+  "views": zod.number(),
+  "watchHours": zod.number(),
+  "likes": zod.number(),
+  "comments": zod.number(),
+  "impressions": zod.number(),
+  "ctr": zod.number(),
+  "publishedAt": zod.coerce.date().nullish()
+})).optional()
+})
+
+
+/**
+ * @summary Get Google Merchant Center product status and shopping performance for a website
+ */
+export const GetWebsiteMerchantParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetWebsiteMerchantResponse = zod.object({
+  "websiteId": zod.number(),
+  "connected": zod.boolean(),
+  "merchantCenterId": zod.string().nullish(),
+  "productsActive": zod.number().nullish(),
+  "productsDisapproved": zod.number().nullish(),
+  "productsPending": zod.number().nullish(),
+  "shoppingClicks7d": zod.number().nullish(),
+  "shoppingImpressions7d": zod.number().nullish(),
+  "products": zod.array(zod.object({
+  "title": zod.string(),
+  "status": zod.enum(['approved', 'disapproved', 'pending']),
+  "issue": zod.string().nullish(),
+  "price": zod.number().nullish(),
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number()
+})).optional()
+})
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({
@@ -522,6 +631,22 @@ export const GetPortfolioMoversResponse = zod.object({
   "clicks7d": zod.number(),
   "clicks14d": zod.number(),
   "impressionsChange": zod.number().optional()
+}))
+})
+
+
+/**
+ * @summary Get portfolio-wide totals per search surface (web, image, AI overviews, shopping, video)
+ */
+export const GetPortfolioSearchSurfacesResponse = zod.object({
+  "surfaces": zod.array(zod.object({
+  "surface": zod.enum(['web', 'image', 'ai_overview', 'shopping', 'video']),
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number(),
+  "ctr": zod.number().describe('Click-through rate as a percentage'),
+  "avgPosition": zod.number(),
+  "clicksChange": zod.number().describe('Percentage change vs previous period'),
+  "presencePct": zod.number().nullish().describe('For ai_overview, percentage of tracked queries where the site appears')
 }))
 })
 

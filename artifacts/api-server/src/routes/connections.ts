@@ -64,11 +64,24 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
 
     let authUrl = "";
 
-    if (platform === "google") {
-      const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
-      const scope = [
+    // All Google-family platforms use the same OAuth endpoint, differing only
+    // in the requested scopes. Each platform has its own credential record.
+    const googleScopes: Record<string, string[]> = {
+      google: [
         "https://www.googleapis.com/auth/webmasters.readonly",
         "https://www.googleapis.com/auth/analytics.readonly",
+      ],
+      youtube: [
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/yt-analytics.readonly",
+      ],
+      merchant_center: ["https://www.googleapis.com/auth/content"],
+    };
+
+    if (platform in googleScopes) {
+      const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
+      const scope = [
+        ...googleScopes[platform],
         "https://www.googleapis.com/auth/userinfo.email",
         "https://www.googleapis.com/auth/userinfo.profile",
       ].join(" ");

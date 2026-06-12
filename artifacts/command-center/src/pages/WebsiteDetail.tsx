@@ -7,19 +7,26 @@ import {
   getGetWebsiteMetricsQueryKey,
   useGetWebsiteBreakdowns,
   getGetWebsiteBreakdownsQueryKey,
+  useGetWebsiteSearchSurfaces,
+  getGetWebsiteSearchSurfacesQueryKey,
+  useGetWebsiteYoutube,
+  getGetWebsiteYoutubeQueryKey,
+  useGetWebsiteMerchant,
+  getGetWebsiteMerchantQueryKey,
   useToggleWebsiteStar
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { Link } from "wouter";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { AiInsights } from "@/components/AiInsights";
+import { SearchSurfacesPanel } from "@/components/SearchSurfacesPanel";
 
 export default function WebsiteDetail() {
   const params = useParams();
@@ -40,6 +47,18 @@ export default function WebsiteDetail() {
 
   const { data: breakdowns, isLoading: isLoadingBreakdowns } = useGetWebsiteBreakdowns(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteBreakdownsQueryKey(id) }
+  });
+
+  const { data: searchSurfaces } = useGetWebsiteSearchSurfaces(id, {
+    query: { enabled: !!id, queryKey: getGetWebsiteSearchSurfacesQueryKey(id) }
+  });
+
+  const { data: youtube } = useGetWebsiteYoutube(id, {
+    query: { enabled: !!id, queryKey: getGetWebsiteYoutubeQueryKey(id) }
+  });
+
+  const { data: merchant } = useGetWebsiteMerchant(id, {
+    query: { enabled: !!id, queryKey: getGetWebsiteMerchantQueryKey(id) }
   });
 
   const toggleStar = useToggleWebsiteStar();
@@ -272,10 +291,130 @@ export default function WebsiteDetail() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Search Surfaces */}
+          <SearchSurfacesPanel
+            surfaces={searchSurfaces?.surfaces ?? []}
+            description="How this site performs across each Google search surface (7d)."
+          />
         </div>
 
         {/* Right Column - Edge, Flags, Breakdowns */}
         <div className="space-y-6">
+          {/* YouTube */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Youtube className="h-5 w-5 text-[#FF0000]" /> YouTube
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {youtube?.connected ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Subscribers</div>
+                      <div className="text-2xl font-bold">{youtube.subscribers?.toLocaleString() ?? 0}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Views (28d)</div>
+                      <div className="text-2xl font-bold">{youtube.views28d?.toLocaleString() ?? 0}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Watch Hours (28d)</div>
+                      <div className="text-lg font-semibold">{youtube.watchHours28d?.toLocaleString() ?? 0}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Videos</div>
+                      <div className="text-lg font-semibold">{youtube.videoCount?.toLocaleString() ?? 0}</div>
+                    </div>
+                  </div>
+                  {youtube.topVideos && youtube.topVideos.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Top Videos</h4>
+                      <div className="space-y-2">
+                        {youtube.topVideos.slice(0, 5).map((v, i) => (
+                          <div key={i} className="flex items-center justify-between text-sm gap-3">
+                            <span className="truncate" title={v.title}>{v.title}</span>
+                            <span className="font-medium shrink-0">{v.views.toLocaleString()} views</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-6 text-muted-foreground text-sm">
+                  <Youtube className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                  YouTube not connected
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Merchant Center */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShoppingBag className="h-5 w-5 text-[#4285F4]" /> Merchant Center
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {merchant?.connected ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="p-2 rounded-lg bg-emerald-500/10">
+                      <CheckCircle2 className="h-4 w-4 mx-auto text-emerald-500 mb-1" />
+                      <div className="text-lg font-bold">{merchant.productsActive?.toLocaleString() ?? 0}</div>
+                      <div className="text-[11px] text-muted-foreground">Active</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-destructive/10">
+                      <XCircle className="h-4 w-4 mx-auto text-destructive mb-1" />
+                      <div className="text-lg font-bold">{merchant.productsDisapproved?.toLocaleString() ?? 0}</div>
+                      <div className="text-[11px] text-muted-foreground">Disapproved</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-amber-500/10">
+                      <Clock className="h-4 w-4 mx-auto text-amber-500 mb-1" />
+                      <div className="text-lg font-bold">{merchant.productsPending?.toLocaleString() ?? 0}</div>
+                      <div className="text-[11px] text-muted-foreground">Pending</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Shopping Clicks (7d)</div>
+                      <div className="text-lg font-semibold">{merchant.shoppingClicks7d?.toLocaleString() ?? 0}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Shopping Imp (7d)</div>
+                      <div className="text-lg font-semibold">{merchant.shoppingImpressions7d?.toLocaleString() ?? 0}</div>
+                    </div>
+                  </div>
+                  {merchant.products && merchant.products.some(p => p.status === 'disapproved') && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Needs Attention</h4>
+                      <div className="space-y-2">
+                        {merchant.products.filter(p => p.status === 'disapproved').slice(0, 4).map((p, i) => (
+                          <div key={i} className="flex items-start gap-2 text-sm">
+                            <XCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <div className="truncate font-medium" title={p.title}>{p.title}</div>
+                              {p.issue && <div className="text-xs text-muted-foreground">{p.issue}</div>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-6 text-muted-foreground text-sm">
+                  <ShoppingBag className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                  Merchant Center not connected
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Edge / Security */}
           <Card className="border-primary/20 bg-primary/5">
             <CardHeader>

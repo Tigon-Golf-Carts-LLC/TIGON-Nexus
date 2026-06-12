@@ -1,9 +1,11 @@
 import { Router } from "express";
-import { db, websitesTable, connectionsTable } from "@workspace/db";
+import { db, websitesTable, connectionsTable, websiteSearchSurfacesTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router = Router();
+
+const SURFACE_ORDER = ["web", "image", "ai_overview", "shopping", "video"] as const;
 
 router.get("/portfolio/summary", requireAuth, async (req, res) => {
   try {
@@ -103,6 +105,63 @@ router.get("/portfolio/movers", requireAuth, async (req, res) => {
     res.json({ gainers, losers });
   } catch (err) {
     req.log.error({ err }, "Failed to get portfolio movers");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/portfolio/search-surfaces", requireAuth, async (req, res) => {
+  try {
+    const rows = await db.select().from(websiteSearchSurfacesTable);
+
+    type Acc = {
+      clicks7d: number;
+      impressions7d: number;
+      positionSum: number;
+      changeSum: number;
+      presenceSum: number;
+      presenceCount: number;
+      count: number;
+    };
+
+    const bySurface = new Map<string, Acc>();
+    for (const r of rows) {
+      const acc = bySurface.get(r.surface) ?? {
+        clicks7d: 0,
+        impressions7d: 0,
+        positionSum: 0,
+        changeSum: 0,
+        presenceSum: 0,
+        presenceCount: 0,
+        count: 0,
+      };
+      acc.clicks7d += r.clicks7d;
+      acc.impressions7d += r.impressions7d;
+      acc.positionSum += Number(r.avgPosition);
+      acc.changeSum += Number(r.clicksChange);
+      if (r.presencePct != null) {
+        acc.presenceSum += Number(r.presencePct);
+        acc.presenceCount += 1;
+      }
+      acc.count += 1;
+      bySurface.set(r.surface, acc);
+    }
+
+    const surfaces = SURFACE_ORDER.filter((s) => bySurface.has(s)).map((surface) => {
+      const a = bySurface.get(surface)!;
+      return {
+        surface,
+        clicks7d: a.clicks7d,
+        impressions7d: a.impressions7d,
+        ctr: a.impressions7d > 0 ? (a.clicks7d / a.impressions7d) * 100 : 0,
+        avgPosition: a.count > 0 ? a.positionSum / a.count : 0,
+        clicksChange: a.count > 0 ? a.changeSum / a.count : 0,
+        presencePct: a.presenceCount > 0 ? a.presenceSum / a.presenceCount : null,
+      };
+    });
+
+    res.json({ surfaces });
+  } catch (err) {
+    req.log.error({ err }, "Failed to get portfolio search surfaces");
     res.status(500).json({ error: "Internal server error" });
   }
 });

@@ -36,11 +36,13 @@ import type {
   HealthStatus,
   ListAiInsightsParams,
   ListWebsitesParams,
+  MerchantOverview,
   OAuthInitiateInput,
   OAuthInitiateResult,
   PlatformCredentialInput,
   PlatformCredentialStatus,
   PortfolioMovers,
+  PortfolioSearchSurfaces,
   PortfolioSummary,
   SearchQuery,
   SyncJobStatus,
@@ -50,7 +52,9 @@ import type {
   Website,
   WebsiteBreakdowns,
   WebsiteDetail,
-  WebsiteMetrics
+  WebsiteMetrics,
+  WebsiteSearchSurfaces,
+  YoutubeOverview
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1407,6 +1411,237 @@ export function useGetWebsiteBreakdowns<TData = Awaited<ReturnType<typeof getWeb
 
 
 
+export const getGetWebsiteSearchSurfacesUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/search-surfaces`
+}
+
+/**
+ * @summary Get per-surface positioning (web, image, AI overviews, shopping, video) for a website
+ */
+export const getWebsiteSearchSurfaces = async (websiteId: number, options?: RequestInit): Promise<WebsiteSearchSurfaces> => {
+
+  return customFetch<WebsiteSearchSurfaces>(getGetWebsiteSearchSurfacesUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWebsiteSearchSurfacesQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/search-surfaces`
+    ] as const;
+    }
+
+
+export const getGetWebsiteSearchSurfacesQueryOptions = <TData = Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWebsiteSearchSurfacesQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>> = ({ signal }) => getWebsiteSearchSurfaces(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWebsiteSearchSurfacesQueryResult = NonNullable<Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>>
+export type GetWebsiteSearchSurfacesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get per-surface positioning (web, image, AI overviews, shopping, video) for a website
+ */
+
+export function useGetWebsiteSearchSurfaces<TData = Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWebsiteSearchSurfacesQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWebsiteYoutubeUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/youtube`
+}
+
+/**
+ * @summary Get YouTube channel performance and top videos for a website
+ */
+export const getWebsiteYoutube = async (websiteId: number, options?: RequestInit): Promise<YoutubeOverview> => {
+
+  return customFetch<YoutubeOverview>(getGetWebsiteYoutubeUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWebsiteYoutubeQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/youtube`
+    ] as const;
+    }
+
+
+export const getGetWebsiteYoutubeQueryOptions = <TData = Awaited<ReturnType<typeof getWebsiteYoutube>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteYoutube>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWebsiteYoutubeQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteYoutube>>> = ({ signal }) => getWebsiteYoutube(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteYoutube>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWebsiteYoutubeQueryResult = NonNullable<Awaited<ReturnType<typeof getWebsiteYoutube>>>
+export type GetWebsiteYoutubeQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get YouTube channel performance and top videos for a website
+ */
+
+export function useGetWebsiteYoutube<TData = Awaited<ReturnType<typeof getWebsiteYoutube>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteYoutube>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWebsiteYoutubeQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWebsiteMerchantUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/merchant`
+}
+
+/**
+ * @summary Get Google Merchant Center product status and shopping performance for a website
+ */
+export const getWebsiteMerchant = async (websiteId: number, options?: RequestInit): Promise<MerchantOverview> => {
+
+  return customFetch<MerchantOverview>(getGetWebsiteMerchantUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWebsiteMerchantQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/merchant`
+    ] as const;
+    }
+
+
+export const getGetWebsiteMerchantQueryOptions = <TData = Awaited<ReturnType<typeof getWebsiteMerchant>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteMerchant>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWebsiteMerchantQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteMerchant>>> = ({ signal }) => getWebsiteMerchant(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteMerchant>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWebsiteMerchantQueryResult = NonNullable<Awaited<ReturnType<typeof getWebsiteMerchant>>>
+export type GetWebsiteMerchantQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get Google Merchant Center product status and shopping performance for a website
+ */
+
+export function useGetWebsiteMerchant<TData = Awaited<ReturnType<typeof getWebsiteMerchant>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteMerchant>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWebsiteMerchantQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getListDiscoveriesUrl = () => {
 
 
@@ -1768,6 +2003,83 @@ export function useGetPortfolioMovers<TData = Awaited<ReturnType<typeof getPortf
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetPortfolioMoversQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetPortfolioSearchSurfacesUrl = () => {
+
+
+
+
+  return `/api/portfolio/search-surfaces`
+}
+
+/**
+ * @summary Get portfolio-wide totals per search surface (web, image, AI overviews, shopping, video)
+ */
+export const getPortfolioSearchSurfaces = async ( options?: RequestInit): Promise<PortfolioSearchSurfaces> => {
+
+  return customFetch<PortfolioSearchSurfaces>(getGetPortfolioSearchSurfacesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPortfolioSearchSurfacesQueryKey = () => {
+    return [
+    `/api/portfolio/search-surfaces`
+    ] as const;
+    }
+
+
+export const getGetPortfolioSearchSurfacesQueryOptions = <TData = Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPortfolioSearchSurfacesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>> = ({ signal }) => getPortfolioSearchSurfaces({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPortfolioSearchSurfacesQueryResult = NonNullable<Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>>
+export type GetPortfolioSearchSurfacesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get portfolio-wide totals per search surface (web, image, AI overviews, shopping, video)
+ */
+
+export function useGetPortfolioSearchSurfaces<TData = Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPortfolioSearchSurfacesQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

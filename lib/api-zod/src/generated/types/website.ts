@@ -55,5 +55,27 @@ export interface Website {
   cfCachePercent?: number | null;
   /** @nullable */
   cfBotPercent?: number | null;
+  /** @nullable */
+  youtubeChannelId?: string | null;
+  /** @nullable */
+  ytSubscribers?: number | null;
+  /** @nullable */
+  ytViews28d?: number | null;
+  /** @nullable */
+  ytWatchHours28d?: number | null;
+  /** @nullable */
+  ytVideos?: number | null;
+  /** @nullable */
+  merchantCenterId?: string | null;
+  /** @nullable */
+  mcProductsActive?: number | null;
+  /** @nullable */
+  mcProductsDisapproved?: number | null;
+  /** @nullable */
+  mcProductsPending?: number | null;
+  /** @nullable */
+  mcShoppingClicks7d?: number | null;
+  /** @nullable */
+  mcShoppingImpressions7d?: number | null;
   createdAt: Date;
 }

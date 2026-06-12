@@ -13,6 +13,7 @@ import Home from "@/pages/Home";
 import Dashboard from "@/pages/Dashboard";
 import WebsiteDetail from "@/pages/WebsiteDetail";
 import Connections from "@/pages/Connections";
+import SearchSurfaces from "@/pages/SearchSurfaces";
 import Discoveries from "@/pages/Discoveries";
 import PlatformCredentials from "@/pages/PlatformCredentials";
 import Users from "@/pages/Users";
@@ -169,6 +170,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
+          <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
           <Route path="/connections"><ProtectedRoute component={Connections} /></Route>
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>

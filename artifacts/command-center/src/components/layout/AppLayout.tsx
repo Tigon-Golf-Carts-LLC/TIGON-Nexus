@@ -15,7 +15,8 @@ import {
   Radar,
   Newspaper,
   TrendingUp,
-  Cpu
+  Cpu,
+  Layers
 } from "lucide-react";
 import {
   Sidebar,
@@ -89,6 +90,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/results">
                         <TrendingUp />
                         <span>AI Results</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/search-surfaces"}>
+                      <Link href="/search-surfaces">
+                        <Layers />
+                        <span>Search Surfaces</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

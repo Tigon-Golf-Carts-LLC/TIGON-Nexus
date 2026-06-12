@@ -407,6 +407,63 @@ paths:
               schema:
                 $ref: "#/components/schemas/WebsiteBreakdowns"
 
+  /websites/{websiteId}/search-surfaces:
+    get:
+      operationId: getWebsiteSearchSurfaces
+      tags: [websites]
+      summary: Get per-surface positioning (web, image, AI overviews, shopping, video) for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Search surface metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteSearchSurfaces"
+
+  /websites/{websiteId}/youtube:
+    get:
+      operationId: getWebsiteYoutube
+      tags: [websites]
+      summary: Get YouTube channel performance and top videos for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: YouTube channel overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YoutubeOverview"
+
+  /websites/{websiteId}/merchant:
+    get:
+      operationId: getWebsiteMerchant
+      tags: [websites]
+      summary: Get Google Merchant Center product status and shopping performance for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Merchant Center overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerchantOverview"
+
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
   /discoveries:
@@ -491,6 +548,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PortfolioMovers"
+
+  /portfolio/search-surfaces:
+    get:
+      operationId: getPortfolioSearchSurfaces
+      tags: [portfolio]
+      summary: Get portfolio-wide totals per search surface (web, image, AI overviews, shopping, video)
+      responses:
+        "200":
+          description: Portfolio search surface totals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortfolioSearchSurfaces"
 
   # ─── Sync ──────────────────────────────────────────────────────────────────
 
@@ -897,6 +967,28 @@ components:
           type: ["number", "null"]
         cfBotPercent:
           type: ["number", "null"]
+        youtubeChannelId:
+          type: ["string", "null"]
+        ytSubscribers:
+          type: ["integer", "null"]
+        ytViews28d:
+          type: ["integer", "null"]
+        ytWatchHours28d:
+          type: ["number", "null"]
+        ytVideos:
+          type: ["integer", "null"]
+        merchantCenterId:
+          type: ["string", "null"]
+        mcProductsActive:
+          type: ["integer", "null"]
+        mcProductsDisapproved:
+          type: ["integer", "null"]
+        mcProductsPending:
+          type: ["integer", "null"]
+        mcShoppingClicks7d:
+          type: ["integer", "null"]
+        mcShoppingImpressions7d:
+          type: ["integer", "null"]
         createdAt:
           type: string
           format: date-time
@@ -1199,6 +1291,139 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BreakdownItem"
+
+    # ── Search Surfaces / YouTube / Merchant Center ──────────────────────────
+
+    SearchSurfaceMetric:
+      type: object
+      required: [surface, clicks7d, impressions7d, ctr, avgPosition, clicksChange]
+      properties:
+        surface:
+          type: string
+          enum: [web, image, ai_overview, shopping, video]
+        clicks7d:
+          type: integer
+        impressions7d:
+          type: integer
+        ctr:
+          type: number
+          description: Click-through rate as a percentage
+        avgPosition:
+          type: number
+        clicksChange:
+          type: number
+          description: Percentage change vs previous period
+        presencePct:
+          type: ["number", "null"]
+          description: For ai_overview, percentage of tracked queries where the site appears
+
+    WebsiteSearchSurfaces:
+      type: object
+      required: [websiteId, surfaces]
+      properties:
+        websiteId:
+          type: integer
+        surfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchSurfaceMetric"
+
+    PortfolioSearchSurfaces:
+      type: object
+      required: [surfaces]
+      properties:
+        surfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchSurfaceMetric"
+
+    YoutubeVideo:
+      type: object
+      required: [title, views, watchHours, likes, comments, impressions, ctr]
+      properties:
+        title:
+          type: string
+        views:
+          type: integer
+        watchHours:
+          type: number
+        likes:
+          type: integer
+        comments:
+          type: integer
+        impressions:
+          type: integer
+        ctr:
+          type: number
+        publishedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    YoutubeOverview:
+      type: object
+      required: [websiteId, connected]
+      properties:
+        websiteId:
+          type: integer
+        connected:
+          type: boolean
+        channelId:
+          type: ["string", "null"]
+        subscribers:
+          type: ["integer", "null"]
+        views28d:
+          type: ["integer", "null"]
+        watchHours28d:
+          type: ["number", "null"]
+        videoCount:
+          type: ["integer", "null"]
+        topVideos:
+          type: array
+          items:
+            $ref: "#/components/schemas/YoutubeVideo"
+
+    MerchantProduct:
+      type: object
+      required: [title, status, clicks7d, impressions7d]
+      properties:
+        title:
+          type: string
+        status:
+          type: string
+          enum: [approved, disapproved, pending]
+        issue:
+          type: ["string", "null"]
+        price:
+          type: ["number", "null"]
+        clicks7d:
+          type: integer
+        impressions7d:
+          type: integer
+
+    MerchantOverview:
+      type: object
+      required: [websiteId, connected]
+      properties:
+        websiteId:
+          type: integer
+        connected:
+          type: boolean
+        merchantCenterId:
+          type: ["string", "null"]
+        productsActive:
+          type: ["integer", "null"]
+        productsDisapproved:
+          type: ["integer", "null"]
+        productsPending:
+          type: ["integer", "null"]
+        shoppingClicks7d:
+          type: ["integer", "null"]
+        shoppingImpressions7d:
+          type: ["integer", "null"]
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/MerchantProduct"
 
     # ── Discoveries ────────────────────────────────────────────────────────
 

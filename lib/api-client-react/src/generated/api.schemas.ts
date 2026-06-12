@@ -173,6 +173,28 @@ export interface Website {
   cfCachePercent?: number | null;
   /** @nullable */
   cfBotPercent?: number | null;
+  /** @nullable */
+  youtubeChannelId?: string | null;
+  /** @nullable */
+  ytSubscribers?: number | null;
+  /** @nullable */
+  ytViews28d?: number | null;
+  /** @nullable */
+  ytWatchHours28d?: number | null;
+  /** @nullable */
+  ytVideos?: number | null;
+  /** @nullable */
+  merchantCenterId?: string | null;
+  /** @nullable */
+  mcProductsActive?: number | null;
+  /** @nullable */
+  mcProductsDisapproved?: number | null;
+  /** @nullable */
+  mcProductsPending?: number | null;
+  /** @nullable */
+  mcShoppingClicks7d?: number | null;
+  /** @nullable */
+  mcShoppingImpressions7d?: number | null;
   createdAt: string;
 }
 
@@ -378,6 +400,108 @@ export interface WebsiteBreakdowns {
   topPages: BreakdownItem[];
   countries: BreakdownItem[];
   devices: BreakdownItem[];
+}
+
+export type SearchSurfaceMetricSurface = typeof SearchSurfaceMetricSurface[keyof typeof SearchSurfaceMetricSurface];
+
+
+export const SearchSurfaceMetricSurface = {
+  web: 'web',
+  image: 'image',
+  ai_overview: 'ai_overview',
+  shopping: 'shopping',
+  video: 'video',
+} as const;
+
+export interface SearchSurfaceMetric {
+  surface: SearchSurfaceMetricSurface;
+  clicks7d: number;
+  impressions7d: number;
+  /** Click-through rate as a percentage */
+  ctr: number;
+  avgPosition: number;
+  /** Percentage change vs previous period */
+  clicksChange: number;
+  /**
+     * For ai_overview, percentage of tracked queries where the site appears
+     * @nullable
+     */
+  presencePct?: number | null;
+}
+
+export interface WebsiteSearchSurfaces {
+  websiteId: number;
+  surfaces: SearchSurfaceMetric[];
+}
+
+export interface PortfolioSearchSurfaces {
+  surfaces: SearchSurfaceMetric[];
+}
+
+export interface YoutubeVideo {
+  title: string;
+  views: number;
+  watchHours: number;
+  likes: number;
+  comments: number;
+  impressions: number;
+  ctr: number;
+  /** @nullable */
+  publishedAt?: string | null;
+}
+
+export interface YoutubeOverview {
+  websiteId: number;
+  connected: boolean;
+  /** @nullable */
+  channelId?: string | null;
+  /** @nullable */
+  subscribers?: number | null;
+  /** @nullable */
+  views28d?: number | null;
+  /** @nullable */
+  watchHours28d?: number | null;
+  /** @nullable */
+  videoCount?: number | null;
+  topVideos?: YoutubeVideo[];
+}
+
+export type MerchantProductStatus = typeof MerchantProductStatus[keyof typeof MerchantProductStatus];
+
+
+export const MerchantProductStatus = {
+  approved: 'approved',
+  disapproved: 'disapproved',
+  pending: 'pending',
+} as const;
+
+export interface MerchantProduct {
+  title: string;
+  status: MerchantProductStatus;
+  /** @nullable */
+  issue?: string | null;
+  /** @nullable */
+  price?: number | null;
+  clicks7d: number;
+  impressions7d: number;
+}
+
+export interface MerchantOverview {
+  websiteId: number;
+  connected: boolean;
+  /** @nullable */
+  merchantCenterId?: string | null;
+  /** @nullable */
+  productsActive?: number | null;
+  /** @nullable */
+  productsDisapproved?: number | null;
+  /** @nullable */
+  productsPending?: number | null;
+  /** @nullable */
+  shoppingClicks7d?: number | null;
+  /** @nullable */
+  shoppingImpressions7d?: number | null;
+  products?: MerchantProduct[];
 }
 
 export type DiscoveryStatus = typeof DiscoveryStatus[keyof typeof DiscoveryStatus];
