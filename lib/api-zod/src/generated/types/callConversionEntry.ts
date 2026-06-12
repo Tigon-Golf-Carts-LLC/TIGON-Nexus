@@ -17,5 +17,7 @@ export interface CallConversionEntry {
   firstTime: boolean;
   /** @nullable */
   value: number | null;
+  /** @nullable */
+  recordingUrl: string | null;
   occurredAt: string;
 }

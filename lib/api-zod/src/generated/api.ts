@@ -1136,6 +1136,7 @@ export const GetCallConversionsResponse = zod.object({
   "durationSec": zod.number(),
   "firstTime": zod.boolean(),
   "value": zod.number().nullable(),
+  "recordingUrl": zod.string().nullable(),
   "occurredAt": zod.string()
 }))
 })

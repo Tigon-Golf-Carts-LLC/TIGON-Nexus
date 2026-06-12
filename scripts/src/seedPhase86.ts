@@ -206,6 +206,7 @@ type GeneratedCall = {
   durationSec: number;
   firstTime: boolean;
   value: number | null;
+  recordingUrl: string | null;
   occurredAt: Date;
 };
 
@@ -239,7 +240,10 @@ function callsForSiteDay(
     const hour = 8 + Math.floor(r() * 11);
     const minute = Math.floor(r() * 60);
     const occurredAt = new Date((day * 86400000) + (hour * 3600000) + (minute * 60000));
-    calls.push({ source, callerMasked, durationSec, firstTime, value, occurredAt });
+    const recordingUrl = converted
+      ? `https://app.callrail.com/calls/${((hashString(`${domain}|rec|${day}|${i}`)) >>> 0).toString(36)}/recording`
+      : null;
+    calls.push({ source, callerMasked, durationSec, firstTime, value, recordingUrl, occurredAt });
   }
   return calls;
 }
@@ -386,7 +390,7 @@ async function main() {
           durationSec: c.durationSec,
           firstTime: c.firstTime,
           value: c.value != null ? c.value.toFixed(2) : null,
-          recordingUrl: null,
+          recordingUrl: c.recordingUrl,
           occurredAt: c.occurredAt,
         });
       }

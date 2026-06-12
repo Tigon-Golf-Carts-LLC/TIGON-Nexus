@@ -5,7 +5,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Phone } from "lucide-react";
+import { Phone, PlayCircle } from "lucide-react";
 
 function money(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -93,6 +93,17 @@ export function CallConversionsCard({ websiteId }: { websiteId: number }) {
                         <span className="text-muted-foreground">{fmtDuration(c.durationSec)}</span>
                         {c.value != null && (
                           <span className="font-medium text-emerald-500">{money(c.value)}</span>
+                        )}
+                        {c.recordingUrl && (
+                          <a
+                            href={c.recordingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Listen to call recording"
+                            className="text-muted-foreground hover:text-foreground"
+                          >
+                            <PlayCircle className="h-4 w-4" />
+                          </a>
                         )}
                       </div>
                     </div>

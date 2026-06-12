@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Megaphone, AlertTriangle } from "lucide-react";
+import { Megaphone, AlertTriangle, Phone } from "lucide-react";
 
 function money(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -51,7 +51,7 @@ export function PaidPerformancePanel({ websiteId }: { websiteId: number }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <div>
             <div className="text-xs text-muted-foreground uppercase tracking-wider">Spend</div>
             <div className="text-2xl font-bold">{money(data.totals.cost)}</div>
@@ -59,6 +59,12 @@ export function PaidPerformancePanel({ websiteId }: { websiteId: number }) {
           <div>
             <div className="text-xs text-muted-foreground uppercase tracking-wider">Conversions</div>
             <div className="text-2xl font-bold">{data.totals.conversions.toLocaleString()}</div>
+          </div>
+          <div>
+            <div className="text-xs text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+              <Phone className="h-3 w-3" /> Calls
+            </div>
+            <div className="text-2xl font-bold">{data.totals.calls.toLocaleString()}</div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground uppercase tracking-wider">ROAS</div>

@@ -4140,7 +4140,7 @@ components:
 
     CallConversionEntry:
       type: object
-      required: [id, websiteId, domain, source, callerMasked, durationSec, firstTime, value, occurredAt]
+      required: [id, websiteId, domain, source, callerMasked, durationSec, firstTime, value, recordingUrl, occurredAt]
       properties:
         id:
           type: integer
@@ -4158,6 +4158,8 @@ components:
           type: boolean
         value:
           type: ["number", "null"]
+        recordingUrl:
+          type: ["string", "null"]
         occurredAt:
           type: string
 

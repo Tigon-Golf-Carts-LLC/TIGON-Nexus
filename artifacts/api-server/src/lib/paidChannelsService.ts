@@ -206,6 +206,7 @@ export type GeneratedCall = {
   durationSec: number;
   firstTime: boolean;
   value: number | null;
+  recordingUrl: string | null;
   occurredAt: Date;
 };
 
@@ -241,7 +242,11 @@ export function callsForSiteDay(
     const hour = 8 + Math.floor(r() * 11); // 8am .. 7pm
     const minute = Math.floor(r() * 60);
     const occurredAt = new Date((day * 86400000) + (hour * 3600000) + (minute * 60000));
-    calls.push({ source, callerMasked, durationSec, firstTime, value, occurredAt });
+    // Qualified (converted) calls have a CallRail recording; missed/short calls do not.
+    const recordingUrl = converted
+      ? `https://app.callrail.com/calls/${((hashString(`${domain}|rec|${day}|${i}`)) >>> 0).toString(36)}/recording`
+      : null;
+    calls.push({ source, callerMasked, durationSec, firstTime, value, recordingUrl, occurredAt });
   }
   return calls;
 }
@@ -724,6 +729,7 @@ export type CallConversionEntry = {
   durationSec: number;
   firstTime: boolean;
   value: number | null;
+  recordingUrl: string | null;
   occurredAt: string;
 };
 
@@ -817,6 +823,7 @@ export async function getCallConversions(opts: {
     durationSec: r.durationSec,
     firstTime: r.firstTime,
     value: r.value != null ? num(r.value) : null,
+    recordingUrl: r.recordingUrl ?? null,
     occurredAt: r.occurredAt.toISOString(),
   }));
 
@@ -920,7 +927,7 @@ export async function runPaidIngestion(opts?: {
         durationSec: c.durationSec,
         firstTime: c.firstTime,
         value: c.value != null ? c.value.toFixed(2) : null,
-        recordingUrl: null,
+        recordingUrl: c.recordingUrl,
         occurredAt: c.occurredAt,
       });
     }
