@@ -20,6 +20,7 @@ import Users from "@/pages/Users";
 import SyncStatus from "@/pages/SyncStatus";
 import Digest from "@/pages/Digest";
 import Results from "@/pages/Results";
+import Publisher from "@/pages/Publisher";
 import AiUsage from "@/pages/AiUsage";
 import AppLayout from "@/components/layout/AppLayout";
 
@@ -173,6 +174,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
           <Route path="/connections"><ProtectedRoute component={Connections} /></Route>
+          <Route path="/publisher"><ProtectedRoute component={Publisher} /></Route>
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>
           <Route path="/results"><ProtectedRoute component={Results} /></Route>
           <Route path="/settings/platform-credentials"><ProtectedRoute component={PlatformCredentials} /></Route>

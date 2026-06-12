@@ -895,3 +895,304 @@ export const TriggerSyncBody = zod.object({
 })
 
 
+/**
+ * @summary List social posts (optionally filtered by status, platform, website, date range)
+ */
+export const ListPostsQueryParams = zod.object({
+  "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']).optional(),
+  "platform": zod.coerce.string().optional(),
+  "websiteId": zod.coerce.number().optional(),
+  "from": zod.date().optional().describe('ISO date-time lower bound on scheduledFor'),
+  "to": zod.date().optional().describe('ISO date-time upper bound on scheduledFor')
+})
+
+export const ListPostsResponseItem = zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "authorUserId": zod.number(),
+  "authorName": zod.string().nullish(),
+  "mediaUrls": zod.array(zod.string()),
+  "scheduledFor": zod.coerce.date().nullish(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "targets": zod.array(zod.object({
+  "id": zod.number(),
+  "postId": zod.number(),
+  "platform": zod.string(),
+  "content": zod.string().nullable().describe('Per-platform content override; null means use the post body'),
+  "status": zod.enum(['pending', 'published', 'failed']),
+  "publishedAt": zod.coerce.date().nullish(),
+  "externalUrl": zod.string().nullish(),
+  "likes": zod.number(),
+  "reach": zod.number(),
+  "clicks": zod.number(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListPostsResponse = zod.array(ListPostsResponseItem)
+
+
+/**
+ * @summary Create a social post with per-platform targets
+ */
+
+
+
+
+export const CreatePostBody = zod.object({
+  "title": zod.string().min(1),
+  "body": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']).optional(),
+  "websiteId": zod.number().nullish(),
+  "mediaUrls": zod.array(zod.string()).optional(),
+  "scheduledFor": zod.coerce.date().nullish(),
+  "targets": zod.array(zod.object({
+  "platform": zod.string(),
+  "content": zod.string().nullish()
+})).min(1)
+})
+
+
+/**
+ * @summary Get a single post with its targets
+ */
+export const GetPostParams = zod.object({
+  "postId": zod.coerce.number()
+})
+
+export const GetPostResponse = zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "authorUserId": zod.number(),
+  "authorName": zod.string().nullish(),
+  "mediaUrls": zod.array(zod.string()),
+  "scheduledFor": zod.coerce.date().nullish(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "targets": zod.array(zod.object({
+  "id": zod.number(),
+  "postId": zod.number(),
+  "platform": zod.string(),
+  "content": zod.string().nullable().describe('Per-platform content override; null means use the post body'),
+  "status": zod.enum(['pending', 'published', 'failed']),
+  "publishedAt": zod.coerce.date().nullish(),
+  "externalUrl": zod.string().nullish(),
+  "likes": zod.number(),
+  "reach": zod.number(),
+  "clicks": zod.number(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update a post's content, media, schedule, or targets
+ */
+export const UpdatePostParams = zod.object({
+  "postId": zod.coerce.number()
+})
+
+export const UpdatePostBody = zod.object({
+  "title": zod.string().optional(),
+  "body": zod.string().optional(),
+  "websiteId": zod.number().nullish(),
+  "mediaUrls": zod.array(zod.string()).optional(),
+  "scheduledFor": zod.coerce.date().nullish(),
+  "targets": zod.array(zod.object({
+  "platform": zod.string(),
+  "content": zod.string().nullish()
+})).optional()
+})
+
+export const UpdatePostResponse = zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "authorUserId": zod.number(),
+  "authorName": zod.string().nullish(),
+  "mediaUrls": zod.array(zod.string()),
+  "scheduledFor": zod.coerce.date().nullish(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "targets": zod.array(zod.object({
+  "id": zod.number(),
+  "postId": zod.number(),
+  "platform": zod.string(),
+  "content": zod.string().nullable().describe('Per-platform content override; null means use the post body'),
+  "status": zod.enum(['pending', 'published', 'failed']),
+  "publishedAt": zod.coerce.date().nullish(),
+  "externalUrl": zod.string().nullish(),
+  "likes": zod.number(),
+  "reach": zod.number(),
+  "clicks": zod.number(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a post
+ */
+export const DeletePostParams = zod.object({
+  "postId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Transition a post through the approval workflow
+ */
+export const UpdatePostStatusParams = zod.object({
+  "postId": zod.coerce.number()
+})
+
+export const UpdatePostStatusBody = zod.object({
+  "status": zod.enum(['draft', 'approved', 'scheduled']),
+  "scheduledFor": zod.coerce.date().nullish()
+})
+
+export const UpdatePostStatusResponse = zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "authorUserId": zod.number(),
+  "authorName": zod.string().nullish(),
+  "mediaUrls": zod.array(zod.string()),
+  "scheduledFor": zod.coerce.date().nullish(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "targets": zod.array(zod.object({
+  "id": zod.number(),
+  "postId": zod.number(),
+  "platform": zod.string(),
+  "content": zod.string().nullable().describe('Per-platform content override; null means use the post body'),
+  "status": zod.enum(['pending', 'published', 'failed']),
+  "publishedAt": zod.coerce.date().nullish(),
+  "externalUrl": zod.string().nullish(),
+  "likes": zod.number(),
+  "reach": zod.number(),
+  "clicks": zod.number(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Publish a post now (simulated; seeds per-target analytics)
+ */
+export const PublishPostParams = zod.object({
+  "postId": zod.coerce.number()
+})
+
+export const PublishPostResponse = zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "authorUserId": zod.number(),
+  "authorName": zod.string().nullish(),
+  "mediaUrls": zod.array(zod.string()),
+  "scheduledFor": zod.coerce.date().nullish(),
+  "publishedAt": zod.coerce.date().nullish(),
+  "targets": zod.array(zod.object({
+  "id": zod.number(),
+  "postId": zod.number(),
+  "platform": zod.string(),
+  "content": zod.string().nullable().describe('Per-platform content override; null means use the post body'),
+  "status": zod.enum(['pending', 'published', 'failed']),
+  "publishedAt": zod.coerce.date().nullish(),
+  "externalUrl": zod.string().nullish(),
+  "likes": zod.number(),
+  "reach": zod.number(),
+  "clicks": zod.number(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List media library assets
+ */
+export const ListMediaResponseItem = zod.object({
+  "id": zod.number(),
+  "url": zod.string(),
+  "type": zod.enum(['image', 'video']),
+  "fileName": zod.string(),
+  "width": zod.number().nullish(),
+  "height": zod.number().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListMediaResponse = zod.array(ListMediaResponseItem)
+
+
+/**
+ * @summary Add a media asset to the library
+ */
+
+
+
+
+export const CreateMediaBody = zod.object({
+  "url": zod.string().min(1),
+  "type": zod.enum(['image', 'video']).optional(),
+  "fileName": zod.string().min(1),
+  "width": zod.number().nullish(),
+  "height": zod.number().nullish()
+})
+
+
+/**
+ * @summary Remove a media asset from the library
+ */
+export const DeleteMediaParams = zod.object({
+  "mediaId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Generate per-platform post copy variations from a topic or URL (publisher/admin)
+ */
+
+
+
+
+export const AiAssistBody = zod.object({
+  "topic": zod.string().min(1).describe('A topic, URL, or brief describing the post'),
+  "platforms": zod.array(zod.string()).min(1),
+  "tone": zod.string().nullish()
+})
+
+export const AiAssistResponse = zod.object({
+  "variations": zod.array(zod.object({
+  "platform": zod.string(),
+  "content": zod.string()
+}))
+})
+
+

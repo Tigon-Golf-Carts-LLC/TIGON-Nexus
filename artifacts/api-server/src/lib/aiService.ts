@@ -550,3 +550,79 @@ export async function generateDigest(triggeredBy: string): Promise<typeof aiDige
     digestInFlight = false;
   }
 }
+
+const PLATFORM_GUIDANCE: Record<string, string> = {
+  meta: "Facebook/Instagram: warm and visual, 1-3 short sentences, 2-4 relevant hashtags, may use an emoji.",
+  x: "X (Twitter): punchy, under 280 characters, at most 1-2 hashtags, no fluff.",
+  linkedin: "LinkedIn: professional and value-driven, 2-4 sentences, no more than 3 hashtags.",
+  youtube: "YouTube: a compelling video description, 2-3 sentences plus a clear call to action.",
+  google: "Google Business: concise, locally-oriented update with a call to action.",
+};
+
+export type CopyVariation = { platform: string; content: string };
+
+export async function generateCopyVariations(
+  topic: string,
+  platforms: string[],
+  tone: string | null | undefined,
+  triggeredBy: string,
+): Promise<CopyVariation[]> {
+  const uniquePlatforms = Array.from(new Set(platforms));
+  const guidance = uniquePlatforms
+    .map((p) => `- ${p}: ${PLATFORM_GUIDANCE[p] ?? "general social media best practices."}`)
+    .join("\n");
+
+  const prompt = `You are a social media copywriter for Tigon Golf Carts, a premium golf cart brand. Write one post variation tailored to each requested platform about the following topic.\n\nTOPIC: ${topic}\nTONE: ${tone && tone.trim() ? tone : "friendly and on-brand"}\n\nPLATFORM GUIDELINES:\n${guidance}\n\nRespond ONLY with a JSON array (no markdown fences) of objects shaped {"platform": string, "content": string}, one per requested platform, using exactly these platform keys: ${uniquePlatforms.join(", ")}.`;
+
+  const message = await anthropic.messages.create({
+    model: MODEL,
+    max_tokens: MAX_TOKENS,
+    messages: [{ role: "user", content: prompt }],
+  });
+
+  const block = message.content[0];
+  const text = block && block.type === "text" ? block.text : "";
+
+  let variations: CopyVariation[] = [];
+  try {
+    const cleaned = text.replace(/```json\s*|```/g, "").trim();
+    const start = cleaned.indexOf("[");
+    const end = cleaned.lastIndexOf("]");
+    const json = start !== -1 && end !== -1 ? cleaned.slice(start, end + 1) : cleaned;
+    const parsed = JSON.parse(json) as Array<{ platform?: unknown; content?: unknown }>;
+    variations = parsed
+      .filter((v) => typeof v.platform === "string" && typeof v.content === "string")
+      .map((v) => ({ platform: String(v.platform), content: String(v.content) }));
+  } catch (err) {
+    logger.error({ err, text }, "Failed to parse AI copy variations");
+  }
+
+  // Ensure every requested platform has a variation.
+  for (const p of uniquePlatforms) {
+    if (!variations.some((v) => v.platform === p)) {
+      variations.push({ platform: p, content: topic });
+    }
+  }
+
+  const inputTokens = message.usage?.input_tokens ?? 0;
+  const outputTokens = message.usage?.output_tokens ?? 0;
+  const costUsd = estimateCostUsd(inputTokens, outputTokens);
+
+  await db.insert(aiRunsTable).values({
+    scope: "portfolio",
+    websiteId: null,
+    model: MODEL,
+    inputTokens,
+    outputTokens,
+    costUsd: costUsd.toFixed(6),
+    insightCount: variations.length,
+    triggeredBy: `${triggeredBy}:assist`,
+  });
+
+  logger.info(
+    { platforms: uniquePlatforms, inputTokens, outputTokens, costUsd },
+    "AI copy variations generated",
+  );
+
+  return variations;
+}

@@ -714,6 +714,188 @@ export interface AiUsage {
   recentRuns: AiRun[];
 }
 
+export type SocialPostTargetStatus = typeof SocialPostTargetStatus[keyof typeof SocialPostTargetStatus];
+
+
+export const SocialPostTargetStatus = {
+  pending: 'pending',
+  published: 'published',
+  failed: 'failed',
+} as const;
+
+export interface SocialPostTarget {
+  id: number;
+  postId: number;
+  platform: string;
+  /**
+     * Per-platform content override; null means use the post body
+     * @nullable
+     */
+  content: string | null;
+  status: SocialPostTargetStatus;
+  /** @nullable */
+  publishedAt?: string | null;
+  /** @nullable */
+  externalUrl?: string | null;
+  likes: number;
+  reach: number;
+  clicks: number;
+  /** @nullable */
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+export type SocialPostStatus = typeof SocialPostStatus[keyof typeof SocialPostStatus];
+
+
+export const SocialPostStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  scheduled: 'scheduled',
+  published: 'published',
+  failed: 'failed',
+} as const;
+
+export interface SocialPost {
+  id: number;
+  title: string;
+  body: string;
+  status: SocialPostStatus;
+  /** @nullable */
+  websiteId?: number | null;
+  /** @nullable */
+  websiteDomain?: string | null;
+  authorUserId: number;
+  /** @nullable */
+  authorName?: string | null;
+  mediaUrls: string[];
+  /** @nullable */
+  scheduledFor?: string | null;
+  /** @nullable */
+  publishedAt?: string | null;
+  targets: SocialPostTarget[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSocialPostTargetInput {
+  platform: string;
+  /** @nullable */
+  content?: string | null;
+}
+
+export type CreateSocialPostInputStatus = typeof CreateSocialPostInputStatus[keyof typeof CreateSocialPostInputStatus];
+
+
+export const CreateSocialPostInputStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  scheduled: 'scheduled',
+  published: 'published',
+  failed: 'failed',
+} as const;
+
+export interface CreateSocialPostInput {
+  /** @minLength 1 */
+  title: string;
+  body: string;
+  status?: CreateSocialPostInputStatus;
+  /** @nullable */
+  websiteId?: number | null;
+  mediaUrls?: string[];
+  /** @nullable */
+  scheduledFor?: string | null;
+  /** @minItems 1 */
+  targets: CreateSocialPostTargetInput[];
+}
+
+export interface UpdateSocialPostInput {
+  title?: string;
+  body?: string;
+  /** @nullable */
+  websiteId?: number | null;
+  mediaUrls?: string[];
+  /** @nullable */
+  scheduledFor?: string | null;
+  targets?: CreateSocialPostTargetInput[];
+}
+
+export type UpdatePostStatusInputStatus = typeof UpdatePostStatusInputStatus[keyof typeof UpdatePostStatusInputStatus];
+
+
+export const UpdatePostStatusInputStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  scheduled: 'scheduled',
+} as const;
+
+export interface UpdatePostStatusInput {
+  status: UpdatePostStatusInputStatus;
+  /** @nullable */
+  scheduledFor?: string | null;
+}
+
+export type MediaAssetType = typeof MediaAssetType[keyof typeof MediaAssetType];
+
+
+export const MediaAssetType = {
+  image: 'image',
+  video: 'video',
+} as const;
+
+export interface MediaAsset {
+  id: number;
+  url: string;
+  type: MediaAssetType;
+  fileName: string;
+  /** @nullable */
+  width?: number | null;
+  /** @nullable */
+  height?: number | null;
+  createdAt: string;
+}
+
+export type CreateMediaInputType = typeof CreateMediaInputType[keyof typeof CreateMediaInputType];
+
+
+export const CreateMediaInputType = {
+  image: 'image',
+  video: 'video',
+} as const;
+
+export interface CreateMediaInput {
+  /** @minLength 1 */
+  url: string;
+  type?: CreateMediaInputType;
+  /** @minLength 1 */
+  fileName: string;
+  /** @nullable */
+  width?: number | null;
+  /** @nullable */
+  height?: number | null;
+}
+
+export interface AiAssistInput {
+  /**
+     * A topic, URL, or brief describing the post
+     * @minLength 1
+     */
+  topic: string;
+  /** @minItems 1 */
+  platforms: string[];
+  /** @nullable */
+  tone?: string | null;
+}
+
+export interface AiAssistVariation {
+  platform: string;
+  content: string;
+}
+
+export interface AiAssistResult {
+  variations: AiAssistVariation[];
+}
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;
@@ -768,5 +950,30 @@ export const ListAiInsightsStatus = {
   snoozed: 'snoozed',
   active: 'active',
   all: 'all',
+} as const;
+
+export type ListPostsParams = {
+status?: ListPostsStatus;
+platform?: string;
+websiteId?: number;
+/**
+ * ISO date-time lower bound on scheduledFor
+ */
+from?: string;
+/**
+ * ISO date-time upper bound on scheduledFor
+ */
+to?: string;
+};
+
+export type ListPostsStatus = typeof ListPostsStatus[keyof typeof ListPostsStatus];
+
+
+export const ListPostsStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  scheduled: 'scheduled',
+  published: 'published',
+  failed: 'failed',
 } as const;
 

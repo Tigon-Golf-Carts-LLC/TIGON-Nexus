@@ -102,6 +102,27 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
         `redirect_uri=${encodeURIComponent(redirectUri)}&` +
         `scope=pages_read_engagement,read_insights&` +
         `state=${encodeURIComponent(state)}`;
+    } else if (platform === "linkedin") {
+      const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
+      const scope = ["openid", "profile", "email", "w_member_social"].join(" ");
+      authUrl =
+        `https://www.linkedin.com/oauth/v2/authorization?` +
+        `response_type=code&` +
+        `client_id=${encodeURIComponent(clientId)}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `state=${encodeURIComponent(state)}`;
+    } else if (platform === "x") {
+      const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
+      const scope = ["tweet.read", "tweet.write", "users.read", "offline.access"].join(" ");
+      authUrl =
+        `https://twitter.com/i/oauth2/authorize?` +
+        `response_type=code&` +
+        `client_id=${encodeURIComponent(clientId)}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `scope=${encodeURIComponent(scope)}&` +
+        `code_challenge=${encodeURIComponent(state)}&code_challenge_method=plain&` +
+        `state=${encodeURIComponent(state)}`;
     } else {
       authUrl = `/connections?platform=${platform}&manual=true`;
     }

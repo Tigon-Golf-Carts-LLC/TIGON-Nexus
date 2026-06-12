@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, AlertCircle, RefreshCw, Trash2, Plus, Search, Globe, ShoppingBag } from "lucide-react";
-import { SiGoogle, SiGoogleanalytics, SiCloudflare, SiYandexcloud, SiYoutube } from "react-icons/si";
+import { SiGoogle, SiGoogleanalytics, SiCloudflare, SiYandexcloud, SiYoutube, SiX, SiMeta } from "react-icons/si";
+import { FaLinkedin } from "react-icons/fa6";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useState } from "react";
 
@@ -13,6 +14,9 @@ const PLATFORMS = [
   { id: 'google_search_console', name: 'Google Search Console', icon: SiGoogle, color: '#4285F4', type: 'oauth' },
   { id: 'google_analytics', name: 'Google Analytics', icon: SiGoogleanalytics, color: '#E37400', type: 'oauth' },
   { id: 'youtube', name: 'YouTube', icon: SiYoutube, color: '#FF0000', type: 'oauth' },
+  { id: 'meta', name: 'Meta (Facebook/Instagram)', icon: SiMeta, color: '#0866FF', type: 'oauth' },
+  { id: 'x', name: 'X (Twitter)', icon: SiX, color: '#000000', type: 'oauth' },
+  { id: 'linkedin', name: 'LinkedIn', icon: FaLinkedin, color: '#0A66C2', type: 'oauth' },
   { id: 'merchant_center', name: 'Google Merchant Center', icon: ShoppingBag, color: '#4285F4', type: 'oauth' },
   { id: 'cloudflare', name: 'Cloudflare', icon: SiCloudflare, color: '#F38020', type: 'token' },
   { id: 'bing', name: 'Bing Webmaster', icon: Globe, color: '#00898A', type: 'token' },
@@ -68,6 +72,9 @@ export default function Connections() {
       case 'google_search_console': return <SiGoogle className="h-6 w-6 text-[#4285F4]" />;
       case 'google_analytics': return <SiGoogleanalytics className="h-6 w-6 text-[#E37400]" />;
       case 'youtube': return <SiYoutube className="h-6 w-6 text-[#FF0000]" />;
+      case 'meta': return <SiMeta className="h-6 w-6 text-[#0866FF]" />;
+      case 'x': return <SiX className="h-6 w-6" />;
+      case 'linkedin': return <FaLinkedin className="h-6 w-6 text-[#0A66C2]" />;
       case 'merchant_center': return <ShoppingBag className="h-6 w-6 text-[#4285F4]" />;
       case 'cloudflare': return <SiCloudflare className="h-6 w-6 text-[#F38020]" />;
       default: return <Link2 className="h-6 w-6 text-muted-foreground" />;

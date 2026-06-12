@@ -9,6 +9,8 @@ import portfolioRouter from "./portfolio";
 import discoveriesRouter from "./discoveries";
 import syncRouter from "./sync";
 import aiRouter from "./ai";
+import postsRouter from "./posts";
+import mediaRouter from "./media";
 
 const router: IRouter = Router();
 
@@ -22,5 +24,7 @@ router.use(portfolioRouter);
 router.use(discoveriesRouter);
 router.use(syncRouter);
 router.use(aiRouter);
+router.use(postsRouter);
+router.use(mediaRouter);
 
 export default router;

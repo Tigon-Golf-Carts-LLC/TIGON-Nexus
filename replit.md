@@ -53,6 +53,7 @@ A unified AI marketing intelligence and publishing platform for Tigon Golf Carts
 - **Weekly Digest** (`/digest`) — AI-curated top-10 actions, auto-generated every Monday 08:00 UTC via cron
 - **AI Results** (`/results`) — tracks metric improvement after insights are marked Done (baseline snapshot vs. current)
 - **AI Usage** (`/settings/ai-usage`, admin) — token/cost accounting per Claude run
+- **Publisher** (`/publisher`) — Social publishing: composer (write once, customize per platform: Meta/X/LinkedIn/YouTube), Queue/Calendar/Media Library tabs, AI-assist copy variations, approval workflow (draft → approved → scheduled → published). Publishing is simulated; per-target analytics are seeded. Post/media mutations are publisher/admin-only. See `.agents/memory/social-publisher.md`.
 
 ## User preferences
 

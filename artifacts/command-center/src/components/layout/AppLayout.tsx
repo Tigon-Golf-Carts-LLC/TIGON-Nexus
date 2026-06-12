@@ -16,7 +16,8 @@ import {
   Newspaper,
   TrendingUp,
   Cpu,
-  Layers
+  Layers,
+  Send
 } from "lucide-react";
 import {
   Sidebar,
@@ -114,6 +115,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/connections">
                         <LinkIcon />
                         <span>Connections</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/publisher"}>
+                      <Link href="/publisher">
+                        <Send />
+                        <span>Publisher</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

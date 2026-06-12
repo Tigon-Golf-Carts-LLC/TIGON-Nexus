@@ -10,11 +10,12 @@ import {
 } from "@workspace/db";
 import { desc, eq, sql } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
-import { GenerateAiInsightsBody, UpdateAiInsightBody } from "@workspace/api-zod";
+import { GenerateAiInsightsBody, UpdateAiInsightBody, AiAssistBody } from "@workspace/api-zod";
 import {
   listInsights,
   generateInsights,
   generateDigest,
+  generateCopyVariations,
   captureWebsiteSnapshot,
   capturePortfolioSnapshot,
   GenerationInProgressError,
@@ -295,6 +296,26 @@ router.get("/ai/usage", requireAuth, requireAdmin, async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Failed to get AI usage");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/ai/assist", requireAuth, async (req, res) => {
+  try {
+    if (req.userRole !== "admin" && req.userRole !== "publisher") {
+      res.status(403).json({ error: "Publisher or admin role required" });
+      return;
+    }
+    const body = AiAssistBody.parse(req.body);
+    const variations = await generateCopyVariations(
+      body.topic,
+      body.platforms,
+      body.tone ?? null,
+      String(req.userId ?? "unknown"),
+    );
+    res.json({ variations });
+  } catch (err) {
+    req.log.error({ err }, "Failed to generate AI copy assist");
     res.status(500).json({ error: "Internal server error" });
   }
 });

@@ -110,6 +110,19 @@ const PLATFORMS: PlatformDef[] = [
     ],
   },
   {
+    platform: "x",
+    displayName: "X (Twitter)",
+    oauthSupported: true,
+    consoleUrl: "https://developer.x.com/en/portal/dashboard",
+    setupSteps: [
+      "Open the X Developer Portal",
+      "Create a Project and an App (OAuth 2.0)",
+      "Set the App type to 'Web App' with read & write permissions",
+      "Add this Callback URI / Redirect URL: {redirectUri}",
+      "Paste your OAuth 2.0 Client ID and Secret below",
+    ],
+  },
+  {
     platform: "linkedin",
     displayName: "LinkedIn",
     oauthSupported: true,

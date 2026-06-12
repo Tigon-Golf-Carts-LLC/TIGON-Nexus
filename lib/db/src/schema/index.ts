@@ -10,3 +10,6 @@ export * from "./merchant";
 export * from "./discoveries";
 export * from "./syncJobs";
 export * from "./aiInsights";
+export * from "./socialPosts";
+export * from "./socialPostTargets";
+export * from "./mediaAssets";

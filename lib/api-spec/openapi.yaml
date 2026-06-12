@@ -740,6 +740,236 @@ paths:
               schema:
                 $ref: "#/components/schemas/SyncJobStatus"
 
+  # ─── Social Publisher (Posts, Media, AI assist) ──────────────────────────────
+
+  /posts:
+    get:
+      operationId: listPosts
+      tags: [posts]
+      summary: List social posts (optionally filtered by status, platform, website, date range)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [draft, approved, scheduled, published, failed]
+        - name: platform
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: websiteId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: from
+          in: query
+          required: false
+          description: ISO date-time lower bound on scheduledFor
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: ISO date-time upper bound on scheduledFor
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: List of posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SocialPost"
+    post:
+      operationId: createPost
+      tags: [posts]
+      summary: Create a social post with per-platform targets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSocialPostInput"
+      responses:
+        "201":
+          description: Created post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialPost"
+
+  /posts/{postId}:
+    get:
+      operationId: getPost
+      tags: [posts]
+      summary: Get a single post with its targets
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Post detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialPost"
+    patch:
+      operationId: updatePost
+      tags: [posts]
+      summary: Update a post's content, media, schedule, or targets
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSocialPostInput"
+      responses:
+        "200":
+          description: Updated post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialPost"
+    delete:
+      operationId: deletePost
+      tags: [posts]
+      summary: Delete a post
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /posts/{postId}/status:
+    post:
+      operationId: updatePostStatus
+      tags: [posts]
+      summary: Transition a post through the approval workflow
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePostStatusInput"
+      responses:
+        "200":
+          description: Updated post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialPost"
+
+  /posts/{postId}/publish:
+    post:
+      operationId: publishPost
+      tags: [posts]
+      summary: Publish a post now (simulated; seeds per-target analytics)
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Published post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialPost"
+
+  /media:
+    get:
+      operationId: listMedia
+      tags: [media]
+      summary: List media library assets
+      responses:
+        "200":
+          description: List of media assets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MediaAsset"
+    post:
+      operationId: createMedia
+      tags: [media]
+      summary: Add a media asset to the library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMediaInput"
+      responses:
+        "201":
+          description: Created media asset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAsset"
+
+  /media/{mediaId}:
+    delete:
+      operationId: deleteMedia
+      tags: [media]
+      summary: Remove a media asset from the library
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /ai/assist:
+    post:
+      operationId: aiAssist
+      tags: [ai]
+      summary: Generate per-platform post copy variations from a topic or URL (publisher/admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiAssistInput"
+      responses:
+        "200":
+          description: Generated copy variations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAssistResult"
+
 components:
   schemas:
     HealthStatus:
@@ -1684,3 +1914,222 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AiRun"
+
+    # ── Social Publisher ───────────────────────────────────────────────────
+
+    SocialPostTarget:
+      type: object
+      required: [id, postId, platform, content, status, likes, reach, clicks, createdAt]
+      properties:
+        id:
+          type: integer
+        postId:
+          type: integer
+        platform:
+          type: string
+        content:
+          type: ["string", "null"]
+          description: Per-platform content override; null means use the post body
+        status:
+          type: string
+          enum: [pending, published, failed]
+        publishedAt:
+          type: ["string", "null"]
+          format: date-time
+        externalUrl:
+          type: ["string", "null"]
+        likes:
+          type: integer
+        reach:
+          type: integer
+        clicks:
+          type: integer
+        errorMessage:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    SocialPost:
+      type: object
+      required:
+        [id, title, body, status, mediaUrls, authorUserId, targets, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        body:
+          type: string
+        status:
+          type: string
+          enum: [draft, approved, scheduled, published, failed]
+        websiteId:
+          type: ["integer", "null"]
+        websiteDomain:
+          type: ["string", "null"]
+        authorUserId:
+          type: integer
+        authorName:
+          type: ["string", "null"]
+        mediaUrls:
+          type: array
+          items:
+            type: string
+        scheduledFor:
+          type: ["string", "null"]
+          format: date-time
+        publishedAt:
+          type: ["string", "null"]
+          format: date-time
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialPostTarget"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateSocialPostTargetInput:
+      type: object
+      required: [platform]
+      properties:
+        platform:
+          type: string
+        content:
+          type: ["string", "null"]
+
+    CreateSocialPostInput:
+      type: object
+      required: [title, body, targets]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        body:
+          type: string
+        status:
+          type: string
+          enum: [draft, approved, scheduled, published, failed]
+        websiteId:
+          type: ["integer", "null"]
+        mediaUrls:
+          type: array
+          items:
+            type: string
+        scheduledFor:
+          type: ["string", "null"]
+          format: date-time
+        targets:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CreateSocialPostTargetInput"
+
+    UpdateSocialPostInput:
+      type: object
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+        websiteId:
+          type: ["integer", "null"]
+        mediaUrls:
+          type: array
+          items:
+            type: string
+        scheduledFor:
+          type: ["string", "null"]
+          format: date-time
+        targets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateSocialPostTargetInput"
+
+    UpdatePostStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [draft, approved, scheduled]
+        scheduledFor:
+          type: ["string", "null"]
+          format: date-time
+
+    MediaAsset:
+      type: object
+      required: [id, url, type, fileName, createdAt]
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        type:
+          type: string
+          enum: [image, video]
+        fileName:
+          type: string
+        width:
+          type: ["integer", "null"]
+        height:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateMediaInput:
+      type: object
+      required: [url, fileName]
+      properties:
+        url:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          enum: [image, video]
+        fileName:
+          type: string
+          minLength: 1
+        width:
+          type: ["integer", "null"]
+        height:
+          type: ["integer", "null"]
+
+    AiAssistInput:
+      type: object
+      required: [topic, platforms]
+      properties:
+        topic:
+          type: string
+          minLength: 1
+          description: A topic, URL, or brief describing the post
+        platforms:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        tone:
+          type: ["string", "null"]
+
+    AiAssistVariation:
+      type: object
+      required: [platform, content]
+      properties:
+        platform:
+          type: string
+        content:
+          type: string
+
+    AiAssistResult:
+      type: object
+      required: [variations]
+      properties:
+        variations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiAssistVariation"
