@@ -28,6 +28,8 @@ tags:
     description: Alerting, anomaly detection, uptime monitoring, and notifications
   - name: technical
     description: Technical SEO health — Core Web Vitals, crawl findings, structured data
+  - name: aiVisibility
+    description: AI Search Visibility — AI crawler activity, robots/llms audit, AI Overview citations, score
 
 paths:
   /healthz:
@@ -823,6 +825,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TechnicalCrawlResult"
+
+  # ─── AI Search Visibility ────────────────────────────────────────────────────
+
+  /ai-visibility:
+    get:
+      operationId: getAiVisibilityPortfolio
+      tags: [aiVisibility]
+      summary: Portfolio AI Search Visibility — per-site scores, AI crawler totals, invisible sites
+      responses:
+        "200":
+          description: Portfolio AI visibility summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiVisibilityPortfolio"
+
+  /websites/{websiteId}/ai-visibility:
+    get:
+      operationId: getAiVisibility
+      tags: [aiVisibility]
+      summary: Per-site AI Search Visibility — crawler activity by bot, top pages, AI Overview citations, robots/llms audit, score
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: AI visibility detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiVisibilityDetail"
+
+  /ai-visibility/run-checks:
+    post:
+      operationId: runAiVisibilityChecks
+      tags: [aiVisibility]
+      summary: Manually run AI-visibility checks (crawler activity, robots/llms audit, scoring) across tracked sites (admin only)
+      responses:
+        "202":
+          description: AI visibility run result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiVisibilityRunResult"
 
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
@@ -3396,6 +3445,211 @@ components:
         sitesCrawled:
           type: integer
         findingsWritten:
+          type: integer
+        message:
+          type: string
+
+    AiBotTotal:
+      type: object
+      required: [bot, label, requests]
+      properties:
+        bot:
+          type: string
+        label:
+          type: string
+        requests:
+          type: integer
+
+    AiVisibilitySiteSummary:
+      type: object
+      required: [websiteId, domain, aiVisibilityScore, totalRequests7d, activeBots, citationRatePct, invisible, clicks7d]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        aiVisibilityScore:
+          type: ["integer", "null"]
+        totalRequests7d:
+          type: integer
+        activeBots:
+          type: integer
+        citationRatePct:
+          type: integer
+        invisible:
+          type: boolean
+        clicks7d:
+          type: integer
+
+    AiVisibilityPortfolio:
+      type: object
+      required: [trackedSites, invisibleCount, avgScore, totalRequests7d, byBot, sites]
+      properties:
+        trackedSites:
+          type: integer
+        invisibleCount:
+          type: integer
+        avgScore:
+          type: integer
+        totalRequests7d:
+          type: integer
+        byBot:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiBotTotal"
+        sites:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiVisibilitySiteSummary"
+
+    AiBotActivity:
+      type: object
+      required: [bot, label, requests7d, pagesCrawled7d, sharePct]
+      properties:
+        bot:
+          type: string
+        label:
+          type: string
+        requests7d:
+          type: integer
+        pagesCrawled7d:
+          type: integer
+        sharePct:
+          type: integer
+
+    AiCrawlerTrendPoint:
+      type: object
+      required: [date, requests]
+      properties:
+        date:
+          type: string
+        requests:
+          type: integer
+
+    AiTopPage:
+      type: object
+      required: [pageUrl, estRequests]
+      properties:
+        pageUrl:
+          type: string
+        estRequests:
+          type: integer
+
+    AiCitationKeyword:
+      type: object
+      required: [keyword, cited, ownerDomain]
+      properties:
+        keyword:
+          type: string
+        cited:
+          type: boolean
+        ownerDomain:
+          type: ["string", "null"]
+
+    AiCitationTrendPoint:
+      type: object
+      required: [date, citationRatePct]
+      properties:
+        date:
+          type: string
+        citationRatePct:
+          type: integer
+
+    AiOverviewCitations:
+      type: object
+      required: [latestDate, citedCount, totalKeywords, citationRatePct, keywords, trend]
+      properties:
+        latestDate:
+          type: ["string", "null"]
+        citedCount:
+          type: integer
+        totalKeywords:
+          type: integer
+        citationRatePct:
+          type: integer
+        keywords:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiCitationKeyword"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiCitationTrendPoint"
+
+    AiRobotsFinding:
+      type: object
+      required: [fileType, bot, status, severity, detail]
+      properties:
+        fileType:
+          type: string
+          enum: [robots_txt, llms_txt]
+        bot:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [ok, warning, blocked, missing]
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        detail:
+          type: string
+
+    AiClassicComparison:
+      type: object
+      required: [clicks7d, impressions7d, aiRequests7d]
+      properties:
+        clicks7d:
+          type: integer
+        impressions7d:
+          type: integer
+        aiRequests7d:
+          type: integer
+
+    AiVisibilityDetail:
+      type: object
+      required: [websiteId, domain, aiVisibilityScore, invisible, totalRequests7d, activeBots, byBot, trend, topPages, citations, robotsAudit, classicVsAi]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        aiVisibilityScore:
+          type: ["integer", "null"]
+        lastScoredAt:
+          type: ["string", "null"]
+          format: date-time
+        invisible:
+          type: boolean
+        totalRequests7d:
+          type: integer
+        activeBots:
+          type: integer
+        byBot:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiBotActivity"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiCrawlerTrendPoint"
+        topPages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiTopPage"
+        citations:
+          $ref: "#/components/schemas/AiOverviewCitations"
+        robotsAudit:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiRobotsFinding"
+        classicVsAi:
+          $ref: "#/components/schemas/AiClassicComparison"
+
+    AiVisibilityRunResult:
+      type: object
+      required: [sitesChecked]
+      properties:
+        sitesChecked:
           type: integer
         message:
           type: string

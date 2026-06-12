@@ -27,6 +27,7 @@ import {
 import { listInsights } from "../aiService";
 import { getShareOfVoice, getCompetitorMovements } from "../serpService";
 import { getTechnicalHealth } from "../technicalSeoService";
+import { getAiVisibility } from "../aiVisibilityService";
 import { writeAuditLog } from "../auditLog";
 
 function json(data: unknown): CallToolResult {
@@ -64,6 +65,8 @@ export function createMcpServer(user: User): McpServer {
         "to surface SEO gaps across the fleet, compare_websites to benchmark sites against each other, " +
         "and get_merchant_status for Google Merchant Center feed health. Use get_technical_issues for a " +
         "site's technical SEO health (Core Web Vitals, crawl findings, structured data, technical score). " +
+        "Use get_ai_visibility for how visible a site is to AI assistants (AI crawler activity by bot, " +
+        "AI Overview citation rate, robots.txt/llms.txt audit, and the AI Visibility Score). " +
         "Reference domains by their exact domain string or numeric websiteId.",
     },
   );
@@ -738,6 +741,26 @@ export function createMcpServer(user: User): McpServer {
       const health = await getTechnicalHealth(w.id);
       if (!health) return errorResult("Website not found.");
       return json(health);
+    },
+  );
+
+  registerReadTool(
+    "get_ai_visibility",
+    {
+      title: "Get AI search visibility",
+      description:
+        "How visible a website (by websiteId or exact domain) is to AI assistants: the AI Visibility Score, AI crawler activity by bot over the last 7 days (GPTBot, ClaudeBot, Google-Extended, PerplexityBot, etc.) with a daily trend and top crawled pages, AI Overview citation rate (which priority keywords trigger an AI Overview and whether we are cited), and a robots.txt / llms.txt audit (blocked AI bots, missing llms.txt). 'invisible' means the site received zero AI crawler requests in the window.",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+      },
+    },
+    async (args) => {
+      const w = await resolveWebsite(args);
+      if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+      const visibility = await getAiVisibility(w.id);
+      if (!visibility) return errorResult("Website not found.");
+      return json(visibility);
     },
   );
 

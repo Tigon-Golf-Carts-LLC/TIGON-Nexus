@@ -1321,6 +1321,139 @@ export interface TechnicalCrawlResult {
   message?: string;
 }
 
+export interface AiBotTotal {
+  bot: string;
+  label: string;
+  requests: number;
+}
+
+export interface AiVisibilitySiteSummary {
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  aiVisibilityScore: number | null;
+  totalRequests7d: number;
+  activeBots: number;
+  citationRatePct: number;
+  invisible: boolean;
+  clicks7d: number;
+}
+
+export interface AiVisibilityPortfolio {
+  trackedSites: number;
+  invisibleCount: number;
+  avgScore: number;
+  totalRequests7d: number;
+  byBot: AiBotTotal[];
+  sites: AiVisibilitySiteSummary[];
+}
+
+export interface AiBotActivity {
+  bot: string;
+  label: string;
+  requests7d: number;
+  pagesCrawled7d: number;
+  sharePct: number;
+}
+
+export interface AiCrawlerTrendPoint {
+  date: string;
+  requests: number;
+}
+
+export interface AiTopPage {
+  pageUrl: string;
+  estRequests: number;
+}
+
+export interface AiCitationKeyword {
+  keyword: string;
+  cited: boolean;
+  /** @nullable */
+  ownerDomain: string | null;
+}
+
+export interface AiCitationTrendPoint {
+  date: string;
+  citationRatePct: number;
+}
+
+export interface AiOverviewCitations {
+  /** @nullable */
+  latestDate: string | null;
+  citedCount: number;
+  totalKeywords: number;
+  citationRatePct: number;
+  keywords: AiCitationKeyword[];
+  trend: AiCitationTrendPoint[];
+}
+
+export type AiRobotsFindingFileType = typeof AiRobotsFindingFileType[keyof typeof AiRobotsFindingFileType];
+
+
+export const AiRobotsFindingFileType = {
+  robots_txt: 'robots_txt',
+  llms_txt: 'llms_txt',
+} as const;
+
+export type AiRobotsFindingStatus = typeof AiRobotsFindingStatus[keyof typeof AiRobotsFindingStatus];
+
+
+export const AiRobotsFindingStatus = {
+  ok: 'ok',
+  warning: 'warning',
+  blocked: 'blocked',
+  missing: 'missing',
+} as const;
+
+export type AiRobotsFindingSeverity = typeof AiRobotsFindingSeverity[keyof typeof AiRobotsFindingSeverity];
+
+
+export const AiRobotsFindingSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export interface AiRobotsFinding {
+  fileType: AiRobotsFindingFileType;
+  /** @nullable */
+  bot: string | null;
+  status: AiRobotsFindingStatus;
+  severity: AiRobotsFindingSeverity;
+  detail: string;
+}
+
+export interface AiClassicComparison {
+  clicks7d: number;
+  impressions7d: number;
+  aiRequests7d: number;
+}
+
+export interface AiVisibilityDetail {
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  aiVisibilityScore: number | null;
+  /** @nullable */
+  lastScoredAt?: string | null;
+  invisible: boolean;
+  totalRequests7d: number;
+  activeBots: number;
+  byBot: AiBotActivity[];
+  trend: AiCrawlerTrendPoint[];
+  topPages: AiTopPage[];
+  citations: AiOverviewCitations;
+  robotsAudit: AiRobotsFinding[];
+  classicVsAi: AiClassicComparison;
+}
+
+export interface AiVisibilityRunResult {
+  sitesChecked: number;
+  message?: string;
+}
+
 export interface ConnectedApp {
   id: number;
   clientName: string;

@@ -28,6 +28,9 @@ import type {
   AiInsightUpdateInput,
   AiResult,
   AiUsage,
+  AiVisibilityDetail,
+  AiVisibilityPortfolio,
+  AiVisibilityRunResult,
   Alert,
   AlertDetectionResult,
   AlertPreferences,
@@ -2959,6 +2962,230 @@ export const useRunTechnicalCrawl = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRunTechnicalCrawlMutationOptions(options));
+    }
+
+export const getGetAiVisibilityPortfolioUrl = () => {
+
+
+
+
+  return `/api/ai-visibility`
+}
+
+/**
+ * @summary Portfolio AI Search Visibility — per-site scores, AI crawler totals, invisible sites
+ */
+export const getAiVisibilityPortfolio = async ( options?: RequestInit): Promise<AiVisibilityPortfolio> => {
+
+  return customFetch<AiVisibilityPortfolio>(getGetAiVisibilityPortfolioUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAiVisibilityPortfolioQueryKey = () => {
+    return [
+    `/api/ai-visibility`
+    ] as const;
+    }
+
+
+export const getGetAiVisibilityPortfolioQueryOptions = <TData = Awaited<ReturnType<typeof getAiVisibilityPortfolio>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiVisibilityPortfolio>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiVisibilityPortfolioQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiVisibilityPortfolio>>> = ({ signal }) => getAiVisibilityPortfolio({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiVisibilityPortfolio>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAiVisibilityPortfolioQueryResult = NonNullable<Awaited<ReturnType<typeof getAiVisibilityPortfolio>>>
+export type GetAiVisibilityPortfolioQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Portfolio AI Search Visibility — per-site scores, AI crawler totals, invisible sites
+ */
+
+export function useGetAiVisibilityPortfolio<TData = Awaited<ReturnType<typeof getAiVisibilityPortfolio>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiVisibilityPortfolio>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAiVisibilityPortfolioQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetAiVisibilityUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/ai-visibility`
+}
+
+/**
+ * @summary Per-site AI Search Visibility — crawler activity by bot, top pages, AI Overview citations, robots/llms audit, score
+ */
+export const getAiVisibility = async (websiteId: number, options?: RequestInit): Promise<AiVisibilityDetail> => {
+
+  return customFetch<AiVisibilityDetail>(getGetAiVisibilityUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAiVisibilityQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/ai-visibility`
+    ] as const;
+    }
+
+
+export const getGetAiVisibilityQueryOptions = <TData = Awaited<ReturnType<typeof getAiVisibility>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiVisibility>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiVisibilityQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiVisibility>>> = ({ signal }) => getAiVisibility(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiVisibility>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAiVisibilityQueryResult = NonNullable<Awaited<ReturnType<typeof getAiVisibility>>>
+export type GetAiVisibilityQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Per-site AI Search Visibility — crawler activity by bot, top pages, AI Overview citations, robots/llms audit, score
+ */
+
+export function useGetAiVisibility<TData = Awaited<ReturnType<typeof getAiVisibility>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiVisibility>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAiVisibilityQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunAiVisibilityChecksUrl = () => {
+
+
+
+
+  return `/api/ai-visibility/run-checks`
+}
+
+/**
+ * @summary Manually run AI-visibility checks (crawler activity, robots/llms audit, scoring) across tracked sites (admin only)
+ */
+export const runAiVisibilityChecks = async ( options?: RequestInit): Promise<AiVisibilityRunResult> => {
+
+  return customFetch<AiVisibilityRunResult>(getRunAiVisibilityChecksUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunAiVisibilityChecksMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAiVisibilityChecks>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runAiVisibilityChecks>>, TError,void, TContext> => {
+
+const mutationKey = ['runAiVisibilityChecks'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runAiVisibilityChecks>>, void> = () => {
+
+
+          return  runAiVisibilityChecks(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunAiVisibilityChecksMutationResult = NonNullable<Awaited<ReturnType<typeof runAiVisibilityChecks>>>
+
+    export type RunAiVisibilityChecksMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually run AI-visibility checks (crawler activity, robots/llms audit, scoring) across tracked sites (admin only)
+ */
+export const useRunAiVisibilityChecks = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAiVisibilityChecks>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runAiVisibilityChecks>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunAiVisibilityChecksMutationOptions(options));
     }
 
 export const getListDiscoveriesUrl = () => {

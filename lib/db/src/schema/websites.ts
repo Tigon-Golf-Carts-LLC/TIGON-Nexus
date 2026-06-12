@@ -60,6 +60,9 @@ export const websitesTable = pgTable("websites", {
   mcShoppingClicks7d: integer("mc_shopping_clicks_7d"),
   mcShoppingImpressions7d: integer("mc_shopping_impressions_7d"),
   lastSynced: timestamp("last_synced"),
+  // Per-site AI Search Visibility sub-score (0-100), recomputed by AI-visibility checks.
+  aiVisibilityScore: integer("ai_visibility_score"),
+  aiVisibilityScoredAt: timestamp("ai_visibility_scored_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

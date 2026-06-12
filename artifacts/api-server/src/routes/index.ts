@@ -17,6 +17,7 @@ import connectedAppsRouter from "./connectedApps";
 import competitorsRouter from "./competitors";
 import alertsRouter from "./alerts";
 import technicalRouter from "./technical";
+import aiVisibilityRouter from "./aiVisibility";
 import { oauthApiRouter } from "./oauth";
 
 const router: IRouter = Router();
@@ -39,6 +40,7 @@ router.use(connectedAppsRouter);
 router.use(competitorsRouter);
 router.use(alertsRouter);
 router.use(technicalRouter);
+router.use(aiVisibilityRouter);
 router.use(oauthApiRouter);
 
 export default router;

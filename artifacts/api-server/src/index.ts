@@ -5,6 +5,7 @@ import { runDiscovery } from "./lib/discoveryEngine";
 import { generateInsights, generateDigest } from "./lib/aiService";
 import { runSerpTracking } from "./lib/serpService";
 import { runTechnicalCrawl } from "./lib/technicalSeoService";
+import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
 import {
   runAnomalyDetection,
   runCriticalChecks,
@@ -95,4 +96,14 @@ app.listen(port, (err) => {
     });
   });
   logger.info("Uptime monitoring scheduled (every 5 min)");
+
+  // AI Search Visibility: daily at 06:45 UTC. Appends today's per-bot AI
+  // crawler activity, refreshes the robots.txt/llms.txt audit snapshot, and
+  // recomputes the AI Visibility Score per tracked site. Seeded/deterministic.
+  cron.schedule("45 6 * * *", () => {
+    runAiVisibilityChecks({ triggeredBy: "schedule" }).catch((err) => {
+      logger.error({ err }, "Scheduled AI visibility checks failed");
+    });
+  });
+  logger.info("AI visibility checks scheduled (daily 06:45)");
 });

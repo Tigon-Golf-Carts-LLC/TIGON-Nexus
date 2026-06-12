@@ -903,6 +903,92 @@ export const ListTechnicalIssuesResponse = zod.array(ListTechnicalIssuesResponse
 
 
 /**
+ * @summary Portfolio AI Search Visibility — per-site scores, AI crawler totals, invisible sites
+ */
+export const GetAiVisibilityPortfolioResponse = zod.object({
+  "trackedSites": zod.number(),
+  "invisibleCount": zod.number(),
+  "avgScore": zod.number(),
+  "totalRequests7d": zod.number(),
+  "byBot": zod.array(zod.object({
+  "bot": zod.string(),
+  "label": zod.string(),
+  "requests": zod.number()
+})),
+  "sites": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "aiVisibilityScore": zod.number().nullable(),
+  "totalRequests7d": zod.number(),
+  "activeBots": zod.number(),
+  "citationRatePct": zod.number(),
+  "invisible": zod.boolean(),
+  "clicks7d": zod.number()
+}))
+})
+
+
+/**
+ * @summary Per-site AI Search Visibility — crawler activity by bot, top pages, AI Overview citations, robots/llms audit, score
+ */
+export const GetAiVisibilityParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetAiVisibilityResponse = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "aiVisibilityScore": zod.number().nullable(),
+  "lastScoredAt": zod.coerce.date().nullish(),
+  "invisible": zod.boolean(),
+  "totalRequests7d": zod.number(),
+  "activeBots": zod.number(),
+  "byBot": zod.array(zod.object({
+  "bot": zod.string(),
+  "label": zod.string(),
+  "requests7d": zod.number(),
+  "pagesCrawled7d": zod.number(),
+  "sharePct": zod.number()
+})),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "requests": zod.number()
+})),
+  "topPages": zod.array(zod.object({
+  "pageUrl": zod.string(),
+  "estRequests": zod.number()
+})),
+  "citations": zod.object({
+  "latestDate": zod.string().nullable(),
+  "citedCount": zod.number(),
+  "totalKeywords": zod.number(),
+  "citationRatePct": zod.number(),
+  "keywords": zod.array(zod.object({
+  "keyword": zod.string(),
+  "cited": zod.boolean(),
+  "ownerDomain": zod.string().nullable()
+})),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "citationRatePct": zod.number()
+}))
+}),
+  "robotsAudit": zod.array(zod.object({
+  "fileType": zod.enum(['robots_txt', 'llms_txt']),
+  "bot": zod.string().nullable(),
+  "status": zod.enum(['ok', 'warning', 'blocked', 'missing']),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low']),
+  "detail": zod.string()
+})),
+  "classicVsAi": zod.object({
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number(),
+  "aiRequests7d": zod.number()
+})
+})
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({
