@@ -1,39 +1,33 @@
 ---
 name: MCP OAuth Connector (Phase 7)
-description: Security model and gotchas for the remote Claude MCP connector + OAuth 2.1 authorization server in api-server.
+description: Durable security/operational rules for the remote Claude MCP connector + in-house OAuth 2.1 authorization server.
 ---
 
 # MCP OAuth Connector (Phase 7)
 
-Remote MCP server at `/mcp` (StreamableHTTP, stateless) secured by an in-house OAuth 2.1 + DCR
-authorization server, bridged to the existing Clerk session.
+Remote MCP server at `/mcp` secured by an in-house OAuth 2.1 + DCR authorization server, bridged to
+the existing Clerk session. OAuth protocol routes live OUTSIDE `/api` (well-known URIs must be at the
+host root) and must be listed individually in the api-server artifact.toml paths; the user-facing
+consent page is a frontend route that falls through the proxy and is Clerk-gated.
 
-## Routing — protocol routes live OUTSIDE `/api`
-- `/mcp`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`,
-  `/oauth/register`, `/oauth/token`, `/oauth/revoke` are mounted at the host root (well-known URIs
-  must be at root) and listed individually in `api-server/.replit-artifact/artifact.toml` paths.
-- Both `.well-known/*` endpoints also serve RFC 8414 path-insertion variants (`.../mcp`) — some MCP
-  clients probe those. If you add a discovery field, update the shared metadata helpers, not copies.
-- The user-facing consent page `/oauth/authorize` is a FRONTEND route (command-center, falls through
-  the proxy since it's not in the api-server toml paths). It is Clerk-gated and POSTs to the
-  authenticated `POST /api/oauth/authorize`.
+## Security rules (regressions here are exploitable — keep them true)
+- **Never redirect the browser to a client-supplied redirect_uri without server-side validation.**
+  Both approve AND deny go through the authenticated authorize endpoint, which only returns a
+  redirect URL whose redirect_uri is registered for that client_id. A client-side deny redirect from
+  query params is an open-redirect/phishing vector.
+- **DCR must validate redirect_uris**: absolute https only; http allowed only for loopback; reject
+  `javascript:`/`data:`; cap length + count.
+- **The token endpoint must require an existing client for BOTH grant types** and return
+  `401 invalid_client` if the client was deleted/revoked — do not fall back to a placeholder client.
+- Tokens & auth codes are stored SHA-256-hashed (opaque, never JWT); codes are single-use; refresh =
+  revoke old row + mint new pair; bearer resolver rejects revoked/expired.
 
-## Security rules that must hold (regressions here are exploitable)
-- **No client-side redirects to client-supplied URIs.** Both approve AND deny go through
-  `POST /api/oauth/authorize` (cookie auth + `@tigongolfcarts.com` re-enforced), which only ever
-  returns a `redirectUrl` whose `redirect_uri` is registered for that `client_id`. A client-side
-  `window.location = params.redirect_uri` deny flow is an open-redirect/phishing vector — do not
-  reintroduce it.
-- **DCR `/oauth/register` must validate redirect_uris** via `isValidRedirectUri` (oauthStore):
-  absolute https only, http allowed only for loopback (localhost/127.0.0.1/[::1]); rejects
-  `javascript:`/`data:`; caps array length. 
-- Tokens & auth codes are stored SHA-256-hashed (opaque, never JWT), single-use codes, refresh
-  rotation = revoke old row + mint new pair, bearer resolver checks revoked+expiry.
-
-## MCP tools
-- ALL tools are read-only (DB reads only; the only writes are best-effort audit logs per call).
-- `registerReadTool` wrapper types the handler `args` as `any` (cast to the SDK `BaseToolCallback`).
-  This is intentional: the MCP SDK validates args against each tool's zod `inputSchema` at runtime,
-  so the generic friction with `objectOutputType` isn't worth fighting.
-- Shared metric aggregation lives in `src/lib/aggregations.ts`, reused by both portfolio routes and
-  MCP tools — keep them in sync there rather than duplicating.
+## Operational rules
+- **All MCP tools are read-only** (DB reads only; the only writes are best-effort audit logs).
+- **Every tool call is audit-logged with actor, tool name, AND parameters** (params truncated). If you
+  add tools, keep params in the audit metadata.
+- **Connected Apps listing is scoped to refresh-token lifetime, not access-token lifetime.** Access
+  tokens are short (1h); scoping the list to access expiry would hide still-refreshable grants and
+  make them un-revocable from the UI.
+- The tool-registration wrapper types handler args loosely because the MCP SDK validates against each
+  tool's zod inputSchema at runtime — don't fight the generic typing.

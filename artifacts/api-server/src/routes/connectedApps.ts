@@ -8,7 +8,9 @@ const router = Router();
 
 /**
  * List the current user's connected MCP apps. A "connected app" is any of the
- * user's non-revoked, non-expired access tokens (one row per token issuance).
+ * user's non-revoked token grants whose refresh token has not yet expired.
+ * Scoping to refresh-token (not access-token) lifetime keeps still-refreshable
+ * connections visible and revocable even after the 1h access token lapses.
  */
 router.get("/connected-apps", requireAuth, async (req, res) => {
   try {
@@ -19,7 +21,7 @@ router.get("/connected-apps", requireAuth, async (req, res) => {
         and(
           eq(mcpTokensTable.userId, req.userId!),
           eq(mcpTokensTable.revoked, false),
-          gt(mcpTokensTable.accessExpiresAt, new Date()),
+          gt(mcpTokensTable.refreshExpiresAt, new Date()),
         ),
       );
     res.json(

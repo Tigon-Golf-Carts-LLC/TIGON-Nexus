@@ -157,16 +157,21 @@ oauthPublicRouter.post("/oauth/token", async (req, res) => {
         return;
       }
 
-      // Single-use: burn the code immediately.
-      await db.update(mcpAuthCodesTable).set({ used: true }).where(eq(mcpAuthCodesTable.id, codeRecord.id));
-
+      // The client must still exist (not deleted/revoked) to exchange a code.
       const client = await db.query.mcpClientsTable.findFirst({
         where: eq(mcpClientsTable.clientId, codeRecord.clientId),
       });
+      if (!client) {
+        res.status(401).json({ error: "invalid_client", error_description: "Unknown or revoked client" });
+        return;
+      }
+
+      // Single-use: burn the code immediately.
+      await db.update(mcpAuthCodesTable).set({ used: true }).where(eq(mcpAuthCodesTable.id, codeRecord.id));
 
       const tokens = await issueTokens({
         clientId: codeRecord.clientId,
-        clientName: client?.clientName ?? "MCP Client",
+        clientName: client.clientName,
         userId: codeRecord.userId,
         scope: codeRecord.scope ?? MCP_SCOPE,
       });
@@ -197,6 +202,15 @@ oauthPublicRouter.post("/oauth/token", async (req, res) => {
       }
       if (clientId && tokenRecord.clientId !== clientId) {
         res.status(400).json({ error: "invalid_grant", error_description: "client_id mismatch" });
+        return;
+      }
+
+      // The client must still exist (not deleted/revoked) to refresh.
+      const client = await db.query.mcpClientsTable.findFirst({
+        where: eq(mcpClientsTable.clientId, tokenRecord.clientId),
+      });
+      if (!client) {
+        res.status(401).json({ error: "invalid_client", error_description: "Unknown or revoked client" });
         return;
       }
 

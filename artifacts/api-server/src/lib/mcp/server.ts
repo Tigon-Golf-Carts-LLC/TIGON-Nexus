@@ -72,6 +72,15 @@ export function createMcpServer(user: User): McpServer {
   ) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const wrapped = async (args: any): Promise<CallToolResult> => {
+      // Audit every tool call with the actor, tool name, parameters, and (via the
+      // audit row's own createdAt) a timestamp. Params are truncated to stay bounded.
+      let params: unknown = args;
+      try {
+        const serialized = JSON.stringify(args ?? {});
+        params = serialized.length > 2000 ? `${serialized.slice(0, 2000)}…` : JSON.parse(serialized);
+      } catch {
+        params = "[unserializable]";
+      }
       writeAuditLog({
         actorUserId: user.id,
         actorEmail: user.email,
@@ -79,6 +88,7 @@ export function createMcpServer(user: User): McpServer {
         entityType: "mcp",
         entityId: name,
         summary: `MCP tool "${name}" called`,
+        metadata: { tool: name, params },
       }).catch(() => {});
       try {
         return await handler(args);
