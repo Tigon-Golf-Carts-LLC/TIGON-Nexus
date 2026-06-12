@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
+import { useGetMe } from "@workspace/api-client-react";
 import {
   LayoutDashboard,
   Globe,
@@ -11,7 +12,10 @@ import {
   LogOut,
   Moon,
   Sun,
-  Radar
+  Radar,
+  Newspaper,
+  TrendingUp,
+  Cpu
 } from "lucide-react";
 import {
   Sidebar,
@@ -36,6 +40,7 @@ interface AppLayoutProps {
 export default function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const { signOut } = useClerk();
+  const { data: user } = useGetMe();
 
   const handleLogout = () => {
     signOut({ redirectUrl: "/" });
@@ -68,6 +73,22 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/dashboard">
                         <LayoutDashboard />
                         <span>Dashboard</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/digest"}>
+                      <Link href="/digest">
+                        <Newspaper />
+                        <span>AI Digest</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/results"}>
+                      <Link href="/results">
+                        <TrendingUp />
+                        <span>AI Results</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -119,6 +140,16 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  {user?.role === 'admin' && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild isActive={location === "/settings/ai-usage"}>
+                        <Link href="/settings/ai-usage">
+                          <Cpu />
+                          <span>AI Usage</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowUpRight, ArrowDownRight, ArrowUp, ArrowDown, Search, Star, Globe, Radar, ChevronRight, Link2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToggleWebsiteStar } from "@workspace/api-client-react";
+import { AiInsights } from "@/components/AiInsights";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
@@ -106,6 +107,8 @@ export default function Dashboard() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Portfolio Overview</h1>
       </div>
+
+      <AiInsights scope="portfolio" />
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>

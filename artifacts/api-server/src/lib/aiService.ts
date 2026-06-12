@@ -1,0 +1,552 @@
+import {
+  db,
+  websitesTable,
+  connectionsTable,
+  websiteTopQueriesTable,
+  websiteDailyMetricsTable,
+  websiteBreakdownsTable,
+  aiInsightsTable,
+  aiRunsTable,
+  aiDigestsTable,
+  type AiInsight,
+  type AiActionStep,
+  type AiInsightMetricSnapshot,
+  type Website,
+} from "@workspace/db";
+import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { logger } from "./logger";
+
+const MODEL = "claude-sonnet-4-6";
+const MAX_TOKENS = 8192;
+// Sonnet pricing (USD per 1M tokens). Used to estimate cost from reported usage.
+const INPUT_RATE_PER_M = 3.0;
+const OUTPUT_RATE_PER_M = 15.0;
+// Cache window: don't re-call Claude for the same scope within this many hours.
+const CACHE_HOURS = 6;
+
+const CATEGORIES = ["working", "declining", "gap", "quick_win", "trend"] as const;
+type Category = (typeof CATEGORIES)[number];
+const PRIORITIES = ["high", "medium", "low"] as const;
+type Priority = (typeof PRIORITIES)[number];
+
+type Scope = "portfolio" | "site";
+
+// Cost control: prevent concurrent duplicate live generations for the same
+// scope/website from stampeding the LLM. Keyed per scope+website for insights,
+// plus a single flag for the (portfolio-wide) digest.
+export class GenerationInProgressError extends Error {
+  constructor(message = "A generation for this scope is already in progress") {
+    super(message);
+    this.name = "GenerationInProgressError";
+  }
+}
+
+const insightsInFlight = new Set<string>();
+let digestInFlight = false;
+
+export function estimateCostUsd(inputTokens: number, outputTokens: number): number {
+  return (inputTokens / 1_000_000) * INPUT_RATE_PER_M + (outputTokens / 1_000_000) * OUTPUT_RATE_PER_M;
+}
+
+function num(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+export function captureWebsiteSnapshot(w: Website): AiInsightMetricSnapshot {
+  return {
+    capturedAt: new Date().toISOString(),
+    clicks7d: w.clicks7d,
+    impressions7d: w.impressions7d,
+    ctr7d: num(w.ctr7d),
+    avgPosition7d: num(w.avgPosition7d),
+  };
+}
+
+export function capturePortfolioSnapshot(websites: Website[]): AiInsightMetricSnapshot {
+  const clicks = websites.reduce((s, w) => s + w.clicks7d, 0);
+  const impressions = websites.reduce((s, w) => s + w.impressions7d, 0);
+  const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+  const avgPosition =
+    websites.length > 0
+      ? websites.reduce((s, w) => s + num(w.avgPosition7d), 0) / websites.length
+      : 0;
+  return {
+    capturedAt: new Date().toISOString(),
+    clicks7d: clicks,
+    impressions7d: impressions,
+    ctr7d: ctr,
+    avgPosition7d: avgPosition,
+  };
+}
+
+// ─── Context aggregation (cost control: summarize before sending) ───────────
+
+async function buildPortfolioContext(): Promise<Record<string, unknown>> {
+  const websites = await db.select().from(websitesTable);
+  const connections = await db.select().from(connectionsTable);
+
+  const totalClicks = websites.reduce((s, w) => s + w.clicks7d, 0);
+  const totalImpressions = websites.reduce((s, w) => s + w.impressions7d, 0);
+  const avgCtr = totalImpressions > 0 ? (totalClicks / totalImpressions) * 100 : 0;
+  const avgPosition =
+    websites.length > 0
+      ? websites.reduce((s, w) => s + num(w.avgPosition7d), 0) / websites.length
+      : 0;
+
+  const byClicksChange = [...websites].sort(
+    (a, b) => num(b.clicksChange) - num(a.clicksChange),
+  );
+  const gainers = byClicksChange.slice(0, 10).map((w) => ({
+    domain: w.domain,
+    clicks7d: w.clicks7d,
+    clicksChangePct: Math.round(num(w.clicksChange)),
+    impressionsChangePct: Math.round(num(w.impressionsChange)),
+  }));
+  const losers = byClicksChange
+    .slice(-10)
+    .reverse()
+    .map((w) => ({
+      domain: w.domain,
+      clicks7d: w.clicks7d,
+      clicksChangePct: Math.round(num(w.clicksChange)),
+      impressionsChangePct: Math.round(num(w.impressionsChange)),
+    }));
+
+  // Gap candidates: high impressions, low CTR.
+  const gapCandidates = [...websites]
+    .filter((w) => w.impressions7d > 100 && num(w.ctr7d) < 0.02)
+    .sort((a, b) => b.impressions7d - a.impressions7d)
+    .slice(0, 10)
+    .map((w) => ({
+      domain: w.domain,
+      impressions7d: w.impressions7d,
+      ctrPct: +(num(w.ctr7d) * 100).toFixed(2),
+      avgPosition: +num(w.avgPosition7d).toFixed(1),
+    }));
+
+  // Striking distance: position 5-15.
+  const strikingDistance = [...websites]
+    .filter((w) => num(w.avgPosition7d) >= 5 && num(w.avgPosition7d) <= 15)
+    .sort((a, b) => num(a.avgPosition7d) - num(b.avgPosition7d))
+    .slice(0, 10)
+    .map((w) => ({
+      domain: w.domain,
+      avgPosition: +num(w.avgPosition7d).toFixed(1),
+      impressions7d: w.impressions7d,
+    }));
+
+  // Cross-site rising query themes.
+  const rising = await db
+    .select()
+    .from(websiteTopQueriesTable)
+    .where(eq(websiteTopQueriesTable.trend, "rising"))
+    .limit(500);
+  const themeCounts = new Map<string, number>();
+  for (const q of rising) {
+    for (const token of q.query.toLowerCase().split(/\s+/)) {
+      if (token.length < 4) continue;
+      themeCounts.set(token, (themeCounts.get(token) ?? 0) + 1);
+    }
+  }
+  const risingThemes = [...themeCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 15)
+    .map(([theme, count]) => ({ theme, sitesRising: count }));
+
+  return {
+    portfolio: {
+      totalWebsites: websites.length,
+      activeConnections: connections.filter((c) => c.status === "connected").length,
+      totalClicks7d: totalClicks,
+      totalImpressions7d: totalImpressions,
+      avgCtrPct: +avgCtr.toFixed(2),
+      avgPosition: +avgPosition.toFixed(1),
+    },
+    topGainers: gainers,
+    topLosers: losers,
+    gapCandidates,
+    strikingDistance,
+    risingThemes,
+  };
+}
+
+async function buildSiteContext(websiteId: number): Promise<Record<string, unknown> | null> {
+  const website = await db.query.websitesTable.findFirst({
+    where: eq(websitesTable.id, websiteId),
+  });
+  if (!website) return null;
+
+  const topQueries = await db
+    .select()
+    .from(websiteTopQueriesTable)
+    .where(eq(websiteTopQueriesTable.websiteId, websiteId))
+    .orderBy(desc(websiteTopQueriesTable.clicks))
+    .limit(20);
+
+  const daily = await db
+    .select()
+    .from(websiteDailyMetricsTable)
+    .where(eq(websiteDailyMetricsTable.websiteId, websiteId))
+    .orderBy(desc(websiteDailyMetricsTable.date))
+    .limit(28);
+
+  const breakdowns = await db
+    .select()
+    .from(websiteBreakdownsTable)
+    .where(eq(websiteBreakdownsTable.websiteId, websiteId));
+
+  const firstHalf = daily.slice(14);
+  const secondHalf = daily.slice(0, 14);
+  const sum = (rows: typeof daily, key: "clicks" | "impressions") =>
+    rows.reduce((s, r) => s + (r[key] ?? 0), 0);
+
+  return {
+    site: {
+      domain: website.domain,
+      healthScore: website.healthScore,
+      dataStatus: website.dataStatus,
+      clicks7d: website.clicks7d,
+      impressions7d: website.impressions7d,
+      ctrPct: +(num(website.ctr7d) * 100).toFixed(2),
+      avgPosition: +num(website.avgPosition7d).toFixed(1),
+      clicksChangePct: Math.round(num(website.clicksChange)),
+      impressionsChangePct: Math.round(num(website.impressionsChange)),
+    },
+    trend28d: {
+      recent14dClicks: sum(secondHalf, "clicks"),
+      prior14dClicks: sum(firstHalf, "clicks"),
+      recent14dImpressions: sum(secondHalf, "impressions"),
+      prior14dImpressions: sum(firstHalf, "impressions"),
+    },
+    topQueries: topQueries.map((q) => ({
+      query: q.query,
+      clicks: q.clicks,
+      impressions: q.impressions,
+      ctrPct: +(num(q.ctr) * 100).toFixed(2),
+      position: +num(q.position).toFixed(1),
+      trend: q.trend,
+    })),
+    trafficBreakdowns: breakdowns.map((b) => ({
+      dimension: b.dimension,
+      label: b.label,
+      clicks: b.clicks ?? null,
+      sessions: b.sessions ?? null,
+      percentage: b.percentage != null ? Number(b.percentage) : null,
+    })),
+  };
+}
+
+// ─── Claude call + parsing ──────────────────────────────────────────────────
+
+type RawInsight = {
+  category: string;
+  title: string;
+  summary: string;
+  priority: string;
+  expectedImpact?: string;
+  actionPlan?: Array<{ step?: string; detail?: string; expectedImpact?: string }>;
+};
+
+function buildPrompt(scope: Scope, context: Record<string, unknown>): string {
+  const focus =
+    scope === "portfolio"
+      ? "the entire portfolio of websites, looking for cross-site patterns, trends, and the highest-leverage opportunities across all properties"
+      : "this single website";
+
+  return `You are a senior SEO and digital-marketing analyst for Tigon Golf Carts, which operates a large portfolio of golf-cart dealership and content websites. Analyze the aggregated performance data below for ${focus}.
+
+Produce specific, actionable insights across these five categories:
+- "working": queries/pages/channels gaining traction and driving growth
+- "declining": lost rankings or traffic drops, with likely causes
+- "gap": demand we are not capturing (high impressions but low clicks, topics with demand but no content, sites underperforming peers)
+- "quick_win": low-effort, high-impact fixes (striking-distance keywords, CTR/title fixes, internal linking)
+- "trend": rising themes${scope === "portfolio" ? " across the portfolio" : " for this site"}
+
+For each insight, write a concrete title, a 1-2 sentence summary grounded in the numbers provided, a priority ("high" | "medium" | "low"), an expectedImpact statement, and an actionPlan: an ordered list of concrete steps. Each step has: "step" (short imperative), "detail" (how to do it), and "expectedImpact" (what it should achieve).
+
+Respond with ONLY a JSON object, no markdown fences, of the exact shape:
+{
+  "insights": [
+    {
+      "category": "working|declining|gap|quick_win|trend",
+      "title": "string",
+      "summary": "string",
+      "priority": "high|medium|low",
+      "expectedImpact": "string",
+      "actionPlan": [ { "step": "string", "detail": "string", "expectedImpact": "string" } ]
+    }
+  ]
+}
+
+Aim for 5-8 insights total, covering as many categories as the data supports. Ground every claim in the data; do not invent metrics.
+
+DATA:
+${JSON.stringify(context)}`;
+}
+
+function parseInsights(text: string): RawInsight[] {
+  let cleaned = text.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  }
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) {
+    throw new Error("No JSON object found in model response");
+  }
+  const parsed = JSON.parse(cleaned.slice(start, end + 1)) as { insights?: RawInsight[] };
+  if (!Array.isArray(parsed.insights)) {
+    throw new Error("Model response missing insights array");
+  }
+  return parsed.insights;
+}
+
+function normalizeCategory(c: string): Category {
+  const v = c.toLowerCase().replace(/[\s-]/g, "_");
+  return (CATEGORIES as readonly string[]).includes(v) ? (v as Category) : "working";
+}
+function normalizePriority(p: string): Priority {
+  const v = (p ?? "").toLowerCase();
+  return (PRIORITIES as readonly string[]).includes(v) ? (v as Priority) : "medium";
+}
+function normalizeActionPlan(plan: RawInsight["actionPlan"]): AiActionStep[] {
+  if (!Array.isArray(plan)) return [];
+  return plan
+    .filter((s) => s && (s.step || s.detail))
+    .map((s) => ({
+      step: String(s.step ?? "").slice(0, 300),
+      detail: String(s.detail ?? "").slice(0, 1000),
+      expectedImpact: String(s.expectedImpact ?? "").slice(0, 500),
+    }));
+}
+
+// ─── Public API ─────────────────────────────────────────────────────────────
+
+export type GenerateResult = {
+  insights: AiInsight[];
+  run: typeof aiRunsTable.$inferSelect | null;
+  cached: boolean;
+};
+
+async function loadInsightsWithDomains(rows: AiInsight[]): Promise<(AiInsight & { websiteDomain: string | null })[]> {
+  const ids = [...new Set(rows.map((r) => r.websiteId).filter((v): v is number => v != null))];
+  const domainMap = new Map<number, string>();
+  if (ids.length > 0) {
+    const sites = await db.select().from(websitesTable).where(inArray(websitesTable.id, ids));
+    for (const s of sites) domainMap.set(s.id, s.domain);
+  }
+  return rows.map((r) => ({
+    ...r,
+    websiteDomain: r.websiteId != null ? (domainMap.get(r.websiteId) ?? null) : null,
+  }));
+}
+
+export async function listInsights(
+  scope: Scope,
+  websiteId: number | null,
+  statusFilter: string,
+): Promise<(AiInsight & { websiteDomain: string | null })[]> {
+  const conds = [eq(aiInsightsTable.scope, scope)];
+  conds.push(websiteId != null ? eq(aiInsightsTable.websiteId, websiteId) : isNull(aiInsightsTable.websiteId));
+
+  if (statusFilter === "active") {
+    conds.push(inArray(aiInsightsTable.status, ["new", "snoozed"]));
+  } else if (statusFilter !== "all") {
+    conds.push(eq(aiInsightsTable.status, statusFilter as AiInsight["status"]));
+  }
+
+  const rows = await db
+    .select()
+    .from(aiInsightsTable)
+    .where(and(...conds))
+    .orderBy(desc(aiInsightsTable.createdAt));
+  return loadInsightsWithDomains(rows);
+}
+
+export async function generateInsights(
+  scope: Scope,
+  websiteId: number | null,
+  triggeredBy: string,
+  force: boolean,
+): Promise<GenerateResult> {
+  // Cache check.
+  const since = new Date(Date.now() - CACHE_HOURS * 60 * 60 * 1000);
+  const recentRunConds = [eq(aiRunsTable.scope, scope), gte(aiRunsTable.createdAt, since)];
+  recentRunConds.push(
+    websiteId != null ? eq(aiRunsTable.websiteId, websiteId) : isNull(aiRunsTable.websiteId),
+  );
+  const recentRun = await db.query.aiRunsTable.findFirst({
+    where: and(...recentRunConds),
+    orderBy: desc(aiRunsTable.createdAt),
+  });
+
+  if (recentRun && !force) {
+    const existing = await listInsights(scope, websiteId, "active");
+    return { insights: existing, run: recentRun, cached: true };
+  }
+
+  // Cost control: serialize live generations per scope/website.
+  const lockKey = `${scope}:${websiteId ?? "portfolio"}`;
+  if (insightsInFlight.has(lockKey)) {
+    throw new GenerationInProgressError();
+  }
+  insightsInFlight.add(lockKey);
+
+  try {
+    const context =
+      scope === "portfolio" ? await buildPortfolioContext() : await buildSiteContext(websiteId!);
+    if (!context) {
+      throw new Error("Website not found");
+    }
+
+    const prompt = buildPrompt(scope, context);
+    const message = await anthropic.messages.create({
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    const block = message.content[0];
+    const text = block && block.type === "text" ? block.text : "";
+    const raw = parseInsights(text);
+
+    const inputTokens = message.usage?.input_tokens ?? 0;
+    const outputTokens = message.usage?.output_tokens ?? 0;
+    const costUsd = estimateCostUsd(inputTokens, outputTokens);
+
+    // Record the run.
+    const [run] = await db
+      .insert(aiRunsTable)
+      .values({
+        scope,
+        websiteId: websiteId ?? null,
+        model: MODEL,
+        inputTokens,
+        outputTokens,
+        costUsd: costUsd.toFixed(6),
+        insightCount: raw.length,
+        triggeredBy,
+      })
+      .returning();
+
+    // Replace stale "new" insights for this scope; preserve acted-upon ones.
+    const delConds = [eq(aiInsightsTable.scope, scope), eq(aiInsightsTable.status, "new")];
+    delConds.push(
+      websiteId != null ? eq(aiInsightsTable.websiteId, websiteId) : isNull(aiInsightsTable.websiteId),
+    );
+    await db.delete(aiInsightsTable).where(and(...delConds));
+
+    const toInsert = raw.map((r) => ({
+      scope,
+      websiteId: websiteId ?? null,
+      category: normalizeCategory(r.category),
+      title: String(r.title ?? "Untitled insight").slice(0, 300),
+      summary: String(r.summary ?? "").slice(0, 2000),
+      priority: normalizePriority(r.priority),
+      expectedImpact: r.expectedImpact ? String(r.expectedImpact).slice(0, 500) : null,
+      actionPlan: normalizeActionPlan(r.actionPlan),
+      status: "new" as const,
+      runId: run.id,
+    }));
+
+    let inserted: AiInsight[] = [];
+    if (toInsert.length > 0) {
+      inserted = await db.insert(aiInsightsTable).values(toInsert).returning();
+    }
+
+    logger.info(
+      { scope, websiteId, inputTokens, outputTokens, costUsd, insightCount: inserted.length },
+      "AI insights generated",
+    );
+
+    const withDomains = await loadInsightsWithDomains(inserted);
+    return { insights: withDomains, run, cached: false };
+  } finally {
+    insightsInFlight.delete(lockKey);
+  }
+}
+
+export async function generateDigest(triggeredBy: string): Promise<typeof aiDigestsTable.$inferSelect> {
+  // Cost control: only one digest generation at a time.
+  if (digestInFlight) {
+    throw new GenerationInProgressError("A digest generation is already in progress");
+  }
+  digestInFlight = true;
+  try {
+  // Pull active insights across the whole portfolio and all sites.
+  const active = await db
+    .select()
+    .from(aiInsightsTable)
+    .where(inArray(aiInsightsTable.status, ["new", "snoozed"]))
+    .orderBy(desc(aiInsightsTable.createdAt));
+
+  const withDomains = await loadInsightsWithDomains(active);
+
+  const priorityRank: Record<string, number> = { high: 0, medium: 1, low: 2 };
+  const ranked = [...withDomains].sort(
+    (a, b) => (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3),
+  );
+  const top = ranked.slice(0, 10);
+
+  const topActions = top.map((i) => ({
+    title: i.title,
+    websiteId: i.websiteId,
+    domain: i.websiteDomain,
+    priority: i.priority,
+    expectedImpact: i.expectedImpact ?? "",
+  }));
+
+  // Compose an executive summary via Claude (single, cheap call).
+  let summary =
+    "Weekly portfolio digest. Top recommended actions ranked by expected impact are listed below.";
+  try {
+    if (top.length > 0) {
+      const message = await anthropic.messages.create({
+        model: MODEL,
+        max_tokens: MAX_TOKENS,
+        messages: [
+          {
+            role: "user",
+            content: `You are writing the Monday-morning executive digest for Tigon Golf Carts' marketing team. Based on these top recommended actions, write a concise 3-4 sentence executive summary highlighting the most important themes and where to focus this week. Respond with plain prose only, no markdown.\n\nTOP ACTIONS:\n${JSON.stringify(topActions)}`,
+          },
+        ],
+      });
+      const block = message.content[0];
+      if (block && block.type === "text" && block.text.trim()) {
+        summary = block.text.trim();
+      }
+      const inputTokens = message.usage?.input_tokens ?? 0;
+      const outputTokens = message.usage?.output_tokens ?? 0;
+      await db.insert(aiRunsTable).values({
+        scope: "portfolio",
+        websiteId: null,
+        model: MODEL,
+        inputTokens,
+        outputTokens,
+        costUsd: estimateCostUsd(inputTokens, outputTokens).toFixed(6),
+        insightCount: 0,
+        triggeredBy: `${triggeredBy}:digest`,
+      });
+    }
+  } catch (err) {
+    logger.error({ err }, "Failed to compose digest summary; using fallback");
+  }
+
+  // Week-of = most recent Monday (UTC).
+  const now = new Date();
+  const day = now.getUTCDay();
+  const diff = (day + 6) % 7;
+  const weekOf = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - diff));
+
+  const [digest] = await db
+    .insert(aiDigestsTable)
+    .values({ weekOf, summary, topActions })
+    .returning();
+  logger.info({ weekOf, actions: topActions.length }, "AI weekly digest generated");
+  return digest;
+  } finally {
+    digestInFlight = false;
+  }
+}

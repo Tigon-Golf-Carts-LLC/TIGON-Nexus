@@ -10,6 +10,8 @@ export interface PlatformCredentialStatus {
   platform: string;
   displayName: string;
   configured: boolean;
+  /** Provided/billed via Replit AI Integrations; no key required */
+  managed?: boolean;
   oauthSupported: boolean;
   redirectUri: string;
   setupSteps?: string[];

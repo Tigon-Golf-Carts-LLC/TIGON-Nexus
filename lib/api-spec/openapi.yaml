@@ -22,6 +22,8 @@ tags:
     description: Portfolio-level aggregated metrics
   - name: sync
     description: Data sync jobs
+  - name: ai
+    description: AI Insights Engine (Anthropic Claude)
 
 paths:
   /healthz:
@@ -507,6 +509,148 @@ paths:
                 items:
                   $ref: "#/components/schemas/SyncJobStatus"
 
+  # ─── AI Insights Engine ──────────────────────────────────────────────────
+
+  /ai/insights:
+    get:
+      operationId: listAiInsights
+      tags: [ai]
+      summary: List AI insights for a scope (portfolio or a single site)
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [portfolio, site]
+        - name: websiteId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          description: Filter by status; defaults to active (new + snoozed)
+          schema:
+            type: string
+            enum: [new, done, dismissed, snoozed, active, all]
+      responses:
+        "200":
+          description: List of AI insights
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiInsight"
+
+  /ai/insights/generate:
+    post:
+      operationId: generateAiInsights
+      tags: [ai]
+      summary: Generate fresh AI insights for a scope (calls Claude)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateAiInsightsInput"
+      responses:
+        "200":
+          description: Generated insights and the run usage record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateAiInsightsResult"
+        "409":
+          description: A recent run already exists (cached); pass force to override
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateAiInsightsResult"
+
+  /ai/insights/{insightId}:
+    patch:
+      operationId: updateAiInsight
+      tags: [ai]
+      summary: Update an insight's status (done, dismissed, snoozed)
+      parameters:
+        - name: insightId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiInsightUpdateInput"
+      responses:
+        "200":
+          description: Updated insight
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiInsight"
+        "404":
+          description: Not found
+
+  /ai/results:
+    get:
+      operationId: getAiResults
+      tags: [ai]
+      summary: List insights marked Done with measured metric deltas
+      responses:
+        "200":
+          description: Results of acted-upon insights
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiResult"
+
+  /ai/digest:
+    get:
+      operationId: getAiDigest
+      tags: [ai]
+      summary: Get the latest weekly AI digest
+      responses:
+        "200":
+          description: Latest digest (or null if none generated yet)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiDigestOrNull"
+
+  /ai/digest/generate:
+    post:
+      operationId: generateAiDigest
+      tags: [ai]
+      summary: Generate the weekly portfolio digest (top actions)
+      responses:
+        "200":
+          description: The generated digest
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiDigest"
+
+  /ai/usage:
+    get:
+      operationId: getAiUsage
+      tags: [ai]
+      summary: AI token and cost usage summary (admin)
+      responses:
+        "200":
+          description: Usage totals and recent runs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiUsage"
+
   /sync/trigger:
     post:
       operationId: triggerSync
@@ -578,6 +722,9 @@ components:
           type: string
         configured:
           type: boolean
+        managed:
+          type: boolean
+          description: Provided/billed via Replit AI Integrations; no key required
         oauthSupported:
           type: boolean
         redirectUri:
@@ -1095,3 +1242,220 @@ components:
           type: integer
         message:
           type: string
+
+    # ── AI Insights ─────────────────────────────────────────────────────────
+
+    AiActionStep:
+      type: object
+      required: [step, detail, expectedImpact]
+      properties:
+        step:
+          type: string
+        detail:
+          type: string
+        expectedImpact:
+          type: string
+
+    AiMetricSnapshot:
+      type: object
+      required: [capturedAt, clicks7d, impressions7d, ctr7d, avgPosition7d]
+      properties:
+        capturedAt:
+          type: string
+          format: date-time
+        clicks7d:
+          type: number
+        impressions7d:
+          type: number
+        ctr7d:
+          type: number
+        avgPosition7d:
+          type: number
+
+    AiInsight:
+      type: object
+      required:
+        [id, scope, category, title, summary, priority, actionPlan, status, createdAt]
+      properties:
+        id:
+          type: integer
+        scope:
+          type: string
+          enum: [portfolio, site]
+        websiteId:
+          type: ["integer", "null"]
+        websiteDomain:
+          type: ["string", "null"]
+        category:
+          type: string
+          enum: [working, declining, gap, quick_win, trend]
+        title:
+          type: string
+        summary:
+          type: string
+        priority:
+          type: string
+          enum: [high, medium, low]
+        expectedImpact:
+          type: ["string", "null"]
+        actionPlan:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiActionStep"
+        status:
+          type: string
+          enum: [new, done, dismissed, snoozed]
+        snoozedUntil:
+          type: ["string", "null"]
+          format: date-time
+        doneAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    GenerateAiInsightsInput:
+      type: object
+      required: [scope]
+      properties:
+        scope:
+          type: string
+          enum: [portfolio, site]
+        websiteId:
+          type: integer
+        force:
+          type: boolean
+          description: Bypass the cache and regenerate even if a recent run exists
+
+    AiRun:
+      type: object
+      required:
+        [id, scope, model, inputTokens, outputTokens, costUsd, insightCount, triggeredBy, createdAt]
+      properties:
+        id:
+          type: integer
+        scope:
+          type: string
+        websiteId:
+          type: ["integer", "null"]
+        model:
+          type: string
+        inputTokens:
+          type: integer
+        outputTokens:
+          type: integer
+        costUsd:
+          type: number
+        insightCount:
+          type: integer
+        triggeredBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    GenerateAiInsightsResult:
+      type: object
+      required: [insights, run, cached]
+      properties:
+        insights:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiInsight"
+        run:
+          oneOf:
+            - $ref: "#/components/schemas/AiRun"
+            - type: "null"
+        cached:
+          type: boolean
+
+    AiInsightUpdateInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [new, done, dismissed, snoozed]
+        snoozedUntil:
+          type: ["string", "null"]
+          format: date-time
+
+    AiResult:
+      type: object
+      required: [insight, baseline]
+      properties:
+        insight:
+          $ref: "#/components/schemas/AiInsight"
+        baseline:
+          oneOf:
+            - $ref: "#/components/schemas/AiMetricSnapshot"
+            - type: "null"
+        current:
+          oneOf:
+            - $ref: "#/components/schemas/AiMetricSnapshot"
+            - type: "null"
+        clicksDelta:
+          type: ["number", "null"]
+        impressionsDelta:
+          type: ["number", "null"]
+        ctrDelta:
+          type: ["number", "null"]
+        positionDelta:
+          type: ["number", "null"]
+
+    AiDigestAction:
+      type: object
+      required: [title, priority, expectedImpact]
+      properties:
+        title:
+          type: string
+        websiteId:
+          type: ["integer", "null"]
+        domain:
+          type: ["string", "null"]
+        priority:
+          type: string
+        expectedImpact:
+          type: string
+
+    AiDigest:
+      type: object
+      required: [id, weekOf, summary, topActions, createdAt]
+      properties:
+        id:
+          type: integer
+        weekOf:
+          type: string
+          format: date-time
+        summary:
+          type: string
+        topActions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiDigestAction"
+        createdAt:
+          type: string
+          format: date-time
+
+    AiDigestOrNull:
+      oneOf:
+        - $ref: "#/components/schemas/AiDigest"
+        - type: "null"
+
+    AiUsage:
+      type: object
+      required: [totalRuns, totalInputTokens, totalOutputTokens, totalCostUsd, recentRuns]
+      properties:
+        totalRuns:
+          type: integer
+        totalInputTokens:
+          type: integer
+        totalOutputTokens:
+          type: integer
+        totalCostUsd:
+          type: number
+        recentRuns:
+          type: array
+          items:
+            $ref: "#/components/schemas/AiRun"

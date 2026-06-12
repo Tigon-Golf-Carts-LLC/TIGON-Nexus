@@ -1,0 +1,127 @@
+import { useGetAiUsage, getGetAiUsageQueryKey } from "@workspace/api-client-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { format, parseISO } from "date-fns";
+import { Coins, Database, Cpu } from "lucide-react";
+
+export default function AiUsage() {
+  const { data: usage, isLoading } = useGetAiUsage({
+    query: { queryKey: getGetAiUsageQueryKey() }
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6 max-w-5xl mx-auto">
+        <Skeleton className="h-10 w-48" />
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+          <Skeleton className="h-28" />
+        </div>
+        <Skeleton className="h-64" />
+      </div>
+    );
+  }
+
+  if (!usage) {
+    return <div>Failed to load usage data.</div>;
+  }
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">AI Usage</h1>
+        <p className="text-muted-foreground mt-2">Monitor token consumption and costs for AI intelligence.</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <Cpu className="h-4 w-4" /> Total Runs
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{usage.totalRuns.toLocaleString()}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <Database className="h-4 w-4" /> Input Tokens
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{usage.totalInputTokens.toLocaleString()}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <Database className="h-4 w-4" /> Output Tokens
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{usage.totalOutputTokens.toLocaleString()}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <Coins className="h-4 w-4" /> Total Cost
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">${usage.totalCostUsd.toFixed(4)}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Runs</CardTitle>
+          <CardDescription>Detailed log of recent LLM invocations.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Time</TableHead>
+                <TableHead>Scope</TableHead>
+                <TableHead>Trigger</TableHead>
+                <TableHead>Model</TableHead>
+                <TableHead className="text-right">Tokens (In/Out)</TableHead>
+                <TableHead className="text-right">Cost</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {usage.recentRuns.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">No recent runs.</TableCell>
+                </TableRow>
+              ) : (
+                usage.recentRuns.map(run => (
+                  <TableRow key={run.id}>
+                    <TableCell className="whitespace-nowrap">{format(parseISO(run.createdAt), "MMM d, HH:mm:ss")}</TableCell>
+                    <TableCell><Badge variant="outline">{run.scope}</Badge></TableCell>
+                    <TableCell>{run.triggeredBy}</TableCell>
+                    <TableCell className="text-xs">{run.model}</TableCell>
+                    <TableCell className="text-right text-xs">
+                      {run.inputTokens} / {run.outputTokens}
+                    </TableCell>
+                    <TableCell className="text-right font-medium text-emerald-500">
+                      ${run.costUsd.toFixed(5)}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

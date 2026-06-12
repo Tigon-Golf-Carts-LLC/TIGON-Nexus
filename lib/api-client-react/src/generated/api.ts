@@ -20,12 +20,21 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AiDigest,
+  AiDigestOrNull,
+  AiInsight,
+  AiInsightUpdateInput,
+  AiResult,
+  AiUsage,
   Connection,
   CredentialTestResult,
   Discovery,
   DiscoveryRunResult,
   DiscoveryUpdateInput,
+  GenerateAiInsightsInput,
+  GenerateAiInsightsResult,
   HealthStatus,
+  ListAiInsightsParams,
   ListWebsitesParams,
   OAuthInitiateInput,
   OAuthInitiateResult,
@@ -1836,6 +1845,534 @@ export function useGetSyncStatus<TData = Awaited<ReturnType<typeof getSyncStatus
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetSyncStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListAiInsightsUrl = (params: ListAiInsightsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/ai/insights?${stringifiedParams}` : `/api/ai/insights`
+}
+
+/**
+ * @summary List AI insights for a scope (portfolio or a single site)
+ */
+export const listAiInsights = async (params: ListAiInsightsParams, options?: RequestInit): Promise<AiInsight[]> => {
+
+  return customFetch<AiInsight[]>(getListAiInsightsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAiInsightsQueryKey = (params?: ListAiInsightsParams,) => {
+    return [
+    `/api/ai/insights`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAiInsightsQueryOptions = <TData = Awaited<ReturnType<typeof listAiInsights>>, TError = ErrorType<unknown>>(params: ListAiInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAiInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAiInsightsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiInsights>>> = ({ signal }) => listAiInsights(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAiInsights>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAiInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof listAiInsights>>>
+export type ListAiInsightsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List AI insights for a scope (portfolio or a single site)
+ */
+
+export function useListAiInsights<TData = Awaited<ReturnType<typeof listAiInsights>>, TError = ErrorType<unknown>>(
+ params: ListAiInsightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAiInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAiInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGenerateAiInsightsUrl = () => {
+
+
+
+
+  return `/api/ai/insights/generate`
+}
+
+/**
+ * @summary Generate fresh AI insights for a scope (calls Claude)
+ */
+export const generateAiInsights = async (generateAiInsightsInput: GenerateAiInsightsInput, options?: RequestInit): Promise<GenerateAiInsightsResult> => {
+
+  return customFetch<GenerateAiInsightsResult>(getGenerateAiInsightsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      generateAiInsightsInput,)
+  }
+);}
+
+
+
+
+export const getGenerateAiInsightsMutationOptions = <TError = ErrorType<GenerateAiInsightsResult>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateAiInsights>>, TError,{data: BodyType<GenerateAiInsightsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateAiInsights>>, TError,{data: BodyType<GenerateAiInsightsInput>}, TContext> => {
+
+const mutationKey = ['generateAiInsights'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateAiInsights>>, {data: BodyType<GenerateAiInsightsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateAiInsights(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateAiInsightsMutationResult = NonNullable<Awaited<ReturnType<typeof generateAiInsights>>>
+    export type GenerateAiInsightsMutationBody = BodyType<GenerateAiInsightsInput>
+    export type GenerateAiInsightsMutationError = ErrorType<GenerateAiInsightsResult>
+
+    /**
+ * @summary Generate fresh AI insights for a scope (calls Claude)
+ */
+export const useGenerateAiInsights = <TError = ErrorType<GenerateAiInsightsResult>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateAiInsights>>, TError,{data: BodyType<GenerateAiInsightsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateAiInsights>>,
+        TError,
+        {data: BodyType<GenerateAiInsightsInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateAiInsightsMutationOptions(options));
+    }
+
+export const getUpdateAiInsightUrl = (insightId: number,) => {
+
+
+
+
+  return `/api/ai/insights/${insightId}`
+}
+
+/**
+ * @summary Update an insight's status (done, dismissed, snoozed)
+ */
+export const updateAiInsight = async (insightId: number,
+    aiInsightUpdateInput: AiInsightUpdateInput, options?: RequestInit): Promise<AiInsight> => {
+
+  return customFetch<AiInsight>(getUpdateAiInsightUrl(insightId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aiInsightUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateAiInsightMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAiInsight>>, TError,{insightId: number;data: BodyType<AiInsightUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAiInsight>>, TError,{insightId: number;data: BodyType<AiInsightUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateAiInsight'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAiInsight>>, {insightId: number;data: BodyType<AiInsightUpdateInput>}> = (props) => {
+          const {insightId,data} = props ?? {};
+
+          return  updateAiInsight(insightId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAiInsightMutationResult = NonNullable<Awaited<ReturnType<typeof updateAiInsight>>>
+    export type UpdateAiInsightMutationBody = BodyType<AiInsightUpdateInput>
+    export type UpdateAiInsightMutationError = ErrorType<void>
+
+    /**
+ * @summary Update an insight's status (done, dismissed, snoozed)
+ */
+export const useUpdateAiInsight = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAiInsight>>, TError,{insightId: number;data: BodyType<AiInsightUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAiInsight>>,
+        TError,
+        {insightId: number;data: BodyType<AiInsightUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateAiInsightMutationOptions(options));
+    }
+
+export const getGetAiResultsUrl = () => {
+
+
+
+
+  return `/api/ai/results`
+}
+
+/**
+ * @summary List insights marked Done with measured metric deltas
+ */
+export const getAiResults = async ( options?: RequestInit): Promise<AiResult[]> => {
+
+  return customFetch<AiResult[]>(getGetAiResultsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAiResultsQueryKey = () => {
+    return [
+    `/api/ai/results`
+    ] as const;
+    }
+
+
+export const getGetAiResultsQueryOptions = <TData = Awaited<ReturnType<typeof getAiResults>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiResults>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiResultsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiResults>>> = ({ signal }) => getAiResults({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiResults>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAiResultsQueryResult = NonNullable<Awaited<ReturnType<typeof getAiResults>>>
+export type GetAiResultsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List insights marked Done with measured metric deltas
+ */
+
+export function useGetAiResults<TData = Awaited<ReturnType<typeof getAiResults>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiResults>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAiResultsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetAiDigestUrl = () => {
+
+
+
+
+  return `/api/ai/digest`
+}
+
+/**
+ * @summary Get the latest weekly AI digest
+ */
+export const getAiDigest = async ( options?: RequestInit): Promise<AiDigestOrNull> => {
+
+  return customFetch<AiDigestOrNull>(getGetAiDigestUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAiDigestQueryKey = () => {
+    return [
+    `/api/ai/digest`
+    ] as const;
+    }
+
+
+export const getGetAiDigestQueryOptions = <TData = Awaited<ReturnType<typeof getAiDigest>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiDigest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiDigestQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiDigest>>> = ({ signal }) => getAiDigest({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiDigest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAiDigestQueryResult = NonNullable<Awaited<ReturnType<typeof getAiDigest>>>
+export type GetAiDigestQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the latest weekly AI digest
+ */
+
+export function useGetAiDigest<TData = Awaited<ReturnType<typeof getAiDigest>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiDigest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAiDigestQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGenerateAiDigestUrl = () => {
+
+
+
+
+  return `/api/ai/digest/generate`
+}
+
+/**
+ * @summary Generate the weekly portfolio digest (top actions)
+ */
+export const generateAiDigest = async ( options?: RequestInit): Promise<AiDigest> => {
+
+  return customFetch<AiDigest>(getGenerateAiDigestUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getGenerateAiDigestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateAiDigest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateAiDigest>>, TError,void, TContext> => {
+
+const mutationKey = ['generateAiDigest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateAiDigest>>, void> = () => {
+
+
+          return  generateAiDigest(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateAiDigestMutationResult = NonNullable<Awaited<ReturnType<typeof generateAiDigest>>>
+
+    export type GenerateAiDigestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate the weekly portfolio digest (top actions)
+ */
+export const useGenerateAiDigest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateAiDigest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateAiDigest>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getGenerateAiDigestMutationOptions(options));
+    }
+
+export const getGetAiUsageUrl = () => {
+
+
+
+
+  return `/api/ai/usage`
+}
+
+/**
+ * @summary AI token and cost usage summary (admin)
+ */
+export const getAiUsage = async ( options?: RequestInit): Promise<AiUsage> => {
+
+  return customFetch<AiUsage>(getGetAiUsageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAiUsageQueryKey = () => {
+    return [
+    `/api/ai/usage`
+    ] as const;
+    }
+
+
+export const getGetAiUsageQueryOptions = <TData = Awaited<ReturnType<typeof getAiUsage>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAiUsageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiUsage>>> = ({ signal }) => getAiUsage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiUsage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAiUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getAiUsage>>>
+export type GetAiUsageQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary AI token and cost usage summary (admin)
+ */
+
+export function useGetAiUsage<TData = Awaited<ReturnType<typeof getAiUsage>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAiUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAiUsageQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -3,10 +3,20 @@ import { db, platformCredentialsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
 import { encrypt, decrypt } from "../lib/crypto";
+import { anthropic } from "@workspace/integrations-anthropic-ai";
 
 const router = Router();
 
-const PLATFORMS = [
+type PlatformDef = {
+  platform: string;
+  displayName: string;
+  oauthSupported: boolean;
+  consoleUrl: string | null;
+  setupSteps: string[];
+  managed?: boolean;
+};
+
+const PLATFORMS: PlatformDef[] = [
   {
     platform: "google",
     displayName: "Google (Search Console + Analytics)",
@@ -82,6 +92,18 @@ const PLATFORMS = [
       "Paste your Client ID and Secret below",
     ],
   },
+  {
+    platform: "anthropic",
+    displayName: "Anthropic Claude (AI Insights)",
+    oauthSupported: false,
+    managed: true,
+    consoleUrl: null,
+    setupSteps: [
+      "Powered by Replit AI Integrations — no API key required.",
+      "Usage is billed to your Replit credits.",
+      "Click Test to verify the live connection to Claude.",
+    ],
+  },
 ];
 
 function getRedirectUri(req: any): string {
@@ -101,7 +123,8 @@ router.get("/platform-credentials", requireAuth, async (req, res) => {
       return {
         platform: p.platform,
         displayName: p.displayName,
-        configured: !!cred,
+        configured: p.managed ? true : !!cred,
+        managed: p.managed ?? false,
         oauthSupported: p.oauthSupported,
         redirectUri,
         setupSteps: p.setupSteps.map((s) => s.replace("{redirectUri}", redirectUri)),
@@ -121,6 +144,14 @@ router.get("/platform-credentials", requireAuth, async (req, res) => {
 router.put("/platform-credentials/:platform", requireAuth, requireAdmin, async (req, res) => {
   try {
     const platform = String(req.params.platform);
+    const platformDef = PLATFORMS.find((p) => p.platform === platform);
+    if (platformDef?.managed) {
+      res.status(400).json({
+        error: "This platform is managed by Replit AI Integrations and does not require a key.",
+      });
+      return;
+    }
+
     const { clientId, clientSecret } = req.body as { clientId: string; clientSecret: string };
 
     if (!clientId || !clientSecret) {
@@ -163,6 +194,7 @@ router.put("/platform-credentials/:platform", requireAuth, requireAdmin, async (
       platform: result.platform,
       displayName: platformMeta?.displayName ?? platform,
       configured: true,
+      managed: platformMeta?.managed ?? false,
       oauthSupported: platformMeta?.oauthSupported ?? false,
       redirectUri,
       setupSteps: platformMeta?.setupSteps.map((s) => s.replace("{redirectUri}", redirectUri)) ?? [],
@@ -190,6 +222,28 @@ router.delete("/platform-credentials/:platform", requireAuth, requireAdmin, asyn
 router.post("/platform-credentials/:platform/test", requireAuth, requireAdmin, async (req, res) => {
   try {
     const platform = String(req.params.platform);
+    const platformDef = PLATFORMS.find((p) => p.platform === platform);
+
+    // Managed platforms (e.g. Anthropic via Replit AI) have no stored key —
+    // test by making a live, minimal call to the provider.
+    if (platformDef?.managed && platform === "anthropic") {
+      try {
+        await anthropic.messages.create({
+          model: "claude-sonnet-4-6",
+          max_tokens: 8192,
+          messages: [{ role: "user", content: "Reply with the single word: ok" }],
+        });
+        res.json({ success: true, message: "Connected to Claude successfully." });
+      } catch (err) {
+        req.log.error({ err }, "Anthropic test ping failed");
+        res.json({
+          success: false,
+          message: "Could not reach Claude. The AI integration may need to be re-provisioned.",
+        });
+      }
+      return;
+    }
+
     const cred = await db.query.platformCredentialsTable.findFirst({
       where: eq(platformCredentialsTable.platform, platform),
     });

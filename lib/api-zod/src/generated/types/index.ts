@@ -6,6 +6,21 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './aiActionStep';
+export * from './aiDigest';
+export * from './aiDigestAction';
+export * from './aiDigestOrNull';
+export * from './aiInsight';
+export * from './aiInsightCategory';
+export * from './aiInsightPriority';
+export * from './aiInsightScope';
+export * from './aiInsightStatus';
+export * from './aiInsightUpdateInput';
+export * from './aiInsightUpdateInputStatus';
+export * from './aiMetricSnapshot';
+export * from './aiResult';
+export * from './aiRun';
+export * from './aiUsage';
 export * from './breakdownItem';
 export * from './connection';
 export * from './connectionStatus';
@@ -16,7 +31,13 @@ export * from './discoveryRunResult';
 export * from './discoveryStatus';
 export * from './discoveryUpdateInput';
 export * from './discoveryUpdateInputStatus';
+export * from './generateAiInsightsInput';
+export * from './generateAiInsightsInputScope';
+export * from './generateAiInsightsResult';
 export * from './healthStatus';
+export * from './listAiInsightsParams';
+export * from './listAiInsightsScope';
+export * from './listAiInsightsStatus';
 export * from './listWebsitesParams';
 export * from './listWebsitesSortBy';
 export * from './listWebsitesSortDir';

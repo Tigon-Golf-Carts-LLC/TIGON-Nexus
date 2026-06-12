@@ -1,3 +1,4 @@
 - [Auth provisioning model](auth-provisioning.md) — new Clerk users 403 until POST /api/me/provision (body needs {email}); frontend never auto-calls it; for tests, provision after sign-in.
 - [Google platform-ID normalization](google-platform-ids.md) — GSC + GA share one "google" OAuth/credential; normalize google_search_console/google_analytics → "google" before any lookup.
 - [Command Center runs on seeded data](data-is-seeded-not-live.md) — only property discovery is live; metrics/sync/token-refresh/Bing/Yandex/GA4 are seeded or stubbed.
+- [AI insights cost control & authz](ai-cost-control.md) — live Claude spend gated by 6h cache + in-flight locks (409) + admin-only force/digest; results deltas are positive=better (position inverted).

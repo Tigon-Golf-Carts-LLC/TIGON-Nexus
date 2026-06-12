@@ -159,47 +159,70 @@ export default function PlatformCredentials() {
                 </Accordion>
 
                 <div className="space-y-4 pt-4 border-t">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor={`${platform.platform}-clientId`}>Client ID</Label>
-                      <Input 
-                        id={`${platform.platform}-clientId`} 
-                        placeholder={platform.configured ? "••••••••••••••••" : "Enter Client ID"}
-                        value={formData[platform.platform]?.clientId || ""}
-                        onChange={e => handleInputChange(platform.platform, 'clientId', e.target.value)}
-                      />
+                  {platform.managed ? (
+                    <div className="space-y-4">
+                      <div className="bg-muted p-4 rounded-lg">
+                        <h4 className="font-semibold mb-2">Replit Managed AI Integration</h4>
+                        <p className="text-sm text-muted-foreground">
+                          This platform is powered by Replit AI Integrations. No API keys are required. Usage is billed directly to your Replit credits.
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button 
+                          variant="secondary" 
+                          onClick={() => handleTest(platform.platform)}
+                          disabled={testing[platform.platform]}
+                        >
+                          {testing[platform.platform] && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          Test Connection
+                        </Button>
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor={`${platform.platform}-clientSecret`}>Client Secret</Label>
-                      <Input 
-                        id={`${platform.platform}-clientSecret`} 
-                        type="password"
-                        placeholder={platform.configured ? "••••••••••••••••" : "Enter Client Secret"}
-                        value={formData[platform.platform]?.clientSecret || ""}
-                        onChange={e => handleInputChange(platform.platform, 'clientSecret', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="flex gap-2">
-                    <Button 
-                      onClick={() => handleSave(platform)} 
-                      disabled={saveCredential.isPending || !formData[platform.platform]?.clientId || !formData[platform.platform]?.clientSecret}
-                    >
-                      {saveCredential.isPending ? "Saving..." : "Save Credentials"}
-                    </Button>
-                    
-                    {platform.configured && (
-                      <Button 
-                        variant="secondary" 
-                        onClick={() => handleTest(platform.platform)}
-                        disabled={testing[platform.platform]}
-                      >
-                        {testing[platform.platform] && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Test Connection
-                      </Button>
-                    )}
-                  </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor={`${platform.platform}-clientId`}>Client ID</Label>
+                          <Input 
+                            id={`${platform.platform}-clientId`} 
+                            placeholder={platform.configured ? "••••••••••••••••" : "Enter Client ID"}
+                            value={formData[platform.platform]?.clientId || ""}
+                            onChange={e => handleInputChange(platform.platform, 'clientId', e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`${platform.platform}-clientSecret`}>Client Secret</Label>
+                          <Input 
+                            id={`${platform.platform}-clientSecret`} 
+                            type="password"
+                            placeholder={platform.configured ? "••••••••••••••••" : "Enter Client Secret"}
+                            value={formData[platform.platform]?.clientSecret || ""}
+                            onChange={e => handleInputChange(platform.platform, 'clientSecret', e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="flex gap-2">
+                        <Button 
+                          onClick={() => handleSave(platform)} 
+                          disabled={saveCredential.isPending || !formData[platform.platform]?.clientId || !formData[platform.platform]?.clientSecret}
+                        >
+                          {saveCredential.isPending ? "Saving..." : "Save Credentials"}
+                        </Button>
+                        
+                        {platform.configured && (
+                          <Button 
+                            variant="secondary" 
+                            onClick={() => handleTest(platform.platform)}
+                            disabled={testing[platform.platform]}
+                          >
+                            {testing[platform.platform] && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Test Connection
+                          </Button>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               </CardContent>
             </Card>

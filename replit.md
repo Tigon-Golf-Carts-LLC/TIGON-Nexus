@@ -38,6 +38,8 @@ A unified AI marketing intelligence and publishing platform for Tigon Golf Carts
 - Platform credentials (OAuth client ID/secret) are AES-256-CBC encrypted at rest using SESSION_SECRET
 - API routes require Clerk JWT via cookie (no Bearer token in browser calls — cookie-based per Clerk docs)
 - Portfolio data is computed on-the-fly from website aggregates (no separate portfolio table)
+- AI Insights use a **Replit-managed Anthropic integration** (no bring-your-own key; billed to Replit credits). The Setup Wizard shows Anthropic as a managed, pre-configured card — its credentials cannot be edited via PUT.
+- AI cost control: 6h cache per scope, in-flight locks (HTTP 409 on concurrent duplicate), and admin-only gating on forced/uncached generation + digest generation. See `.agents/memory/ai-cost-control.md`.
 
 ## Product
 
@@ -47,6 +49,10 @@ A unified AI marketing intelligence and publishing platform for Tigon Golf Carts
 - **Platform Credentials** — Admin wizard to store/test OAuth client credentials for 5+ platforms
 - **User Management** — Admin interface to manage team roles
 - **Sync Status** — View sync job history and trigger manual syncs
+- **AI Insights** — Anthropic Claude-powered insights panel on Dashboard (portfolio) and Website Detail (site): categorized insights (working/declining/gap/quick_win/trend), action plans, interactive status (Done/Snoozed/Dismissed)
+- **Weekly Digest** (`/digest`) — AI-curated top-10 actions, auto-generated every Monday 08:00 UTC via cron
+- **AI Results** (`/results`) — tracks metric improvement after insights are marked Done (baseline snapshot vs. current)
+- **AI Usage** (`/settings/ai-usage`, admin) — token/cost accounting per Claude run
 
 ## User preferences
 

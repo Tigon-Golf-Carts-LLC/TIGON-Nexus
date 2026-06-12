@@ -2,6 +2,7 @@ import cron from "node-cron";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { runDiscovery } from "./lib/discoveryEngine";
+import { generateInsights, generateDigest } from "./lib/aiService";
 
 const rawPort = process.env["PORT"];
 
@@ -34,4 +35,16 @@ app.listen(port, (err) => {
     });
   });
   logger.info("Auto-discovery engine scheduled (every 6h)");
+
+  // Weekly AI Digest: every Monday at 08:00. Refresh the portfolio insights
+  // first, then compose the top-10-actions digest for the team.
+  cron.schedule("0 8 * * 1", () => {
+    (async () => {
+      await generateInsights("portfolio", null, "schedule", true);
+      await generateDigest("schedule");
+    })().catch((err) => {
+      logger.error({ err }, "Scheduled weekly AI digest failed");
+    });
+  });
+  logger.info("Weekly AI digest scheduled (Mondays 08:00)");
 });

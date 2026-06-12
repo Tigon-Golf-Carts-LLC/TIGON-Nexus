@@ -8,6 +8,7 @@ import websitesRouter from "./websites";
 import portfolioRouter from "./portfolio";
 import discoveriesRouter from "./discoveries";
 import syncRouter from "./sync";
+import aiRouter from "./ai";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(websitesRouter);
 router.use(portfolioRouter);
 router.use(discoveriesRouter);
 router.use(syncRouter);
+router.use(aiRouter);
 
 export default router;

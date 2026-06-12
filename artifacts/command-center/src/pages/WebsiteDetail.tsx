@@ -19,6 +19,7 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tool
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
+import { AiInsights } from "@/components/AiInsights";
 
 export default function WebsiteDetail() {
   const params = useParams();
@@ -95,6 +96,8 @@ export default function WebsiteDetail() {
       </div>
 
       {/* KPI Cards */}
+      <AiInsights scope="site" websiteId={id} />
+      
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

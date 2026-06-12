@@ -49,6 +49,8 @@ export interface PlatformCredentialStatus {
   platform: string;
   displayName: string;
   configured: boolean;
+  /** Provided/billed via Replit AI Integrations; no key required */
+  managed?: boolean;
   oauthSupported: boolean;
   redirectUri: string;
   setupSteps?: string[];
@@ -421,6 +423,173 @@ export interface DiscoveryRunResult {
   message?: string;
 }
 
+export interface AiActionStep {
+  step: string;
+  detail: string;
+  expectedImpact: string;
+}
+
+export interface AiMetricSnapshot {
+  capturedAt: string;
+  clicks7d: number;
+  impressions7d: number;
+  ctr7d: number;
+  avgPosition7d: number;
+}
+
+export type AiInsightScope = typeof AiInsightScope[keyof typeof AiInsightScope];
+
+
+export const AiInsightScope = {
+  portfolio: 'portfolio',
+  site: 'site',
+} as const;
+
+export type AiInsightCategory = typeof AiInsightCategory[keyof typeof AiInsightCategory];
+
+
+export const AiInsightCategory = {
+  working: 'working',
+  declining: 'declining',
+  gap: 'gap',
+  quick_win: 'quick_win',
+  trend: 'trend',
+} as const;
+
+export type AiInsightPriority = typeof AiInsightPriority[keyof typeof AiInsightPriority];
+
+
+export const AiInsightPriority = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export type AiInsightStatus = typeof AiInsightStatus[keyof typeof AiInsightStatus];
+
+
+export const AiInsightStatus = {
+  new: 'new',
+  done: 'done',
+  dismissed: 'dismissed',
+  snoozed: 'snoozed',
+} as const;
+
+export interface AiInsight {
+  id: number;
+  scope: AiInsightScope;
+  /** @nullable */
+  websiteId?: number | null;
+  /** @nullable */
+  websiteDomain?: string | null;
+  category: AiInsightCategory;
+  title: string;
+  summary: string;
+  priority: AiInsightPriority;
+  /** @nullable */
+  expectedImpact?: string | null;
+  actionPlan: AiActionStep[];
+  status: AiInsightStatus;
+  /** @nullable */
+  snoozedUntil?: string | null;
+  /** @nullable */
+  doneAt?: string | null;
+  createdAt: string;
+}
+
+export type GenerateAiInsightsInputScope = typeof GenerateAiInsightsInputScope[keyof typeof GenerateAiInsightsInputScope];
+
+
+export const GenerateAiInsightsInputScope = {
+  portfolio: 'portfolio',
+  site: 'site',
+} as const;
+
+export interface GenerateAiInsightsInput {
+  scope: GenerateAiInsightsInputScope;
+  websiteId?: number;
+  /** Bypass the cache and regenerate even if a recent run exists */
+  force?: boolean;
+}
+
+export interface AiRun {
+  id: number;
+  scope: string;
+  /** @nullable */
+  websiteId?: number | null;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  insightCount: number;
+  triggeredBy: string;
+  createdAt: string;
+}
+
+export interface GenerateAiInsightsResult {
+  insights: AiInsight[];
+  run: AiRun | null;
+  cached: boolean;
+}
+
+export type AiInsightUpdateInputStatus = typeof AiInsightUpdateInputStatus[keyof typeof AiInsightUpdateInputStatus];
+
+
+export const AiInsightUpdateInputStatus = {
+  new: 'new',
+  done: 'done',
+  dismissed: 'dismissed',
+  snoozed: 'snoozed',
+} as const;
+
+export interface AiInsightUpdateInput {
+  status: AiInsightUpdateInputStatus;
+  /** @nullable */
+  snoozedUntil?: string | null;
+}
+
+export interface AiResult {
+  insight: AiInsight;
+  baseline: AiMetricSnapshot | null;
+  current?: AiMetricSnapshot | null;
+  /** @nullable */
+  clicksDelta?: number | null;
+  /** @nullable */
+  impressionsDelta?: number | null;
+  /** @nullable */
+  ctrDelta?: number | null;
+  /** @nullable */
+  positionDelta?: number | null;
+}
+
+export interface AiDigestAction {
+  title: string;
+  /** @nullable */
+  websiteId?: number | null;
+  /** @nullable */
+  domain?: string | null;
+  priority: string;
+  expectedImpact: string;
+}
+
+export interface AiDigest {
+  id: number;
+  weekOf: string;
+  summary: string;
+  topActions: AiDigestAction[];
+  createdAt: string;
+}
+
+export type AiDigestOrNull = AiDigest | null;
+
+export interface AiUsage {
+  totalRuns: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalCostUsd: number;
+  recentRuns: AiRun[];
+}
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;
@@ -446,5 +615,34 @@ export type ListWebsitesSortDir = typeof ListWebsitesSortDir[keyof typeof ListWe
 export const ListWebsitesSortDir = {
   asc: 'asc',
   desc: 'desc',
+} as const;
+
+export type ListAiInsightsParams = {
+scope: ListAiInsightsScope;
+websiteId?: number;
+/**
+ * Filter by status; defaults to active (new + snoozed)
+ */
+status?: ListAiInsightsStatus;
+};
+
+export type ListAiInsightsScope = typeof ListAiInsightsScope[keyof typeof ListAiInsightsScope];
+
+
+export const ListAiInsightsScope = {
+  portfolio: 'portfolio',
+  site: 'site',
+} as const;
+
+export type ListAiInsightsStatus = typeof ListAiInsightsStatus[keyof typeof ListAiInsightsStatus];
+
+
+export const ListAiInsightsStatus = {
+  new: 'new',
+  done: 'done',
+  dismissed: 'dismissed',
+  snoozed: 'snoozed',
+  active: 'active',
+  all: 'all',
 } as const;
 

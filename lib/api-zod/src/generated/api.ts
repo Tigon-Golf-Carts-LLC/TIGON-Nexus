@@ -74,6 +74,7 @@ export const ListPlatformCredentialsResponseItem = zod.object({
   "platform": zod.string(),
   "displayName": zod.string(),
   "configured": zod.boolean(),
+  "managed": zod.boolean().optional().describe('Provided\/billed via Replit AI Integrations; no key required'),
   "oauthSupported": zod.boolean(),
   "redirectUri": zod.string(),
   "setupSteps": zod.array(zod.string()).optional(),
@@ -101,6 +102,7 @@ export const SavePlatformCredentialResponse = zod.object({
   "platform": zod.string(),
   "displayName": zod.string(),
   "configured": zod.boolean(),
+  "managed": zod.boolean().optional().describe('Provided\/billed via Replit AI Integrations; no key required'),
   "oauthSupported": zod.boolean(),
   "redirectUri": zod.string(),
   "setupSteps": zod.array(zod.string()).optional(),
@@ -540,6 +542,223 @@ export const GetSyncStatusResponseItem = zod.object({
   "completedAt": zod.coerce.date().nullish()
 })
 export const GetSyncStatusResponse = zod.array(GetSyncStatusResponseItem)
+
+
+/**
+ * @summary List AI insights for a scope (portfolio or a single site)
+ */
+export const ListAiInsightsQueryParams = zod.object({
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.coerce.number().optional(),
+  "status": zod.enum(['new', 'done', 'dismissed', 'snoozed', 'active', 'all']).optional().describe('Filter by status; defaults to active (new + snoozed)')
+})
+
+export const ListAiInsightsResponseItem = zod.object({
+  "id": zod.number(),
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "category": zod.enum(['working', 'declining', 'gap', 'quick_win', 'trend']),
+  "title": zod.string(),
+  "summary": zod.string(),
+  "priority": zod.enum(['high', 'medium', 'low']),
+  "expectedImpact": zod.string().nullish(),
+  "actionPlan": zod.array(zod.object({
+  "step": zod.string(),
+  "detail": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
+  "snoozedUntil": zod.coerce.date().nullish(),
+  "doneAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListAiInsightsResponse = zod.array(ListAiInsightsResponseItem)
+
+
+/**
+ * @summary Generate fresh AI insights for a scope (calls Claude)
+ */
+export const GenerateAiInsightsBody = zod.object({
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.number().optional(),
+  "force": zod.boolean().optional().describe('Bypass the cache and regenerate even if a recent run exists')
+})
+
+export const GenerateAiInsightsResponse = zod.object({
+  "insights": zod.array(zod.object({
+  "id": zod.number(),
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "category": zod.enum(['working', 'declining', 'gap', 'quick_win', 'trend']),
+  "title": zod.string(),
+  "summary": zod.string(),
+  "priority": zod.enum(['high', 'medium', 'low']),
+  "expectedImpact": zod.string().nullish(),
+  "actionPlan": zod.array(zod.object({
+  "step": zod.string(),
+  "detail": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
+  "snoozedUntil": zod.coerce.date().nullish(),
+  "doneAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})),
+  "run": zod.union([zod.object({
+  "id": zod.number(),
+  "scope": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "model": zod.string(),
+  "inputTokens": zod.number(),
+  "outputTokens": zod.number(),
+  "costUsd": zod.number(),
+  "insightCount": zod.number(),
+  "triggeredBy": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "cached": zod.boolean()
+})
+
+
+/**
+ * @summary Update an insight's status (done, dismissed, snoozed)
+ */
+export const UpdateAiInsightParams = zod.object({
+  "insightId": zod.coerce.number()
+})
+
+export const UpdateAiInsightBody = zod.object({
+  "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
+  "snoozedUntil": zod.coerce.date().nullish()
+})
+
+export const UpdateAiInsightResponse = zod.object({
+  "id": zod.number(),
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "category": zod.enum(['working', 'declining', 'gap', 'quick_win', 'trend']),
+  "title": zod.string(),
+  "summary": zod.string(),
+  "priority": zod.enum(['high', 'medium', 'low']),
+  "expectedImpact": zod.string().nullish(),
+  "actionPlan": zod.array(zod.object({
+  "step": zod.string(),
+  "detail": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
+  "snoozedUntil": zod.coerce.date().nullish(),
+  "doneAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List insights marked Done with measured metric deltas
+ */
+export const GetAiResultsResponseItem = zod.object({
+  "insight": zod.object({
+  "id": zod.number(),
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "category": zod.enum(['working', 'declining', 'gap', 'quick_win', 'trend']),
+  "title": zod.string(),
+  "summary": zod.string(),
+  "priority": zod.enum(['high', 'medium', 'low']),
+  "expectedImpact": zod.string().nullish(),
+  "actionPlan": zod.array(zod.object({
+  "step": zod.string(),
+  "detail": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
+  "snoozedUntil": zod.coerce.date().nullish(),
+  "doneAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+}),
+  "baseline": zod.union([zod.object({
+  "capturedAt": zod.coerce.date(),
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number(),
+  "ctr7d": zod.number(),
+  "avgPosition7d": zod.number()
+}),zod.null()]),
+  "current": zod.union([zod.object({
+  "capturedAt": zod.coerce.date(),
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number(),
+  "ctr7d": zod.number(),
+  "avgPosition7d": zod.number()
+}),zod.null()]).optional(),
+  "clicksDelta": zod.number().nullish(),
+  "impressionsDelta": zod.number().nullish(),
+  "ctrDelta": zod.number().nullish(),
+  "positionDelta": zod.number().nullish()
+})
+export const GetAiResultsResponse = zod.array(GetAiResultsResponseItem)
+
+
+/**
+ * @summary Get the latest weekly AI digest
+ */
+export const GetAiDigestResponse = zod.union([zod.object({
+  "id": zod.number(),
+  "weekOf": zod.coerce.date(),
+  "summary": zod.string(),
+  "topActions": zod.array(zod.object({
+  "title": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "domain": zod.string().nullish(),
+  "priority": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "createdAt": zod.coerce.date()
+}),zod.null()])
+
+
+/**
+ * @summary Generate the weekly portfolio digest (top actions)
+ */
+export const GenerateAiDigestResponse = zod.object({
+  "id": zod.number(),
+  "weekOf": zod.coerce.date(),
+  "summary": zod.string(),
+  "topActions": zod.array(zod.object({
+  "title": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "domain": zod.string().nullish(),
+  "priority": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary AI token and cost usage summary (admin)
+ */
+export const GetAiUsageResponse = zod.object({
+  "totalRuns": zod.number(),
+  "totalInputTokens": zod.number(),
+  "totalOutputTokens": zod.number(),
+  "totalCostUsd": zod.number(),
+  "recentRuns": zod.array(zod.object({
+  "id": zod.number(),
+  "scope": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "model": zod.string(),
+  "inputTokens": zod.number(),
+  "outputTokens": zod.number(),
+  "costUsd": zod.number(),
+  "insightCount": zod.number(),
+  "triggeredBy": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
 
 
 /**

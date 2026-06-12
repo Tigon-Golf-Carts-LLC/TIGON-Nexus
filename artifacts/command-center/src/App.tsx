@@ -17,6 +17,9 @@ import Discoveries from "@/pages/Discoveries";
 import PlatformCredentials from "@/pages/PlatformCredentials";
 import Users from "@/pages/Users";
 import SyncStatus from "@/pages/SyncStatus";
+import Digest from "@/pages/Digest";
+import Results from "@/pages/Results";
+import AiUsage from "@/pages/AiUsage";
 import AppLayout from "@/components/layout/AppLayout";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
@@ -168,9 +171,12 @@ function ClerkProviderWithRoutes() {
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
           <Route path="/connections"><ProtectedRoute component={Connections} /></Route>
+          <Route path="/digest"><ProtectedRoute component={Digest} /></Route>
+          <Route path="/results"><ProtectedRoute component={Results} /></Route>
           <Route path="/settings/platform-credentials"><ProtectedRoute component={PlatformCredentials} /></Route>
           <Route path="/settings/users"><ProtectedRoute component={Users} /></Route>
           <Route path="/settings/sync"><ProtectedRoute component={SyncStatus} /></Route>
+          <Route path="/settings/ai-usage"><ProtectedRoute component={AiUsage} /></Route>
           <Route component={NotFound} />
         </Switch>
       </QueryClientProvider>

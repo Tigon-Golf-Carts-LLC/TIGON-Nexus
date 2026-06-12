@@ -6,3 +6,4 @@ export * from "./websiteMetrics";
 export * from "./websiteBreakdowns";
 export * from "./discoveries";
 export * from "./syncJobs";
+export * from "./aiInsights";
