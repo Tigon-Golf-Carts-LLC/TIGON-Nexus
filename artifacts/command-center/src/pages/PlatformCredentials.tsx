@@ -9,7 +9,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, Copy, Check } from "lucide-react";
 
 export default function PlatformCredentials() {
   const { data: platforms, isLoading } = useListPlatformCredentials();
@@ -21,6 +21,17 @@ export default function PlatformCredentials() {
 
   const [formData, setFormData] = useState<Record<string, { clientId: string, clientSecret: string }>>({});
   const [testing, setTesting] = useState<Record<string, boolean>>({});
+  const [copiedUri, setCopiedUri] = useState<string | null>(null);
+
+  const handleCopyUri = async (uri: string, platform: string) => {
+    try {
+      await navigator.clipboard.writeText(uri);
+      setCopiedUri(platform);
+      setTimeout(() => setCopiedUri(null), 2000);
+    } catch {
+      toast({ title: "Couldn't copy", description: "Copy the redirect URI manually.", variant: "destructive" });
+    }
+  };
 
   const handleInputChange = (platform: string, field: 'clientId' | 'clientSecret', value: string) => {
     setFormData(prev => ({
@@ -124,7 +135,23 @@ export default function PlatformCredentials() {
                         </ol>
                         <div className="mt-4 p-3 bg-muted rounded-md font-mono text-xs">
                           <p className="font-semibold text-foreground mb-1">Authorized Redirect URI:</p>
-                          {platform.redirectUri}
+                          <div className="flex items-center gap-2">
+                            <span className="break-all">{platform.redirectUri}</span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 shrink-0"
+                              title="Copy redirect URI"
+                              onClick={() => handleCopyUri(platform.redirectUri ?? "", platform.platform)}
+                            >
+                              {copiedUri === platform.platform ? (
+                                <Check className="h-3 w-3 text-emerald-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     </AccordionContent>

@@ -148,6 +148,19 @@ router.get("/websites/:websiteId", requireAuth, async (req, res) => {
       });
     }
 
+    const risingQueries = topQueries.filter((q) => q.trend === "rising");
+    if (risingQueries.length > 0) {
+      opportunityFlags.push({
+        type: "rising_query",
+        label: "Rising Queries",
+        description: `${risingQueries.length} ${
+          risingQueries.length === 1 ? "query is" : "queries are"
+        } trending up, including "${risingQueries[0].query}". Publish or refresh content to capture the momentum.`,
+        priority: "medium",
+        affectedQuery: risingQueries[0].query,
+      });
+    }
+
     res.json({
       website: formatWebsite(website),
       topQueries: topQueries.map((q) => ({

@@ -12,13 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpRight, ArrowDownRight, Search, Star, Globe, Radar, ChevronRight, Link2 } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, ArrowUp, ArrowDown, Search, Star, Globe, Radar, ChevronRight, Link2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToggleWebsiteStar } from "@workspace/api-client-react";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [showStarred, setShowStarred] = useState(false);
+  const [sortBy, setSortBy] = useState<"clicks7d" | "impressions7d" | "avgPosition7d" | "healthScore" | null>(null);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const { data: summary, isLoading: isLoadingSummary } = useGetPortfolioSummary();
   const { data: movers, isLoading: isLoadingMovers } = useGetPortfolioMovers();
@@ -43,6 +45,40 @@ export default function Dashboard() {
       }
     );
   };
+
+  const handleSort = (key: "clicks7d" | "impressions7d" | "avgPosition7d" | "healthScore") => {
+    if (sortBy === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(key);
+      setSortDir("desc");
+    }
+  };
+
+  const sortedWebsites = useMemo(() => {
+    if (!sortBy) return websites;
+    const val = (w: (typeof websites)[number]) => {
+      switch (sortBy) {
+        case "clicks7d": return w.clicks7d ?? 0;
+        case "impressions7d": return w.impressions7d ?? 0;
+        case "avgPosition7d": return Number(w.avgPosition7d ?? 0);
+        case "healthScore": return w.healthScore ?? 0;
+        default: return 0;
+      }
+    };
+    return [...websites].sort((a, b) => (sortDir === "asc" ? val(a) - val(b) : val(b) - val(a)));
+  }, [websites, sortBy, sortDir]);
+
+  const SortHeader = ({ label, sortKey }: { label: string; sortKey: "clicks7d" | "impressions7d" | "avgPosition7d" | "healthScore" }) => (
+    <button
+      type="button"
+      onClick={() => handleSort(sortKey)}
+      className="inline-flex items-center gap-1 ml-auto hover:text-foreground transition-colors"
+    >
+      {label}
+      {sortBy === sortKey && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+    </button>
+  );
 
   return (
     <div className="space-y-6">
@@ -213,10 +249,10 @@ export default function Dashboard() {
                   <TableHead className="w-[50px]"></TableHead>
                   <TableHead>Domain</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Health</TableHead>
-                  <TableHead className="text-right">Clicks (7d)</TableHead>
-                  <TableHead className="text-right">Impressions</TableHead>
-                  <TableHead className="text-right">Pos</TableHead>
+                  <TableHead className="text-right"><SortHeader label="Health" sortKey="healthScore" /></TableHead>
+                  <TableHead className="text-right"><SortHeader label="Clicks (7d)" sortKey="clicks7d" /></TableHead>
+                  <TableHead className="text-right"><SortHeader label="Impressions" sortKey="impressions7d" /></TableHead>
+                  <TableHead className="text-right"><SortHeader label="Pos" sortKey="avgPosition7d" /></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -225,7 +261,7 @@ export default function Dashboard() {
                 ) : websites.length === 0 ? (
                   <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No websites found.</TableCell></TableRow>
                 ) : (
-                  websites.map((site) => (
+                  sortedWebsites.map((site) => (
                     <TableRow key={site.id}>
                       <TableCell>
                         <Button 
