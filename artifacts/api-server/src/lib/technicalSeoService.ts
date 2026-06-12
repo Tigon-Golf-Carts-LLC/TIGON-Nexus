@@ -469,6 +469,10 @@ function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Run a (simulated) technical crawl for one site at a given date: refresh CWV
  * samples, on-page findings, and structured-data results, then recompute the
@@ -481,6 +485,17 @@ export async function crawlSite(
   date: string,
 ): Promise<number> {
   const day = dayNumber(date);
+
+  // Simulated crawl traversal: walk the site's pages at the configured rate.
+  // `crawlRatePerMin` bounds how fast the (simulated) crawler visits pages, so a
+  // lower rate genuinely makes a crawl take longer. `crawlDepth` bounds breadth.
+  const visitedPages = crawlPages(config.crawlDepth);
+  const msPerPage = config.crawlRatePerMin > 0 ? 60_000 / config.crawlRatePerMin : 0;
+  if (msPerPage > 0) {
+    for (let visited = 0; visited < visitedPages.length; visited++) {
+      await sleep(msPerPage);
+    }
+  }
 
   // Core Web Vitals (history retained).
   const cwvRows: CwvSampleInsert[] = [];
@@ -581,6 +596,23 @@ export type TechnicalCrawlRunResult = {
   message: string;
 };
 
+/**
+ * Count how many websites a crawl would process right now (ensuring a default
+ * config exists for each), without running the crawl. Used to report a planned
+ * count when the actual rate-limited crawl runs in the background.
+ */
+export async function countTechnicalCrawlTargets(force: boolean): Promise<number> {
+  const websites = await db.select().from(websitesTable);
+  let count = 0;
+  for (const website of websites) {
+    const config = await ensureTechnicalConfig(website.id, null);
+    if (!config.enabled) continue;
+    if (!force && !isDue(config)) continue;
+    count++;
+  }
+  return count;
+}
+
 export async function runTechnicalCrawl(opts?: {
   force?: boolean;
   actorUserId?: number | null;
@@ -588,25 +620,19 @@ export async function runTechnicalCrawl(opts?: {
   triggeredBy?: string;
 }): Promise<TechnicalCrawlRunResult> {
   const force = opts?.force ?? false;
-  const configs = await db
-    .select()
-    .from(websiteTechnicalConfigTable)
-    .where(eq(websiteTechnicalConfigTable.enabled, true));
-
-  const dueConfigs = force ? configs : configs.filter(isDue);
+  // Iterate every website (not just those with a config row) and lazily create a
+  // default config so newly added sites are always crawled and scored.
+  const websites = await db.select().from(websitesTable);
   const date = todayStr();
   let sitesCrawled = 0;
   let findingsWritten = 0;
 
-  for (const config of dueConfigs) {
-    const website = await db.query.websitesTable.findFirst({
-      where: eq(websitesTable.id, config.websiteId),
-    });
-    if (!website) continue;
+  for (const website of websites) {
+    const config = await ensureTechnicalConfig(website.id, null);
+    if (!config.enabled) continue;
+    if (!force && !isDue(config)) continue;
     findingsWritten += await crawlSite(website, config, date);
     sitesCrawled++;
-    // Yield between sites to stay respectful and keep the event loop free.
-    await new Promise((r) => setTimeout(r, 0));
   }
 
   const message = `Crawled ${sitesCrawled} site(s); recorded ${findingsWritten} finding(s).`;

@@ -10,6 +10,7 @@ import {
   upsertTechnicalConfig,
   getPortfolioIssues,
   runTechnicalCrawl,
+  countTechnicalCrawlTargets,
 } from "../lib/technicalSeoService";
 
 const router = Router();
@@ -115,13 +116,20 @@ router.get("/technical/issues", requireAuth, async (req, res) => {
 // ── Manual crawl trigger (admin) ─────────────────────────────────────────────
 router.post("/technical/run-crawl", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const result = await runTechnicalCrawl({
+    // The crawl is rate-limited (crawlRatePerMin) and can span minutes across the
+    // fleet, so run it in the background and return the planned target count now.
+    const planned = await countTechnicalCrawlTargets(true);
+    void runTechnicalCrawl({
       force: true,
       actorUserId: req.userId ?? null,
       actorEmail: req.userEmail ?? null,
       triggeredBy: "manual",
+    }).catch((err) => req.log.error({ err }, "Background technical crawl failed"));
+    res.status(202).json({
+      sitesCrawled: planned,
+      findingsWritten: 0,
+      message: `Technical crawl started for ${planned} site(s); results populate as pages are crawled.`,
     });
-    res.status(202).json(result);
   } catch (err) {
     req.log.error({ err }, "Failed to run technical crawl");
     res.status(500).json({ error: "Internal server error" });

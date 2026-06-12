@@ -1,26 +1,29 @@
 ---
-name: Technical SEO Health (Phase 8.3)
-description: How the seeded technical-SEO layer (CWV, crawl findings, structured data, technical score) is generated and folded into healthScore.
+name: Technical SEO Health
+description: Durable decisions for the seeded technical-SEO layer (CWV, crawl findings, structured data, technical score) and how it folds into healthScore.
 ---
 
 # Technical SEO Health
 
-A seeded/deterministic technical layer mirroring the SERP feature's patterns (hashString/mulberry32/dayNumber gens, no live crawling/CrUX).
+A seeded/deterministic technical layer mirroring the SERP feature's generator patterns (hash/seeded-RNG/day-number gens, no live crawling or CrUX).
 
 ## Determinism invariant
-The generators in `technicalSeoService.ts` and `scripts/src/seedPhase83.ts` must stay **byte-for-byte identical** (same page paths, CWV counts, finding/SD logic, scoring). If you change one, change the other or the seed and live crawl will diverge.
+The crawl/CWV/structured-data **data** generators in the service and in the seed script must produce byte-identical output for the same inputs.
+**Why:** the seed primes history and the live crawl appends to it; divergent generators would make seeded vs. crawled rows inconsistent.
+**How to apply:** if you touch any generator (page set, finding logic, scoring, CWV values), change it in both places or re-seed.
 
-## healthScore is a blend
-`websites.healthScore` (previously a never-computed default-50 placeholder) is now computed in `healthService.recomputeHealthScore()` as **50% technicalScore + 50% perf component** derived from existing site metrics, kept int 0-100. Called at the end of each per-site crawl. All consumers (Dashboard, WebsiteDetail, MCP, aiService) read the same int field unchanged.
-**Why:** folding technical health into the existing score avoids a new column and keeps every existing reader working.
+## healthScore is a blend, not a placeholder
+`websites.healthScore` (previously a never-computed default) is computed as **50% technicalScore + 50% perf component** (derived from existing site metrics), kept an int 0–100.
+**Why:** folding technical health into the existing int column avoids a new column and keeps every existing reader (dashboard/detail/MCP/AI) working unchanged.
+**How to apply:** recompute it at the end of each per-site crawl; never widen the type or range.
 
-## technicalScore lives on the config table
-Stored on `websiteTechnicalConfigTable` (with lastCrawledAt/lastScoredAt), mirroring how the SERP config row holds lastTrackedAt state. The config table has only `updatedByUserId` (no createdByUserId).
+## Crawl coverage must include sites with no config row
+The crawl iterates **every website** and lazily creates a default (enabled) config, rather than selecting only existing config rows.
+**Why:** a new site with no config row would otherwise never be crawled or scored, silently dropping coverage.
 
-## Run-crawl semantics
-The cron tick ("15 */6 * * *") crawls only **due** sites (cadence/isDue). The admin manual POST /technical/run-crawl uses `force: true` → crawls **all enabled** sites (run-now UX). OpenAPI summary reflects the force-all behavior.
+## crawlRatePerMin is enforced, not just stored
+The crawl applies a real per-page delay derived from `crawlRatePerMin`, so a lower rate genuinely makes a crawl slower. Because a fleet crawl can therefore span minutes, the manual admin trigger runs in the **background** and the route returns a planned-count 202 immediately (cron run is naturally background).
+**Why:** a config knob that does nothing is a correctness gap; awaiting a paced full-fleet crawl would also exceed HTTP/proxy timeouts.
 
-## Surfaces
-- AI: `buildTechnicalContext(websiteId)` injected into aiService site-scope context + a prompt sentence (site scope only).
-- MCP: read-only `get_technical_issues(websiteId|domain)` → `getTechnicalHealth`, audit-logged, @tigongolfcarts.com re-enforced like other tools.
-- Portfolio issues search filters domain + pageUrl + detail (keep UI placeholder in sync).
+## Cadence
+Cron crawls only **due** sites (weekly per-site). The admin manual trigger forces all enabled sites.
