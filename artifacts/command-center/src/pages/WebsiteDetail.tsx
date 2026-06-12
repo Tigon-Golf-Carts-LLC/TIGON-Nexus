@@ -1,26 +1,33 @@
+import { useState } from "react";
 import { useParams } from "wouter";
 import { 
   useGetWebsite, 
   getGetWebsiteQueryKey,
   useGetWebsiteMetrics, 
   getGetWebsiteMetricsQueryKey,
-  useGetWebsiteTopQueries, 
-  getGetWebsiteTopQueriesQueryKey 
+  useGetWebsiteBreakdowns,
+  getGetWebsiteBreakdownsQueryKey,
+  useToggleWebsiteStar
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search } from "lucide-react";
 import { Link } from "wouter";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format, parseISO } from "date-fns";
+import { useQueryClient } from "@tanstack/react-query";
 
 export default function WebsiteDetail() {
   const params = useParams();
   const id = Number(params.id);
+  const queryClient = useQueryClient();
 
-  const { data: website, isLoading: isLoadingWebsite } = useGetWebsite(id, {
+  const [period, setPeriod] = useState<7 | 28>(7);
+
+  const { data: detail, isLoading: isLoadingWebsite } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) }
   });
 
@@ -28,39 +35,66 @@ export default function WebsiteDetail() {
     query: { enabled: !!id, queryKey: getGetWebsiteMetricsQueryKey(id) }
   });
 
-  const { data: queries, isLoading: isLoadingQueries } = useGetWebsiteTopQueries(id, {
-    query: { enabled: !!id, queryKey: getGetWebsiteTopQueriesQueryKey(id) }
+  const dailySeries = (metrics?.daily ?? []).slice(-period);
+
+  const { data: breakdowns, isLoading: isLoadingBreakdowns } = useGetWebsiteBreakdowns(id, {
+    query: { enabled: !!id, queryKey: getGetWebsiteBreakdownsQueryKey(id) }
   });
 
+  const toggleStar = useToggleWebsiteStar();
+
   if (isLoadingWebsite) {
-    return <div className="space-y-6"><Skeleton className="h-10 w-[200px]" /><Skeleton className="h-[400px] w-full" /></div>;
+    return <div className="space-y-6"><Skeleton className="h-10 w-[300px]" /><Skeleton className="h-[400px] w-full" /></div>;
   }
 
-  if (!website) {
+  if (!detail || !detail.website) {
     return <div className="text-center py-12 text-muted-foreground">Website not found</div>;
   }
 
+  const { website, topQueries, topPages, opportunityFlags } = detail;
+
+  const handleToggleStar = () => {
+    toggleStar.mutate(
+      { websiteId: id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteQueryKey(id) });
+        }
+      }
+    );
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-6 w-6" />
-        </Link>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{website.domain}</h1>
-          <div className="flex items-center gap-2 mt-1">
-            <Badge variant={website.dataStatus === 'synced' ? 'default' : 'secondary'}>{website.dataStatus}</Badge>
-            <span className="text-sm text-muted-foreground">Health: {website.healthScore}</span>
-            {website.tags?.map(tag => <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>)}
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-6 w-6" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold tracking-tight">{website.displayName || website.domain}</h1>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleToggleStar}>
+                <Star className={`h-5 w-5 ${website.starred ? 'fill-primary text-primary' : 'text-muted-foreground'}`} />
+              </Button>
+            </div>
+            <div className="flex items-center gap-2 mt-1">
+              <Badge variant={website.dataStatus === 'synced' ? 'default' : 'secondary'}>{website.dataStatus}</Badge>
+              <span className="text-sm font-medium">Health: {website.healthScore}</span>
+              <span className="text-sm text-muted-foreground">
+                Last synced: {website.lastSynced ? format(parseISO(website.lastSynced), "MMM d, h:mm a") : 'Never'}
+              </span>
+              {website.tags?.map(tag => <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>)}
+            </div>
           </div>
         </div>
-        <div className="ml-auto">
-           <a href={`https://${website.domain}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary hover:underline text-sm font-medium">
-             Visit Site <ExternalLink className="h-4 w-4" />
-           </a>
-        </div>
+        <a href={`https://${website.domain}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary hover:underline text-sm font-medium">
+          Visit Site <ExternalLink className="h-4 w-4" />
+        </a>
       </div>
 
+      {/* KPI Cards */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -102,85 +136,278 @@ export default function WebsiteDetail() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Performance Trends</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[350px] w-full">
-            {isLoadingMetrics ? (
-              <Skeleton className="h-full w-full" />
-            ) : metrics?.daily?.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={metrics.daily} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="date" 
-                    tickFormatter={(val) => format(parseISO(val), "MMM d")}
-                    stroke="hsl(var(--muted-foreground))"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', color: 'hsl(var(--foreground))' }}
-                    labelFormatter={(val) => format(parseISO(val), "MMM d, yyyy")}
-                  />
-                  <Legend />
-                  <Line yAxisId="left" type="monotone" dataKey="clicks" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Clicks" />
-                  <Line yAxisId="right" type="monotone" dataKey="impressions" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Impressions" />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">No metrics available for this period.</div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      {/* Main Content Grid */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Left Column - Trends & Queries (Spans 2) */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Performance Trends</CardTitle>
+              <div className="flex gap-2">
+                {[7, 28].map(p => (
+                  <Button 
+                    key={p} 
+                    variant={period === p ? "default" : "outline"} 
+                    size="sm" 
+                    onClick={() => setPeriod(p as 7|28)}
+                  >
+                    {p}d
+                  </Button>
+                ))}
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[350px] w-full">
+                {isLoadingMetrics ? (
+                  <Skeleton className="h-full w-full" />
+                ) : dailySeries.length ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={dailySeries} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                      <XAxis 
+                        dataKey="date" 
+                        tickFormatter={(val) => format(parseISO(val), "MMM d")}
+                        stroke="hsl(var(--muted-foreground))"
+                        fontSize={12}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                      <Tooltip 
+                        contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', color: 'hsl(var(--foreground))' }}
+                        labelFormatter={(val) => format(parseISO(val), "MMM d, yyyy")}
+                      />
+                      <Legend />
+                      <Line yAxisId="left" type="monotone" dataKey="clicks" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Clicks" />
+                      <Line yAxisId="right" type="monotone" dataKey="impressions" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Impressions" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-muted-foreground">No metrics available for this period.</div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Top Queries</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Query</TableHead>
-                <TableHead className="text-right">Clicks</TableHead>
-                <TableHead className="text-right">Impressions</TableHead>
-                <TableHead className="text-right">CTR</TableHead>
-                <TableHead className="text-right">Pos</TableHead>
-                <TableHead className="text-center">Trend</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoadingQueries ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-4"><Skeleton className="h-6 w-[200px] mx-auto" /></TableCell></TableRow>
-              ) : queries?.length ? (
-                queries.map((q, i) => (
-                  <TableRow key={i}>
-                    <TableCell className="font-medium">{q.query}</TableCell>
-                    <TableCell className="text-right">{q.clicks.toLocaleString()}</TableCell>
-                    <TableCell className="text-right">{q.impressions.toLocaleString()}</TableCell>
-                    <TableCell className="text-right">{q.ctr.toFixed(1)}%</TableCell>
-                    <TableCell className="text-right">{q.position.toFixed(1)}</TableCell>
-                    <TableCell className="text-center">
-                      {q.trend === 'rising' && <ArrowUpRight className="h-4 w-4 text-emerald-500 mx-auto" />}
-                      {q.trend === 'falling' && <ArrowDownRight className="h-4 w-4 text-destructive mx-auto" />}
-                      {q.trend === 'stable' && <span className="text-muted-foreground">-</span>}
-                    </TableCell>
+          <Card>
+            <CardHeader>
+              <CardTitle>Top Queries</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Query</TableHead>
+                    <TableHead className="text-right">Clicks</TableHead>
+                    <TableHead className="text-right">Imp</TableHead>
+                    <TableHead className="text-right">CTR</TableHead>
+                    <TableHead className="text-right">Pos</TableHead>
+                    <TableHead className="text-center">Trend</TableHead>
                   </TableRow>
-                ))
+                </TableHeader>
+                <TableBody>
+                  {topQueries?.length ? (
+                    topQueries.map((q, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="font-medium max-w-[200px] truncate">{q.query}</TableCell>
+                        <TableCell className="text-right">{q.clicks.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">{q.impressions.toLocaleString()}</TableCell>
+                        <TableCell className="text-right">{q.ctr.toFixed(1)}%</TableCell>
+                        <TableCell className="text-right">{q.position.toFixed(1)}</TableCell>
+                        <TableCell className="text-center">
+                          {q.trend === 'rising' && <ArrowUpRight className="h-4 w-4 text-emerald-500 mx-auto" />}
+                          {q.trend === 'falling' && <ArrowDownRight className="h-4 w-4 text-destructive mx-auto" />}
+                          {q.trend === 'stable' && <span className="text-muted-foreground">-</span>}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">No query data available.</TableCell></TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Search Engine Comparison */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Search className="h-5 w-5" /> Search Engine Comparison (7d)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2 p-4 bg-muted/20 rounded-lg border">
+                  <h4 className="font-medium flex items-center gap-2">Google</h4>
+                  <div className="text-2xl font-bold">{website.clicks7d?.toLocaleString() || 0}</div>
+                  <div className="text-xs text-muted-foreground">{website.impressions7d?.toLocaleString() || 0} impressions</div>
+                </div>
+                <div className="space-y-2 p-4 bg-muted/20 rounded-lg border">
+                  <h4 className="font-medium flex items-center gap-2">Bing</h4>
+                  {website.bingClicks7d !== null && website.bingClicks7d !== undefined ? (
+                    <>
+                      <div className="text-2xl font-bold">{website.bingClicks7d.toLocaleString()}</div>
+                      <div className="text-xs text-muted-foreground">{website.bingImpressions7d?.toLocaleString() || 0} impressions</div>
+                    </>
+                  ) : (
+                    <div className="text-sm text-muted-foreground pt-2">Not connected</div>
+                  )}
+                </div>
+                <div className="space-y-2 p-4 bg-muted/20 rounded-lg border">
+                  <h4 className="font-medium flex items-center gap-2">Yandex</h4>
+                  {website.yandexClicks7d !== null && website.yandexClicks7d !== undefined ? (
+                    <>
+                      <div className="text-2xl font-bold">{website.yandexClicks7d.toLocaleString()}</div>
+                      <div className="text-xs text-muted-foreground">{website.yandexImpressions7d?.toLocaleString() || 0} impressions</div>
+                    </>
+                  ) : (
+                    <div className="text-sm text-muted-foreground pt-2">Not connected</div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column - Edge, Flags, Breakdowns */}
+        <div className="space-y-6">
+          {/* Edge / Security */}
+          <Card className="border-primary/20 bg-primary/5">
+            <CardHeader>
+              <CardTitle className="text-primary flex items-center gap-2">
+                <ShieldAlert className="h-5 w-5" /> Edge & Security
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {website.cfRequests7d !== null && website.cfRequests7d !== undefined ? (
+                <div className="space-y-4">
+                  <div>
+                    <div className="text-sm text-muted-foreground mb-1">Total Requests (7d)</div>
+                    <div className="text-2xl font-bold">{website.cfRequests7d.toLocaleString()}</div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Threats Blocked</div>
+                      <div className="text-lg font-semibold text-emerald-500">{website.cfThreatsBlocked7d?.toLocaleString() || 0}</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-muted-foreground mb-1">Cache Hit Rate</div>
+                      <div className="text-lg font-semibold">{website.cfCachePercent?.toFixed(1) || 0}%</div>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span className="text-muted-foreground">Bot Traffic</span>
+                      <span className="font-medium">{website.cfBotPercent?.toFixed(1) || 0}%</span>
+                    </div>
+                    <div className="h-2 bg-secondary rounded-full overflow-hidden">
+                      <div className="h-full bg-destructive" style={{ width: `${website.cfBotPercent || 0}%` }} />
+                    </div>
+                  </div>
+                </div>
               ) : (
-                <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">No query data available.</TableCell></TableRow>
+                <div className="text-center py-6 text-muted-foreground text-sm">
+                  <Zap className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                  Cloudflare not connected
+                </div>
               )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+
+          {/* Opportunity Flags */}
+          {opportunityFlags && opportunityFlags.length > 0 && (
+            <Card className="border-destructive/20 bg-destructive/5">
+              <CardHeader>
+                <CardTitle className="text-destructive">Opportunities</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {opportunityFlags.map((flag, idx) => (
+                  <div key={idx} className="flex gap-3 items-start">
+                    <div className="mt-0.5 shrink-0">
+                      <ArrowUpRight className="h-4 w-4 text-destructive" />
+                    </div>
+                    <div>
+                      <div className="font-medium text-sm">{flag.label}</div>
+                      <div className="text-xs text-muted-foreground">{flag.description}</div>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Audience Breakdowns */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Audience Breakdown</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoadingBreakdowns ? (
+                <Skeleton className="h-[200px] w-full" />
+              ) : breakdowns && (breakdowns.trafficSources.length || breakdowns.topPages.length || breakdowns.countries.length || breakdowns.devices.length) ? (
+                <div className="space-y-6">
+                  {breakdowns.trafficSources.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Traffic Sources</h4>
+                      <div className="space-y-2">
+                        {breakdowns.trafficSources.slice(0, 5).map((s, i) => (
+                          <div key={i} className="flex items-center justify-between text-sm">
+                            <span className="capitalize">{s.label}</span>
+                            <span className="font-medium">{s.percentage?.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {breakdowns.topPages.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Top Pages</h4>
+                      <div className="space-y-2">
+                        {breakdowns.topPages.slice(0, 5).map((p, i) => (
+                          <div key={i} className="flex items-center justify-between text-sm gap-3">
+                            <span className="truncate" title={p.label}>{p.label}</span>
+                            <span className="font-medium shrink-0">{(p.clicks ?? p.sessions ?? 0).toLocaleString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {breakdowns.countries.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Top Countries</h4>
+                      <div className="space-y-2">
+                        {breakdowns.countries.slice(0, 5).map((c, i) => (
+                          <div key={i} className="flex items-center justify-between text-sm">
+                            <span>{c.label}</span>
+                            <span className="font-medium">{c.percentage?.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {breakdowns.devices.length > 0 && (
+                    <div>
+                      <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Devices</h4>
+                      <div className="space-y-2">
+                        {breakdowns.devices.slice(0, 3).map((d, i) => (
+                          <div key={i} className="flex items-center justify-between text-sm">
+                            <span className="capitalize">{d.label}</span>
+                            <span className="font-medium">{d.percentage?.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground text-center py-4">No breakdown data</div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

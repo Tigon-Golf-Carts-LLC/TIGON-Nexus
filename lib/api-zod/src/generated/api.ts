@@ -223,6 +223,16 @@ export const ListWebsitesResponseItem = zod.object({
   "tags": zod.array(zod.string()).optional(),
   "gscPropertyUrl": zod.string().nullish(),
   "ga4PropertyId": zod.string().nullish(),
+  "bingSiteUrl": zod.string().nullish(),
+  "yandexHostId": zod.string().nullish(),
+  "bingClicks7d": zod.number().nullish(),
+  "bingImpressions7d": zod.number().nullish(),
+  "yandexClicks7d": zod.number().nullish(),
+  "yandexImpressions7d": zod.number().nullish(),
+  "cfRequests7d": zod.number().nullish(),
+  "cfThreatsBlocked7d": zod.number().nullish(),
+  "cfCachePercent": zod.number().nullish(),
+  "cfBotPercent": zod.number().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const ListWebsitesResponse = zod.array(ListWebsitesResponseItem)
@@ -255,6 +265,16 @@ export const GetWebsiteResponse = zod.object({
   "tags": zod.array(zod.string()).optional(),
   "gscPropertyUrl": zod.string().nullish(),
   "ga4PropertyId": zod.string().nullish(),
+  "bingSiteUrl": zod.string().nullish(),
+  "yandexHostId": zod.string().nullish(),
+  "bingClicks7d": zod.number().nullish(),
+  "bingImpressions7d": zod.number().nullish(),
+  "yandexClicks7d": zod.number().nullish(),
+  "yandexImpressions7d": zod.number().nullish(),
+  "cfRequests7d": zod.number().nullish(),
+  "cfThreatsBlocked7d": zod.number().nullish(),
+  "cfCachePercent": zod.number().nullish(),
+  "cfBotPercent": zod.number().nullish(),
   "createdAt": zod.coerce.date()
 }),
   "topQueries": zod.array(zod.object({
@@ -316,6 +336,16 @@ export const ToggleWebsiteStarResponse = zod.object({
   "tags": zod.array(zod.string()).optional(),
   "gscPropertyUrl": zod.string().nullish(),
   "ga4PropertyId": zod.string().nullish(),
+  "bingSiteUrl": zod.string().nullish(),
+  "yandexHostId": zod.string().nullish(),
+  "bingClicks7d": zod.number().nullish(),
+  "bingImpressions7d": zod.number().nullish(),
+  "yandexClicks7d": zod.number().nullish(),
+  "yandexImpressions7d": zod.number().nullish(),
+  "cfRequests7d": zod.number().nullish(),
+  "cfThreatsBlocked7d": zod.number().nullish(),
+  "cfCachePercent": zod.number().nullish(),
+  "cfBotPercent": zod.number().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -364,6 +394,91 @@ export const GetWebsiteTopQueriesResponseItem = zod.object({
   "trend": zod.enum(['rising', 'falling', 'stable']).optional()
 })
 export const GetWebsiteTopQueriesResponse = zod.array(GetWebsiteTopQueriesResponseItem)
+
+
+/**
+ * @summary Get traffic-source, top-page, country, and device breakdowns for a website
+ */
+export const GetWebsiteBreakdownsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetWebsiteBreakdownsResponse = zod.object({
+  "websiteId": zod.number(),
+  "trafficSources": zod.array(zod.object({
+  "label": zod.string(),
+  "clicks": zod.number().nullish(),
+  "impressions": zod.number().nullish(),
+  "ctr": zod.number().nullish(),
+  "position": zod.number().nullish(),
+  "sessions": zod.number().nullish(),
+  "percentage": zod.number().nullish()
+})),
+  "topPages": zod.array(zod.object({
+  "label": zod.string(),
+  "clicks": zod.number().nullish(),
+  "impressions": zod.number().nullish(),
+  "ctr": zod.number().nullish(),
+  "position": zod.number().nullish(),
+  "sessions": zod.number().nullish(),
+  "percentage": zod.number().nullish()
+})),
+  "countries": zod.array(zod.object({
+  "label": zod.string(),
+  "clicks": zod.number().nullish(),
+  "impressions": zod.number().nullish(),
+  "ctr": zod.number().nullish(),
+  "position": zod.number().nullish(),
+  "sessions": zod.number().nullish(),
+  "percentage": zod.number().nullish()
+})),
+  "devices": zod.array(zod.object({
+  "label": zod.string(),
+  "clicks": zod.number().nullish(),
+  "impressions": zod.number().nullish(),
+  "ctr": zod.number().nullish(),
+  "position": zod.number().nullish(),
+  "sessions": zod.number().nullish(),
+  "percentage": zod.number().nullish()
+}))
+})
+
+
+/**
+ * @summary List auto-discovered properties (notification feed)
+ */
+export const ListDiscoveriesResponseItem = zod.object({
+  "id": zod.number(),
+  "domain": zod.string(),
+  "source": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "status": zod.enum(['new', 'reviewed', 'dismissed', 'merged']),
+  "message": zod.string().nullish(),
+  "discoveredAt": zod.coerce.date()
+})
+export const ListDiscoveriesResponse = zod.array(ListDiscoveriesResponseItem)
+
+
+/**
+ * @summary Update a discovery's review status
+ */
+export const UpdateDiscoveryParams = zod.object({
+  "discoveryId": zod.coerce.number()
+})
+
+export const UpdateDiscoveryBody = zod.object({
+  "status": zod.enum(['new', 'reviewed', 'dismissed', 'merged'])
+})
+
+export const UpdateDiscoveryResponse = zod.object({
+  "id": zod.number(),
+  "domain": zod.string(),
+  "source": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "status": zod.enum(['new', 'reviewed', 'dismissed', 'merged']),
+  "message": zod.string().nullish(),
+  "discoveredAt": zod.coerce.date()
+})
 
 
 /**
@@ -431,7 +546,7 @@ export const GetSyncStatusResponse = zod.array(GetSyncStatusResponseItem)
  * @summary Manually trigger a data sync
  */
 export const TriggerSyncBody = zod.object({
-  "source": zod.enum(['google_search_console', 'google_analytics', 'cloudflare', 'all']),
+  "source": zod.enum(['google_search_console', 'google_analytics', 'cloudflare', 'bing', 'yandex', 'all']),
   "connectionId": zod.number().nullish()
 })
 

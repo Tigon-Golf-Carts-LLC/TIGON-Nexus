@@ -4,8 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link2, AlertCircle, RefreshCw, Trash2, Plus } from "lucide-react";
-import { SiGoogle, SiGoogleanalytics, SiCloudflare } from "react-icons/si";
+import { Link2, AlertCircle, RefreshCw, Trash2, Plus, Search, Globe } from "lucide-react";
+import { SiGoogle, SiGoogleanalytics, SiCloudflare, SiYandexcloud } from "react-icons/si";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useState } from "react";
+
+const PLATFORMS = [
+  { id: 'google_search_console', name: 'Google Search Console', icon: SiGoogle, color: '#4285F4', type: 'oauth' },
+  { id: 'google_analytics', name: 'Google Analytics', icon: SiGoogleanalytics, color: '#E37400', type: 'oauth' },
+  { id: 'cloudflare', name: 'Cloudflare', icon: SiCloudflare, color: '#F38020', type: 'token' },
+  { id: 'bing', name: 'Bing Webmaster', icon: Globe, color: '#00898A', type: 'token' },
+  { id: 'yandex', name: 'Yandex Webmaster', icon: SiYandexcloud, color: '#FFCC00', type: 'token' },
+];
 
 export default function Connections() {
   const { data: connections, isLoading } = useListConnections();
@@ -13,6 +23,8 @@ export default function Connections() {
   const initiateOAuth = useInitiateOAuth();
   const refreshConnection = useRefreshConnection();
   const deleteConnection = useDeleteConnection();
+  
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const handleConnect = (platform: string) => {
     initiateOAuth.mutate(
@@ -137,15 +149,57 @@ export default function Connections() {
           ))
         )}
 
-        <Card className="flex flex-col border-dashed border-2 bg-transparent hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => handleConnect("google_search_console")}>
-          <CardContent className="flex flex-1 flex-col items-center justify-center py-12 text-center">
-            <div className="p-3 bg-primary/10 rounded-full mb-4">
-              <Plus className="h-6 w-6 text-primary" />
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Card className="flex flex-col border-dashed border-2 bg-transparent hover:bg-muted/50 transition-colors cursor-pointer">
+              <CardContent className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+                <div className="p-3 bg-primary/10 rounded-full mb-4">
+                  <Plus className="h-6 w-6 text-primary" />
+                </div>
+                <h3 className="text-lg font-medium text-foreground">Add New Connection</h3>
+                <p className="text-sm text-muted-foreground mt-2 max-w-[200px]">Connect another search engine, analytics, or edge platform.</p>
+              </CardContent>
+            </Card>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add Connection</DialogTitle>
+              <DialogDescription>
+                Select a platform to connect. OAuth platforms will redirect you to authorize access.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3 py-4">
+              {PLATFORMS.map((platform) => {
+                const Icon = platform.icon;
+                return (
+                  <Button
+                    key={platform.id}
+                    variant="outline"
+                    className="justify-start h-14 px-4"
+                    onClick={() => {
+                      if (platform.type === 'oauth') {
+                        handleConnect(platform.id);
+                      } else {
+                        // For token-based platforms in Phase 2, we would route to the credentials page
+                        // but since we're just wiring the picker, we can alert or redirect to settings
+                        window.location.href = "/settings/platform-credentials";
+                      }
+                      setIsDialogOpen(false);
+                    }}
+                  >
+                    <Icon className="h-6 w-6 mr-4" style={{ color: platform.color }} />
+                    <div className="flex flex-col items-start">
+                      <span className="font-semibold">{platform.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {platform.type === 'oauth' ? 'OAuth Connection' : 'API Token Required'}
+                      </span>
+                    </div>
+                  </Button>
+                );
+              })}
             </div>
-            <h3 className="text-lg font-medium text-foreground">Add New Connection</h3>
-            <p className="text-sm text-muted-foreground mt-2 max-w-[200px]">Connect another Google, Cloudflare, or Meta account.</p>
-          </CardContent>
-        </Card>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

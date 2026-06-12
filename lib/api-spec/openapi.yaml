@@ -386,6 +386,82 @@ paths:
                 items:
                   $ref: "#/components/schemas/SearchQuery"
 
+  /websites/{websiteId}/breakdowns:
+    get:
+      operationId: getWebsiteBreakdowns
+      tags: [websites]
+      summary: Get traffic-source, top-page, country, and device breakdowns for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Website breakdowns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteBreakdowns"
+
+  # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
+
+  /discoveries:
+    get:
+      operationId: listDiscoveries
+      tags: [discoveries]
+      summary: List auto-discovered properties (notification feed)
+      responses:
+        "200":
+          description: List of discoveries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Discovery"
+
+  /discoveries/run:
+    post:
+      operationId: runDiscovery
+      tags: [discoveries]
+      summary: Manually trigger an auto-discovery scan across connected accounts
+      responses:
+        "202":
+          description: Discovery scan result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscoveryRunResult"
+
+  /discoveries/{discoveryId}:
+    patch:
+      operationId: updateDiscovery
+      tags: [discoveries]
+      summary: Update a discovery's review status
+      parameters:
+        - name: discoveryId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscoveryUpdateInput"
+      responses:
+        "200":
+          description: Updated discovery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Discovery"
+        "404":
+          description: Not found
+
   # ─── Portfolio ─────────────────────────────────────────────────────────────
 
   /portfolio/summary:
@@ -654,6 +730,26 @@ components:
           type: ["string", "null"]
         ga4PropertyId:
           type: ["string", "null"]
+        bingSiteUrl:
+          type: ["string", "null"]
+        yandexHostId:
+          type: ["string", "null"]
+        bingClicks7d:
+          type: ["integer", "null"]
+        bingImpressions7d:
+          type: ["integer", "null"]
+        yandexClicks7d:
+          type: ["integer", "null"]
+        yandexImpressions7d:
+          type: ["integer", "null"]
+        cfRequests7d:
+          type: ["integer", "null"]
+        cfThreatsBlocked7d:
+          type: ["integer", "null"]
+        cfCachePercent:
+          type: ["number", "null"]
+        cfBotPercent:
+          type: ["number", "null"]
         createdAt:
           type: string
           format: date-time
@@ -901,6 +997,101 @@ components:
       properties:
         source:
           type: string
-          enum: [google_search_console, google_analytics, cloudflare, all]
+          enum:
+            [
+              google_search_console,
+              google_analytics,
+              cloudflare,
+              bing,
+              yandex,
+              all,
+            ]
         connectionId:
           type: ["integer", "null"]
+
+    # ── Breakdowns ─────────────────────────────────────────────────────────
+
+    BreakdownItem:
+      type: object
+      required: [label]
+      properties:
+        label:
+          type: string
+        clicks:
+          type: ["integer", "null"]
+        impressions:
+          type: ["integer", "null"]
+        ctr:
+          type: ["number", "null"]
+        position:
+          type: ["number", "null"]
+        sessions:
+          type: ["integer", "null"]
+        percentage:
+          type: ["number", "null"]
+
+    WebsiteBreakdowns:
+      type: object
+      required: [websiteId, trafficSources, topPages, countries, devices]
+      properties:
+        websiteId:
+          type: integer
+        trafficSources:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakdownItem"
+        topPages:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakdownItem"
+        countries:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakdownItem"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/BreakdownItem"
+
+    # ── Discoveries ────────────────────────────────────────────────────────
+
+    Discovery:
+      type: object
+      required: [id, domain, source, status, discoveredAt]
+      properties:
+        id:
+          type: integer
+        domain:
+          type: string
+        source:
+          type: string
+        websiteId:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [new, reviewed, dismissed, merged]
+        message:
+          type: ["string", "null"]
+        discoveredAt:
+          type: string
+          format: date-time
+
+    DiscoveryUpdateInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [new, reviewed, dismissed, merged]
+
+    DiscoveryRunResult:
+      type: object
+      required: [discovered, jobId]
+      properties:
+        discovered:
+          type: integer
+          description: Number of new properties discovered in this scan
+        jobId:
+          type: integer
+        message:
+          type: string

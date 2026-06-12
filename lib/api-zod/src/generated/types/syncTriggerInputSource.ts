@@ -13,5 +13,7 @@ export const SyncTriggerInputSource = {
   google_search_console: 'google_search_console',
   google_analytics: 'google_analytics',
   cloudflare: 'cloudflare',
+  bing: 'bing',
+  yandex: 'yandex',
   all: 'all',
 } as const;

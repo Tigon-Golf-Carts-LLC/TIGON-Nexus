@@ -1,0 +1,103 @@
+PHASE 8 PROMPT — Command Center Enhancements: Competitors, Alerts, Technical Health, AI Visibility & Loop-Closing
+
+Paste this into Replit Agent after Phases 1–7 are working. Build the sections in order — they're ranked by impact. Complete and verify each section before starting the next.
+
+
+Extend the existing Command Center app with the following enhancement modules. Follow all established patterns: every new integration goes through the in-app Setup Wizard (Admin pastes credentials, Test button, encrypted DB storage), connects with one click from the Connections Hub, syncs into PostgreSQL on a schedule, respects the @tigongolfcarts.com access restriction, logs to the audit log, and surfaces its data to the existing AI Insights engine and the MCP connector tools.
+
+Module 8.1 — Competitor Rank Tracking & Share of Voice
+
+The system currently only measures our own data. Add competitor visibility:
+
+
+Per website, let users define: a list of priority keywords (manually entered AND one-click promoted from the site's existing top/striking-distance queries) and a list of named competitors (domains)
+Use the DataForSEO/SerpApi connector (from Phase 4) to track SERP positions for those keywords on a daily or weekly schedule (configurable per site to control API costs — show estimated monthly cost based on keyword count and frequency)
+Share of Voice dashboard: for each site's keyword set, what % of top-10 positions do we hold vs each competitor, trended over time
+Position-change attribution: when our position drops, show WHO took the spot
+Track SERP feature ownership per keyword: who holds the AI Overview citation, featured snippet, image pack, shopping results, local pack
+Competitor data feeds into the AI Insights engine: "Competitor X overtook you on 14 keywords this month, all related to [topic] — they published 6 new articles in that cluster"
+New MCP tools: get_share_of_voice(domain), get_competitor_movements(domain, period)
+
+
+Module 8.2 — Alerting & Anomaly Detection
+
+Convert the dashboard from something we check into something that notifies us:
+
+
+Anomaly detection job (daily): flag any site whose clicks, impressions, or sessions deviate abnormally from its own baseline (use a rolling average + standard-deviation approach; account for day-of-week patterns)
+Critical alerts, each with severity levels: traffic drop beyond threshold; pages dropping out of the index (Search Console index coverage + URL Inspection API spot checks on top pages); Search Console manual actions or security issues (check on every sync — this is a five-alarm fire); Merchant Center product disapprovals; expired/broken platform connections; failed scheduled posts
+Uptime monitoring: ping every unified website every 5 minutes from the background worker; alert on downtime and on SSL certificates expiring within 14 days; show uptime % on each site card
+Alert delivery: in-app notification center + email + optional Slack webhook (add Slack webhook URL field to the Setup Wizard); per-user notification preferences (which alert types, which severity, which sites — e.g., "only alert me about starred sites")
+Alert history log with acknowledge/resolve workflow
+
+
+Module 8.3 — Technical SEO Health
+
+
+Core Web Vitals: pull from Google's free PageSpeed Insights / CrUX API for every site's key pages on a weekly schedule; trend LCP, INP, CLS; flag failing pages
+Lightweight scheduled crawler (rate-limited, respectful, configurable depth): per site, detect broken internal links (404s), redirect chains, missing/duplicate title tags and meta descriptions, missing H1s, noindex pages that get organic traffic, orphan pages, oversized images
+Structured data validation: check key pages for schema errors that affect rich results (Product, LocalBusiness, FAQ, Review schema especially — we sell golf carts, Product and LocalBusiness schema are critical)
+Per-site Technical Health Score rolled into the existing health score; portfolio-wide technical issues table sortable by severity
+Feed all findings into the AI Insights engine and a new MCP tool: get_technical_issues(domain?)
+
+
+Module 8.4 — AI Search Visibility (Agentic/LLM Layer)
+
+
+AI crawler tracking from Cloudflare (we already have this data source connected): per site, track visits from GPTBot, ClaudeBot, PerplexityBot, Google-Extended, Bingbot/Copilot, Amazonbot, Bytespider and other AI crawlers; trend which sites and which pages AI systems are reading most; flag sites getting ZERO AI crawler traffic (invisible to AI assistants)
+llms.txt and robots.txt audit: check each site's robots.txt for rules that accidentally block AI crawlers; flag conflicts with our strategy
+AI answer presence checks: on a weekly schedule, run our priority keywords through the SERP connector's AI Overview data and track whether our domains are cited; show an "AI Visibility Score" per site
+Dashboard tab: "AI Search" — crawler activity, AI Overview citations, AI visibility trends, side-by-side with classic search performance
+New MCP tool: get_ai_visibility(domain?)
+
+
+Module 8.5 — Closing the Publisher Loop (UTM Attribution)
+
+
+Auto-UTM: every post scheduled through the Publisher automatically gets UTM parameters appended to its links (utm_source = platform, utm_medium = social, utm_campaign = configurable per post/campaign, utm_content = post ID) — with a per-post toggle and a global settings page for naming conventions
+Attribution report: join published posts with GA4 session/conversion data via those UTMs — show per post, per platform, per campaign: sessions, conversions, revenue driven
+"Top performing posts" view and platform ROI comparison
+Feed into AI Insights: "Your LinkedIn posts drive 3x the conversion rate of X posts — shift effort accordingly"
+New MCP tool: get_post_attribution(period, platform?)
+
+
+Module 8.6 — Paid Channels & Call Tracking
+
+
+Google Ads connector (Google Ads API): campaigns, spend, clicks, conversions, ROAS per account; multiple accounts supported
+Microsoft Ads connector: same metrics
+Blend paid + organic in the site deep dive: total search footprint per keyword (where we rank organically AND whether we're paying for the same term — flag wasted spend on keywords we already rank #1 for)
+CallRail (or similar call-tracking) connector: calls as conversions, call sources, call recordings metadata; surface phone-call conversions alongside web conversions everywhere conversions appear — for our business, calls ARE the conversion
+New MCP tools: get_paid_performance(domain?, period), get_call_conversions(domain?, period)
+
+
+Module 8.7 — Change Log & Annotations
+
+
+Per site and global annotations: log events like "redesigned homepage," "migrated to new host," "launched spring campaign," "Google core update" with date and description
+Auto-annotations: the system automatically logs known Google algorithm updates (maintain a small updatable table), new site discoveries, and major connection changes
+Annotations render as markers on every trend chart so traffic shifts can be visually correlated with what happened
+The AI Insights engine receives relevant annotations as context — this dramatically improves its causal analysis ("the drop coincides with your June 1 redesign")
+New MCP tool: get_annotations(domain?, period)
+
+
+Module 8.8 — Reviews & Local Reputation
+
+
+Pull Google Business Profile reviews for every connected location: rating trends, new-review feed, response status
+Alert on new negative reviews (≤3 stars) within the existing alert system
+AI-drafted review responses: for each unanswered review, Claude drafts a response in our brand voice for human approval before posting via the GBP API (approval required — never auto-post review responses)
+Local dashboard: ratings, review velocity, and response rate per location alongside local search performance
+
+
+Module 8.9 — Historical Archive & Data Insurance
+
+
+Surface what we're already building: a "Data Archive" page showing how much history we hold per source vs what the platform itself retains (e.g., Search Console only keeps 16 months — show "You hold 31 months, Google holds 16")
+Automated nightly database backups with a tested restore procedure; backup status visible in admin
+Year-over-year comparison mode on all major charts once 13+ months of history exist
+
+
+Build Order & Verification
+
+8.1 → 8.2 → 8.3 → 8.4 → 8.5 → 8.6 → 8.7 → 8.8 → 8.9. After each module: confirm new credentials work through the Setup Wizard only (no code/env changes), data appears in dashboards, relevant alerts fire in a test, the AI Insights engine references the new data, and the new MCP tools return correct results through the Claude connector.

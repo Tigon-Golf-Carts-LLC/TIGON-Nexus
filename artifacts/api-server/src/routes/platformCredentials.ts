@@ -58,6 +58,18 @@ const PLATFORMS = [
     ],
   },
   {
+    platform: "yandex",
+    displayName: "Yandex Webmaster",
+    oauthSupported: false,
+    consoleUrl: "https://webmaster.yandex.com/",
+    setupSteps: [
+      "Open Yandex OAuth (oauth.yandex.com) and register an application",
+      "Enable the Yandex Webmaster API scope",
+      "Generate an OAuth token for the Webmaster API",
+      "Paste your OAuth Token below (Client ID can be left blank)",
+    ],
+  },
+  {
     platform: "linkedin",
     displayName: "LinkedIn",
     oauthSupported: true,
@@ -108,7 +120,7 @@ router.get("/platform-credentials", requireAuth, async (req, res) => {
 
 router.put("/platform-credentials/:platform", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { platform } = req.params;
+    const platform = String(req.params.platform);
     const { clientId, clientSecret } = req.body as { clientId: string; clientSecret: string };
 
     if (!clientId || !clientSecret) {
@@ -166,7 +178,7 @@ router.put("/platform-credentials/:platform", requireAuth, requireAdmin, async (
 
 router.delete("/platform-credentials/:platform", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { platform } = req.params;
+    const platform = String(req.params.platform);
     await db.delete(platformCredentialsTable).where(eq(platformCredentialsTable.platform, platform));
     res.status(204).send();
   } catch (err) {
@@ -177,7 +189,7 @@ router.delete("/platform-credentials/:platform", requireAuth, requireAdmin, asyn
 
 router.post("/platform-credentials/:platform/test", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { platform } = req.params;
+    const platform = String(req.params.platform);
     const cred = await db.query.platformCredentialsTable.findFirst({
       where: eq(platformCredentialsTable.platform, platform),
     });

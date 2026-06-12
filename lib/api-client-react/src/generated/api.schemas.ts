@@ -151,6 +151,26 @@ export interface Website {
   gscPropertyUrl?: string | null;
   /** @nullable */
   ga4PropertyId?: string | null;
+  /** @nullable */
+  bingSiteUrl?: string | null;
+  /** @nullable */
+  yandexHostId?: string | null;
+  /** @nullable */
+  bingClicks7d?: number | null;
+  /** @nullable */
+  bingImpressions7d?: number | null;
+  /** @nullable */
+  yandexClicks7d?: number | null;
+  /** @nullable */
+  yandexImpressions7d?: number | null;
+  /** @nullable */
+  cfRequests7d?: number | null;
+  /** @nullable */
+  cfThreatsBlocked7d?: number | null;
+  /** @nullable */
+  cfCachePercent?: number | null;
+  /** @nullable */
+  cfBotPercent?: number | null;
   createdAt: string;
 }
 
@@ -323,6 +343,8 @@ export const SyncTriggerInputSource = {
   google_search_console: 'google_search_console',
   google_analytics: 'google_analytics',
   cloudflare: 'cloudflare',
+  bing: 'bing',
+  yandex: 'yandex',
   all: 'all',
 } as const;
 
@@ -330,6 +352,73 @@ export interface SyncTriggerInput {
   source: SyncTriggerInputSource;
   /** @nullable */
   connectionId?: number | null;
+}
+
+export interface BreakdownItem {
+  label: string;
+  /** @nullable */
+  clicks?: number | null;
+  /** @nullable */
+  impressions?: number | null;
+  /** @nullable */
+  ctr?: number | null;
+  /** @nullable */
+  position?: number | null;
+  /** @nullable */
+  sessions?: number | null;
+  /** @nullable */
+  percentage?: number | null;
+}
+
+export interface WebsiteBreakdowns {
+  websiteId: number;
+  trafficSources: BreakdownItem[];
+  topPages: BreakdownItem[];
+  countries: BreakdownItem[];
+  devices: BreakdownItem[];
+}
+
+export type DiscoveryStatus = typeof DiscoveryStatus[keyof typeof DiscoveryStatus];
+
+
+export const DiscoveryStatus = {
+  new: 'new',
+  reviewed: 'reviewed',
+  dismissed: 'dismissed',
+  merged: 'merged',
+} as const;
+
+export interface Discovery {
+  id: number;
+  domain: string;
+  source: string;
+  /** @nullable */
+  websiteId?: number | null;
+  status: DiscoveryStatus;
+  /** @nullable */
+  message?: string | null;
+  discoveredAt: string;
+}
+
+export type DiscoveryUpdateInputStatus = typeof DiscoveryUpdateInputStatus[keyof typeof DiscoveryUpdateInputStatus];
+
+
+export const DiscoveryUpdateInputStatus = {
+  new: 'new',
+  reviewed: 'reviewed',
+  dismissed: 'dismissed',
+  merged: 'merged',
+} as const;
+
+export interface DiscoveryUpdateInput {
+  status: DiscoveryUpdateInputStatus;
+}
+
+export interface DiscoveryRunResult {
+  /** Number of new properties discovered in this scan */
+  discovered: number;
+  jobId: number;
+  message?: string;
 }
 
 export type ListWebsitesParams = {

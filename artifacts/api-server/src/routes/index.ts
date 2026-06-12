@@ -6,6 +6,7 @@ import platformCredentialsRouter from "./platformCredentials";
 import connectionsRouter from "./connections";
 import websitesRouter from "./websites";
 import portfolioRouter from "./portfolio";
+import discoveriesRouter from "./discoveries";
 import syncRouter from "./sync";
 
 const router: IRouter = Router();
@@ -17,6 +18,7 @@ router.use(platformCredentialsRouter);
 router.use(connectionsRouter);
 router.use(websitesRouter);
 router.use(portfolioRouter);
+router.use(discoveriesRouter);
 router.use(syncRouter);
 
 export default router;

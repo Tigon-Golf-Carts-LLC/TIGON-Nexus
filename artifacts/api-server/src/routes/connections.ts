@@ -34,13 +34,22 @@ router.get("/connections", requireAuth, async (req, res) => {
 
 router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
   try {
-    const { platform } = req.body as { platform: string };
+    const { platform: rawPlatform } = req.body as { platform: string };
+
+    // Google Search Console and Google Analytics share a single Google OAuth
+    // flow (combined webmasters + analytics scopes), so normalize both to the
+    // "google" platform used for credential lookup and connection records.
+    const platform =
+      rawPlatform === "google_search_console" || rawPlatform === "google_analytics"
+        ? "google"
+        : rawPlatform;
 
     const cred = await db.query.platformCredentialsTable.findFirst({
       where: eq(platformCredentialsTable.platform, platform),
     });
 
-    if (!cred && platform !== "cloudflare" && platform !== "bing") {
+    const tokenBasedPlatforms = ["cloudflare", "bing", "yandex"];
+    if (!cred && !tokenBasedPlatforms.includes(platform)) {
       res.status(400).json({ error: "Platform credentials not configured. Please ask your admin to set them up." });
       return;
     }

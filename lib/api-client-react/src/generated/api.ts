@@ -22,6 +22,9 @@ import type {
 import type {
   Connection,
   CredentialTestResult,
+  Discovery,
+  DiscoveryRunResult,
+  DiscoveryUpdateInput,
   HealthStatus,
   ListWebsitesParams,
   OAuthInitiateInput,
@@ -36,6 +39,7 @@ import type {
   User,
   UserRoleUpdate,
   Website,
+  WebsiteBreakdowns,
   WebsiteDetail,
   WebsiteMetrics
 } from './api.schemas';
@@ -1316,6 +1320,302 @@ export function useGetWebsiteTopQueries<TData = Awaited<ReturnType<typeof getWeb
 
 
 
+
+export const getGetWebsiteBreakdownsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/breakdowns`
+}
+
+/**
+ * @summary Get traffic-source, top-page, country, and device breakdowns for a website
+ */
+export const getWebsiteBreakdowns = async (websiteId: number, options?: RequestInit): Promise<WebsiteBreakdowns> => {
+
+  return customFetch<WebsiteBreakdowns>(getGetWebsiteBreakdownsUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWebsiteBreakdownsQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/breakdowns`
+    ] as const;
+    }
+
+
+export const getGetWebsiteBreakdownsQueryOptions = <TData = Awaited<ReturnType<typeof getWebsiteBreakdowns>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteBreakdowns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWebsiteBreakdownsQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteBreakdowns>>> = ({ signal }) => getWebsiteBreakdowns(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteBreakdowns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWebsiteBreakdownsQueryResult = NonNullable<Awaited<ReturnType<typeof getWebsiteBreakdowns>>>
+export type GetWebsiteBreakdownsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get traffic-source, top-page, country, and device breakdowns for a website
+ */
+
+export function useGetWebsiteBreakdowns<TData = Awaited<ReturnType<typeof getWebsiteBreakdowns>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsiteBreakdowns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWebsiteBreakdownsQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListDiscoveriesUrl = () => {
+
+
+
+
+  return `/api/discoveries`
+}
+
+/**
+ * @summary List auto-discovered properties (notification feed)
+ */
+export const listDiscoveries = async ( options?: RequestInit): Promise<Discovery[]> => {
+
+  return customFetch<Discovery[]>(getListDiscoveriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDiscoveriesQueryKey = () => {
+    return [
+    `/api/discoveries`
+    ] as const;
+    }
+
+
+export const getListDiscoveriesQueryOptions = <TData = Awaited<ReturnType<typeof listDiscoveries>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscoveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDiscoveriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDiscoveries>>> = ({ signal }) => listDiscoveries({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDiscoveries>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDiscoveriesQueryResult = NonNullable<Awaited<ReturnType<typeof listDiscoveries>>>
+export type ListDiscoveriesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List auto-discovered properties (notification feed)
+ */
+
+export function useListDiscoveries<TData = Awaited<ReturnType<typeof listDiscoveries>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDiscoveries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDiscoveriesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunDiscoveryUrl = () => {
+
+
+
+
+  return `/api/discoveries/run`
+}
+
+/**
+ * @summary Manually trigger an auto-discovery scan across connected accounts
+ */
+export const runDiscovery = async ( options?: RequestInit): Promise<DiscoveryRunResult> => {
+
+  return customFetch<DiscoveryRunResult>(getRunDiscoveryUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunDiscoveryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext> => {
+
+const mutationKey = ['runDiscovery'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runDiscovery>>, void> = () => {
+
+
+          return  runDiscovery(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunDiscoveryMutationResult = NonNullable<Awaited<ReturnType<typeof runDiscovery>>>
+
+    export type RunDiscoveryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually trigger an auto-discovery scan across connected accounts
+ */
+export const useRunDiscovery = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runDiscovery>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunDiscoveryMutationOptions(options));
+    }
+
+export const getUpdateDiscoveryUrl = (discoveryId: number,) => {
+
+
+
+
+  return `/api/discoveries/${discoveryId}`
+}
+
+/**
+ * @summary Update a discovery's review status
+ */
+export const updateDiscovery = async (discoveryId: number,
+    discoveryUpdateInput: DiscoveryUpdateInput, options?: RequestInit): Promise<Discovery> => {
+
+  return customFetch<Discovery>(getUpdateDiscoveryUrl(discoveryId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      discoveryUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateDiscoveryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDiscovery>>, TError,{discoveryId: number;data: BodyType<DiscoveryUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDiscovery>>, TError,{discoveryId: number;data: BodyType<DiscoveryUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateDiscovery'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDiscovery>>, {discoveryId: number;data: BodyType<DiscoveryUpdateInput>}> = (props) => {
+          const {discoveryId,data} = props ?? {};
+
+          return  updateDiscovery(discoveryId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDiscoveryMutationResult = NonNullable<Awaited<ReturnType<typeof updateDiscovery>>>
+    export type UpdateDiscoveryMutationBody = BodyType<DiscoveryUpdateInput>
+    export type UpdateDiscoveryMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a discovery's review status
+ */
+export const useUpdateDiscovery = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDiscovery>>, TError,{discoveryId: number;data: BodyType<DiscoveryUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateDiscovery>>,
+        TError,
+        {discoveryId: number;data: BodyType<DiscoveryUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateDiscoveryMutationOptions(options));
+    }
 
 export const getGetPortfolioSummaryUrl = () => {
 

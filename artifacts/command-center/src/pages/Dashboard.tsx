@@ -3,7 +3,8 @@ import { Link } from "wouter";
 import { 
   useGetPortfolioSummary, 
   useGetPortfolioMovers, 
-  useListWebsites 
+  useListWebsites,
+  useListDiscoveries
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowUpRight, ArrowDownRight, Search, Star, Globe } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, Search, Star, Globe, Radar, ChevronRight, Link2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToggleWebsiteStar } from "@workspace/api-client-react";
 
@@ -21,14 +22,12 @@ export default function Dashboard() {
 
   const { data: summary, isLoading: isLoadingSummary } = useGetPortfolioSummary();
   const { data: movers, isLoading: isLoadingMovers } = useGetPortfolioMovers();
+  const { data: discoveries } = useListDiscoveries();
+  const newDiscoveriesCount = discoveries?.filter(d => d.status === 'new').length || 0;
+  
   const { data: websites = [], isLoading: isLoadingWebsites } = useListWebsites({
-    query: {
-      queryKey: ["useListWebsites", showStarred, search],
-    },
-    request: {
-      // @ts-ignore - ignoring params type strictly for now
-      params: { search: search || undefined, starred: showStarred || undefined }
-    }
+    search: search || undefined,
+    starred: showStarred || undefined,
   });
 
   const queryClient = useQueryClient();
@@ -36,7 +35,7 @@ export default function Dashboard() {
 
   const handleToggleStar = (websiteId: number) => {
     toggleStar.mutate(
-      { data: { websiteId } },
+      { websiteId },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["useListWebsites"] });
@@ -47,6 +46,27 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {newDiscoveriesCount > 0 && (
+        <Card className="bg-primary/10 border-primary/20 shadow-none">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-primary/20 rounded-full">
+                <Radar className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-primary">New Properties Discovered</h3>
+                <p className="text-sm text-primary/80">We found {newDiscoveriesCount} new website{newDiscoveriesCount === 1 ? '' : 's'} on your connected platforms.</p>
+              </div>
+            </div>
+            <Button asChild size="sm">
+              <Link href="/discoveries">
+                Review <ChevronRight className="h-4 w-4 ml-1" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Portfolio Overview</h1>
       </div>
@@ -92,7 +112,7 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Active Connections</CardTitle>
-            <Link className="h-4 w-4 text-muted-foreground" />
+            <Link2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             {isLoadingSummary ? <Skeleton className="h-7 w-20" /> : (

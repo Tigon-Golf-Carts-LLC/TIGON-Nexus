@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { db, websitesTable, websiteDailyMetricsTable, websiteTopQueriesTable } from "@workspace/db";
+import {
+  db,
+  websitesTable,
+  websiteDailyMetricsTable,
+  websiteTopQueriesTable,
+  websiteBreakdownsTable,
+} from "@workspace/db";
 import { eq, desc, asc, ilike, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
@@ -25,6 +31,16 @@ function formatWebsite(w: typeof websitesTable.$inferSelect) {
     tags: w.tags ?? [],
     gscPropertyUrl: w.gscPropertyUrl ?? null,
     ga4PropertyId: w.ga4PropertyId ?? null,
+    bingSiteUrl: w.bingSiteUrl ?? null,
+    yandexHostId: w.yandexHostId ?? null,
+    bingClicks7d: w.bingClicks7d ?? null,
+    bingImpressions7d: w.bingImpressions7d ?? null,
+    yandexClicks7d: w.yandexClicks7d ?? null,
+    yandexImpressions7d: w.yandexImpressions7d ?? null,
+    cfRequests7d: w.cfRequests7d ?? null,
+    cfThreatsBlocked7d: w.cfThreatsBlocked7d ?? null,
+    cfCachePercent: w.cfCachePercent != null ? Number(w.cfCachePercent) : null,
+    cfBotPercent: w.cfBotPercent != null ? Number(w.cfBotPercent) : null,
     createdAt: w.createdAt.toISOString(),
   };
 }
@@ -238,6 +254,44 @@ router.get("/websites/:websiteId/metrics", requireAuth, async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Failed to get website metrics");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId/breakdowns", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const rows = await db
+      .select()
+      .from(websiteBreakdownsTable)
+      .where(eq(websiteBreakdownsTable.websiteId, websiteId));
+
+    const toItem = (r: typeof websiteBreakdownsTable.$inferSelect) => ({
+      label: r.label,
+      clicks: r.clicks ?? null,
+      impressions: r.impressions ?? null,
+      ctr: r.ctr != null ? Number(r.ctr) : null,
+      position: r.position != null ? Number(r.position) : null,
+      sessions: r.sessions ?? null,
+      percentage: r.percentage != null ? Number(r.percentage) : null,
+    });
+
+    const byDimension = (dim: string) =>
+      rows
+        .filter((r) => r.dimension === dim)
+        .sort((a, b) => (b.sessions ?? b.clicks ?? 0) - (a.sessions ?? a.clicks ?? 0))
+        .map(toItem);
+
+    res.json({
+      websiteId,
+      trafficSources: byDimension("traffic_source"),
+      topPages: byDimension("top_page"),
+      countries: byDimension("country"),
+      devices: byDimension("device"),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to get website breakdowns");
     res.status(500).json({ error: "Internal server error" });
   }
 });

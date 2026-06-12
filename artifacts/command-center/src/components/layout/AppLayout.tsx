@@ -10,7 +10,8 @@ import {
   RefreshCw,
   LogOut,
   Moon,
-  Sun
+  Sun,
+  Radar
 } from "lucide-react";
 import {
   Sidebar,
@@ -67,6 +68,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/dashboard">
                         <LayoutDashboard />
                         <span>Dashboard</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/discoveries"}>
+                      <Link href="/discoveries">
+                        <Radar />
+                        <span>Discoveries</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

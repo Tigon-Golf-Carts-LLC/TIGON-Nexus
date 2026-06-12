@@ -13,7 +13,7 @@ import { useState, useEffect } from "react";
 
 export default function SyncStatus() {
   const { data: jobs, isLoading } = useGetSyncStatus({
-    query: { refetchInterval: 5000 } // Poll every 5s
+    query: { refetchInterval: 5000, queryKey: getGetSyncStatusQueryKey() } // Poll every 5s
   });
   
   const triggerSync = useTriggerSync();

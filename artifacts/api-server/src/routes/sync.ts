@@ -39,7 +39,7 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
   try {
     const { source } = req.body as { source: string; connectionId?: number };
 
-    const validSources = ["google_search_console", "google_analytics", "cloudflare", "all"];
+    const validSources = ["google_search_console", "google_analytics", "cloudflare", "bing", "yandex", "all"];
     if (!validSources.includes(source)) {
       res.status(400).json({ error: "Invalid source" });
       return;

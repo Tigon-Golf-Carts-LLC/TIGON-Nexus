@@ -1,0 +1,75 @@
+PHASE 7 PROMPT — Claude MCP Connector: Talk to Your Dashboard from Claude
+
+Paste this into Replit Agent after the earlier phases are working. It makes the Command Center accessible to Claude (claude.ai, Claude Desktop, and the Claude mobile apps) as a custom connector, so the team can ask Claude questions like "Which of our 400 sites lost the most organic traffic this month and why?" and Claude pulls live answers directly from the dashboard's data.
+
+
+Extend the existing Command Center app by adding a remote MCP (Model Context Protocol) server built into the same backend, exposed at https://<our-app-domain>/mcp.
+
+Requirements
+
+
+Use the official MCP TypeScript SDK (@modelcontextprotocol/sdk) with the Streamable HTTP transport (not stdio, not SSE-only)
+The endpoint must be publicly reachable over HTTPS (our Replit deployment already is)
+Authentication: OAuth 2.1 with Dynamic Client Registration (DCR) support, tied to our existing user system — when Claude connects, the user authorizes via our existing "Sign in with Google" flow, and the same @tigongolfcarts.com domain restriction applies. Issue access tokens scoped to that user, refresh-able, revocable from a "Connected Apps" section in the user's settings page. Return HTTP 401 with invalid_client from the token endpoint if a registered client has been deleted, so Claude re-registers.
+All MCP tools are read-only against our marketing data (no tools that publish posts, change connections, or modify credentials)
+Log every MCP tool call in the existing audit log (user, tool, parameters, timestamp)
+
+
+MCP Tools to Expose
+
+Each tool returns concise, structured JSON summaries — pre-aggregated from our database, never raw multi-thousand-row dumps.
+
+
+list_websites(filter?, starred_only?) — all unified website records with health score, clicks, sessions, trend direction
+get_site_overview(domain, date_range) — full snapshot of one site: GSC, GA4, Cloudflare, Bing, Yandex metrics with period-over-period change
+get_top_queries(domain, date_range, limit) — queries with clicks, impressions, CTR, position, trend
+get_opportunities(domain?) — striking-distance keywords (position 5–15), high-impression/low-CTR pages, rising queries; portfolio-wide if no domain given
+get_gaps(domain?) — impression-no-click queries, missing topic coverage from the semantic maps, sites underperforming portfolio peers
+get_search_surfaces(domain) — performance split by Web / Image / AI Overviews / Shopping / Video appearance
+get_traffic_sources(domain, date_range) — GA4 channel breakdown with conversions and revenue
+get_movers(direction, period, limit) — biggest gainers or losers across the portfolio
+get_ai_insights(domain?) — the stored insights and action plans the in-app AI engine already generated, with their Done/Dismissed status
+get_merchant_status(domain?) — product approvals, disapprovals with reasons, shopping performance
+compare_sites(domains[], metric, date_range) — side-by-side comparison
+get_sync_status() — data freshness per source so Claude can caveat stale data
+
+
+MCP Prompts to Expose (pre-built analysis starters)
+
+
+weekly_positioning_review — instructs Claude to pull movers, opportunities, and gaps, then produce a prioritized action plan
+site_audit (takes a domain) — full single-site positioning audit
+portfolio_gaps — cross-site content and topic gap analysis
+
+
+Polish
+
+
+A "Connect to Claude" card in Settings showing the MCP URL with a copy button and the connection steps
+Handle Claude's IP ranges reaching the server from Anthropic's cloud (no firewall blocks on the deployment)
+Rate-limit MCP requests per user to protect the database
+
+
+
+HOW TO CONNECT IT TO CLAUDE (after Replit builds it)
+
+
+You need a Claude Pro, Max, Team, or Enterprise plan — custom connectors aren't on the free plan.
+In Claude, go to Settings → Connectors (claude.ai/settings/connectors) → Add custom connector.
+Name it "Tigon Command Center" and paste your MCP URL: https://<your-app-domain>/mcp
+Click Add → an authorization screen from YOUR app appears → sign in with your @tigongolfcarts.com Google account → approve.
+Done. In any chat, enable the Tigon Command Center connector and ask things like:
+
+"Run the weekly positioning review."
+"Audit tigongolfcarts.com — where are we losing ground in search?"
+"Which starred sites have striking-distance keywords I should fix this week?"
+
+
+
+On a Team/Enterprise plan, an Owner adds the connector once under Organization settings → Connectors, then each team member connects with their own login — access stays per-person.
+The same connector works in Claude Desktop and the Claude mobile apps automatically once added.
+
+
+Recommended: a Claude Project for this
+
+Create a Claude Project called "Tigon Positioning" with the connector enabled and project instructions like: "You are our digital marketing analyst. Always pull current data from the Tigon Command Center connector before answering. Focus on search positioning, gaps, and concrete prioritized actions. Check get_sync_status first and note data freshness." That gives you the "Claude just for this topic and dashboard" experience — every chat in that project starts with the right focus and live data access.

@@ -1,0 +1,186 @@
+PHASE 1 PROMPT — Foundation: Auth, Connections, First Data
+
+Build a full-stack web application called "Command Center" — a digital marketing intelligence platform for Tigon Golf Carts that will eventually manage 400+ websites. This is Phase 1 of a 6-phase build; design the architecture to grow.
+
+Tech Stack
+
+
+Frontend: React + TypeScript, Tailwind CSS, Recharts, TanStack Query
+Backend: Node.js + Express
+Database: Replit's built-in PostgreSQL
+Background jobs: node-cron for scheduled data syncing
+
+
+1. App Access — Restricted to tigongolfcarts.com
+
+
+Sign-up and sign-in use "Sign in with Google" ONLY — no password signup.
+Hard domain allowlist: only Google accounts ending in @tigongolfcarts.com can create an account or log in. Pass hd=tigongolfcarts.com in the OAuth request AND re-verify the email domain and hd claim server-side on the ID token — the parameter alone can be bypassed.
+Non-company addresses see: "Access restricted to Tigon Golf Carts team members."
+The first user to sign in becomes Admin.
+
+
+2. In-App Platform Credentials Setup Wizard (Admin only)
+
+Under Settings → Platform Credentials, build a wizard so NO configuration ever happens in code, .env files, or redeploys:
+
+
+Lists each platform with a status badge (Configured / Not Configured)
+Per platform: step-by-step instructions with direct links, an auto-generated Redirect URI shown with a copy button, and fields to paste Client ID + Client Secret
+A "Test" button that validates credentials immediately
+Credentials stored encrypted in the database
+In Phase 1, implement this for: Google (one credential set covers Search Console + GA4 + sign-in scopes)
+
+
+3. Connections Hub — Click to Connect
+
+A "Connections" page where any authorized user connects accounts with one click:
+
+
+"Connect Google Account" → OAuth popup → approve → account appears with all its Search Console properties and GA4 properties listed
+Support MULTIPLE Google accounts (we have several, each with many properties)
+Each connection card shows: status (connected / expired / error), account email, property count, last sync time, and a one-click Reconnect button if a token expires
+Automatic token refresh in the background
+
+
+4. Data Sync Engine
+
+
+Sync Search Console data (clicks, impressions, CTR, position by query, page, country, device, date) and GA4 data (sessions, users, conversions, revenue, traffic sources) into PostgreSQL tables
+Dashboard reads from the DATABASE, never live API calls on page load
+Batched, rate-limit-aware sync jobs (we will eventually have 400+ properties — design for Google's daily API quotas from day one)
+Sync status page: last sync per source, quota usage meters, manual "Sync Now" button
+
+
+5. Portfolio Dashboard v1
+
+
+Overview cards: total clicks, impressions, CTR, average position (all sites combined); total sessions, users, conversions (GA4)
+Trend charts with 7/28/90-day comparisons and % change
+Sortable, filterable table of ALL websites with key metrics and traffic-change sparklines
+Star/favorite system: star important sites; a "Starred" filter shows only those
+Click any site → a basic detail page showing its top queries and top pages (full deep-dive comes in Phase 2)
+Dark mode
+
+
+Deliver this phase complete and working before anything else. All connection management must happen inside the running app's UI.
+
+
+PHASE 2 PROMPT — More Sources, Auto-Discovery, Deep Dive
+
+Extend the existing Command Center app. Do not break anything from Phase 1.
+
+1. New Integrations (add to the Setup Wizard + Connections Hub, same in-app pattern)
+
+
+Cloudflare — paste-a-token form (no OAuth): Test → Save → zones auto-discovered. Pull traffic, bot vs human, security events, cache performance per zone
+Bing Webmaster Tools — API key or OAuth, pull search performance per site
+Yandex Webmaster — OAuth, pull search performance per site
+
+
+2. Auto-Discovery Engine
+
+
+Scheduled job every 6 hours: re-scan every connected Google account, GA4 account, and Cloudflare account
+When a NEW property/zone appears, automatically add it, start syncing, and tag it "New — Unreviewed"
+Notification feed: "3 new properties discovered and added"
+Unified Website records: automatically match example.com across Search Console + GA4 + Cloudflare + Bing + Yandex into ONE website entity; provide a manual merge/link UI for mismatches
+
+
+3. Single-Site Deep Dive (replaces the basic detail page)
+
+
+Top queries with clicks, impressions, CTR, position, and trend arrows
+Opportunity flags: high impressions + low CTR (title/meta fix), position 5–15 (striking-distance keywords), rising queries
+Top pages, countries, devices
+GA4 traffic-source breakdown (organic, paid, social, referral, direct)
+Cloudflare layer: bot vs human traffic, performance, security
+Bing + Yandex data side-by-side with Google for the same site
+"Movers & Shakers" on the portfolio dashboard: biggest gainers and losers this week
+
+
+
+PHASE 3 PROMPT — AI Insights Engine
+
+Extend the existing Command Center app with an AI analysis layer powered by the Anthropic Claude API. Add an "Anthropic API key" entry to the in-app Setup Wizard like every other credential.
+
+Build an AI Insights panel at both portfolio level and per-site level. On demand and on a weekly schedule, send synced data to Claude with structured prompts and display:
+
+
+What's working — queries/pages gaining traction, channels driving growth
+What's declining — lost rankings and traffic drops with likely causes
+Gap analysis — queries with impressions but no clicks; topics with demand we have no content for; portfolio sites underperforming their peers
+Quick wins — striking-distance keywords, CTR fixes, internal linking suggestions
+Trend detection — rising query themes across the whole portfolio ("searches containing X up 40% across 12 sites")
+Action plans — each insight expands into a prioritized step-by-step task list with expected impact
+Weekly AI Digest — automatic Monday-morning portfolio report: top 10 actions ranked by expected impact
+
+
+Make insights interactive: mark each recommendation "Done," "Dismissed," or "Snoozed." Track whether metrics actually improved after a recommendation is marked Done, and show that in a "Results" view.
+
+Keep API costs controlled: summarize/aggregate data before sending to Claude rather than sending raw rows; cache insights; show token/cost usage in the admin area.
+
+
+PHASE 4 PROMPT — Search Surfaces: Images, AI Overviews, Shopping, Video
+
+Extend the existing Command Center app.
+
+1. New Integrations (same in-app Setup Wizard + click-to-connect pattern)
+
+
+YouTube — YouTube Data API + YouTube Analytics API: channel performance, top videos, traffic from video search
+Google Merchant Center — Content API for Shopping: product approval status, disapprovals with reasons, shopping clicks/impressions
+Google Business Profile — local search performance
+Optional connector: DataForSEO or SerpApi (paste API key in-app) for SERP tracking
+
+
+2. Search Surface Tabs (per site AND portfolio-wide)
+
+
+Web Search — classic rankings and position distribution
+Image Search — Search Console data filtered to image search type
+AI Overviews — track which queries trigger AI Overviews and whether we appear (Search Console appearance data where available; the optional SERP connector fills the gaps)
+Shopping — Merchant Center + shopping appearance data
+Video — YouTube + video appearance in search
+Semantic Coverage — AI-generated topical maps per site: topics we cover, topics with demand we don't cover, gap list feeding into the Phase 3 insights engine
+
+
+
+PHASE 5 PROMPT — Social Publisher & Scheduler
+
+Extend the existing Command Center app with a "Publisher" tab.
+
+1. Composer & Scheduling
+
+
+Write a post once, customize per platform (character limits, hashtags, per-platform image specs)
+Calendar view (month/week) with drag-and-drop rescheduling; queue view per platform and per brand/website
+Media library for images/video
+AI assist (Claude): generate per-platform copy variations from a URL or topic
+Approval workflow: draft → approved → scheduled → published
+Publishing engine with retry queue, per-platform rate-limit handling, and failure notifications
+Pull post analytics back after publishing where APIs allow
+
+
+2. Platform Integrations — build in this order, all via the in-app Setup Wizard + click-to-connect
+
+Wave 1: Facebook Pages (Meta Graph API), Instagram Business (Instagram Graph API), LinkedIn (personal + company pages), YouTube uploads
+Wave 2: Threads (Threads API), X/Twitter (X API v2 — surface the paid-tier requirement in the setup instructions), Pinterest, TikTok (Content Posting API), Google Business Profile posts
+Wave 3: Bluesky (AT Protocol), Mastodon, Telegram channels (Bot API), Discord (webhooks), Reddit, Tumblr
+Wave 4: WordPress REST API — publish blog posts directly to our own websites; support saving multiple WordPress site credentials in-app
+
+Complete Wave 1 fully working before starting Wave 2.
+
+
+PHASE 6 PROMPT — Roles, Audit, Polish
+
+Finish the Command Center app:
+
+
+Role-based access: Admin, Analyst, Publisher, Viewer — Admin manages roles from a Team page; remember all users are already domain-restricted to @tigongolfcarts.com
+Audit log: every connection, sync, credential change, and published post, with who/when
+Exports: any table or chart to CSV
+Notifications: email or in-app alerts for expired connections, failed posts, failed syncs, and the weekly AI digest
+Performance pass: ensure the portfolio dashboard loads fast with 400+ sites (pagination, indexes, pre-aggregated summary tables)
+Mobile-responsive pass across all pages
+Onboarding checklist on first Admin login: configure Google credentials → connect first account → star key sites → enable weekly digest

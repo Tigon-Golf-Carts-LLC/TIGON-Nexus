@@ -35,5 +35,25 @@ export interface Website {
   gscPropertyUrl?: string | null;
   /** @nullable */
   ga4PropertyId?: string | null;
+  /** @nullable */
+  bingSiteUrl?: string | null;
+  /** @nullable */
+  yandexHostId?: string | null;
+  /** @nullable */
+  bingClicks7d?: number | null;
+  /** @nullable */
+  bingImpressions7d?: number | null;
+  /** @nullable */
+  yandexClicks7d?: number | null;
+  /** @nullable */
+  yandexImpressions7d?: number | null;
+  /** @nullable */
+  cfRequests7d?: number | null;
+  /** @nullable */
+  cfThreatsBlocked7d?: number | null;
+  /** @nullable */
+  cfCachePercent?: number | null;
+  /** @nullable */
+  cfBotPercent?: number | null;
   createdAt: Date;
 }

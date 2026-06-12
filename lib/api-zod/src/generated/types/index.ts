@@ -6,10 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './breakdownItem';
 export * from './connection';
 export * from './connectionStatus';
 export * from './credentialTestResult';
 export * from './dailyMetric';
+export * from './discovery';
+export * from './discoveryRunResult';
+export * from './discoveryStatus';
+export * from './discoveryUpdateInput';
+export * from './discoveryUpdateInputStatus';
 export * from './healthStatus';
 export * from './listWebsitesParams';
 export * from './listWebsitesSortBy';
@@ -39,6 +45,7 @@ export * from './userRole';
 export * from './userRoleUpdate';
 export * from './userRoleUpdateRole';
 export * from './website';
+export * from './websiteBreakdowns';
 export * from './websiteDataStatus';
 export * from './websiteDetail';
 export * from './websiteMetrics';
