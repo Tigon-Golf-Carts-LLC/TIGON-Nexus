@@ -17,3 +17,4 @@ export * from "./auditLogs";
 export * from "./dataSources";
 export * from "./mcp";
 export * from "./competitors";
+export * from "./alerts";

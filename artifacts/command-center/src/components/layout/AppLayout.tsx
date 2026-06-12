@@ -20,8 +20,11 @@ import {
   Layers,
   Send,
   ScrollText,
-  Bot
+  Bot,
+  BellRing,
+  ShieldAlert
 } from "lucide-react";
+import NotificationBell from "./NotificationBell";
 import {
   Sidebar,
   SidebarContent,
@@ -133,6 +136,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/alerts"}>
+                      <Link href="/alerts">
+                        <ShieldAlert />
+                        <span>Alerts</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -170,6 +181,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/settings/sync">
                         <RefreshCw />
                         <span>Sync Status</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/alerts"}>
+                      <Link href="/settings/alerts">
+                        <BellRing />
+                        <span>Alert Preferences</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -221,6 +240,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
           <header className="flex h-14 items-center border-b border-border px-4 lg:px-6">
             <SidebarTrigger className="-ml-2 mr-2" />
             <div className="flex-1" />
+            <NotificationBell />
           </header>
           <div className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
             {children}

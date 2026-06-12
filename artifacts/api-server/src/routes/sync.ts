@@ -3,6 +3,8 @@ import { db, syncJobsTable } from "@workspace/db";
 import { desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { writeAuditLog } from "../lib/auditLog";
+import { runCriticalChecks } from "../lib/alertService";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -67,6 +69,7 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
 
     // Simulate async sync job starting
     const jobId = job.id;
+    const actor = { userId: req.userId, email: req.userEmail };
     setTimeout(async () => {
       try {
         const { eq } = await import("drizzle-orm");
@@ -74,7 +77,21 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
           .update(syncJobsTable)
           .set({ status: "running", progress: 10 })
           .where(eq(syncJobsTable.id, jobId));
-      } catch {}
+        // Simulate completion shortly after, then run critical alert checks.
+        setTimeout(async () => {
+          try {
+            await db
+              .update(syncJobsTable)
+              .set({ status: "completed", progress: 100, completedAt: new Date() })
+              .where(eq(syncJobsTable.id, jobId));
+            await runCriticalChecks({ triggeredBy: "sync", actor });
+          } catch (err) {
+            logger.error({ err, jobId }, "Post-sync critical checks failed");
+          }
+        }, 1500);
+      } catch (err) {
+        logger.error({ err, jobId }, "Sync job simulation failed");
+      }
     }, 500);
 
     res.status(202).json(formatSyncJob(job));

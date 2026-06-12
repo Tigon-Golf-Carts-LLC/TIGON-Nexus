@@ -17,6 +17,7 @@ import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
 import { buildCompetitorContext } from "./serpService";
+import { recentAlertsForContext } from "./alertService";
 
 const MODEL = "claude-sonnet-4-6";
 const MAX_TOKENS = 8192;
@@ -156,6 +157,8 @@ async function buildPortfolioContext(): Promise<Record<string, unknown>> {
     .slice(0, 15)
     .map(([theme, count]) => ({ theme, sitesRising: count }));
 
+  const recentAlerts = await recentAlertsForContext();
+
   return {
     portfolio: {
       totalWebsites: websites.length,
@@ -170,6 +173,7 @@ async function buildPortfolioContext(): Promise<Record<string, unknown>> {
     gapCandidates,
     strikingDistance,
     risingThemes,
+    recentAlerts,
   };
 }
 
@@ -199,6 +203,7 @@ async function buildSiteContext(websiteId: number): Promise<Record<string, unkno
     .where(eq(websiteBreakdownsTable.websiteId, websiteId));
 
   const competitors = await buildCompetitorContext(websiteId);
+  const recentAlerts = await recentAlertsForContext(websiteId);
 
   const firstHalf = daily.slice(14);
   const secondHalf = daily.slice(0, 14);
@@ -239,6 +244,7 @@ async function buildSiteContext(websiteId: number): Promise<Record<string, unkno
       percentage: b.percentage != null ? Number(b.percentage) : null,
     })),
     competitors,
+    recentAlerts,
   };
 }
 
@@ -268,7 +274,9 @@ Produce specific, actionable insights across these five categories:
 - "quick_win": low-effort, high-impact fixes (striking-distance keywords, CTR/title fixes, internal linking)
 - "trend": rising themes${scope === "portfolio" ? " across the portfolio" : " for this site"}
 
-${scope === "site" ? `When the data includes a "competitors" object, weigh share-of-voice standing and any keywords where a named competitor overtook us recently — treat losses as "declining" insights and contested keywords where we trail as "gap" or "quick_win" opportunities.\n\n` : ""}For each insight, write a concrete title, a 1-2 sentence summary grounded in the numbers provided, a priority ("high" | "medium" | "low"), an expectedImpact statement, and an actionPlan: an ordered list of concrete steps. Each step has: "step" (short imperative), "detail" (how to do it), and "expectedImpact" (what it should achieve).
+${scope === "site" ? `When the data includes a "competitors" object, weigh share-of-voice standing and any keywords where a named competitor overtook us recently — treat losses as "declining" insights and contested keywords where we trail as "gap" or "quick_win" opportunities.\n\n` : ""}When the data includes a "recentAlerts" array (unresolved critical/high alerts from the last 14 days — anomalies, traffic drops, uptime/SSL, connection or merchant issues), factor them in: surface the underlying problems as "declining" insights and include concrete remediation in the action plans. Do not invent alerts beyond what is provided.
+
+For each insight, write a concrete title, a 1-2 sentence summary grounded in the numbers provided, a priority ("high" | "medium" | "low"), an expectedImpact statement, and an actionPlan: an ordered list of concrete steps. Each step has: "step" (short imperative), "detail" (how to do it), and "expectedImpact" (what it should achieve).
 
 Respond with ONLY a JSON object, no markdown fences, of the exact shape:
 {

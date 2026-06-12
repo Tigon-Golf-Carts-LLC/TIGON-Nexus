@@ -1,1 +1,1 @@
-- [SERP / Share of Voice](serp-share-of-voice.md) — deterministic seeded SERP tracking; seed must mirror serpService rng/hash exactly or data diverges.
+- [Alerting & Anomaly Detection](alerting-anomaly.md) — seeded uptime/Slack/email; dedupe invariant: never move an alert out of `resolved` or future alerts get suppressed.

@@ -4,7 +4,9 @@ import {
   useGetPortfolioSummary, 
   useGetPortfolioMovers, 
   useListWebsites,
-  useListDiscoveries
+  useListDiscoveries,
+  useGetUptimeSummary,
+  getGetUptimeSummaryQueryKey
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,6 +35,15 @@ export default function Dashboard() {
     search: search || undefined,
     starred: showStarred || undefined,
   });
+
+  const { data: uptimeSummary } = useGetUptimeSummary({
+    query: { queryKey: getGetUptimeSummaryQueryKey() },
+  });
+  const uptimeByWebsite = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const u of uptimeSummary ?? []) map.set(u.websiteId, u.uptimePct);
+    return map;
+  }, [uptimeSummary]);
 
   const queryClient = useQueryClient();
   const toggleStar = useToggleWebsiteStar();
@@ -274,6 +285,7 @@ export default function Dashboard() {
                   <TableHead>Domain</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right"><SortHeader label="Health" sortKey="healthScore" /></TableHead>
+                  <TableHead className="text-right">Uptime</TableHead>
                   <TableHead className="text-right"><SortHeader label="Clicks (7d)" sortKey="clicks7d" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Impressions" sortKey="impressions7d" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Pos" sortKey="avgPosition7d" /></TableHead>
@@ -281,9 +293,9 @@ export default function Dashboard() {
               </TableHeader>
               <TableBody>
                 {isLoadingWebsites ? (
-                  <TableRow><TableCell colSpan={7} className="text-center py-8"><Skeleton className="h-8 w-[200px] mx-auto" /></TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="text-center py-8"><Skeleton className="h-8 w-[200px] mx-auto" /></TableCell></TableRow>
                 ) : websites.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No websites found.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No websites found.</TableCell></TableRow>
                 ) : (
                   sortedWebsites.map((site) => (
                     <TableRow key={site.id}>
@@ -308,6 +320,21 @@ export default function Dashboard() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">{site.healthScore}</TableCell>
+                      <TableCell className="text-right">
+                        {uptimeByWebsite.has(site.id) ? (
+                          <span className={
+                            (uptimeByWebsite.get(site.id) ?? 100) >= 99.5
+                              ? "text-emerald-500"
+                              : (uptimeByWebsite.get(site.id) ?? 100) >= 98
+                                ? "text-amber-500"
+                                : "text-destructive"
+                          }>
+                            {(uptimeByWebsite.get(site.id) ?? 0).toFixed(2)}%
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="font-medium">{site.clicks7d?.toLocaleString() ?? 0}</div>
                         <div className={`text-xs ${site.clicksChange > 0 ? "text-emerald-500" : site.clicksChange < 0 ? "text-destructive" : "text-muted-foreground"}`}>

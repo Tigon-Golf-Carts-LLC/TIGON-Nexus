@@ -4,6 +4,11 @@ import { logger } from "./lib/logger";
 import { runDiscovery } from "./lib/discoveryEngine";
 import { generateInsights, generateDigest } from "./lib/aiService";
 import { runSerpTracking } from "./lib/serpService";
+import {
+  runAnomalyDetection,
+  runCriticalChecks,
+  runUptimeChecks,
+} from "./lib/alertService";
 
 const rawPort = process.env["PORT"];
 
@@ -57,4 +62,26 @@ app.listen(port, (err) => {
     });
   });
   logger.info("SERP tracking scheduled (hourly, per-site cadence)");
+
+  // Anomaly + critical alert detection: daily at 06:30 UTC (before the workday).
+  // Anomaly detection uses a rolling, day-of-week-aware baseline over daily
+  // metrics; critical checks scan connections/posts/merchant/traffic.
+  cron.schedule("30 6 * * *", () => {
+    (async () => {
+      await runAnomalyDetection({ triggeredBy: "schedule" });
+      await runCriticalChecks({ triggeredBy: "schedule" });
+    })().catch((err) => {
+      logger.error({ err }, "Scheduled alert detection failed");
+    });
+  });
+  logger.info("Alert detection scheduled (daily 06:30)");
+
+  // Uptime / SSL monitoring: every 5 minutes. Simulated deterministically per
+  // 5-minute bucket (no live pinging of 400+ domains); resilient + self-pruning.
+  cron.schedule("*/5 * * * *", () => {
+    runUptimeChecks({ triggeredBy: "schedule" }).catch((err) => {
+      logger.error({ err }, "Scheduled uptime check failed");
+    });
+  });
+  logger.info("Uptime monitoring scheduled (every 5 min)");
 });

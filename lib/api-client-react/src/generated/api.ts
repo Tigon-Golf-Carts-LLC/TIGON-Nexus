@@ -28,6 +28,11 @@ import type {
   AiInsightUpdateInput,
   AiResult,
   AiUsage,
+  Alert,
+  AlertDetectionResult,
+  AlertPreferences,
+  AlertPreferencesInput,
+  AlertTestInput,
   AuditLog,
   Competitor,
   CompetitorInput,
@@ -46,11 +51,14 @@ import type {
   HealthStatus,
   KeywordInput,
   ListAiInsightsParams,
+  ListAlertsParams,
   ListAuditLogsParams,
+  ListNotificationsParams,
   ListPostsParams,
   ListWebsitesParams,
   MediaAsset,
   MerchantOverview,
+  Notification,
   OAuthInitiateInput,
   OAuthInitiateResult,
   PlatformCredentialInput,
@@ -65,12 +73,16 @@ import type {
   SerpFeatureOwnership,
   SerpTrackingRunResult,
   ShareOfVoice,
+  SlackWebhookInput,
+  SlackWebhookStatus,
   SocialPost,
   SyncJobStatus,
   SyncTriggerInput,
+  UnreadCount,
   UpdateDataSourceInput,
   UpdatePostStatusInput,
   UpdateSocialPostInput,
+  UptimeSummary,
   User,
   UserRoleUpdate,
   Website,
@@ -4872,5 +4884,1114 @@ export const useRevokeConnectedApp = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRevokeConnectedAppMutationOptions(options));
+    }
+
+export const getListAlertsUrl = (params?: ListAlertsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/alerts?${stringifiedParams}` : `/api/alerts`
+}
+
+/**
+ * @summary List alerts (history) with optional filters
+ */
+export const listAlerts = async (params?: ListAlertsParams, options?: RequestInit): Promise<Alert[]> => {
+
+  return customFetch<Alert[]>(getListAlertsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAlertsQueryKey = (params?: ListAlertsParams,) => {
+    return [
+    `/api/alerts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listAlerts>>, TError = ErrorType<unknown>>(params?: ListAlertsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAlertsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAlerts>>> = ({ signal }) => listAlerts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAlerts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listAlerts>>>
+export type ListAlertsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List alerts (history) with optional filters
+ */
+
+export function useListAlerts<TData = Awaited<ReturnType<typeof listAlerts>>, TError = ErrorType<unknown>>(
+ params?: ListAlertsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAlertsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getFireTestAlertUrl = () => {
+
+
+
+
+  return `/api/alerts/test`
+}
+
+/**
+ * @summary Fire a test alert across the chosen channels (admin only)
+ */
+export const fireTestAlert = async (alertTestInput: AlertTestInput, options?: RequestInit): Promise<Alert> => {
+
+  return customFetch<Alert>(getFireTestAlertUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      alertTestInput,)
+  }
+);}
+
+
+
+
+export const getFireTestAlertMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fireTestAlert>>, TError,{data: BodyType<AlertTestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof fireTestAlert>>, TError,{data: BodyType<AlertTestInput>}, TContext> => {
+
+const mutationKey = ['fireTestAlert'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof fireTestAlert>>, {data: BodyType<AlertTestInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  fireTestAlert(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FireTestAlertMutationResult = NonNullable<Awaited<ReturnType<typeof fireTestAlert>>>
+    export type FireTestAlertMutationBody = BodyType<AlertTestInput>
+    export type FireTestAlertMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Fire a test alert across the chosen channels (admin only)
+ */
+export const useFireTestAlert = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fireTestAlert>>, TError,{data: BodyType<AlertTestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof fireTestAlert>>,
+        TError,
+        {data: BodyType<AlertTestInput>},
+        TContext
+      > => {
+      return useMutation(getFireTestAlertMutationOptions(options));
+    }
+
+export const getRunAlertDetectionUrl = () => {
+
+
+
+
+  return `/api/alerts/run-detection`
+}
+
+/**
+ * @summary Manually run anomaly + critical-alert detection (admin only)
+ */
+export const runAlertDetection = async ( options?: RequestInit): Promise<AlertDetectionResult> => {
+
+  return customFetch<AlertDetectionResult>(getRunAlertDetectionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunAlertDetectionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAlertDetection>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runAlertDetection>>, TError,void, TContext> => {
+
+const mutationKey = ['runAlertDetection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runAlertDetection>>, void> = () => {
+
+
+          return  runAlertDetection(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunAlertDetectionMutationResult = NonNullable<Awaited<ReturnType<typeof runAlertDetection>>>
+
+    export type RunAlertDetectionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually run anomaly + critical-alert detection (admin only)
+ */
+export const useRunAlertDetection = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAlertDetection>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runAlertDetection>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunAlertDetectionMutationOptions(options));
+    }
+
+export const getGetUptimeSummaryUrl = () => {
+
+
+
+
+  return `/api/alerts/uptime-summary`
+}
+
+/**
+ * @summary Per-website uptime percentage and latest status
+ */
+export const getUptimeSummary = async ( options?: RequestInit): Promise<UptimeSummary[]> => {
+
+  return customFetch<UptimeSummary[]>(getGetUptimeSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUptimeSummaryQueryKey = () => {
+    return [
+    `/api/alerts/uptime-summary`
+    ] as const;
+    }
+
+
+export const getGetUptimeSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getUptimeSummary>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUptimeSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUptimeSummaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUptimeSummary>>> = ({ signal }) => getUptimeSummary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUptimeSummary>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetUptimeSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getUptimeSummary>>>
+export type GetUptimeSummaryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Per-website uptime percentage and latest status
+ */
+
+export function useGetUptimeSummary<TData = Awaited<ReturnType<typeof getUptimeSummary>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUptimeSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetUptimeSummaryQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAcknowledgeAlertUrl = (id: number,) => {
+
+
+
+
+  return `/api/alerts/${id}/acknowledge`
+}
+
+/**
+ * @summary Acknowledge an alert
+ */
+export const acknowledgeAlert = async (id: number, options?: RequestInit): Promise<Alert> => {
+
+  return customFetch<Alert>(getAcknowledgeAlertUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAcknowledgeAlertMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['acknowledgeAlert'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acknowledgeAlert>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  acknowledgeAlert(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcknowledgeAlertMutationResult = NonNullable<Awaited<ReturnType<typeof acknowledgeAlert>>>
+
+    export type AcknowledgeAlertMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Acknowledge an alert
+ */
+export const useAcknowledgeAlert = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof acknowledgeAlert>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getAcknowledgeAlertMutationOptions(options));
+    }
+
+export const getResolveAlertUrl = (id: number,) => {
+
+
+
+
+  return `/api/alerts/${id}/resolve`
+}
+
+/**
+ * @summary Resolve an alert
+ */
+export const resolveAlert = async (id: number, options?: RequestInit): Promise<Alert> => {
+
+  return customFetch<Alert>(getResolveAlertUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getResolveAlertMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveAlert>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveAlert>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['resolveAlert'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveAlert>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  resolveAlert(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveAlertMutationResult = NonNullable<Awaited<ReturnType<typeof resolveAlert>>>
+
+    export type ResolveAlertMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Resolve an alert
+ */
+export const useResolveAlert = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveAlert>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveAlert>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getResolveAlertMutationOptions(options));
+    }
+
+export const getListNotificationsUrl = (params?: ListNotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/notifications?${stringifiedParams}` : `/api/notifications`
+}
+
+/**
+ * @summary Current user's in-app notifications
+ */
+export const listNotifications = async (params?: ListNotificationsParams, options?: RequestInit): Promise<Notification[]> => {
+
+  return customFetch<Notification[]>(getListNotificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNotificationsQueryKey = (params?: ListNotificationsParams,) => {
+    return [
+    `/api/notifications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof listNotifications>>, TError = ErrorType<unknown>>(params?: ListNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNotificationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNotifications>>> = ({ signal }) => listNotifications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNotifications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListNotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof listNotifications>>>
+export type ListNotificationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Current user's in-app notifications
+ */
+
+export function useListNotifications<TData = Awaited<ReturnType<typeof listNotifications>>, TError = ErrorType<unknown>>(
+ params?: ListNotificationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNotifications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListNotificationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetUnreadNotificationCountUrl = () => {
+
+
+
+
+  return `/api/notifications/unread-count`
+}
+
+/**
+ * @summary Count of unread in-app notifications for the current user
+ */
+export const getUnreadNotificationCount = async ( options?: RequestInit): Promise<UnreadCount> => {
+
+  return customFetch<UnreadCount>(getGetUnreadNotificationCountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUnreadNotificationCountQueryKey = () => {
+    return [
+    `/api/notifications/unread-count`
+    ] as const;
+    }
+
+
+export const getGetUnreadNotificationCountQueryOptions = <TData = Awaited<ReturnType<typeof getUnreadNotificationCount>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUnreadNotificationCount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUnreadNotificationCountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUnreadNotificationCount>>> = ({ signal }) => getUnreadNotificationCount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUnreadNotificationCount>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetUnreadNotificationCountQueryResult = NonNullable<Awaited<ReturnType<typeof getUnreadNotificationCount>>>
+export type GetUnreadNotificationCountQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Count of unread in-app notifications for the current user
+ */
+
+export function useGetUnreadNotificationCount<TData = Awaited<ReturnType<typeof getUnreadNotificationCount>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUnreadNotificationCount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetUnreadNotificationCountQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getMarkAllNotificationsReadUrl = () => {
+
+
+
+
+  return `/api/notifications/read-all`
+}
+
+/**
+ * @summary Mark all of the current user's notifications as read
+ */
+export const markAllNotificationsRead = async ( options?: RequestInit): Promise<UnreadCount> => {
+
+  return customFetch<UnreadCount>(getMarkAllNotificationsReadUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMarkAllNotificationsReadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext> => {
+
+const mutationKey = ['markAllNotificationsRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllNotificationsRead>>, void> = () => {
+
+
+          return  markAllNotificationsRead(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAllNotificationsReadMutationResult = NonNullable<Awaited<ReturnType<typeof markAllNotificationsRead>>>
+
+    export type MarkAllNotificationsReadMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark all of the current user's notifications as read
+ */
+export const useMarkAllNotificationsRead = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markAllNotificationsRead>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMarkAllNotificationsReadMutationOptions(options));
+    }
+
+export const getMarkNotificationReadUrl = (id: number,) => {
+
+
+
+
+  return `/api/notifications/${id}/read`
+}
+
+/**
+ * @summary Mark a single notification as read
+ */
+export const markNotificationRead = async (id: number, options?: RequestInit): Promise<Notification> => {
+
+  return customFetch<Notification>(getMarkNotificationReadUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMarkNotificationReadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['markNotificationRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markNotificationRead>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  markNotificationRead(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkNotificationReadMutationResult = NonNullable<Awaited<ReturnType<typeof markNotificationRead>>>
+
+    export type MarkNotificationReadMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark a single notification as read
+ */
+export const useMarkNotificationRead = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markNotificationRead>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getMarkNotificationReadMutationOptions(options));
+    }
+
+export const getGetAlertPreferencesUrl = () => {
+
+
+
+
+  return `/api/alert-preferences`
+}
+
+/**
+ * @summary Current user's notification preferences
+ */
+export const getAlertPreferences = async ( options?: RequestInit): Promise<AlertPreferences> => {
+
+  return customFetch<AlertPreferences>(getGetAlertPreferencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAlertPreferencesQueryKey = () => {
+    return [
+    `/api/alert-preferences`
+    ] as const;
+    }
+
+
+export const getGetAlertPreferencesQueryOptions = <TData = Awaited<ReturnType<typeof getAlertPreferences>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAlertPreferences>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAlertPreferencesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAlertPreferences>>> = ({ signal }) => getAlertPreferences({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAlertPreferences>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAlertPreferencesQueryResult = NonNullable<Awaited<ReturnType<typeof getAlertPreferences>>>
+export type GetAlertPreferencesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Current user's notification preferences
+ */
+
+export function useGetAlertPreferences<TData = Awaited<ReturnType<typeof getAlertPreferences>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAlertPreferences>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAlertPreferencesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateAlertPreferencesUrl = () => {
+
+
+
+
+  return `/api/alert-preferences`
+}
+
+/**
+ * @summary Update the current user's notification preferences
+ */
+export const updateAlertPreferences = async (alertPreferencesInput: AlertPreferencesInput, options?: RequestInit): Promise<AlertPreferences> => {
+
+  return customFetch<AlertPreferences>(getUpdateAlertPreferencesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      alertPreferencesInput,)
+  }
+);}
+
+
+
+
+export const getUpdateAlertPreferencesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAlertPreferences>>, TError,{data: BodyType<AlertPreferencesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAlertPreferences>>, TError,{data: BodyType<AlertPreferencesInput>}, TContext> => {
+
+const mutationKey = ['updateAlertPreferences'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAlertPreferences>>, {data: BodyType<AlertPreferencesInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateAlertPreferences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAlertPreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof updateAlertPreferences>>>
+    export type UpdateAlertPreferencesMutationBody = BodyType<AlertPreferencesInput>
+    export type UpdateAlertPreferencesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update the current user's notification preferences
+ */
+export const useUpdateAlertPreferences = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAlertPreferences>>, TError,{data: BodyType<AlertPreferencesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAlertPreferences>>,
+        TError,
+        {data: BodyType<AlertPreferencesInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateAlertPreferencesMutationOptions(options));
+    }
+
+export const getGetSlackWebhookUrl = () => {
+
+
+
+
+  return `/api/settings/slack-webhook`
+}
+
+/**
+ * @summary Get Slack webhook configuration status (admin only)
+ */
+export const getSlackWebhook = async ( options?: RequestInit): Promise<SlackWebhookStatus> => {
+
+  return customFetch<SlackWebhookStatus>(getGetSlackWebhookUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSlackWebhookQueryKey = () => {
+    return [
+    `/api/settings/slack-webhook`
+    ] as const;
+    }
+
+
+export const getGetSlackWebhookQueryOptions = <TData = Awaited<ReturnType<typeof getSlackWebhook>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSlackWebhook>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSlackWebhookQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSlackWebhook>>> = ({ signal }) => getSlackWebhook({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSlackWebhook>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSlackWebhookQueryResult = NonNullable<Awaited<ReturnType<typeof getSlackWebhook>>>
+export type GetSlackWebhookQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get Slack webhook configuration status (admin only)
+ */
+
+export function useGetSlackWebhook<TData = Awaited<ReturnType<typeof getSlackWebhook>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSlackWebhook>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSlackWebhookQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetSlackWebhookUrl = () => {
+
+
+
+
+  return `/api/settings/slack-webhook`
+}
+
+/**
+ * @summary Store or update the Slack webhook URL (admin only)
+ */
+export const setSlackWebhook = async (slackWebhookInput: SlackWebhookInput, options?: RequestInit): Promise<SlackWebhookStatus> => {
+
+  return customFetch<SlackWebhookStatus>(getSetSlackWebhookUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      slackWebhookInput,)
+  }
+);}
+
+
+
+
+export const getSetSlackWebhookMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSlackWebhook>>, TError,{data: BodyType<SlackWebhookInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSlackWebhook>>, TError,{data: BodyType<SlackWebhookInput>}, TContext> => {
+
+const mutationKey = ['setSlackWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSlackWebhook>>, {data: BodyType<SlackWebhookInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setSlackWebhook(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSlackWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof setSlackWebhook>>>
+    export type SetSlackWebhookMutationBody = BodyType<SlackWebhookInput>
+    export type SetSlackWebhookMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Store or update the Slack webhook URL (admin only)
+ */
+export const useSetSlackWebhook = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSlackWebhook>>, TError,{data: BodyType<SlackWebhookInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setSlackWebhook>>,
+        TError,
+        {data: BodyType<SlackWebhookInput>},
+        TContext
+      > => {
+      return useMutation(getSetSlackWebhookMutationOptions(options));
+    }
+
+export const getDeleteSlackWebhookUrl = () => {
+
+
+
+
+  return `/api/settings/slack-webhook`
+}
+
+/**
+ * @summary Remove the Slack webhook URL (admin only)
+ */
+export const deleteSlackWebhook = async ( options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteSlackWebhookUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteSlackWebhookMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSlackWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSlackWebhook>>, TError,void, TContext> => {
+
+const mutationKey = ['deleteSlackWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSlackWebhook>>, void> = () => {
+
+
+          return  deleteSlackWebhook(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSlackWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSlackWebhook>>>
+
+    export type DeleteSlackWebhookMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove the Slack webhook URL (admin only)
+ */
+export const useDeleteSlackWebhook = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSlackWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSlackWebhook>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteSlackWebhookMutationOptions(options));
     }
 

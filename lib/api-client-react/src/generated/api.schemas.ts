@@ -1157,6 +1157,181 @@ export interface ConnectedApp {
   accessExpiresAt: string;
 }
 
+export type AlertSeverity = typeof AlertSeverity[keyof typeof AlertSeverity];
+
+
+export const AlertSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+  info: 'info',
+} as const;
+
+export type AlertStatus = typeof AlertStatus[keyof typeof AlertStatus];
+
+
+export const AlertStatus = {
+  open: 'open',
+  acknowledged: 'acknowledged',
+  resolved: 'resolved',
+} as const;
+
+/**
+ * @nullable
+ */
+export type AlertPayload = { [key: string]: unknown } | null;
+
+export interface Alert {
+  id: number;
+  type: string;
+  severity: AlertSeverity;
+  status: AlertStatus;
+  /** @nullable */
+  websiteId?: number | null;
+  /** @nullable */
+  websiteDomain?: string | null;
+  title: string;
+  message: string;
+  /** @nullable */
+  metric?: string | null;
+  /** @nullable */
+  value?: number | null;
+  /** @nullable */
+  baseline?: number | null;
+  /** @nullable */
+  deviation?: number | null;
+  /** @nullable */
+  payload?: AlertPayload;
+  /** @nullable */
+  acknowledgedAt?: string | null;
+  /** @nullable */
+  resolvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AlertTestInputSeverity = typeof AlertTestInputSeverity[keyof typeof AlertTestInputSeverity];
+
+
+export const AlertTestInputSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+  info: 'info',
+} as const;
+
+export interface AlertTestInput {
+  severity: AlertTestInputSeverity;
+  message?: string;
+  /** @nullable */
+  websiteId?: number | null;
+}
+
+export interface AlertDetectionResult {
+  anomaliesFound: number;
+  criticalFound: number;
+  alertsCreated: number;
+}
+
+export type UptimeSummaryLastStatus = typeof UptimeSummaryLastStatus[keyof typeof UptimeSummaryLastStatus];
+
+
+export const UptimeSummaryLastStatus = {
+  up: 'up',
+  down: 'down',
+  unknown: 'unknown',
+} as const;
+
+export interface UptimeSummary {
+  websiteId: number;
+  uptimePct: number;
+  lastStatus: UptimeSummaryLastStatus;
+  /** @nullable */
+  lastCheckedAt?: string | null;
+  /** @nullable */
+  sslExpiresAt?: string | null;
+  /** @nullable */
+  avgResponseMs?: number | null;
+}
+
+export type NotificationChannel = typeof NotificationChannel[keyof typeof NotificationChannel];
+
+
+export const NotificationChannel = {
+  in_app: 'in_app',
+  email: 'email',
+  slack: 'slack',
+} as const;
+
+export interface Notification {
+  id: number;
+  alertId: number;
+  channel: NotificationChannel;
+  read: boolean;
+  /** @nullable */
+  readAt?: string | null;
+  createdAt: string;
+  alert: Alert;
+}
+
+export interface UnreadCount {
+  count: number;
+}
+
+export type AlertPreferencesMinSeverity = typeof AlertPreferencesMinSeverity[keyof typeof AlertPreferencesMinSeverity];
+
+
+export const AlertPreferencesMinSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+  info: 'info',
+} as const;
+
+export interface AlertPreferences {
+  channelInApp: boolean;
+  channelEmail: boolean;
+  channelSlack: boolean;
+  minSeverity: AlertPreferencesMinSeverity;
+  mutedTypes: string[];
+  starredSitesOnly: boolean;
+}
+
+export type AlertPreferencesInputMinSeverity = typeof AlertPreferencesInputMinSeverity[keyof typeof AlertPreferencesInputMinSeverity];
+
+
+export const AlertPreferencesInputMinSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+  info: 'info',
+} as const;
+
+export interface AlertPreferencesInput {
+  channelInApp?: boolean;
+  channelEmail?: boolean;
+  channelSlack?: boolean;
+  minSeverity?: AlertPreferencesInputMinSeverity;
+  mutedTypes?: string[];
+  starredSitesOnly?: boolean;
+}
+
+export interface SlackWebhookStatus {
+  configured: boolean;
+  /** @nullable */
+  maskedUrl?: string | null;
+  /** @nullable */
+  updatedAt?: string | null;
+}
+
+export interface SlackWebhookInput {
+  url: string;
+}
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;
@@ -1243,6 +1418,39 @@ action?: string;
 entityType?: string;
 from?: string;
 to?: string;
+limit?: number;
+};
+
+export type ListAlertsParams = {
+status?: ListAlertsStatus;
+severity?: ListAlertsSeverity;
+type?: string;
+websiteId?: number;
+limit?: number;
+};
+
+export type ListAlertsStatus = typeof ListAlertsStatus[keyof typeof ListAlertsStatus];
+
+
+export const ListAlertsStatus = {
+  open: 'open',
+  acknowledged: 'acknowledged',
+  resolved: 'resolved',
+} as const;
+
+export type ListAlertsSeverity = typeof ListAlertsSeverity[keyof typeof ListAlertsSeverity];
+
+
+export const ListAlertsSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+  info: 'info',
+} as const;
+
+export type ListNotificationsParams = {
+unreadOnly?: boolean;
 limit?: number;
 };
 

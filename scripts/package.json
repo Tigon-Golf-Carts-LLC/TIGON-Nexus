@@ -9,6 +9,7 @@
     "seed:phase5": "tsx ./src/seedPhase5.ts",
     "seed:phase6": "tsx ./src/seedPhase6.ts",
     "seed:phase8": "tsx ./src/seedPhase8.ts",
+    "seed:phase82": "tsx ./src/seedPhase82.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

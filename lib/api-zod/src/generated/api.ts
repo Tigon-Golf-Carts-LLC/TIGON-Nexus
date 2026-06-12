@@ -1506,3 +1506,275 @@ export const RevokeConnectedAppParams = zod.object({
 })
 
 
+/**
+ * @summary List alerts (history) with optional filters
+ */
+export const ListAlertsQueryParams = zod.object({
+  "status": zod.enum(['open', 'acknowledged', 'resolved']).optional(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']).optional(),
+  "type": zod.coerce.string().optional(),
+  "websiteId": zod.coerce.number().optional(),
+  "limit": zod.coerce.number().optional()
+})
+
+export const ListAlertsResponseItem = zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "status": zod.enum(['open', 'acknowledged', 'resolved']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "metric": zod.string().nullish(),
+  "value": zod.number().nullish(),
+  "baseline": zod.number().nullish(),
+  "deviation": zod.number().nullish(),
+  "payload": zod.record(zod.string(), zod.unknown()).nullish(),
+  "acknowledgedAt": zod.coerce.date().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListAlertsResponse = zod.array(ListAlertsResponseItem)
+
+
+/**
+ * @summary Fire a test alert across the chosen channels (admin only)
+ */
+export const FireTestAlertBody = zod.object({
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "message": zod.string().optional(),
+  "websiteId": zod.number().nullish()
+})
+
+
+/**
+ * @summary Manually run anomaly + critical-alert detection (admin only)
+ */
+export const RunAlertDetectionResponse = zod.object({
+  "anomaliesFound": zod.number(),
+  "criticalFound": zod.number(),
+  "alertsCreated": zod.number()
+})
+
+
+/**
+ * @summary Per-website uptime percentage and latest status
+ */
+export const GetUptimeSummaryResponseItem = zod.object({
+  "websiteId": zod.number(),
+  "uptimePct": zod.number(),
+  "lastStatus": zod.enum(['up', 'down', 'unknown']),
+  "lastCheckedAt": zod.coerce.date().nullish(),
+  "sslExpiresAt": zod.coerce.date().nullish(),
+  "avgResponseMs": zod.number().nullish()
+})
+export const GetUptimeSummaryResponse = zod.array(GetUptimeSummaryResponseItem)
+
+
+/**
+ * @summary Acknowledge an alert
+ */
+export const AcknowledgeAlertParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AcknowledgeAlertResponse = zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "status": zod.enum(['open', 'acknowledged', 'resolved']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "metric": zod.string().nullish(),
+  "value": zod.number().nullish(),
+  "baseline": zod.number().nullish(),
+  "deviation": zod.number().nullish(),
+  "payload": zod.record(zod.string(), zod.unknown()).nullish(),
+  "acknowledgedAt": zod.coerce.date().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Resolve an alert
+ */
+export const ResolveAlertParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ResolveAlertResponse = zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "status": zod.enum(['open', 'acknowledged', 'resolved']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "metric": zod.string().nullish(),
+  "value": zod.number().nullish(),
+  "baseline": zod.number().nullish(),
+  "deviation": zod.number().nullish(),
+  "payload": zod.record(zod.string(), zod.unknown()).nullish(),
+  "acknowledgedAt": zod.coerce.date().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Current user's in-app notifications
+ */
+export const ListNotificationsQueryParams = zod.object({
+  "unreadOnly": zod.coerce.boolean().optional(),
+  "limit": zod.coerce.number().optional()
+})
+
+export const ListNotificationsResponseItem = zod.object({
+  "id": zod.number(),
+  "alertId": zod.number(),
+  "channel": zod.enum(['in_app', 'email', 'slack']),
+  "read": zod.boolean(),
+  "readAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "alert": zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "status": zod.enum(['open', 'acknowledged', 'resolved']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "metric": zod.string().nullish(),
+  "value": zod.number().nullish(),
+  "baseline": zod.number().nullish(),
+  "deviation": zod.number().nullish(),
+  "payload": zod.record(zod.string(), zod.unknown()).nullish(),
+  "acknowledgedAt": zod.coerce.date().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+export const ListNotificationsResponse = zod.array(ListNotificationsResponseItem)
+
+
+/**
+ * @summary Count of unread in-app notifications for the current user
+ */
+export const GetUnreadNotificationCountResponse = zod.object({
+  "count": zod.number()
+})
+
+
+/**
+ * @summary Mark all of the current user's notifications as read
+ */
+export const MarkAllNotificationsReadResponse = zod.object({
+  "count": zod.number()
+})
+
+
+/**
+ * @summary Mark a single notification as read
+ */
+export const MarkNotificationReadParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const MarkNotificationReadResponse = zod.object({
+  "id": zod.number(),
+  "alertId": zod.number(),
+  "channel": zod.enum(['in_app', 'email', 'slack']),
+  "read": zod.boolean(),
+  "readAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "alert": zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "status": zod.enum(['open', 'acknowledged', 'resolved']),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "metric": zod.string().nullish(),
+  "value": zod.number().nullish(),
+  "baseline": zod.number().nullish(),
+  "deviation": zod.number().nullish(),
+  "payload": zod.record(zod.string(), zod.unknown()).nullish(),
+  "acknowledgedAt": zod.coerce.date().nullish(),
+  "resolvedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+
+
+/**
+ * @summary Current user's notification preferences
+ */
+export const GetAlertPreferencesResponse = zod.object({
+  "channelInApp": zod.boolean(),
+  "channelEmail": zod.boolean(),
+  "channelSlack": zod.boolean(),
+  "minSeverity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "mutedTypes": zod.array(zod.string()),
+  "starredSitesOnly": zod.boolean()
+})
+
+
+/**
+ * @summary Update the current user's notification preferences
+ */
+export const UpdateAlertPreferencesBody = zod.object({
+  "channelInApp": zod.boolean().optional(),
+  "channelEmail": zod.boolean().optional(),
+  "channelSlack": zod.boolean().optional(),
+  "minSeverity": zod.enum(['critical', 'high', 'medium', 'low', 'info']).optional(),
+  "mutedTypes": zod.array(zod.string()).optional(),
+  "starredSitesOnly": zod.boolean().optional()
+})
+
+export const UpdateAlertPreferencesResponse = zod.object({
+  "channelInApp": zod.boolean(),
+  "channelEmail": zod.boolean(),
+  "channelSlack": zod.boolean(),
+  "minSeverity": zod.enum(['critical', 'high', 'medium', 'low', 'info']),
+  "mutedTypes": zod.array(zod.string()),
+  "starredSitesOnly": zod.boolean()
+})
+
+
+/**
+ * @summary Get Slack webhook configuration status (admin only)
+ */
+export const GetSlackWebhookResponse = zod.object({
+  "configured": zod.boolean(),
+  "maskedUrl": zod.string().nullish(),
+  "updatedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Store or update the Slack webhook URL (admin only)
+ */
+export const SetSlackWebhookBody = zod.object({
+  "url": zod.string()
+})
+
+export const SetSlackWebhookResponse = zod.object({
+  "configured": zod.boolean(),
+  "maskedUrl": zod.string().nullish(),
+  "updatedAt": zod.coerce.date().nullish()
+})
+
+

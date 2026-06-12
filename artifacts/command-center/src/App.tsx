@@ -24,6 +24,8 @@ import Results from "@/pages/Results";
 import Publisher from "@/pages/Publisher";
 import AiUsage from "@/pages/AiUsage";
 import AuditLog from "@/pages/AuditLog";
+import Alerts from "@/pages/Alerts";
+import AlertPreferences from "@/pages/AlertPreferences";
 import ConnectClaude from "@/pages/ConnectClaude";
 import OAuthConsent from "@/pages/OAuthConsent";
 import AppLayout from "@/components/layout/AppLayout";
@@ -181,6 +183,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
           <Route path="/connections"><ProtectedRoute component={Connections} /></Route>
           <Route path="/publisher"><ProtectedRoute component={Publisher} /></Route>
+          <Route path="/alerts"><ProtectedRoute component={Alerts} /></Route>
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>
           <Route path="/results"><ProtectedRoute component={Results} /></Route>
           <Route path="/settings/connect-claude"><ProtectedRoute component={ConnectClaude} /></Route>
@@ -189,6 +192,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/settings/sync"><ProtectedRoute component={SyncStatus} /></Route>
           <Route path="/settings/ai-usage"><ProtectedRoute component={AiUsage} /></Route>
           <Route path="/settings/audit"><ProtectedRoute component={AuditLog} /></Route>
+          <Route path="/settings/alerts"><ProtectedRoute component={AlertPreferences} /></Route>
           <Route component={NotFound} />
         </Switch>
       </QueryClientProvider>

@@ -1,4 +1,5 @@
-import { useListPlatformCredentials, getListPlatformCredentialsQueryKey, useSavePlatformCredential, useTestPlatformCredential } from "@workspace/api-client-react";
+import { useListPlatformCredentials, getListPlatformCredentialsQueryKey, useSavePlatformCredential, useTestPlatformCredential, useGetMe } from "@workspace/api-client-react";
+import SlackWebhookCard from "@/components/SlackWebhookCard";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,8 @@ import { CheckCircle2, XCircle, Loader2, Copy, Check } from "lucide-react";
 
 export default function PlatformCredentials() {
   const { data: platforms, isLoading } = useListPlatformCredentials();
+  const { data: me } = useGetMe();
+  const isAdmin = me?.role === "admin";
   const queryClient = useQueryClient();
   const { toast } = useToast();
   
@@ -228,6 +231,8 @@ export default function PlatformCredentials() {
             </Card>
           ))
         )}
+
+        {isAdmin && <SlackWebhookCard />}
       </div>
     </div>
   );

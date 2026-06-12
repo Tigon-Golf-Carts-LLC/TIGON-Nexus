@@ -24,6 +24,8 @@ tags:
     description: Data sync jobs
   - name: ai
     description: AI Insights Engine (Anthropic Claude)
+  - name: alerts
+    description: Alerting, anomaly detection, uptime monitoring, and notifications
 
 paths:
   /healthz:
@@ -1334,6 +1336,273 @@ paths:
       responses:
         "204":
           description: Revoked
+
+  # ─── Alerts & Anomaly Detection ──────────────────────────────────────────────
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [alerts]
+      summary: List alerts (history) with optional filters
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, acknowledged, resolved]
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [critical, high, medium, low, info]
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: websiteId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /alerts/test:
+    post:
+      operationId: fireTestAlert
+      tags: [alerts]
+      summary: Fire a test alert across the chosen channels (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertTestInput"
+      responses:
+        "201":
+          description: Created test alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/run-detection:
+    post:
+      operationId: runAlertDetection
+      tags: [alerts]
+      summary: Manually run anomaly + critical-alert detection (admin only)
+      responses:
+        "200":
+          description: Detection run summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertDetectionResult"
+
+  /alerts/uptime-summary:
+    get:
+      operationId: getUptimeSummary
+      tags: [alerts]
+      summary: Per-website uptime percentage and latest status
+      responses:
+        "200":
+          description: Uptime summary per website
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UptimeSummary"
+
+  /alerts/{id}/acknowledge:
+    post:
+      operationId: acknowledgeAlert
+      tags: [alerts]
+      summary: Acknowledge an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Acknowledged alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}/resolve:
+    post:
+      operationId: resolveAlert
+      tags: [alerts]
+      summary: Resolve an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Resolved alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [alerts]
+      summary: Current user's in-app notifications
+      parameters:
+        - name: unreadOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /notifications/unread-count:
+    get:
+      operationId: getUnreadNotificationCount
+      tags: [alerts]
+      summary: Count of unread in-app notifications for the current user
+      responses:
+        "200":
+          description: Unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCount"
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [alerts]
+      summary: Mark all of the current user's notifications as read
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCount"
+
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [alerts]
+      summary: Mark a single notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+
+  /alert-preferences:
+    get:
+      operationId: getAlertPreferences
+      tags: [alerts]
+      summary: Current user's notification preferences
+      responses:
+        "200":
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertPreferences"
+    put:
+      operationId: updateAlertPreferences
+      tags: [alerts]
+      summary: Update the current user's notification preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertPreferencesInput"
+      responses:
+        "200":
+          description: Updated preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertPreferences"
+
+  /settings/slack-webhook:
+    get:
+      operationId: getSlackWebhook
+      tags: [alerts]
+      summary: Get Slack webhook configuration status (admin only)
+      responses:
+        "200":
+          description: Slack webhook status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlackWebhookStatus"
+    put:
+      operationId: setSlackWebhook
+      tags: [alerts]
+      summary: Store or update the Slack webhook URL (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlackWebhookInput"
+      responses:
+        "200":
+          description: Updated status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlackWebhookStatus"
+    delete:
+      operationId: deleteSlackWebhook
+      tags: [alerts]
+      summary: Remove the Slack webhook URL (admin only)
+      responses:
+        "204":
+          description: Deleted
 
 components:
   schemas:
@@ -2841,3 +3110,189 @@ components:
         accessExpiresAt:
           type: string
           format: date-time
+
+    # ── Alerts ──────────────────────────────────────────────────────────────
+
+    Alert:
+      type: object
+      required: [id, type, severity, status, title, message, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        status:
+          type: string
+          enum: [open, acknowledged, resolved]
+        websiteId:
+          type: ["integer", "null"]
+        websiteDomain:
+          type: ["string", "null"]
+        title:
+          type: string
+        message:
+          type: string
+        metric:
+          type: ["string", "null"]
+        value:
+          type: ["number", "null"]
+        baseline:
+          type: ["number", "null"]
+        deviation:
+          type: ["number", "null"]
+        payload:
+          type: ["object", "null"]
+          additionalProperties: true
+        acknowledgedAt:
+          type: ["string", "null"]
+          format: date-time
+        resolvedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AlertTestInput:
+      type: object
+      required: [severity]
+      properties:
+        severity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        message:
+          type: string
+        websiteId:
+          type: ["integer", "null"]
+
+    AlertDetectionResult:
+      type: object
+      required: [anomaliesFound, criticalFound, alertsCreated]
+      properties:
+        anomaliesFound:
+          type: integer
+        criticalFound:
+          type: integer
+        alertsCreated:
+          type: integer
+
+    UptimeSummary:
+      type: object
+      required: [websiteId, uptimePct, lastStatus]
+      properties:
+        websiteId:
+          type: integer
+        uptimePct:
+          type: number
+        lastStatus:
+          type: string
+          enum: [up, down, unknown]
+        lastCheckedAt:
+          type: ["string", "null"]
+          format: date-time
+        sslExpiresAt:
+          type: ["string", "null"]
+          format: date-time
+        avgResponseMs:
+          type: ["integer", "null"]
+
+    Notification:
+      type: object
+      required: [id, alertId, channel, read, createdAt, alert]
+      properties:
+        id:
+          type: integer
+        alertId:
+          type: integer
+        channel:
+          type: string
+          enum: [in_app, email, slack]
+        read:
+          type: boolean
+        readAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        alert:
+          $ref: "#/components/schemas/Alert"
+
+    UnreadCount:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+
+    AlertPreferences:
+      type: object
+      required:
+        [
+          channelInApp,
+          channelEmail,
+          channelSlack,
+          minSeverity,
+          mutedTypes,
+          starredSitesOnly,
+        ]
+      properties:
+        channelInApp:
+          type: boolean
+        channelEmail:
+          type: boolean
+        channelSlack:
+          type: boolean
+        minSeverity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        mutedTypes:
+          type: array
+          items:
+            type: string
+        starredSitesOnly:
+          type: boolean
+
+    AlertPreferencesInput:
+      type: object
+      properties:
+        channelInApp:
+          type: boolean
+        channelEmail:
+          type: boolean
+        channelSlack:
+          type: boolean
+        minSeverity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        mutedTypes:
+          type: array
+          items:
+            type: string
+        starredSitesOnly:
+          type: boolean
+
+    SlackWebhookStatus:
+      type: object
+      required: [configured]
+      properties:
+        configured:
+          type: boolean
+        maskedUrl:
+          type: ["string", "null"]
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    SlackWebhookInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
