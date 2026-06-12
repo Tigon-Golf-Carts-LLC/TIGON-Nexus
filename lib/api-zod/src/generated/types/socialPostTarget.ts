@@ -21,6 +21,11 @@ export interface SocialPostTarget {
   publishedAt?: Date | null;
   /** @nullable */
   externalUrl?: string | null;
+  /**
+     * UTM-tagged destination link computed when the post is scheduled
+     * @nullable
+     */
+  taggedUrl?: string | null;
   likes: number;
   reach: number;
   clicks: number;

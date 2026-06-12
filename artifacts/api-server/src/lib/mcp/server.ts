@@ -28,6 +28,7 @@ import { listInsights } from "../aiService";
 import { getShareOfVoice, getCompetitorMovements } from "../serpService";
 import { getTechnicalHealth } from "../technicalSeoService";
 import { getAiVisibility } from "../aiVisibilityService";
+import { getPostAttribution, type AttributionPeriod } from "../attributionService";
 import { writeAuditLog } from "../auditLog";
 
 function json(data: unknown): CallToolResult {
@@ -67,6 +68,8 @@ export function createMcpServer(user: User): McpServer {
         "site's technical SEO health (Core Web Vitals, crawl findings, structured data, technical score). " +
         "Use get_ai_visibility for how visible a site is to AI assistants (AI crawler activity by bot, " +
         "AI Overview citation rate, robots.txt/llms.txt audit, and the AI Visibility Score). " +
+        "Use get_post_attribution for UTM-attributed social ROI (sessions/conversions/revenue by platform, " +
+        "top posts, and per-campaign rollups) to compare publishing channels. " +
         "Reference domains by their exact domain string or numeric websiteId.",
     },
   );
@@ -761,6 +764,25 @@ export function createMcpServer(user: User): McpServer {
       const visibility = await getAiVisibility(w.id);
       if (!visibility) return errorResult("Website not found.");
       return json(visibility);
+    },
+  );
+
+  registerReadTool(
+    "get_post_attribution",
+    {
+      title: "Get social post attribution",
+      description:
+        "UTM attribution for published social posts: seeded sessions/conversions/revenue joined to posts via their utm parameters, over a period (7d/30d/90d/all). Returns portfolio totals plus breakdowns by platform (with conversion rate, revenue-per-post and revenue-per-session for cross-channel ROI comparison), top performing posts, and per-campaign rollups. Optionally filter to a single platform (meta/x/linkedin/youtube).",
+      inputSchema: {
+        period: z.enum(["7d", "30d", "90d", "all"]).optional(),
+        platform: z.string().optional(),
+      },
+    },
+    async (args) => {
+      const period = (args?.period ?? "30d") as AttributionPeriod;
+      const platform = args?.platform ? String(args.platform) : null;
+      const report = await getPostAttribution({ period, platform });
+      return json(report);
     },
   );
 

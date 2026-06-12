@@ -16,6 +16,11 @@ export interface CreateSocialPostInput {
   /** @nullable */
   websiteId?: number | null;
   mediaUrls?: string[];
+  utmEnabled?: boolean;
+  /** @nullable */
+  utmCampaign?: string | null;
+  /** @nullable */
+  landingUrl?: string | null;
   /** @nullable */
   scheduledFor?: Date | null;
   /** @minItems 1 */

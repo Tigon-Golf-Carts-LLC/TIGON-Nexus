@@ -20,6 +20,7 @@ import { buildCompetitorContext } from "./serpService";
 import { recentAlertsForContext } from "./alertService";
 import { buildTechnicalContext } from "./technicalSeoService";
 import { buildAiVisibilityContext } from "./aiVisibilityService";
+import { buildAttributionContext } from "./attributionService";
 
 const MODEL = "claude-sonnet-4-6";
 const MAX_TOKENS = 8192;
@@ -160,6 +161,7 @@ async function buildPortfolioContext(): Promise<Record<string, unknown>> {
     .map(([theme, count]) => ({ theme, sitesRising: count }));
 
   const recentAlerts = await recentAlertsForContext();
+  const attribution = await buildAttributionContext();
 
   return {
     portfolio: {
@@ -176,6 +178,7 @@ async function buildPortfolioContext(): Promise<Record<string, unknown>> {
     strikingDistance,
     risingThemes,
     recentAlerts,
+    ...(attribution ? { socialAttribution: attribution } : {}),
   };
 }
 
@@ -280,7 +283,7 @@ Produce specific, actionable insights across these five categories:
 - "quick_win": low-effort, high-impact fixes (striking-distance keywords, CTR/title fixes, internal linking)
 - "trend": rising themes${scope === "portfolio" ? " across the portfolio" : " for this site"}
 
-${scope === "site" ? `When the data includes a "competitors" object, weigh share-of-voice standing and any keywords where a named competitor overtook us recently — treat losses as "declining" insights and contested keywords where we trail as "gap" or "quick_win" opportunities.\n\n` : ""}${scope === "site" ? `When the data includes a "technical" object (Core Web Vitals, crawl findings by severity, and structured-data errors), treat failing Core Web Vitals and critical/high crawl findings as "declining" insights with concrete remediation, and structured-data errors as "quick_win" opportunities to restore rich-result eligibility. Reference the specific pages provided.\n\n` : ""}${scope === "site" ? `When the data includes an "aiVisibility" object (AI assistant crawler activity, AI Overview citation rate, blocked AI bots, llms.txt status), treat "invisibleToAi" or any "blockedAiBots" as high-priority "declining" insights (the site is being excluded from AI answers); treat a missing llms.txt or low aiOverviewCitationRatePct as "quick_win"/"gap" opportunities to improve AI discoverability. Do not invent bots or numbers beyond what is provided.\n\n` : ""}When the data includes a "recentAlerts" array (unresolved critical/high alerts from the last 14 days — anomalies, traffic drops, uptime/SSL, connection or merchant issues), factor them in: surface the underlying problems as "declining" insights and include concrete remediation in the action plans. Do not invent alerts beyond what is provided.
+${scope === "site" ? `When the data includes a "competitors" object, weigh share-of-voice standing and any keywords where a named competitor overtook us recently — treat losses as "declining" insights and contested keywords where we trail as "gap" or "quick_win" opportunities.\n\n` : ""}${scope === "site" ? `When the data includes a "technical" object (Core Web Vitals, crawl findings by severity, and structured-data errors), treat failing Core Web Vitals and critical/high crawl findings as "declining" insights with concrete remediation, and structured-data errors as "quick_win" opportunities to restore rich-result eligibility. Reference the specific pages provided.\n\n` : ""}${scope === "site" ? `When the data includes an "aiVisibility" object (AI assistant crawler activity, AI Overview citation rate, blocked AI bots, llms.txt status), treat "invisibleToAi" or any "blockedAiBots" as high-priority "declining" insights (the site is being excluded from AI answers); treat a missing llms.txt or low aiOverviewCitationRatePct as "quick_win"/"gap" opportunities to improve AI discoverability. Do not invent bots or numbers beyond what is provided.\n\n` : ""}${scope === "portfolio" ? `When the data includes a "socialAttribution" object (UTM-attributed sessions/conversions/revenue from published social posts over the last 30 days, broken down by platform and top posts), use it to recommend reallocating publishing effort toward the platforms with the highest conversion rate and revenue-per-post: flag underperforming channels as "declining"/"gap" and high-ROI channels or post formats as "working"/"quick_win". Compare platform conversion rates directly (e.g. if one platform converts several times better than another). Do not invent platforms or numbers beyond what is provided.\n\n` : ""}When the data includes a "recentAlerts" array (unresolved critical/high alerts from the last 14 days — anomalies, traffic drops, uptime/SSL, connection or merchant issues), factor them in: surface the underlying problems as "declining" insights and include concrete remediation in the action plans. Do not invent alerts beyond what is provided.
 
 For each insight, write a concrete title, a 1-2 sentence summary grounded in the numbers provided, a priority ("high" | "medium" | "low"), an expectedImpact statement, and an actionPlan: an ordered list of concrete steps. Each step has: "step" (short imperative), "detail" (how to do it), and "expectedImpact" (what it should achieve).
 

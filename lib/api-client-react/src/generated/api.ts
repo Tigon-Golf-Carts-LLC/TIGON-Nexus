@@ -36,6 +36,7 @@ import type {
   AlertPreferences,
   AlertPreferencesInput,
   AlertTestInput,
+  AttributionReport,
   AuditLog,
   Competitor,
   CompetitorInput,
@@ -51,6 +52,7 @@ import type {
   DiscoveryUpdateInput,
   GenerateAiInsightsInput,
   GenerateAiInsightsResult,
+  GetAttributionParams,
   HealthStatus,
   KeywordInput,
   ListAiInsightsParams,
@@ -71,6 +73,7 @@ import type {
   PortfolioSearchSurfaces,
   PortfolioSummary,
   PriorityKeyword,
+  RegenerateAttribution200,
   SearchQuery,
   SerpConfig,
   SerpConfigInput,
@@ -94,6 +97,8 @@ import type {
   UptimeSummary,
   User,
   UserRoleUpdate,
+  UtmSettings,
+  UtmSettingsInput,
   Website,
   WebsiteBreakdowns,
   WebsiteDetail,
@@ -4828,6 +4833,308 @@ export const usePublishPost = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getPublishPostMutationOptions(options));
+    }
+
+export const getGetAttributionUrl = (params?: GetAttributionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/attribution?${stringifiedParams}` : `/api/attribution`
+}
+
+/**
+ * @summary UTM attribution report (sessions/conversions/revenue per post, platform, campaign)
+ */
+export const getAttribution = async (params?: GetAttributionParams, options?: RequestInit): Promise<AttributionReport> => {
+
+  return customFetch<AttributionReport>(getGetAttributionUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAttributionQueryKey = (params?: GetAttributionParams,) => {
+    return [
+    `/api/attribution`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAttributionQueryOptions = <TData = Awaited<ReturnType<typeof getAttribution>>, TError = ErrorType<unknown>>(params?: GetAttributionParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAttribution>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAttributionQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAttribution>>> = ({ signal }) => getAttribution(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAttribution>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAttributionQueryResult = NonNullable<Awaited<ReturnType<typeof getAttribution>>>
+export type GetAttributionQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary UTM attribution report (sessions/conversions/revenue per post, platform, campaign)
+ */
+
+export function useGetAttribution<TData = Awaited<ReturnType<typeof getAttribution>>, TError = ErrorType<unknown>>(
+ params?: GetAttributionParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAttribution>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAttributionQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRegenerateAttributionUrl = () => {
+
+
+
+
+  return `/api/attribution/regenerate`
+}
+
+/**
+ * @summary Regenerate seeded attribution for all published posts (admin only)
+ */
+export const regenerateAttribution = async ( options?: RequestInit): Promise<RegenerateAttribution200> => {
+
+  return customFetch<RegenerateAttribution200>(getRegenerateAttributionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRegenerateAttributionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateAttribution>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof regenerateAttribution>>, TError,void, TContext> => {
+
+const mutationKey = ['regenerateAttribution'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateAttribution>>, void> = () => {
+
+
+          return  regenerateAttribution(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegenerateAttributionMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateAttribution>>>
+
+    export type RegenerateAttributionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Regenerate seeded attribution for all published posts (admin only)
+ */
+export const useRegenerateAttribution = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateAttribution>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof regenerateAttribution>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRegenerateAttributionMutationOptions(options));
+    }
+
+export const getGetUtmSettingsUrl = () => {
+
+
+
+
+  return `/api/settings/utm`
+}
+
+/**
+ * @summary Get global UTM naming conventions
+ */
+export const getUtmSettings = async ( options?: RequestInit): Promise<UtmSettings> => {
+
+  return customFetch<UtmSettings>(getGetUtmSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUtmSettingsQueryKey = () => {
+    return [
+    `/api/settings/utm`
+    ] as const;
+    }
+
+
+export const getGetUtmSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getUtmSettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUtmSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUtmSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUtmSettings>>> = ({ signal }) => getUtmSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUtmSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetUtmSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getUtmSettings>>>
+export type GetUtmSettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get global UTM naming conventions
+ */
+
+export function useGetUtmSettings<TData = Awaited<ReturnType<typeof getUtmSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUtmSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetUtmSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetUtmSettingsUrl = () => {
+
+
+
+
+  return `/api/settings/utm`
+}
+
+/**
+ * @summary Update global UTM naming conventions (admin only)
+ */
+export const setUtmSettings = async (utmSettingsInput: UtmSettingsInput, options?: RequestInit): Promise<UtmSettings> => {
+
+  return customFetch<UtmSettings>(getSetUtmSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      utmSettingsInput,)
+  }
+);}
+
+
+
+
+export const getSetUtmSettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUtmSettings>>, TError,{data: BodyType<UtmSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setUtmSettings>>, TError,{data: BodyType<UtmSettingsInput>}, TContext> => {
+
+const mutationKey = ['setUtmSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setUtmSettings>>, {data: BodyType<UtmSettingsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setUtmSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetUtmSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof setUtmSettings>>>
+    export type SetUtmSettingsMutationBody = BodyType<UtmSettingsInput>
+    export type SetUtmSettingsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update global UTM naming conventions (admin only)
+ */
+export const useSetUtmSettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUtmSettings>>, TError,{data: BodyType<UtmSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setUtmSettings>>,
+        TError,
+        {data: BodyType<UtmSettingsInput>},
+        TContext
+      > => {
+      return useMutation(getSetUtmSettingsMutationOptions(options));
     }
 
 export const getListMediaUrl = () => {

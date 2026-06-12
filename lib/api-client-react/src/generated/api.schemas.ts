@@ -737,6 +737,11 @@ export interface SocialPostTarget {
   publishedAt?: string | null;
   /** @nullable */
   externalUrl?: string | null;
+  /**
+     * UTM-tagged destination link computed when the post is scheduled
+     * @nullable
+     */
+  taggedUrl?: string | null;
   likes: number;
   reach: number;
   clicks: number;
@@ -769,6 +774,11 @@ export interface SocialPost {
   /** @nullable */
   authorName?: string | null;
   mediaUrls: string[];
+  utmEnabled?: boolean;
+  /** @nullable */
+  utmCampaign?: string | null;
+  /** @nullable */
+  landingUrl?: string | null;
   /** @nullable */
   scheduledFor?: string | null;
   /** @nullable */
@@ -803,6 +813,11 @@ export interface CreateSocialPostInput {
   /** @nullable */
   websiteId?: number | null;
   mediaUrls?: string[];
+  utmEnabled?: boolean;
+  /** @nullable */
+  utmCampaign?: string | null;
+  /** @nullable */
+  landingUrl?: string | null;
   /** @nullable */
   scheduledFor?: string | null;
   /** @minItems 1 */
@@ -815,6 +830,11 @@ export interface UpdateSocialPostInput {
   /** @nullable */
   websiteId?: number | null;
   mediaUrls?: string[];
+  utmEnabled?: boolean;
+  /** @nullable */
+  utmCampaign?: string | null;
+  /** @nullable */
+  landingUrl?: string | null;
   /** @nullable */
   scheduledFor?: string | null;
   targets?: CreateSocialPostTargetInput[];
@@ -833,6 +853,91 @@ export interface UpdatePostStatusInput {
   status: UpdatePostStatusInputStatus;
   /** @nullable */
   scheduledFor?: string | null;
+}
+
+export type UtmSettingsSourceMap = {[key: string]: string};
+
+export interface UtmSettings {
+  medium: string;
+  defaultCampaign: string;
+  sourceMap: UtmSettingsSourceMap;
+}
+
+export type UtmSettingsInputSourceMap = {[key: string]: string};
+
+export interface UtmSettingsInput {
+  medium?: string;
+  defaultCampaign?: string;
+  sourceMap?: UtmSettingsInputSourceMap;
+}
+
+export interface AttributionRow {
+  sessions: number;
+  conversions: number;
+  revenue: number;
+  conversionRatePct: number;
+}
+
+export interface AttributionTotals {
+  sessions: number;
+  conversions: number;
+  revenue: number;
+  conversionRatePct: number;
+  posts: number;
+}
+
+export interface PostAttributionEntry {
+  postId: number;
+  title: string;
+  status: string;
+  /** @nullable */
+  websiteId?: number | null;
+  campaign: string;
+  platforms: string[];
+  sessions: number;
+  conversions: number;
+  revenue: number;
+  conversionRatePct: number;
+}
+
+export interface PlatformAttributionEntry {
+  platform: string;
+  posts: number;
+  sessions: number;
+  conversions: number;
+  revenue: number;
+  conversionRatePct: number;
+  revenuePerPost: number;
+  revenuePerSession: number;
+}
+
+export interface CampaignAttributionEntry {
+  campaign: string;
+  posts: number;
+  sessions: number;
+  conversions: number;
+  revenue: number;
+  conversionRatePct: number;
+}
+
+export type AttributionReportPeriod = typeof AttributionReportPeriod[keyof typeof AttributionReportPeriod];
+
+
+export const AttributionReportPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export interface AttributionReport {
+  period: AttributionReportPeriod;
+  /** @nullable */
+  platform: string | null;
+  totals: AttributionTotals;
+  topPosts: PostAttributionEntry[];
+  byPlatform: PlatformAttributionEntry[];
+  byCampaign: CampaignAttributionEntry[];
 }
 
 export type MediaAssetType = typeof MediaAssetType[keyof typeof MediaAssetType];
@@ -1736,6 +1841,25 @@ export const ListPostsStatus = {
   published: 'published',
   failed: 'failed',
 } as const;
+
+export type GetAttributionParams = {
+period?: GetAttributionPeriod;
+platform?: string;
+};
+
+export type GetAttributionPeriod = typeof GetAttributionPeriod[keyof typeof GetAttributionPeriod];
+
+
+export const GetAttributionPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export type RegenerateAttribution200 = {
+  rowsWritten: number;
+};
 
 export type ListAuditLogsParams = {
 action?: string;

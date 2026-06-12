@@ -1,3 +1,4 @@
 - [Alerting & Anomaly Detection](alerting-anomaly.md) — seeded uptime/Slack/email; dedupe invariant: never move an alert out of `resolved` or future alerts get suppressed.
 - [Technical SEO Health](technical-seo-health.md) — seeded CWV/crawl/structured-data; service & seed gens must stay byte-identical; healthScore = 50% technical + 50% perf.
 - [AI Search Visibility](ai-search-visibility.md) — seeded AI-crawler/citation/robots layer; service & seed gens must stay byte-identical; citations reuse serpFeatureOwnership feature ai_overview.
+- [UTM Attribution](utm-attribution.md) — seeded Publisher attribution; rows only for published posts with utmEnabled !== false; service & seed gens byte-identical; invalidate attribution query on post mutations.

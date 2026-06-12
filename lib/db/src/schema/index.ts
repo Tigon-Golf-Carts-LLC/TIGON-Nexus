@@ -12,6 +12,7 @@ export * from "./syncJobs";
 export * from "./aiInsights";
 export * from "./socialPosts";
 export * from "./socialPostTargets";
+export * from "./postAttribution";
 export * from "./mediaAssets";
 export * from "./auditLogs";
 export * from "./dataSources";

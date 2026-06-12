@@ -13,9 +13,12 @@ import {
   useDeleteMedia,
   useAiAssist,
   useGetMe,
+  useGetAttribution,
+  getGetAttributionQueryKey,
   type SocialPost,
   type MediaAsset,
   type CreateSocialPostTargetInput,
+  type PostAttributionEntry,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,6 +57,7 @@ import {
   ChevronRight,
   ImageIcon,
   Film,
+  Link2 as LinkIcon,
 } from "lucide-react";
 import { SiMeta, SiX, SiYoutube } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa6";
@@ -98,6 +102,9 @@ interface ComposerState {
   selectedPlatforms: PlatformId[];
   overrides: Record<string, string>;
   mediaUrls: string[];
+  utmEnabled: boolean;
+  utmCampaign: string;
+  landingUrl: string;
 }
 
 const EMPTY_COMPOSER: ComposerState = {
@@ -107,6 +114,9 @@ const EMPTY_COMPOSER: ComposerState = {
   selectedPlatforms: ["meta"],
   overrides: {},
   mediaUrls: [],
+  utmEnabled: true,
+  utmCampaign: "",
+  landingUrl: "",
 };
 
 export default function Publisher() {
@@ -120,12 +130,23 @@ export default function Publisher() {
     statusFilter === "all" ? undefined : { status: statusFilter as never },
   );
   const { data: media } = useListMedia();
+  const { data: attribution } = useGetAttribution({ period: "all" });
+
+  const attributionByPost = useMemo(() => {
+    const map = new Map<number, PostAttributionEntry>();
+    for (const entry of attribution?.topPosts ?? []) {
+      map.set(entry.postId, entry);
+    }
+    return map;
+  }, [attribution]);
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerState>(EMPTY_COMPOSER);
 
-  const invalidatePosts = () =>
+  const invalidatePosts = () => {
     queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetAttributionQueryKey() });
+  };
   const invalidateMedia = () =>
     queryClient.invalidateQueries({ queryKey: getListMediaQueryKey() });
 
@@ -152,6 +173,9 @@ export default function Publisher() {
         post.targets.filter((t) => t.content).map((t) => [t.platform, t.content as string]),
       ),
       mediaUrls: post.mediaUrls,
+      utmEnabled: post.utmEnabled ?? true,
+      utmCampaign: post.utmCampaign ?? "",
+      landingUrl: post.landingUrl ?? "",
     });
     setComposerOpen(true);
   }
@@ -235,6 +259,9 @@ export default function Publisher() {
             body: composer.body,
             scheduledFor,
             mediaUrls: composer.mediaUrls,
+            utmEnabled: composer.utmEnabled,
+            utmCampaign: composer.utmCampaign.trim() || null,
+            landingUrl: composer.landingUrl.trim() || null,
             targets: buildTargets(),
           },
         },
@@ -256,6 +283,9 @@ export default function Publisher() {
             status: status ?? "draft",
             scheduledFor,
             mediaUrls: composer.mediaUrls,
+            utmEnabled: composer.utmEnabled,
+            utmCampaign: composer.utmCampaign.trim() || null,
+            landingUrl: composer.landingUrl.trim() || null,
             targets: buildTargets(),
           },
         },
@@ -373,6 +403,7 @@ export default function Publisher() {
                 <PostCard
                   key={post.id}
                   post={post}
+                  attribution={attributionByPost.get(post.id)}
                   canPublish={canPublish}
                   onEdit={() => openEdit(post)}
                   onApprove={() => transition(post, "approved")}
@@ -418,6 +449,7 @@ export default function Publisher() {
 
 function PostCard({
   post,
+  attribution,
   canPublish,
   onEdit,
   onApprove,
@@ -426,6 +458,7 @@ function PostCard({
   onDelete,
 }: {
   post: SocialPost;
+  attribution?: PostAttributionEntry;
   canPublish: boolean;
   onEdit: () => void;
   onApprove: () => void;
@@ -475,6 +508,29 @@ function PostCard({
             </span>
           )}
         </div>
+
+        {post.status === "published" && attribution && (
+          <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted/50 px-3 py-2 text-xs">
+            <span className="flex items-center gap-1 font-medium text-foreground">
+              <LinkIcon className="h-3 w-3 text-primary" /> UTM attribution
+            </span>
+            <span className="text-muted-foreground">
+              {attribution.sessions.toLocaleString()} sessions
+            </span>
+            <span className="text-muted-foreground">
+              {attribution.conversions.toLocaleString()} conversions
+            </span>
+            <span className="text-emerald-500 font-medium">
+              ${attribution.revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} revenue
+            </span>
+            <span className="text-muted-foreground">
+              {attribution.conversionRatePct}% conv. rate
+            </span>
+            {attribution.campaign && (
+              <Badge variant="outline" className="text-[10px]">{attribution.campaign}</Badge>
+            )}
+          </div>
+        )}
 
         {canPublish && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -820,6 +876,53 @@ function Composer({
               onChange={(e) => setComposer((c) => ({ ...c, scheduledFor: e.target.value }))}
               className="w-64"
             />
+          </div>
+
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <LinkIcon className="h-4 w-4 text-primary" />
+                <Label className="font-medium">UTM link tracking</Label>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Checkbox
+                  checked={composer.utmEnabled}
+                  onCheckedChange={(v) =>
+                    setComposer((c) => ({ ...c, utmEnabled: v === true }))
+                  }
+                />
+                {composer.utmEnabled ? "Enabled" : "Disabled"}
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              When enabled, destination links are auto-tagged with UTM parameters at
+              schedule time so published posts can be attributed to sessions,
+              conversions, and revenue.
+            </p>
+            {composer.utmEnabled && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Campaign (optional)</Label>
+                  <Input
+                    value={composer.utmCampaign}
+                    onChange={(e) =>
+                      setComposer((c) => ({ ...c, utmCampaign: e.target.value }))
+                    }
+                    placeholder="e.g. spring_launch"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Landing URL (optional)</Label>
+                  <Input
+                    value={composer.landingUrl}
+                    onChange={(e) =>
+                      setComposer((c) => ({ ...c, landingUrl: e.target.value }))
+                    }
+                    placeholder="https://… (defaults to brand site)"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {media.length > 0 && (

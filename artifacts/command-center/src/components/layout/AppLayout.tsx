@@ -24,7 +24,8 @@ import {
   BellRing,
   ShieldAlert,
   Wrench,
-  Sparkles
+  Sparkles,
+  Link2
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -155,6 +156,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/attribution"}>
+                      <Link href="/attribution">
+                        <Link2 />
+                        <span>Attribution</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
                     <SidebarMenuButton asChild isActive={location === "/alerts"}>
                       <Link href="/alerts">
                         <ShieldAlert />
@@ -202,6 +211,16 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  {user?.role === 'admin' && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild isActive={location === "/settings/utm"}>
+                        <Link href="/settings/utm">
+                          <Link2 />
+                          <span>UTM Settings</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild isActive={location === "/settings/alerts"}>
                       <Link href="/settings/alerts">

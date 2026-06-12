@@ -30,6 +30,8 @@ export const socialPostTargetsTable = pgTable(
     status: targetStatusEnum("status").notNull().default("pending"),
     publishedAt: timestamp("published_at"),
     externalUrl: text("external_url"),
+    // UTM-tagged destination link for this platform (computed at schedule time).
+    taggedUrl: text("tagged_url"),
     // Seeded post-publish analytics.
     likes: integer("likes").notNull().default(0),
     reach: integer("reach").notNull().default(0),

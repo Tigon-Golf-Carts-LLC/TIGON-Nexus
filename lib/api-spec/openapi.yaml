@@ -1313,6 +1313,78 @@ paths:
               schema:
                 $ref: "#/components/schemas/SocialPost"
 
+  /attribution:
+    get:
+      operationId: getAttribution
+      tags: [attribution]
+      summary: UTM attribution report (sessions/conversions/revenue per post, platform, campaign)
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, all]
+        - name: platform
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Attribution report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributionReport"
+
+  /attribution/regenerate:
+    post:
+      operationId: regenerateAttribution
+      tags: [attribution]
+      summary: Regenerate seeded attribution for all published posts (admin only)
+      responses:
+        "200":
+          description: Regeneration result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rowsWritten]
+                properties:
+                  rowsWritten:
+                    type: integer
+
+  /settings/utm:
+    get:
+      operationId: getUtmSettings
+      tags: [attribution]
+      summary: Get global UTM naming conventions
+      responses:
+        "200":
+          description: UTM settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UtmSettings"
+    put:
+      operationId: setUtmSettings
+      tags: [attribution]
+      summary: Update global UTM naming conventions (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UtmSettingsInput"
+      responses:
+        "200":
+          description: Updated UTM settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UtmSettings"
+
   /media:
     get:
       operationId: listMedia
@@ -2731,6 +2803,9 @@ components:
           format: date-time
         externalUrl:
           type: ["string", "null"]
+        taggedUrl:
+          type: ["string", "null"]
+          description: UTM-tagged destination link computed when the post is scheduled
         likes:
           type: integer
         reach:
@@ -2769,6 +2844,12 @@ components:
           type: array
           items:
             type: string
+        utmEnabled:
+          type: boolean
+        utmCampaign:
+          type: ["string", "null"]
+        landingUrl:
+          type: ["string", "null"]
         scheduledFor:
           type: ["string", "null"]
           format: date-time
@@ -2813,6 +2894,12 @@ components:
           type: array
           items:
             type: string
+        utmEnabled:
+          type: boolean
+        utmCampaign:
+          type: ["string", "null"]
+        landingUrl:
+          type: ["string", "null"]
         scheduledFor:
           type: ["string", "null"]
           format: date-time
@@ -2835,6 +2922,12 @@ components:
           type: array
           items:
             type: string
+        utmEnabled:
+          type: boolean
+        utmCampaign:
+          type: ["string", "null"]
+        landingUrl:
+          type: ["string", "null"]
         scheduledFor:
           type: ["string", "null"]
           format: date-time
@@ -2853,6 +2946,150 @@ components:
         scheduledFor:
           type: ["string", "null"]
           format: date-time
+
+    UtmSettings:
+      type: object
+      required: [medium, defaultCampaign, sourceMap]
+      properties:
+        medium:
+          type: string
+        defaultCampaign:
+          type: string
+        sourceMap:
+          type: object
+          additionalProperties:
+            type: string
+
+    UtmSettingsInput:
+      type: object
+      properties:
+        medium:
+          type: string
+        defaultCampaign:
+          type: string
+        sourceMap:
+          type: object
+          additionalProperties:
+            type: string
+
+    AttributionRow:
+      type: object
+      required: [sessions, conversions, revenue, conversionRatePct]
+      properties:
+        sessions:
+          type: integer
+        conversions:
+          type: integer
+        revenue:
+          type: number
+        conversionRatePct:
+          type: number
+
+    AttributionTotals:
+      type: object
+      required: [sessions, conversions, revenue, conversionRatePct, posts]
+      properties:
+        sessions:
+          type: integer
+        conversions:
+          type: integer
+        revenue:
+          type: number
+        conversionRatePct:
+          type: number
+        posts:
+          type: integer
+
+    PostAttributionEntry:
+      type: object
+      required:
+        [postId, title, status, campaign, platforms, sessions, conversions, revenue, conversionRatePct]
+      properties:
+        postId:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+        websiteId:
+          type: ["integer", "null"]
+        campaign:
+          type: string
+        platforms:
+          type: array
+          items:
+            type: string
+        sessions:
+          type: integer
+        conversions:
+          type: integer
+        revenue:
+          type: number
+        conversionRatePct:
+          type: number
+
+    PlatformAttributionEntry:
+      type: object
+      required:
+        [platform, posts, sessions, conversions, revenue, conversionRatePct, revenuePerPost, revenuePerSession]
+      properties:
+        platform:
+          type: string
+        posts:
+          type: integer
+        sessions:
+          type: integer
+        conversions:
+          type: integer
+        revenue:
+          type: number
+        conversionRatePct:
+          type: number
+        revenuePerPost:
+          type: number
+        revenuePerSession:
+          type: number
+
+    CampaignAttributionEntry:
+      type: object
+      required: [campaign, posts, sessions, conversions, revenue, conversionRatePct]
+      properties:
+        campaign:
+          type: string
+        posts:
+          type: integer
+        sessions:
+          type: integer
+        conversions:
+          type: integer
+        revenue:
+          type: number
+        conversionRatePct:
+          type: number
+
+    AttributionReport:
+      type: object
+      required: [period, platform, totals, topPosts, byPlatform, byCampaign]
+      properties:
+        period:
+          type: string
+          enum: [7d, 30d, 90d, all]
+        platform:
+          type: ["string", "null"]
+        totals:
+          $ref: "#/components/schemas/AttributionTotals"
+        topPosts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PostAttributionEntry"
+        byPlatform:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformAttributionEntry"
+        byCampaign:
+          type: array
+          items:
+            $ref: "#/components/schemas/CampaignAttributionEntry"
 
     MediaAsset:
       type: object

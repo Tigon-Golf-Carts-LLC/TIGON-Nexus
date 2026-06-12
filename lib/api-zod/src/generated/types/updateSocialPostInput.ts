@@ -13,6 +13,11 @@ export interface UpdateSocialPostInput {
   /** @nullable */
   websiteId?: number | null;
   mediaUrls?: string[];
+  utmEnabled?: boolean;
+  /** @nullable */
+  utmCampaign?: string | null;
+  /** @nullable */
+  landingUrl?: string | null;
   /** @nullable */
   scheduledFor?: Date | null;
   targets?: CreateSocialPostTargetInput[];

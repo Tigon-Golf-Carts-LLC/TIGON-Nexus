@@ -6,6 +6,7 @@ import {
   integer,
   pgEnum,
   jsonb,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 import { websitesTable } from "./websites";
@@ -34,6 +35,11 @@ export const socialPostsTable = pgTable("social_posts", {
     .references(() => usersTable.id, { onDelete: "cascade" }),
   // Selected media URLs from the media library.
   mediaUrls: jsonb("media_urls").$type<string[]>().notNull().default([]),
+  // UTM attribution (Phase 8.5): per-post toggle + campaign override + the
+  // destination link that gets UTM-tagged when the post is scheduled.
+  utmEnabled: boolean("utm_enabled").notNull().default(true),
+  utmCampaign: text("utm_campaign"),
+  landingUrl: text("landing_url"),
   scheduledFor: timestamp("scheduled_for"),
   publishedAt: timestamp("published_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),

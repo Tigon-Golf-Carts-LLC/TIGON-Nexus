@@ -18,6 +18,7 @@ import competitorsRouter from "./competitors";
 import alertsRouter from "./alerts";
 import technicalRouter from "./technical";
 import aiVisibilityRouter from "./aiVisibility";
+import attributionRouter from "./attribution";
 import { oauthApiRouter } from "./oauth";
 
 const router: IRouter = Router();
@@ -41,6 +42,7 @@ router.use(competitorsRouter);
 router.use(alertsRouter);
 router.use(technicalRouter);
 router.use(aiVisibilityRouter);
+router.use(attributionRouter);
 router.use(oauthApiRouter);
 
 export default router;

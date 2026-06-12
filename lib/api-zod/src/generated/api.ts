@@ -1349,6 +1349,9 @@ export const ListPostsResponseItem = zod.object({
   "authorUserId": zod.number(),
   "authorName": zod.string().nullish(),
   "mediaUrls": zod.array(zod.string()),
+  "utmEnabled": zod.boolean().optional(),
+  "utmCampaign": zod.string().nullish(),
+  "landingUrl": zod.string().nullish(),
   "scheduledFor": zod.coerce.date().nullish(),
   "publishedAt": zod.coerce.date().nullish(),
   "targets": zod.array(zod.object({
@@ -1359,6 +1362,7 @@ export const ListPostsResponseItem = zod.object({
   "status": zod.enum(['pending', 'published', 'failed']),
   "publishedAt": zod.coerce.date().nullish(),
   "externalUrl": zod.string().nullish(),
+  "taggedUrl": zod.string().nullish().describe('UTM-tagged destination link computed when the post is scheduled'),
   "likes": zod.number(),
   "reach": zod.number(),
   "clicks": zod.number(),
@@ -1384,6 +1388,9 @@ export const CreatePostBody = zod.object({
   "status": zod.enum(['draft', 'approved', 'scheduled', 'published', 'failed']).optional(),
   "websiteId": zod.number().nullish(),
   "mediaUrls": zod.array(zod.string()).optional(),
+  "utmEnabled": zod.boolean().optional(),
+  "utmCampaign": zod.string().nullish(),
+  "landingUrl": zod.string().nullish(),
   "scheduledFor": zod.coerce.date().nullish(),
   "targets": zod.array(zod.object({
   "platform": zod.string(),
@@ -1409,6 +1416,9 @@ export const GetPostResponse = zod.object({
   "authorUserId": zod.number(),
   "authorName": zod.string().nullish(),
   "mediaUrls": zod.array(zod.string()),
+  "utmEnabled": zod.boolean().optional(),
+  "utmCampaign": zod.string().nullish(),
+  "landingUrl": zod.string().nullish(),
   "scheduledFor": zod.coerce.date().nullish(),
   "publishedAt": zod.coerce.date().nullish(),
   "targets": zod.array(zod.object({
@@ -1419,6 +1429,7 @@ export const GetPostResponse = zod.object({
   "status": zod.enum(['pending', 'published', 'failed']),
   "publishedAt": zod.coerce.date().nullish(),
   "externalUrl": zod.string().nullish(),
+  "taggedUrl": zod.string().nullish().describe('UTM-tagged destination link computed when the post is scheduled'),
   "likes": zod.number(),
   "reach": zod.number(),
   "clicks": zod.number(),
@@ -1442,6 +1453,9 @@ export const UpdatePostBody = zod.object({
   "body": zod.string().optional(),
   "websiteId": zod.number().nullish(),
   "mediaUrls": zod.array(zod.string()).optional(),
+  "utmEnabled": zod.boolean().optional(),
+  "utmCampaign": zod.string().nullish(),
+  "landingUrl": zod.string().nullish(),
   "scheduledFor": zod.coerce.date().nullish(),
   "targets": zod.array(zod.object({
   "platform": zod.string(),
@@ -1459,6 +1473,9 @@ export const UpdatePostResponse = zod.object({
   "authorUserId": zod.number(),
   "authorName": zod.string().nullish(),
   "mediaUrls": zod.array(zod.string()),
+  "utmEnabled": zod.boolean().optional(),
+  "utmCampaign": zod.string().nullish(),
+  "landingUrl": zod.string().nullish(),
   "scheduledFor": zod.coerce.date().nullish(),
   "publishedAt": zod.coerce.date().nullish(),
   "targets": zod.array(zod.object({
@@ -1469,6 +1486,7 @@ export const UpdatePostResponse = zod.object({
   "status": zod.enum(['pending', 'published', 'failed']),
   "publishedAt": zod.coerce.date().nullish(),
   "externalUrl": zod.string().nullish(),
+  "taggedUrl": zod.string().nullish().describe('UTM-tagged destination link computed when the post is scheduled'),
   "likes": zod.number(),
   "reach": zod.number(),
   "clicks": zod.number(),
@@ -1510,6 +1528,9 @@ export const UpdatePostStatusResponse = zod.object({
   "authorUserId": zod.number(),
   "authorName": zod.string().nullish(),
   "mediaUrls": zod.array(zod.string()),
+  "utmEnabled": zod.boolean().optional(),
+  "utmCampaign": zod.string().nullish(),
+  "landingUrl": zod.string().nullish(),
   "scheduledFor": zod.coerce.date().nullish(),
   "publishedAt": zod.coerce.date().nullish(),
   "targets": zod.array(zod.object({
@@ -1520,6 +1541,7 @@ export const UpdatePostStatusResponse = zod.object({
   "status": zod.enum(['pending', 'published', 'failed']),
   "publishedAt": zod.coerce.date().nullish(),
   "externalUrl": zod.string().nullish(),
+  "taggedUrl": zod.string().nullish().describe('UTM-tagged destination link computed when the post is scheduled'),
   "likes": zod.number(),
   "reach": zod.number(),
   "clicks": zod.number(),
@@ -1548,6 +1570,9 @@ export const PublishPostResponse = zod.object({
   "authorUserId": zod.number(),
   "authorName": zod.string().nullish(),
   "mediaUrls": zod.array(zod.string()),
+  "utmEnabled": zod.boolean().optional(),
+  "utmCampaign": zod.string().nullish(),
+  "landingUrl": zod.string().nullish(),
   "scheduledFor": zod.coerce.date().nullish(),
   "publishedAt": zod.coerce.date().nullish(),
   "targets": zod.array(zod.object({
@@ -1558,6 +1583,7 @@ export const PublishPostResponse = zod.object({
   "status": zod.enum(['pending', 'published', 'failed']),
   "publishedAt": zod.coerce.date().nullish(),
   "externalUrl": zod.string().nullish(),
+  "taggedUrl": zod.string().nullish().describe('UTM-tagged destination link computed when the post is scheduled'),
   "likes": zod.number(),
   "reach": zod.number(),
   "clicks": zod.number(),
@@ -1566,6 +1592,91 @@ export const PublishPostResponse = zod.object({
 })),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary UTM attribution report (sessions/conversions/revenue per post, platform, campaign)
+ */
+export const GetAttributionQueryParams = zod.object({
+  "period": zod.enum(['7d', '30d', '90d', 'all']).optional(),
+  "platform": zod.coerce.string().optional()
+})
+
+export const GetAttributionResponse = zod.object({
+  "period": zod.enum(['7d', '30d', '90d', 'all']),
+  "platform": zod.string().nullable(),
+  "totals": zod.object({
+  "sessions": zod.number(),
+  "conversions": zod.number(),
+  "revenue": zod.number(),
+  "conversionRatePct": zod.number(),
+  "posts": zod.number()
+}),
+  "topPosts": zod.array(zod.object({
+  "postId": zod.number(),
+  "title": zod.string(),
+  "status": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "campaign": zod.string(),
+  "platforms": zod.array(zod.string()),
+  "sessions": zod.number(),
+  "conversions": zod.number(),
+  "revenue": zod.number(),
+  "conversionRatePct": zod.number()
+})),
+  "byPlatform": zod.array(zod.object({
+  "platform": zod.string(),
+  "posts": zod.number(),
+  "sessions": zod.number(),
+  "conversions": zod.number(),
+  "revenue": zod.number(),
+  "conversionRatePct": zod.number(),
+  "revenuePerPost": zod.number(),
+  "revenuePerSession": zod.number()
+})),
+  "byCampaign": zod.array(zod.object({
+  "campaign": zod.string(),
+  "posts": zod.number(),
+  "sessions": zod.number(),
+  "conversions": zod.number(),
+  "revenue": zod.number(),
+  "conversionRatePct": zod.number()
+}))
+})
+
+
+/**
+ * @summary Regenerate seeded attribution for all published posts (admin only)
+ */
+export const RegenerateAttributionResponse = zod.object({
+  "rowsWritten": zod.number()
+})
+
+
+/**
+ * @summary Get global UTM naming conventions
+ */
+export const GetUtmSettingsResponse = zod.object({
+  "medium": zod.string(),
+  "defaultCampaign": zod.string(),
+  "sourceMap": zod.record(zod.string(), zod.string())
+})
+
+
+/**
+ * @summary Update global UTM naming conventions (admin only)
+ */
+export const SetUtmSettingsBody = zod.object({
+  "medium": zod.string().optional(),
+  "defaultCampaign": zod.string().optional(),
+  "sourceMap": zod.record(zod.string(), zod.string()).optional()
+})
+
+export const SetUtmSettingsResponse = zod.object({
+  "medium": zod.string(),
+  "defaultCampaign": zod.string(),
+  "sourceMap": zod.record(zod.string(), zod.string())
 })
 
 

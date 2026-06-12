@@ -12,8 +12,50 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { CreatePostBody, UpdatePostBody, UpdatePostStatusBody } from "@workspace/api-zod";
 import { writeAuditLog } from "../lib/auditLog";
+import {
+  getUtmSettings,
+  buildTaggedUrl,
+  defaultLandingUrl,
+  type UtmSettings,
+} from "../lib/utm";
+import { regenerateAttributionForPost } from "../lib/attributionService";
 
 const router = Router();
+
+/**
+ * Compute the UTM-tagged destination link for each target of a post, honoring
+ * the per-post toggle and campaign override plus global naming conventions.
+ * When UTM is disabled, the bare landing URL is stored (no params).
+ */
+async function applyTaggedUrls(
+  post: SocialPost,
+  targets: SocialPostTarget[],
+  settings?: UtmSettings,
+): Promise<void> {
+  const utmSettings = settings ?? (await getUtmSettings());
+  const website =
+    post.websiteId != null
+      ? await db.query.websitesTable.findFirst({
+          where: eq(websitesTable.id, post.websiteId),
+        })
+      : null;
+  const landing = post.landingUrl?.trim() || defaultLandingUrl(website?.domain ?? null);
+
+  for (const t of targets) {
+    const taggedUrl = post.utmEnabled
+      ? buildTaggedUrl(landing, {
+          platform: t.platform,
+          postId: post.id,
+          campaign: post.utmCampaign ?? null,
+          settings: utmSettings,
+        })
+      : landing;
+    await db
+      .update(socialPostTargetsTable)
+      .set({ taggedUrl })
+      .where(eq(socialPostTargetsTable.id, t.id));
+  }
+}
 
 const PRIORITY_PLATFORMS = ["meta", "x", "linkedin", "youtube"];
 
@@ -30,6 +72,7 @@ function formatTarget(t: SocialPostTarget) {
     status: t.status,
     publishedAt: t.publishedAt ? t.publishedAt.toISOString() : null,
     externalUrl: t.externalUrl ?? null,
+    taggedUrl: t.taggedUrl ?? null,
     likes: t.likes,
     reach: t.reach,
     clicks: t.clicks,
@@ -54,6 +97,9 @@ function formatPost(
     authorUserId: p.authorUserId,
     authorName,
     mediaUrls: p.mediaUrls ?? [],
+    utmEnabled: p.utmEnabled,
+    utmCampaign: p.utmCampaign ?? null,
+    landingUrl: p.landingUrl ?? null,
     scheduledFor: p.scheduledFor ? p.scheduledFor.toISOString() : null,
     publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
     targets: targets.map(formatTarget),
@@ -169,6 +215,9 @@ router.post("/posts", requireAuth, async (req, res) => {
         websiteId: body.websiteId ?? null,
         authorUserId: req.userId!,
         mediaUrls: body.mediaUrls ?? [],
+        utmEnabled: body.utmEnabled ?? true,
+        utmCampaign: body.utmCampaign ?? null,
+        landingUrl: body.landingUrl ?? null,
         scheduledFor: body.scheduledFor ? new Date(body.scheduledFor) : null,
       })
       .returning();
@@ -224,6 +273,9 @@ router.patch("/posts/:postId", requireAuth, async (req, res) => {
     if (body.body !== undefined) update.body = body.body;
     if (body.websiteId !== undefined) update.websiteId = body.websiteId ?? null;
     if (body.mediaUrls !== undefined) update.mediaUrls = body.mediaUrls;
+    if (body.utmEnabled !== undefined) update.utmEnabled = body.utmEnabled;
+    if (body.utmCampaign !== undefined) update.utmCampaign = body.utmCampaign ?? null;
+    if (body.landingUrl !== undefined) update.landingUrl = body.landingUrl ?? null;
     if (body.scheduledFor !== undefined) {
       update.scheduledFor = body.scheduledFor ? new Date(body.scheduledFor) : null;
     }
@@ -250,6 +302,16 @@ router.patch("/posts/:postId", requireAuth, async (req, res) => {
       }
       return row;
     });
+
+    // Tagged URLs are computed at schedule time; recompute if the post is
+    // already scheduled and its targets/landing/campaign/toggle may have moved.
+    if (updated.status === "scheduled") {
+      const targets = await db
+        .select()
+        .from(socialPostTargetsTable)
+        .where(eq(socialPostTargetsTable.postId, postId));
+      await applyTaggedUrls(updated, targets);
+    }
 
     res.json(await loadPostResponse(updated));
   } catch (err) {
@@ -319,6 +381,15 @@ router.post("/posts/:postId/status", requireAuth, async (req, res) => {
       .where(eq(socialPostsTable.id, postId))
       .returning();
 
+    // Compute UTM-tagged destination links when a post is scheduled.
+    if (body.status === "scheduled") {
+      const targets = await db
+        .select()
+        .from(socialPostTargetsTable)
+        .where(eq(socialPostTargetsTable.postId, postId));
+      await applyTaggedUrls(updated, targets);
+    }
+
     await writeAuditLog({
       actorUserId: req.userId,
       actorEmail: req.userEmail,
@@ -361,6 +432,10 @@ router.post("/posts/:postId/publish", requireAuth, async (req, res) => {
       .from(socialPostTargetsTable)
       .where(eq(socialPostTargetsTable.postId, postId));
 
+    // Ensure tagged URLs exist even if the post was published without first
+    // moving through the scheduled state.
+    await applyTaggedUrls(existing, targets);
+
     // Simulated publish: mark each target published and seed engagement analytics.
     for (const t of targets) {
       const reach = 500 + Math.floor(Math.random() * 9500);
@@ -384,6 +459,9 @@ router.post("/posts/:postId/publish", requireAuth, async (req, res) => {
       .set({ status: "published", publishedAt: now, updatedAt: now })
       .where(eq(socialPostsTable.id, postId))
       .returning();
+
+    // Generate seeded UTM attribution for the freshly published post.
+    await regenerateAttributionForPost(postId);
 
     await writeAuditLog({
       actorUserId: req.userId,

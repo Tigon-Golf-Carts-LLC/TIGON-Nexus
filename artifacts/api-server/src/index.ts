@@ -6,6 +6,7 @@ import { generateInsights, generateDigest } from "./lib/aiService";
 import { runSerpTracking } from "./lib/serpService";
 import { runTechnicalCrawl } from "./lib/technicalSeoService";
 import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
+import { regenerateAllAttribution } from "./lib/attributionService";
 import {
   runAnomalyDetection,
   runCriticalChecks,
@@ -106,4 +107,13 @@ app.listen(port, (err) => {
     });
   });
   logger.info("AI visibility checks scheduled (daily 06:45)");
+
+  // UTM attribution: daily at 07:00 UTC. Extends each published post's seeded
+  // sessions/conversions/revenue through today (capped at 90 days).
+  cron.schedule("0 7 * * *", () => {
+    regenerateAllAttribution().catch((err) => {
+      logger.error({ err }, "Scheduled attribution regeneration failed");
+    });
+  });
+  logger.info("UTM attribution regeneration scheduled (daily 07:00)");
 });

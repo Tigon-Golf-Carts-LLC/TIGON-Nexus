@@ -21,6 +21,11 @@ export interface SocialPost {
   /** @nullable */
   authorName?: string | null;
   mediaUrls: string[];
+  utmEnabled?: boolean;
+  /** @nullable */
+  utmCampaign?: string | null;
+  /** @nullable */
+  landingUrl?: string | null;
   /** @nullable */
   scheduledFor?: Date | null;
   /** @nullable */
