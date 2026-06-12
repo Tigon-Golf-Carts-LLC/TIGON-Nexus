@@ -29,6 +29,12 @@ import { getShareOfVoice, getCompetitorMovements } from "../serpService";
 import { getTechnicalHealth } from "../technicalSeoService";
 import { getAiVisibility } from "../aiVisibilityService";
 import { getPostAttribution, type AttributionPeriod } from "../attributionService";
+import {
+  getPaidPerformance,
+  getWebsitePaidPerformance,
+  getCallConversions,
+  type PaidPeriod,
+} from "../paidChannelsService";
 import { writeAuditLog } from "../auditLog";
 
 function json(data: unknown): CallToolResult {
@@ -70,6 +76,9 @@ export function createMcpServer(user: User): McpServer {
         "AI Overview citation rate, robots.txt/llms.txt audit, and the AI Visibility Score). " +
         "Use get_post_attribution for UTM-attributed social ROI (sessions/conversions/revenue by platform, " +
         "top posts, and per-campaign rollups) to compare publishing channels. " +
+        "Use get_paid_performance for paid-ad spend/ROAS across Google Ads & Microsoft Advertising (portfolio " +
+        "or per-site with a blended paid+organic wasted-spend view), and get_call_conversions for tracked " +
+        "phone-call conversions by source. " +
         "Reference domains by their exact domain string or numeric websiteId.",
     },
   );
@@ -782,6 +791,56 @@ export function createMcpServer(user: User): McpServer {
       const period = (args?.period ?? "30d") as AttributionPeriod;
       const platform = args?.platform ? String(args.platform) : null;
       const report = await getPostAttribution({ period, platform });
+      return json(report);
+    },
+  );
+
+  registerReadTool(
+    "get_paid_performance",
+    {
+      title: "Get paid channel performance",
+      description:
+        "Paid advertising performance across Google Ads & Microsoft Advertising over a period (7d/30d/90d/all). Without a domain, returns portfolio totals (spend, clicks, conversions, ROAS, CPA, call count), per-account rollups, top campaigns, and a spend/conversions trend. With a websiteId or exact domain, returns that site's campaigns plus a blended paid+organic keyword footprint that flags wasted spend on terms the site already ranks #1 for organically.",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+        period: z.enum(["7d", "30d", "90d", "all"]).optional(),
+      },
+    },
+    async (args) => {
+      const period = (args?.period ?? "30d") as PaidPeriod;
+      if (args?.websiteId != null || args?.domain) {
+        const w = await resolveWebsite(args);
+        if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+        const detail = await getWebsitePaidPerformance(w.id, period);
+        return json(detail);
+      }
+      const portfolio = await getPaidPerformance({ period });
+      return json(portfolio);
+    },
+  );
+
+  registerReadTool(
+    "get_call_conversions",
+    {
+      title: "Get call conversions",
+      description:
+        "Tracked phone-call conversions (CallRail) over a period (7d/30d/90d/all). Without a domain, returns portfolio call totals (calls, qualified, first-time callers, total value, avg duration), a breakdown by source, a daily trend, and recent calls. With a websiteId or exact domain, scopes the report to that site.",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+        period: z.enum(["7d", "30d", "90d", "all"]).optional(),
+      },
+    },
+    async (args) => {
+      const period = (args?.period ?? "30d") as PaidPeriod;
+      let websiteId: number | undefined;
+      if (args?.websiteId != null || args?.domain) {
+        const w = await resolveWebsite(args);
+        if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+        websiteId = w.id;
+      }
+      const report = await getCallConversions({ period, websiteId });
       return json(report);
     },
   );

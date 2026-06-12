@@ -7,6 +7,7 @@ import { runSerpTracking } from "./lib/serpService";
 import { runTechnicalCrawl } from "./lib/technicalSeoService";
 import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
 import { regenerateAllAttribution } from "./lib/attributionService";
+import { runPaidIngestion } from "./lib/paidChannelsService";
 import {
   runAnomalyDetection,
   runCriticalChecks,
@@ -116,4 +117,13 @@ app.listen(port, (err) => {
     });
   });
   logger.info("UTM attribution regeneration scheduled (daily 07:00)");
+
+  // Paid channels & call tracking: daily at 07:15 UTC. Appends today's campaign
+  // daily performance + tracked phone calls for paid sites. Seeded/deterministic.
+  cron.schedule("15 7 * * *", () => {
+    runPaidIngestion({ triggeredBy: "schedule" }).catch((err) => {
+      logger.error({ err }, "Scheduled paid ingestion failed");
+    });
+  });
+  logger.info("Paid channel ingestion scheduled (daily 07:15)");
 });

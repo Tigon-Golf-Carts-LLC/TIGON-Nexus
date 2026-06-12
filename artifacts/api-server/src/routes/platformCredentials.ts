@@ -136,6 +136,42 @@ const PLATFORMS: PlatformDef[] = [
     ],
   },
   {
+    platform: "google_ads",
+    displayName: "Google Ads",
+    oauthSupported: false,
+    consoleUrl: "https://ads.google.com/aw/apicenter",
+    setupSteps: [
+      "Open Google Ads → Tools → API Center",
+      "Apply for a Developer Token (Basic access is enough for read)",
+      "Note your MCC / Customer ID",
+      "Paste your Developer Token below (Client ID can be left blank)",
+    ],
+  },
+  {
+    platform: "microsoft_ads",
+    displayName: "Microsoft Advertising",
+    oauthSupported: false,
+    consoleUrl: "https://developers.ads.microsoft.com/",
+    setupSteps: [
+      "Open Microsoft Advertising → Developer Portal",
+      "Request a Developer Token",
+      "Register an application to obtain credentials",
+      "Paste your Developer Token below (Client ID can be left blank)",
+    ],
+  },
+  {
+    platform: "callrail",
+    displayName: "CallRail (Call Tracking)",
+    oauthSupported: false,
+    consoleUrl: "https://app.callrail.com/",
+    setupSteps: [
+      "Open CallRail → Account → Integrations → API Keys",
+      "Create a new API v3 key",
+      "Note your Account ID",
+      "Paste your API Key below (Client ID can be left blank)",
+    ],
+  },
+  {
     platform: "anthropic",
     displayName: "Anthropic Claude (AI Insights)",
     oauthSupported: false,

@@ -18,6 +18,7 @@ import SearchSurfaces from "@/pages/SearchSurfaces";
 import Discoveries from "@/pages/Discoveries";
 import TechnicalIssues from "@/pages/TechnicalIssues";
 import AiSearch from "@/pages/AiSearch";
+import PaidChannels from "@/pages/PaidChannels";
 import PlatformCredentials from "@/pages/PlatformCredentials";
 import Users from "@/pages/Users";
 import SyncStatus from "@/pages/SyncStatus";
@@ -184,6 +185,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
           <Route path="/technical"><ProtectedRoute component={TechnicalIssues} /></Route>
           <Route path="/ai-search"><ProtectedRoute component={AiSearch} /></Route>
+          <Route path="/paid"><ProtectedRoute component={PaidChannels} /></Route>
           <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
           <Route path="/websites/:id/competitors"><ProtectedRoute component={ShareOfVoice} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>

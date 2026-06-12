@@ -38,6 +38,7 @@ import type {
   AlertTestInput,
   AttributionReport,
   AuditLog,
+  CallConversionsReport,
   Competitor,
   CompetitorInput,
   CompetitorMovements,
@@ -53,6 +54,8 @@ import type {
   GenerateAiInsightsInput,
   GenerateAiInsightsResult,
   GetAttributionParams,
+  GetCallConversionsParams,
+  GetPaidPerformanceParams,
   HealthStatus,
   KeywordInput,
   ListAiInsightsParams,
@@ -67,6 +70,8 @@ import type {
   Notification,
   OAuthInitiateInput,
   OAuthInitiateResult,
+  PaidPortfolio,
+  PaidRunResult,
   PlatformCredentialInput,
   PlatformCredentialStatus,
   PortfolioMovers,
@@ -103,6 +108,7 @@ import type {
   WebsiteBreakdowns,
   WebsiteDetail,
   WebsiteMetrics,
+  WebsitePaidPerformance,
   WebsiteSearchSurfaces,
   YoutubeOverview
 } from './api.schemas';
@@ -499,7 +505,7 @@ export function useListPlatformCredentials<TData = Awaited<ReturnType<typeof lis
 
 
 
-export const getSavePlatformCredentialUrl = (platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads',) => {
+export const getSavePlatformCredentialUrl = (platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail',) => {
 
 
 
@@ -510,7 +516,7 @@ export const getSavePlatformCredentialUrl = (platform: 'google' | 'meta' | 'clou
 /**
  * @summary Store or update credentials for a platform (admin only)
  */
-export const savePlatformCredential = async (platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads',
+export const savePlatformCredential = async (platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail',
     platformCredentialInput: PlatformCredentialInput, options?: RequestInit): Promise<PlatformCredentialStatus> => {
 
   return customFetch<PlatformCredentialStatus>(getSavePlatformCredentialUrl(platform),
@@ -527,8 +533,8 @@ export const savePlatformCredential = async (platform: 'google' | 'meta' | 'clou
 
 
 export const getSavePlatformCredentialMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads';data: BodyType<PlatformCredentialInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads';data: BodyType<PlatformCredentialInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>}, TContext> => {
 
 const mutationKey = ['savePlatformCredential'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -540,7 +546,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePlatformCredential>>, {platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads';data: BodyType<PlatformCredentialInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePlatformCredential>>, {platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>}> = (props) => {
           const {platform,data} = props ?? {};
 
           return  savePlatformCredential(platform,data,requestOptions)
@@ -561,11 +567,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Store or update credentials for a platform (admin only)
  */
 export const useSavePlatformCredential = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads';data: BodyType<PlatformCredentialInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof savePlatformCredential>>,
         TError,
-        {platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads';data: BodyType<PlatformCredentialInput>},
+        {platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>},
         TContext
       > => {
       return useMutation(getSavePlatformCredentialMutationOptions(options));
@@ -3191,6 +3197,321 @@ export const useRunAiVisibilityChecks = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRunAiVisibilityChecksMutationOptions(options));
+    }
+
+export const getGetPaidPerformanceUrl = (params?: GetPaidPerformanceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/paid-performance?${stringifiedParams}` : `/api/paid-performance`
+}
+
+/**
+ * @summary Portfolio paid performance — per-account & per-campaign rollups with ROAS
+ */
+export const getPaidPerformance = async (params?: GetPaidPerformanceParams, options?: RequestInit): Promise<PaidPortfolio> => {
+
+  return customFetch<PaidPortfolio>(getGetPaidPerformanceUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPaidPerformanceQueryKey = (params?: GetPaidPerformanceParams,) => {
+    return [
+    `/api/paid-performance`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPaidPerformanceQueryOptions = <TData = Awaited<ReturnType<typeof getPaidPerformance>>, TError = ErrorType<unknown>>(params?: GetPaidPerformanceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaidPerformance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPaidPerformanceQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPaidPerformance>>> = ({ signal }) => getPaidPerformance(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPaidPerformance>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPaidPerformanceQueryResult = NonNullable<Awaited<ReturnType<typeof getPaidPerformance>>>
+export type GetPaidPerformanceQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Portfolio paid performance — per-account & per-campaign rollups with ROAS
+ */
+
+export function useGetPaidPerformance<TData = Awaited<ReturnType<typeof getPaidPerformance>>, TError = ErrorType<unknown>>(
+ params?: GetPaidPerformanceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPaidPerformance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPaidPerformanceQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWebsitePaidPerformanceUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/paid-performance`
+}
+
+/**
+ * @summary Per-site paid performance (30d) — campaigns + blended paid/organic keyword footprint with wasted-spend flags
+ */
+export const getWebsitePaidPerformance = async (websiteId: number, options?: RequestInit): Promise<WebsitePaidPerformance> => {
+
+  return customFetch<WebsitePaidPerformance>(getGetWebsitePaidPerformanceUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWebsitePaidPerformanceQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/paid-performance`
+    ] as const;
+    }
+
+
+export const getGetWebsitePaidPerformanceQueryOptions = <TData = Awaited<ReturnType<typeof getWebsitePaidPerformance>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsitePaidPerformance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWebsitePaidPerformanceQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsitePaidPerformance>>> = ({ signal }) => getWebsitePaidPerformance(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsitePaidPerformance>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWebsitePaidPerformanceQueryResult = NonNullable<Awaited<ReturnType<typeof getWebsitePaidPerformance>>>
+export type GetWebsitePaidPerformanceQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Per-site paid performance (30d) — campaigns + blended paid/organic keyword footprint with wasted-spend flags
+ */
+
+export function useGetWebsitePaidPerformance<TData = Awaited<ReturnType<typeof getWebsitePaidPerformance>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWebsitePaidPerformance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWebsitePaidPerformanceQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCallConversionsUrl = (params?: GetCallConversionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/call-conversions?${stringifiedParams}` : `/api/call-conversions`
+}
+
+/**
+ * @summary Call conversions report — totals, by-source, trend, recent (portfolio or per-site)
+ */
+export const getCallConversions = async (params?: GetCallConversionsParams, options?: RequestInit): Promise<CallConversionsReport> => {
+
+  return customFetch<CallConversionsReport>(getGetCallConversionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCallConversionsQueryKey = (params?: GetCallConversionsParams,) => {
+    return [
+    `/api/call-conversions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCallConversionsQueryOptions = <TData = Awaited<ReturnType<typeof getCallConversions>>, TError = ErrorType<unknown>>(params?: GetCallConversionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallConversions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCallConversionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallConversions>>> = ({ signal }) => getCallConversions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallConversions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCallConversionsQueryResult = NonNullable<Awaited<ReturnType<typeof getCallConversions>>>
+export type GetCallConversionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Call conversions report — totals, by-source, trend, recent (portfolio or per-site)
+ */
+
+export function useGetCallConversions<TData = Awaited<ReturnType<typeof getCallConversions>>, TError = ErrorType<unknown>>(
+ params?: GetCallConversionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallConversions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCallConversionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunPaidIngestionUrl = () => {
+
+
+
+
+  return `/api/paid-channels/run-ingestion`
+}
+
+/**
+ * @summary Manually run paid-channel ingestion (campaign daily + call conversions) across tracked sites (admin only)
+ */
+export const runPaidIngestion = async ( options?: RequestInit): Promise<PaidRunResult> => {
+
+  return customFetch<PaidRunResult>(getRunPaidIngestionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunPaidIngestionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPaidIngestion>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runPaidIngestion>>, TError,void, TContext> => {
+
+const mutationKey = ['runPaidIngestion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runPaidIngestion>>, void> = () => {
+
+
+          return  runPaidIngestion(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunPaidIngestionMutationResult = NonNullable<Awaited<ReturnType<typeof runPaidIngestion>>>
+
+    export type RunPaidIngestionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually run paid-channel ingestion (campaign daily + call conversions) across tracked sites (admin only)
+ */
+export const useRunPaidIngestion = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPaidIngestion>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runPaidIngestion>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunPaidIngestionMutationOptions(options));
     }
 
 export const getListDiscoveriesUrl = () => {

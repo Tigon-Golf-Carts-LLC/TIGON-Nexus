@@ -28,6 +28,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AiInsights } from "@/components/AiInsights";
 import { SearchSurfacesPanel } from "@/components/SearchSurfacesPanel";
 import { TechnicalHealthPanel } from "@/components/TechnicalHealthPanel";
+import { PaidPerformancePanel } from "@/components/PaidPerformancePanel";
+import { CallConversionsCard } from "@/components/CallConversionsCard";
 
 export default function WebsiteDetail() {
   const params = useParams();
@@ -308,6 +310,9 @@ export default function WebsiteDetail() {
 
           {/* Technical Health */}
           <TechnicalHealthPanel websiteId={id} />
+
+          {/* Paid Channels */}
+          <PaidPerformancePanel websiteId={id} />
         </div>
 
         {/* Right Column - Edge, Flags, Breakdowns */}
@@ -362,6 +367,9 @@ export default function WebsiteDetail() {
               )}
             </CardContent>
           </Card>
+
+          {/* Call Conversions */}
+          <CallConversionsCard websiteId={id} />
 
           {/* Merchant Center */}
           <Card>

@@ -25,7 +25,8 @@ import {
   ShieldAlert,
   Wrench,
   Sparkles,
-  Link2
+  Link2,
+  Megaphone
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -136,6 +137,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/ai-search">
                         <Sparkles />
                         <span>AI Search</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/paid"}>
+                      <Link href="/paid">
+                        <Megaphone />
+                        <span>Paid Channels</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

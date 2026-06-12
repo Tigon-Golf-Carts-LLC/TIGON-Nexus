@@ -21,3 +21,4 @@ export * from "./competitors";
 export * from "./alerts";
 export * from "./technicalSeo";
 export * from "./aiVisibility";
+export * from "./paidChannels";

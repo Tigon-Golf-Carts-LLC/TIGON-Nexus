@@ -89,7 +89,7 @@ export const ListPlatformCredentialsResponse = zod.array(ListPlatformCredentials
  * @summary Store or update credentials for a platform (admin only)
  */
 export const SavePlatformCredentialParams = zod.object({
-  "platform": zod.enum(['google', 'meta', 'cloudflare', 'bing', 'yandex', 'youtube', 'merchant_center', 'google_business', 'x', 'linkedin', 'pinterest', 'tiktok', 'mastodon', 'bluesky', 'telegram', 'discord', 'reddit', 'tumblr', 'medium', 'wordpress', 'threads'])
+  "platform": zod.enum(['google', 'meta', 'cloudflare', 'bing', 'yandex', 'youtube', 'merchant_center', 'google_business', 'x', 'linkedin', 'pinterest', 'tiktok', 'mastodon', 'bluesky', 'telegram', 'discord', 'reddit', 'tumblr', 'medium', 'wordpress', 'threads', 'google_ads', 'microsoft_ads', 'callrail'])
 })
 
 export const SavePlatformCredentialBody = zod.object({
@@ -985,6 +985,159 @@ export const GetAiVisibilityResponse = zod.object({
   "impressions7d": zod.number(),
   "aiRequests7d": zod.number()
 })
+})
+
+
+/**
+ * @summary Portfolio paid performance — per-account & per-campaign rollups with ROAS
+ */
+export const GetPaidPerformanceQueryParams = zod.object({
+  "period": zod.enum(['7d', '30d', '90d', 'all']).optional()
+})
+
+export const GetPaidPerformanceResponse = zod.object({
+  "period": zod.enum(['7d', '30d', '90d', 'all']),
+  "totals": zod.object({
+  "cost": zod.number(),
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "conversions": zod.number(),
+  "conversionValue": zod.number(),
+  "roas": zod.number(),
+  "cpa": zod.number(),
+  "calls": zod.number()
+}),
+  "byAccount": zod.array(zod.object({
+  "accountId": zod.number(),
+  "platform": zod.string(),
+  "accountName": zod.string(),
+  "externalId": zod.string(),
+  "cost": zod.number(),
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "conversions": zod.number(),
+  "conversionValue": zod.number(),
+  "roas": zod.number(),
+  "campaigns": zod.number()
+})),
+  "topCampaigns": zod.array(zod.object({
+  "campaignId": zod.number(),
+  "name": zod.string(),
+  "platform": zod.string(),
+  "accountName": zod.string(),
+  "websiteId": zod.number().nullable(),
+  "domain": zod.string().nullable(),
+  "status": zod.string(),
+  "cost": zod.number(),
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "conversions": zod.number(),
+  "conversionValue": zod.number(),
+  "roas": zod.number()
+})),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "cost": zod.number(),
+  "conversions": zod.number()
+}))
+})
+
+
+/**
+ * @summary Per-site paid performance (30d) — campaigns + blended paid/organic keyword footprint with wasted-spend flags
+ */
+export const GetWebsitePaidPerformanceParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetWebsitePaidPerformanceResponse = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "connected": zod.boolean(),
+  "period": zod.enum(['7d', '30d', '90d', 'all']),
+  "totals": zod.object({
+  "cost": zod.number(),
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "conversions": zod.number(),
+  "conversionValue": zod.number(),
+  "roas": zod.number(),
+  "cpa": zod.number(),
+  "calls": zod.number()
+}),
+  "campaigns": zod.array(zod.object({
+  "campaignId": zod.number(),
+  "name": zod.string(),
+  "platform": zod.string(),
+  "accountName": zod.string(),
+  "websiteId": zod.number().nullable(),
+  "domain": zod.string().nullable(),
+  "status": zod.string(),
+  "cost": zod.number(),
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "conversions": zod.number(),
+  "conversionValue": zod.number(),
+  "roas": zod.number()
+})),
+  "blendedKeywords": zod.array(zod.object({
+  "keyword": zod.string(),
+  "matchType": zod.string(),
+  "paidCost": zod.number(),
+  "paidClicks": zod.number(),
+  "paidConversions": zod.number(),
+  "organicPosition": zod.number().nullable(),
+  "organicClicks": zod.number(),
+  "wastedSpend": zod.boolean()
+})),
+  "wastedSpendTotal": zod.number(),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "cost": zod.number(),
+  "conversions": zod.number()
+}))
+})
+
+
+/**
+ * @summary Call conversions report — totals, by-source, trend, recent (portfolio or per-site)
+ */
+export const GetCallConversionsQueryParams = zod.object({
+  "period": zod.enum(['7d', '30d', '90d', 'all']).optional(),
+  "websiteId": zod.coerce.number().optional()
+})
+
+export const GetCallConversionsResponse = zod.object({
+  "period": zod.enum(['7d', '30d', '90d', 'all']),
+  "websiteId": zod.number().nullable(),
+  "totals": zod.object({
+  "calls": zod.number(),
+  "qualified": zod.number(),
+  "firstTimeCallers": zod.number(),
+  "totalValue": zod.number(),
+  "avgDurationSec": zod.number()
+}),
+  "bySource": zod.array(zod.object({
+  "source": zod.string(),
+  "calls": zod.number(),
+  "qualified": zod.number(),
+  "value": zod.number()
+})),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "calls": zod.number()
+})),
+  "recent": zod.array(zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "domain": zod.string().nullable(),
+  "source": zod.string(),
+  "callerMasked": zod.string(),
+  "durationSec": zod.number(),
+  "firstTime": zod.boolean(),
+  "value": zod.number().nullable(),
+  "occurredAt": zod.string()
+}))
 })
 
 

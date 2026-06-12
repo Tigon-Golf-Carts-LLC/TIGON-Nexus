@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link2, AlertCircle, RefreshCw, Trash2, Plus, Search, Globe, ShoppingBag } from "lucide-react";
-import { SiGoogle, SiGoogleanalytics, SiCloudflare, SiYandexcloud, SiYoutube, SiX, SiMeta } from "react-icons/si";
+import { Link2, AlertCircle, RefreshCw, Trash2, Plus, Search, Globe, ShoppingBag, Megaphone, Phone } from "lucide-react";
+import { SiGoogle, SiGoogleanalytics, SiCloudflare, SiYandexcloud, SiYoutube, SiX, SiMeta, SiGoogleads } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa6";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useState } from "react";
@@ -21,6 +21,9 @@ const PLATFORMS = [
   { id: 'cloudflare', name: 'Cloudflare', icon: SiCloudflare, color: '#F38020', type: 'token' },
   { id: 'bing', name: 'Bing Webmaster', icon: Globe, color: '#00898A', type: 'token' },
   { id: 'yandex', name: 'Yandex Webmaster', icon: SiYandexcloud, color: '#FFCC00', type: 'token' },
+  { id: 'google_ads', name: 'Google Ads', icon: SiGoogleads, color: '#4285F4', type: 'token' },
+  { id: 'microsoft_ads', name: 'Microsoft Advertising', icon: Megaphone, color: '#0078D4', type: 'token' },
+  { id: 'callrail', name: 'CallRail', icon: Phone, color: '#1FB6FF', type: 'token' },
 ];
 
 export default function Connections() {

@@ -1559,6 +1559,166 @@ export interface AiVisibilityRunResult {
   message?: string;
 }
 
+export interface PaidTotals {
+  cost: number;
+  clicks: number;
+  impressions: number;
+  conversions: number;
+  conversionValue: number;
+  roas: number;
+  cpa: number;
+  calls: number;
+}
+
+export interface PaidTrendPoint {
+  date: string;
+  cost: number;
+  conversions: number;
+}
+
+export interface AdAccountSummary {
+  accountId: number;
+  platform: string;
+  accountName: string;
+  externalId: string;
+  cost: number;
+  clicks: number;
+  impressions: number;
+  conversions: number;
+  conversionValue: number;
+  roas: number;
+  campaigns: number;
+}
+
+export interface AdCampaignSummary {
+  campaignId: number;
+  name: string;
+  platform: string;
+  accountName: string;
+  /** @nullable */
+  websiteId: number | null;
+  /** @nullable */
+  domain: string | null;
+  status: string;
+  cost: number;
+  clicks: number;
+  impressions: number;
+  conversions: number;
+  conversionValue: number;
+  roas: number;
+}
+
+export type PaidPortfolioPeriod = typeof PaidPortfolioPeriod[keyof typeof PaidPortfolioPeriod];
+
+
+export const PaidPortfolioPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export interface PaidPortfolio {
+  period: PaidPortfolioPeriod;
+  totals: PaidTotals;
+  byAccount: AdAccountSummary[];
+  topCampaigns: AdCampaignSummary[];
+  trend: PaidTrendPoint[];
+}
+
+export interface BlendedKeyword {
+  keyword: string;
+  matchType: string;
+  paidCost: number;
+  paidClicks: number;
+  paidConversions: number;
+  /** @nullable */
+  organicPosition: number | null;
+  organicClicks: number;
+  wastedSpend: boolean;
+}
+
+export type WebsitePaidPerformancePeriod = typeof WebsitePaidPerformancePeriod[keyof typeof WebsitePaidPerformancePeriod];
+
+
+export const WebsitePaidPerformancePeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export interface WebsitePaidPerformance {
+  websiteId: number;
+  domain: string;
+  connected: boolean;
+  period: WebsitePaidPerformancePeriod;
+  totals: PaidTotals;
+  campaigns: AdCampaignSummary[];
+  blendedKeywords: BlendedKeyword[];
+  wastedSpendTotal: number;
+  trend: PaidTrendPoint[];
+}
+
+export interface CallConversionEntry {
+  id: number;
+  websiteId: number;
+  /** @nullable */
+  domain: string | null;
+  source: string;
+  callerMasked: string;
+  durationSec: number;
+  firstTime: boolean;
+  /** @nullable */
+  value: number | null;
+  occurredAt: string;
+}
+
+export interface CallSourceBreakdown {
+  source: string;
+  calls: number;
+  qualified: number;
+  value: number;
+}
+
+export interface CallTrendPoint {
+  date: string;
+  calls: number;
+}
+
+export type CallConversionsReportPeriod = typeof CallConversionsReportPeriod[keyof typeof CallConversionsReportPeriod];
+
+
+export const CallConversionsReportPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export type CallConversionsReportTotals = {
+  calls: number;
+  qualified: number;
+  firstTimeCallers: number;
+  totalValue: number;
+  avgDurationSec: number;
+};
+
+export interface CallConversionsReport {
+  period: CallConversionsReportPeriod;
+  /** @nullable */
+  websiteId: number | null;
+  totals: CallConversionsReportTotals;
+  bySource: CallSourceBreakdown[];
+  trend: CallTrendPoint[];
+  recent: CallConversionEntry[];
+}
+
+export interface PaidRunResult {
+  sitesIngested: number;
+  message?: string;
+}
+
 export interface ConnectedApp {
   id: number;
   clientName: string;
@@ -1786,6 +1946,35 @@ export const ListTechnicalIssuesSeverity = {
   high: 'high',
   medium: 'medium',
   low: 'low',
+} as const;
+
+export type GetPaidPerformanceParams = {
+period?: GetPaidPerformancePeriod;
+};
+
+export type GetPaidPerformancePeriod = typeof GetPaidPerformancePeriod[keyof typeof GetPaidPerformancePeriod];
+
+
+export const GetPaidPerformancePeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
+} as const;
+
+export type GetCallConversionsParams = {
+period?: GetCallConversionsPeriod;
+websiteId?: number;
+};
+
+export type GetCallConversionsPeriod = typeof GetCallConversionsPeriod[keyof typeof GetCallConversionsPeriod];
+
+
+export const GetCallConversionsPeriod = {
+  '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  all: 'all',
 } as const;
 
 export type ListAiInsightsParams = {

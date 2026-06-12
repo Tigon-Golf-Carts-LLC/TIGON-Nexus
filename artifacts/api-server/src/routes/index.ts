@@ -18,6 +18,7 @@ import competitorsRouter from "./competitors";
 import alertsRouter from "./alerts";
 import technicalRouter from "./technical";
 import aiVisibilityRouter from "./aiVisibility";
+import paidChannelsRouter from "./paidChannels";
 import attributionRouter from "./attribution";
 import { oauthApiRouter } from "./oauth";
 
@@ -42,6 +43,7 @@ router.use(competitorsRouter);
 router.use(alertsRouter);
 router.use(technicalRouter);
 router.use(aiVisibilityRouter);
+router.use(paidChannelsRouter);
 router.use(attributionRouter);
 router.use(oauthApiRouter);
 

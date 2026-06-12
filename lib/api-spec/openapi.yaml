@@ -30,6 +30,8 @@ tags:
     description: Technical SEO health — Core Web Vitals, crawl findings, structured data
   - name: aiVisibility
     description: AI Search Visibility — AI crawler activity, robots/llms audit, AI Overview citations, score
+  - name: paid
+    description: Paid Channels & Call Tracking — ad accounts, campaign performance, blended paid+organic, call conversions
 
 paths:
   /healthz:
@@ -157,6 +159,9 @@ paths:
                 medium,
                 wordpress,
                 threads,
+                google_ads,
+                microsoft_ads,
+                callrail,
               ]
       requestBody:
         required: true
@@ -872,6 +877,85 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AiVisibilityRunResult"
+
+  # ─── Paid Channels & Call Tracking ───────────────────────────────────────────
+
+  /paid-performance:
+    get:
+      operationId: getPaidPerformance
+      tags: [paid]
+      summary: Portfolio paid performance — per-account & per-campaign rollups with ROAS
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, all]
+      responses:
+        "200":
+          description: Portfolio paid performance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaidPortfolio"
+
+  /websites/{websiteId}/paid-performance:
+    get:
+      operationId: getWebsitePaidPerformance
+      tags: [paid]
+      summary: Per-site paid performance (30d) — campaigns + blended paid/organic keyword footprint with wasted-spend flags
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Per-site paid performance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsitePaidPerformance"
+
+  /call-conversions:
+    get:
+      operationId: getCallConversions
+      tags: [paid]
+      summary: Call conversions report — totals, by-source, trend, recent (portfolio or per-site)
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [7d, 30d, 90d, all]
+        - name: websiteId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Call conversions report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallConversionsReport"
+
+  /paid-channels/run-ingestion:
+    post:
+      operationId: runPaidIngestion
+      tags: [paid]
+      summary: Manually run paid-channel ingestion (campaign daily + call conversions) across tracked sites (admin only)
+      responses:
+        "202":
+          description: Paid ingestion run result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaidRunResult"
 
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
@@ -3887,6 +3971,259 @@ components:
       required: [sitesChecked]
       properties:
         sitesChecked:
+          type: integer
+        message:
+          type: string
+
+    PaidTotals:
+      type: object
+      required: [cost, clicks, impressions, conversions, conversionValue, roas, cpa, calls]
+      properties:
+        cost:
+          type: number
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        conversions:
+          type: integer
+        conversionValue:
+          type: number
+        roas:
+          type: number
+        cpa:
+          type: number
+        calls:
+          type: integer
+
+    PaidTrendPoint:
+      type: object
+      required: [date, cost, conversions]
+      properties:
+        date:
+          type: string
+        cost:
+          type: number
+        conversions:
+          type: integer
+
+    AdAccountSummary:
+      type: object
+      required: [accountId, platform, accountName, externalId, cost, clicks, impressions, conversions, conversionValue, roas, campaigns]
+      properties:
+        accountId:
+          type: integer
+        platform:
+          type: string
+        accountName:
+          type: string
+        externalId:
+          type: string
+        cost:
+          type: number
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        conversions:
+          type: integer
+        conversionValue:
+          type: number
+        roas:
+          type: number
+        campaigns:
+          type: integer
+
+    AdCampaignSummary:
+      type: object
+      required: [campaignId, name, platform, accountName, websiteId, domain, status, cost, clicks, impressions, conversions, conversionValue, roas]
+      properties:
+        campaignId:
+          type: integer
+        name:
+          type: string
+        platform:
+          type: string
+        accountName:
+          type: string
+        websiteId:
+          type: ["integer", "null"]
+        domain:
+          type: ["string", "null"]
+        status:
+          type: string
+        cost:
+          type: number
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        conversions:
+          type: integer
+        conversionValue:
+          type: number
+        roas:
+          type: number
+
+    PaidPortfolio:
+      type: object
+      required: [period, totals, byAccount, topCampaigns, trend]
+      properties:
+        period:
+          type: string
+          enum: [7d, 30d, 90d, all]
+        totals:
+          $ref: "#/components/schemas/PaidTotals"
+        byAccount:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdAccountSummary"
+        topCampaigns:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdCampaignSummary"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaidTrendPoint"
+
+    BlendedKeyword:
+      type: object
+      required: [keyword, matchType, paidCost, paidClicks, paidConversions, organicPosition, organicClicks, wastedSpend]
+      properties:
+        keyword:
+          type: string
+        matchType:
+          type: string
+        paidCost:
+          type: number
+        paidClicks:
+          type: integer
+        paidConversions:
+          type: integer
+        organicPosition:
+          type: ["number", "null"]
+        organicClicks:
+          type: integer
+        wastedSpend:
+          type: boolean
+
+    WebsitePaidPerformance:
+      type: object
+      required: [websiteId, domain, connected, period, totals, campaigns, blendedKeywords, wastedSpendTotal, trend]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        connected:
+          type: boolean
+        period:
+          type: string
+          enum: [7d, 30d, 90d, all]
+        totals:
+          $ref: "#/components/schemas/PaidTotals"
+        campaigns:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdCampaignSummary"
+        blendedKeywords:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlendedKeyword"
+        wastedSpendTotal:
+          type: number
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaidTrendPoint"
+
+    CallConversionEntry:
+      type: object
+      required: [id, websiteId, domain, source, callerMasked, durationSec, firstTime, value, occurredAt]
+      properties:
+        id:
+          type: integer
+        websiteId:
+          type: integer
+        domain:
+          type: ["string", "null"]
+        source:
+          type: string
+        callerMasked:
+          type: string
+        durationSec:
+          type: integer
+        firstTime:
+          type: boolean
+        value:
+          type: ["number", "null"]
+        occurredAt:
+          type: string
+
+    CallSourceBreakdown:
+      type: object
+      required: [source, calls, qualified, value]
+      properties:
+        source:
+          type: string
+        calls:
+          type: integer
+        qualified:
+          type: integer
+        value:
+          type: number
+
+    CallTrendPoint:
+      type: object
+      required: [date, calls]
+      properties:
+        date:
+          type: string
+        calls:
+          type: integer
+
+    CallConversionsReport:
+      type: object
+      required: [period, websiteId, totals, bySource, trend, recent]
+      properties:
+        period:
+          type: string
+          enum: [7d, 30d, 90d, all]
+        websiteId:
+          type: ["integer", "null"]
+        totals:
+          type: object
+          required: [calls, qualified, firstTimeCallers, totalValue, avgDurationSec]
+          properties:
+            calls:
+              type: integer
+            qualified:
+              type: integer
+            firstTimeCallers:
+              type: integer
+            totalValue:
+              type: number
+            avgDurationSec:
+              type: integer
+        bySource:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallSourceBreakdown"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallTrendPoint"
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallConversionEntry"
+
+    PaidRunResult:
+      type: object
+      required: [sitesIngested]
+      properties:
+        sitesIngested:
           type: integer
         message:
           type: string
