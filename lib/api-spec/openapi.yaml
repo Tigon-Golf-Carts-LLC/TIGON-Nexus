@@ -36,6 +36,8 @@ tags:
     description: Change Log & Annotations — manual/auto timeline events and Google algorithm updates correlated with traffic shifts
   - name: reviews
     description: Reviews & Local Reputation — Google Business Profile reviews, local-search performance, and AI-drafted responses requiring human approval
+  - name: archive
+    description: Historical Archive & Data Insurance — per-source data retention vs platform limits, and verified database backups
 
 paths:
   /healthz:
@@ -2144,6 +2146,45 @@ paths:
               schema:
                 $ref: "#/components/schemas/ReviewsRunResult"
 
+  /data-archive:
+    get:
+      operationId: getDataArchive
+      tags: [archive]
+      summary: Data retention archive — per-source history held vs upstream platform retention limits
+      responses:
+        "200":
+          description: Data archive retention model
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataArchive"
+
+  /backups:
+    get:
+      operationId: getBackupOverview
+      tags: [archive]
+      summary: Database backup overview — schedule, totals, and recent backup runs (admin only)
+      responses:
+        "200":
+          description: Backup overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupOverview"
+
+  /backups/run:
+    post:
+      operationId: runBackup
+      tags: [archive]
+      summary: Trigger a manual database backup (admin only)
+      responses:
+        "202":
+          description: Backup started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunBackupResult"
+
 components:
   schemas:
     HealthStatus:
@@ -2504,12 +2545,33 @@ components:
         period:
           type: integer
           enum: [7, 28, 90]
+        yoyAvailable:
+          type: boolean
+          description: Whether enough continuous history (13+ months) exists for a year-over-year comparison
+        yoy:
+          type: ["array", "null"]
+          description: Prior-year daily series aligned to the current window (included automatically when 13+ months of history exists; otherwise null)
+          items:
+            $ref: "#/components/schemas/YoyMetric"
         daily:
           type: array
           items:
             $ref: "#/components/schemas/DailyMetric"
         totals:
           $ref: "#/components/schemas/MetricTotals"
+
+    YoyMetric:
+      type: object
+      required: [date, clicks, impressions]
+      properties:
+        date:
+          type: string
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        sessions:
+          type: ["integer", "null"]
 
     MetricTotals:
       type: object
@@ -4941,5 +5003,136 @@ components:
           type: integer
         alertsRaised:
           type: integer
+        message:
+          type: string
+
+    # ── Archive & Data Insurance ─────────────────────────────────────────────
+
+    ArchiveSource:
+      type: object
+      required:
+        [
+          key,
+          label,
+          category,
+          platformRetentionMonths,
+          note,
+          earliest,
+          latest,
+          points,
+          heldMonths,
+          coverageStatus,
+          monthsBeyondPlatform,
+          yoyEligible,
+        ]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        category:
+          type: string
+        platformRetentionMonths:
+          type: ["number", "null"]
+        note:
+          type: string
+        earliest:
+          type: ["string", "null"]
+        latest:
+          type: ["string", "null"]
+        points:
+          type: integer
+        heldMonths:
+          type: number
+        coverageStatus:
+          type: string
+          enum: [first_party, beyond, building]
+        monthsBeyondPlatform:
+          type: number
+        yoyEligible:
+          type: boolean
+
+    DataArchive:
+      type: object
+      required: [generatedAt, yoyThresholdMonths, totals, sources]
+      properties:
+        generatedAt:
+          type: string
+        yoyThresholdMonths:
+          type: integer
+        totals:
+          type: object
+          required:
+            [sources, sourcesBeyondPlatform, yoyEligibleSources, totalDataPoints]
+          properties:
+            sources:
+              type: integer
+            sourcesBeyondPlatform:
+              type: integer
+            yoyEligibleSources:
+              type: integer
+            totalDataPoints:
+              type: integer
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArchiveSource"
+
+    BackupRun:
+      type: object
+      required: [id, status, trigger, verified, startedAt]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [running, completed, failed]
+        trigger:
+          type: string
+        fileName:
+          type: ["string", "null"]
+        sizeBytes:
+          type: ["integer", "null"]
+        tableCount:
+          type: ["integer", "null"]
+        verified:
+          type: boolean
+        verifiedAt:
+          type: ["string", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        startedAt:
+          type: string
+        completedAt:
+          type: ["string", "null"]
+        createdByEmail:
+          type: ["string", "null"]
+
+    BackupOverview:
+      type: object
+      required:
+        [schedule, lastBackupAt, totalBackups, totalSizeBytes, runs]
+      properties:
+        schedule:
+          type: string
+        backupDir:
+          type: string
+        lastBackupAt:
+          type: ["string", "null"]
+        lastVerifiedAt:
+          type: ["string", "null"]
+        totalBackups:
+          type: integer
+        totalSizeBytes:
+          type: integer
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupRun"
+
+    RunBackupResult:
+      type: object
+      required: [message]
+      properties:
         message:
           type: string

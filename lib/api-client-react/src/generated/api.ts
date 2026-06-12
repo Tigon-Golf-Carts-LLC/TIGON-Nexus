@@ -42,6 +42,7 @@ import type {
   ApproveReviewResponseInput,
   AttributionReport,
   AuditLog,
+  BackupOverview,
   CallConversionsReport,
   Competitor,
   CompetitorInput,
@@ -51,6 +52,7 @@ import type {
   CreateMediaInput,
   CreateSocialPostInput,
   CredentialTestResult,
+  DataArchive,
   DataSourceSetting,
   Discovery,
   DiscoveryRunResult,
@@ -91,6 +93,7 @@ import type {
   ReviewResponse,
   ReviewResponsePosted,
   ReviewsRunResult,
+  RunBackupResult,
   SearchQuery,
   SerpConfig,
   SerpConfigInput,
@@ -8000,5 +8003,229 @@ export const useRunReviewsIngestion = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRunReviewsIngestionMutationOptions(options));
+    }
+
+export const getGetDataArchiveUrl = () => {
+
+
+
+
+  return `/api/data-archive`
+}
+
+/**
+ * @summary Data retention archive — per-source history held vs upstream platform retention limits
+ */
+export const getDataArchive = async ( options?: RequestInit): Promise<DataArchive> => {
+
+  return customFetch<DataArchive>(getGetDataArchiveUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDataArchiveQueryKey = () => {
+    return [
+    `/api/data-archive`
+    ] as const;
+    }
+
+
+export const getGetDataArchiveQueryOptions = <TData = Awaited<ReturnType<typeof getDataArchive>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDataArchive>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDataArchiveQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDataArchive>>> = ({ signal }) => getDataArchive({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDataArchive>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDataArchiveQueryResult = NonNullable<Awaited<ReturnType<typeof getDataArchive>>>
+export type GetDataArchiveQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Data retention archive — per-source history held vs upstream platform retention limits
+ */
+
+export function useGetDataArchive<TData = Awaited<ReturnType<typeof getDataArchive>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDataArchive>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDataArchiveQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetBackupOverviewUrl = () => {
+
+
+
+
+  return `/api/backups`
+}
+
+/**
+ * @summary Database backup overview — schedule, totals, and recent backup runs (admin only)
+ */
+export const getBackupOverview = async ( options?: RequestInit): Promise<BackupOverview> => {
+
+  return customFetch<BackupOverview>(getGetBackupOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBackupOverviewQueryKey = () => {
+    return [
+    `/api/backups`
+    ] as const;
+    }
+
+
+export const getGetBackupOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getBackupOverview>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBackupOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBackupOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBackupOverview>>> = ({ signal }) => getBackupOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBackupOverview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBackupOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getBackupOverview>>>
+export type GetBackupOverviewQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Database backup overview — schedule, totals, and recent backup runs (admin only)
+ */
+
+export function useGetBackupOverview<TData = Awaited<ReturnType<typeof getBackupOverview>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBackupOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBackupOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunBackupUrl = () => {
+
+
+
+
+  return `/api/backups/run`
+}
+
+/**
+ * @summary Trigger a manual database backup (admin only)
+ */
+export const runBackup = async ( options?: RequestInit): Promise<RunBackupResult> => {
+
+  return customFetch<RunBackupResult>(getRunBackupUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunBackupMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBackup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runBackup>>, TError,void, TContext> => {
+
+const mutationKey = ['runBackup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runBackup>>, void> = () => {
+
+
+          return  runBackup(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunBackupMutationResult = NonNullable<Awaited<ReturnType<typeof runBackup>>>
+
+    export type RunBackupMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Trigger a manual database backup (admin only)
+ */
+export const useRunBackup = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBackup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runBackup>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunBackupMutationOptions(options));
     }
 

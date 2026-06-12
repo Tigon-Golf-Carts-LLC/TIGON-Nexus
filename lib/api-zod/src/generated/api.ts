@@ -395,6 +395,13 @@ export const GetWebsiteMetricsParams = zod.object({
 export const GetWebsiteMetricsResponse = zod.object({
   "websiteId": zod.number(),
   "period": zod.union([zod.literal(7),zod.literal(28),zod.literal(90)]),
+  "yoyAvailable": zod.boolean().optional().describe('Whether enough continuous history (13+ months) exists for a year-over-year comparison'),
+  "yoy": zod.array(zod.object({
+  "date": zod.string(),
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "sessions": zod.number().nullish()
+})).nullish().describe('Prior-year daily series aligned to the current window (included automatically when 13+ months of history exists; otherwise null)'),
   "daily": zod.array(zod.object({
   "date": zod.coerce.date(),
   "clicks": zod.number(),
@@ -2474,6 +2481,62 @@ export const ApproveReviewResponseResponse = zod.object({
   "reviewId": zod.number(),
   "status": zod.string(),
   "postedAt": zod.string()
+})
+
+
+/**
+ * @summary Data retention archive — per-source history held vs upstream platform retention limits
+ */
+export const GetDataArchiveResponse = zod.object({
+  "generatedAt": zod.string(),
+  "yoyThresholdMonths": zod.number(),
+  "totals": zod.object({
+  "sources": zod.number(),
+  "sourcesBeyondPlatform": zod.number(),
+  "yoyEligibleSources": zod.number(),
+  "totalDataPoints": zod.number()
+}),
+  "sources": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "category": zod.string(),
+  "platformRetentionMonths": zod.number().nullable(),
+  "note": zod.string(),
+  "earliest": zod.string().nullable(),
+  "latest": zod.string().nullable(),
+  "points": zod.number(),
+  "heldMonths": zod.number(),
+  "coverageStatus": zod.enum(['first_party', 'beyond', 'building']),
+  "monthsBeyondPlatform": zod.number(),
+  "yoyEligible": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Database backup overview — schedule, totals, and recent backup runs (admin only)
+ */
+export const GetBackupOverviewResponse = zod.object({
+  "schedule": zod.string(),
+  "backupDir": zod.string().optional(),
+  "lastBackupAt": zod.string().nullable(),
+  "lastVerifiedAt": zod.string().nullish(),
+  "totalBackups": zod.number(),
+  "totalSizeBytes": zod.number(),
+  "runs": zod.array(zod.object({
+  "id": zod.number(),
+  "status": zod.enum(['running', 'completed', 'failed']),
+  "trigger": zod.string(),
+  "fileName": zod.string().nullish(),
+  "sizeBytes": zod.number().nullish(),
+  "tableCount": zod.number().nullish(),
+  "verified": zod.boolean(),
+  "verifiedAt": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "startedAt": zod.string(),
+  "completedAt": zod.string().nullish(),
+  "createdByEmail": zod.string().nullish()
+}))
 })
 
 

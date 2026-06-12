@@ -9,6 +9,7 @@ import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
 import { regenerateAllAttribution } from "./lib/attributionService";
 import { runPaidIngestion } from "./lib/paidChannelsService";
 import { runReviewsIngestion } from "./lib/reviewsService";
+import { runBackup } from "./lib/backupService";
 import {
   runAnomalyDetection,
   runCriticalChecks,
@@ -137,4 +138,14 @@ app.listen(port, (err) => {
     });
   });
   logger.info("Reviews ingestion scheduled (daily 07:30)");
+
+  // Database backup: nightly at 02:00 UTC. Runs a real pg_dump, verifies the
+  // archive via pg_restore --list, prunes to the most recent 14, and records the
+  // run in backup_runs. Data insurance for the historical archive.
+  cron.schedule("0 2 * * *", () => {
+    runBackup({ trigger: "schedule" }).catch((err) => {
+      logger.error({ err }, "Scheduled database backup failed");
+    });
+  });
+  logger.info("Database backup scheduled (nightly 02:00)");
 });

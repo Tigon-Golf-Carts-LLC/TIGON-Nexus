@@ -27,6 +27,7 @@ import {
   Sparkles,
   Link2,
   Megaphone,
+  Archive,
   CalendarClock,
   Star
 } from "lucide-react";
@@ -163,6 +164,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/reviews">
                         <Star />
                         <span>Reviews</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/archive"}>
+                      <Link href="/archive">
+                        <Archive />
+                        <span>Historical Archive</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

@@ -4,3 +4,4 @@
 - [UTM Attribution](utm-attribution.md) — seeded Publisher attribution; rows only for published posts with utmEnabled !== false; service & seed gens byte-identical; invalidate attribution query on post mutations.
 - [Paid Channels & Call Tracking](paid-channels.md) — seeded Google/Microsoft Ads + CallRail; service & seed gens byte-identical; wastedSpend when organic pos<=1.5 & paid cost>0; connectors are token-based oauthSupported:false.
 - [Change Log & Annotations](change-log-annotations.md) — getAnnotations merges annotations(manual+auto) + algorithmUpdates into one timeline w/ kind discriminator; source='auto' & kind='algorithm' immutable; chart markers need exact date match; no service/seed mirror.
+- [Historical Archive & Data Insurance](historical-archive.md) — REAL pg_dump backups (verified+tested restore, RESTORE.md); YoY hidden until 13mo history (no backfill); orval gotcha: never add a query param to an endpoint that already has a path param (TS2308).

@@ -21,6 +21,7 @@ import ChangeLog from "@/pages/ChangeLog";
 import AiSearch from "@/pages/AiSearch";
 import PaidChannels from "@/pages/PaidChannels";
 import LocalReputation from "@/pages/LocalReputation";
+import DataArchive from "@/pages/DataArchive";
 import PlatformCredentials from "@/pages/PlatformCredentials";
 import Users from "@/pages/Users";
 import SyncStatus from "@/pages/SyncStatus";
@@ -190,6 +191,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/ai-search"><ProtectedRoute component={AiSearch} /></Route>
           <Route path="/paid"><ProtectedRoute component={PaidChannels} /></Route>
           <Route path="/reviews"><ProtectedRoute component={LocalReputation} /></Route>
+          <Route path="/archive"><ProtectedRoute component={DataArchive} /></Route>
           <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
           <Route path="/websites/:id/competitors"><ProtectedRoute component={ShareOfVoice} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>

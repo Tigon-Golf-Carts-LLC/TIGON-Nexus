@@ -280,6 +280,14 @@ export const WebsiteMetricsPeriod = {
   NUMBER_90: 90,
 } as const;
 
+export interface YoyMetric {
+  date: string;
+  clicks: number;
+  impressions: number;
+  /** @nullable */
+  sessions?: number | null;
+}
+
 export interface MetricTotals {
   clicks: number;
   impressions: number;
@@ -292,6 +300,13 @@ export interface MetricTotals {
 export interface WebsiteMetrics {
   websiteId: number;
   period: WebsiteMetricsPeriod;
+  /** Whether enough continuous history (13+ months) exists for a year-over-year comparison */
+  yoyAvailable?: boolean;
+  /**
+     * Prior-year daily series aligned to the current window (included automatically when 13+ months of history exists; otherwise null)
+     * @nullable
+     */
+  yoy?: YoyMetric[] | null;
   daily: DailyMetric[];
   totals?: MetricTotals;
 }
@@ -2095,6 +2110,94 @@ export interface ReviewsRunResult {
   locationsIngested: number;
   newReviews: number;
   alertsRaised: number;
+  message: string;
+}
+
+export type ArchiveSourceCoverageStatus = typeof ArchiveSourceCoverageStatus[keyof typeof ArchiveSourceCoverageStatus];
+
+
+export const ArchiveSourceCoverageStatus = {
+  first_party: 'first_party',
+  beyond: 'beyond',
+  building: 'building',
+} as const;
+
+export interface ArchiveSource {
+  key: string;
+  label: string;
+  category: string;
+  /** @nullable */
+  platformRetentionMonths: number | null;
+  note: string;
+  /** @nullable */
+  earliest: string | null;
+  /** @nullable */
+  latest: string | null;
+  points: number;
+  heldMonths: number;
+  coverageStatus: ArchiveSourceCoverageStatus;
+  monthsBeyondPlatform: number;
+  yoyEligible: boolean;
+}
+
+export type DataArchiveTotals = {
+  sources: number;
+  sourcesBeyondPlatform: number;
+  yoyEligibleSources: number;
+  totalDataPoints: number;
+};
+
+export interface DataArchive {
+  generatedAt: string;
+  yoyThresholdMonths: number;
+  totals: DataArchiveTotals;
+  sources: ArchiveSource[];
+}
+
+export type BackupRunStatus = typeof BackupRunStatus[keyof typeof BackupRunStatus];
+
+
+export const BackupRunStatus = {
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface BackupRun {
+  id: number;
+  status: BackupRunStatus;
+  trigger: string;
+  /** @nullable */
+  fileName?: string | null;
+  /** @nullable */
+  sizeBytes?: number | null;
+  /** @nullable */
+  tableCount?: number | null;
+  verified: boolean;
+  /** @nullable */
+  verifiedAt?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  startedAt: string;
+  /** @nullable */
+  completedAt?: string | null;
+  /** @nullable */
+  createdByEmail?: string | null;
+}
+
+export interface BackupOverview {
+  schedule: string;
+  backupDir?: string;
+  /** @nullable */
+  lastBackupAt: string | null;
+  /** @nullable */
+  lastVerifiedAt?: string | null;
+  totalBackups: number;
+  totalSizeBytes: number;
+  runs: BackupRun[];
+}
+
+export interface RunBackupResult {
   message: string;
 }
 

@@ -11,6 +11,10 @@ import {
 } from "@workspace/db";
 import { eq, desc, asc, ilike, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import {
+  yoyAvailabilityForWebsite,
+  yoySeriesForWebsite,
+} from "../lib/archiveService";
 
 const router = Router();
 
@@ -243,12 +247,16 @@ router.get("/websites/:websiteId/metrics", requireAuth, async (req, res) => {
       return;
     }
 
-    const daily = await db
+    // Take the MOST RECENT 28 days (desc + limit), then restore ascending order
+    // for the chart. Anchoring to the latest window keeps YoY lookups aligned
+    // once enough history exists.
+    const recent = await db
       .select()
       .from(websiteDailyMetricsTable)
       .where(eq(websiteDailyMetricsTable.websiteId, websiteId))
-      .orderBy(asc(websiteDailyMetricsTable.date))
+      .orderBy(desc(websiteDailyMetricsTable.date))
       .limit(28);
+    const daily = recent.reverse();
 
     const totals = daily.reduce(
       (acc, m) => ({
@@ -262,9 +270,24 @@ router.get("/websites/:websiteId/metrics", requireAuth, async (req, res) => {
       { clicks: 0, impressions: 0, sessions: 0, ctrSum: 0, positionSum: 0, count: 0 },
     );
 
+    const { available: yoyAvailable } =
+      await yoyAvailabilityForWebsite(websiteId);
+
+    // Include the prior-year series whenever enough history exists. The window
+    // is aligned to the returned daily points (~28), so this stays small. When
+    // history is insufficient, yoy is null (honest absence — no backfill).
+    const yoy = yoyAvailable
+      ? await yoySeriesForWebsite(
+          websiteId,
+          daily.map((m) => new Date(m.date)),
+        )
+      : null;
+
     res.json({
       websiteId,
       period: 28,
+      yoyAvailable,
+      yoy,
       daily: daily.map((m) => ({
         date: m.date,
         clicks: m.clicks,

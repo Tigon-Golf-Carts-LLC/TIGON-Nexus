@@ -40,6 +40,7 @@ export default function WebsiteDetail() {
   const queryClient = useQueryClient();
 
   const [period, setPeriod] = useState<7 | 28>(7);
+  const [showYoy, setShowYoy] = useState(false);
 
   const { data: detail, isLoading: isLoadingWebsite } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) }
@@ -50,6 +51,15 @@ export default function WebsiteDetail() {
   });
 
   const dailySeries = (metrics?.daily ?? []).slice(-period);
+  const yoyAvailable = metrics?.yoyAvailable ?? false;
+  const yoySeries = (metrics?.yoy ?? []).slice(-period);
+  // yoy is computed parallel to metrics.daily, so align prior-year values to the
+  // current-period x-axis by index after slicing both to the same window.
+  const chartSeries = dailySeries.map((d, i) => ({
+    ...d,
+    yoyClicks: yoySeries[i]?.clicks ?? null,
+    yoyImpressions: yoySeries[i]?.impressions ?? null,
+  }));
 
   const annotationParams = { websiteId: id, period: "all" as const };
   const { data: annotations } = useListAnnotations(annotationParams, {
@@ -185,6 +195,15 @@ export default function WebsiteDetail() {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Performance Trends</CardTitle>
               <div className="flex gap-2">
+                {yoyAvailable && (
+                  <Button
+                    variant={showYoy ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setShowYoy((v) => !v)}
+                  >
+                    YoY
+                  </Button>
+                )}
                 {[7, 28].map(p => (
                   <Button 
                     key={p} 
@@ -203,7 +222,7 @@ export default function WebsiteDetail() {
                   <Skeleton className="h-full w-full" />
                 ) : dailySeries.length ? (
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={dailySeries} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                    <LineChart data={chartSeries} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis 
                         dataKey="date" 
@@ -222,6 +241,12 @@ export default function WebsiteDetail() {
                       <Legend />
                       <Line yAxisId="left" type="monotone" dataKey="clicks" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Clicks" />
                       <Line yAxisId="right" type="monotone" dataKey="impressions" stroke="hsl(var(--chart-2))" strokeWidth={2} dot={false} activeDot={{ r: 6 }} name="Impressions" />
+                      {showYoy && yoyAvailable && (
+                        <>
+                          <Line yAxisId="left" type="monotone" dataKey="yoyClicks" stroke="hsl(var(--primary))" strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls name="Clicks (prior yr)" />
+                          <Line yAxisId="right" type="monotone" dataKey="yoyImpressions" stroke="hsl(var(--chart-2))" strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls name="Impressions (prior yr)" />
+                        </>
+                      )}
                       {annotationMarkers(annotations, visibleDates)}
                     </LineChart>
                   </ResponsiveContainer>

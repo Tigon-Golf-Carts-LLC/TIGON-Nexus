@@ -8,10 +8,18 @@
 import type { DailyMetric } from './dailyMetric';
 import type { MetricTotals } from './metricTotals';
 import type { WebsiteMetricsPeriod } from './websiteMetricsPeriod';
+import type { YoyMetric } from './yoyMetric';
 
 export interface WebsiteMetrics {
   websiteId: number;
   period: WebsiteMetricsPeriod;
+  /** Whether enough continuous history (13+ months) exists for a year-over-year comparison */
+  yoyAvailable?: boolean;
+  /**
+     * Prior-year daily series aligned to the current window (included automatically when 13+ months of history exists; otherwise null)
+     * @nullable
+     */
+  yoy?: YoyMetric[] | null;
   daily: DailyMetric[];
   totals?: MetricTotals;
 }
