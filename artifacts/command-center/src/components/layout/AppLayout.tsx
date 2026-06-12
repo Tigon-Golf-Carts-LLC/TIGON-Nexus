@@ -22,7 +22,8 @@ import {
   ScrollText,
   Bot,
   BellRing,
-  ShieldAlert
+  ShieldAlert,
+  Wrench
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -117,6 +118,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/discoveries">
                         <Radar />
                         <span>Discoveries</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/technical"}>
+                      <Link href="/technical">
+                        <Wrench />
+                        <span>Technical Issues</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

@@ -1,1 +1,2 @@
 - [Alerting & Anomaly Detection](alerting-anomaly.md) — seeded uptime/Slack/email; dedupe invariant: never move an alert out of `resolved` or future alerts get suppressed.
+- [Technical SEO Health](technical-seo-health.md) — seeded CWV/crawl/structured-data; service & seed gens must stay byte-identical; healthScore = 50% technical + 50% perf.

@@ -4,6 +4,7 @@ import { logger } from "./lib/logger";
 import { runDiscovery } from "./lib/discoveryEngine";
 import { generateInsights, generateDigest } from "./lib/aiService";
 import { runSerpTracking } from "./lib/serpService";
+import { runTechnicalCrawl } from "./lib/technicalSeoService";
 import {
   runAnomalyDetection,
   runCriticalChecks,
@@ -62,6 +63,16 @@ app.listen(port, (err) => {
     });
   });
   logger.info("SERP tracking scheduled (hourly, per-site cadence)");
+
+  // Technical SEO crawl: run every 6 hours and let each site's weekly cadence
+  // decide whether it is actually due. Seeded/deterministic crawl — no live
+  // network calls; per-site work is tiny and yields between sites.
+  cron.schedule("15 */6 * * *", () => {
+    runTechnicalCrawl({ triggeredBy: "schedule" }).catch((err) => {
+      logger.error({ err }, "Scheduled technical crawl failed");
+    });
+  });
+  logger.info("Technical SEO crawl scheduled (every 6h, per-site weekly cadence)");
 
   // Anomaly + critical alert detection: daily at 06:30 UTC (before the workday).
   // Anomaly detection uses a rolling, day-of-week-aware baseline over daily

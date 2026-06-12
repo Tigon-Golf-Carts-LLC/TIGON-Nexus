@@ -26,6 +26,7 @@ import {
 } from "../aggregations";
 import { listInsights } from "../aiService";
 import { getShareOfVoice, getCompetitorMovements } from "../serpService";
+import { getTechnicalHealth } from "../technicalSeoService";
 import { writeAuditLog } from "../auditLog";
 
 function json(data: unknown): CallToolResult {
@@ -61,8 +62,9 @@ export function createMcpServer(user: User): McpServer {
         "Use get_portfolio_summary for a high-level overview, list_websites to find sites, and the " +
         "per-website tools (detail/metrics/queries/breakdowns) for deep dives. Use list_opportunities " +
         "to surface SEO gaps across the fleet, compare_websites to benchmark sites against each other, " +
-        "and get_merchant_status for Google Merchant Center feed health. Reference domains by " +
-        "their exact domain string or numeric websiteId.",
+        "and get_merchant_status for Google Merchant Center feed health. Use get_technical_issues for a " +
+        "site's technical SEO health (Core Web Vitals, crawl findings, structured data, technical score). " +
+        "Reference domains by their exact domain string or numeric websiteId.",
     },
   );
 
@@ -716,6 +718,26 @@ export function createMcpServer(user: User): McpServer {
       const movements = await getCompetitorMovements(w.id, args.period ?? "week");
       if (!movements) return errorResult("Website not found.");
       return json(movements);
+    },
+  );
+
+  registerReadTool(
+    "get_technical_issues",
+    {
+      title: "Get technical SEO issues",
+      description:
+        "Technical SEO health for a website (by websiteId or exact domain): the technical score, latest Core Web Vitals (LCP/INP/CLS per key page + mobile trend), crawl findings grouped by severity (broken links, redirect chains, missing/duplicate titles & meta, missing H1, noindex-with-traffic, orphan pages, oversized images), and structured-data validation results (Product/LocalBusiness/FAQ/Review/Breadcrumb/Organization).",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+      },
+    },
+    async (args) => {
+      const w = await resolveWebsite(args);
+      if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+      const health = await getTechnicalHealth(w.id);
+      if (!health) return errorResult("Website not found.");
+      return json(health);
     },
   );
 

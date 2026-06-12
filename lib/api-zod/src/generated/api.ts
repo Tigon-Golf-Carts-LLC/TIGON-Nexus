@@ -773,6 +773,136 @@ export const GetSerpFeaturesResponse = zod.object({
 
 
 /**
+ * @summary Per-site technical SEO health — CWV trend, crawl findings, structured data, score
+ */
+export const GetTechnicalHealthParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetTechnicalHealthResponse = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "technicalScore": zod.number().nullish(),
+  "healthScore": zod.number(),
+  "lastCrawledAt": zod.coerce.date().nullish(),
+  "latestCrawlDate": zod.string().nullish(),
+  "cwv": zod.object({
+  "latest": zod.array(zod.object({
+  "pageUrl": zod.string(),
+  "device": zod.enum(['mobile', 'desktop']),
+  "lcpMs": zod.number(),
+  "inpMs": zod.number(),
+  "cls": zod.number(),
+  "status": zod.enum(['good', 'needs_improvement', 'poor'])
+})),
+  "trend": zod.array(zod.object({
+  "date": zod.string(),
+  "lcpMs": zod.number(),
+  "inpMs": zod.number(),
+  "cls": zod.number(),
+  "passRate": zod.number()
+}))
+}),
+  "findings": zod.object({
+  "bySeverity": zod.object({
+  "critical": zod.number(),
+  "high": zod.number(),
+  "medium": zod.number(),
+  "low": zod.number()
+}),
+  "items": zod.array(zod.object({
+  "issueType": zod.string(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low']),
+  "pageUrl": zod.string(),
+  "detail": zod.string()
+}))
+}),
+  "structuredData": zod.object({
+  "summary": zod.object({
+  "valid": zod.number(),
+  "warning": zod.number(),
+  "error": zod.number()
+}),
+  "items": zod.array(zod.object({
+  "pageUrl": zod.string(),
+  "schemaType": zod.enum(['product', 'local_business', 'faq', 'review', 'breadcrumb', 'organization']),
+  "status": zod.enum(['valid', 'warning', 'error']),
+  "message": zod.string()
+}))
+})
+})
+
+
+/**
+ * @summary Get a website's technical crawl config
+ */
+export const GetTechnicalConfigParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetTechnicalConfigResponse = zod.object({
+  "websiteId": zod.number(),
+  "crawlDepth": zod.number(),
+  "crawlRatePerMin": zod.number(),
+  "enabled": zod.boolean(),
+  "lastCrawledAt": zod.coerce.date().nullish(),
+  "technicalScore": zod.number().nullish(),
+  "lastScoredAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Update a website's technical crawl config (admin/analyst only)
+ */
+export const UpdateTechnicalConfigParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const updateTechnicalConfigBodyCrawlDepthMax = 10;
+
+export const updateTechnicalConfigBodyCrawlRatePerMinMax = 600;
+
+
+
+export const UpdateTechnicalConfigBody = zod.object({
+  "crawlDepth": zod.number().min(1).max(updateTechnicalConfigBodyCrawlDepthMax).optional(),
+  "crawlRatePerMin": zod.number().min(1).max(updateTechnicalConfigBodyCrawlRatePerMinMax).optional(),
+  "enabled": zod.boolean().optional()
+})
+
+export const UpdateTechnicalConfigResponse = zod.object({
+  "websiteId": zod.number(),
+  "crawlDepth": zod.number(),
+  "crawlRatePerMin": zod.number(),
+  "enabled": zod.boolean(),
+  "lastCrawledAt": zod.coerce.date().nullish(),
+  "technicalScore": zod.number().nullish(),
+  "lastScoredAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Portfolio-wide technical crawl findings (filterable, severity-sortable)
+ */
+export const ListTechnicalIssuesQueryParams = zod.object({
+  "severity": zod.enum(['critical', 'high', 'medium', 'low']).optional(),
+  "issueType": zod.coerce.string().optional(),
+  "search": zod.coerce.string().optional()
+})
+
+export const ListTechnicalIssuesResponseItem = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "issueType": zod.string(),
+  "severity": zod.enum(['critical', 'high', 'medium', 'low']),
+  "pageUrl": zod.string(),
+  "detail": zod.string(),
+  "crawlDate": zod.string()
+})
+export const ListTechnicalIssuesResponse = zod.array(ListTechnicalIssuesResponseItem)
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({

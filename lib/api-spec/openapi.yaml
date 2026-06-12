@@ -26,6 +26,8 @@ tags:
     description: AI Insights Engine (Anthropic Claude)
   - name: alerts
     description: Alerting, anomaly detection, uptime monitoring, and notifications
+  - name: technical
+    description: Technical SEO health — Core Web Vitals, crawl findings, structured data
 
 paths:
   /healthz:
@@ -713,6 +715,114 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SerpTrackingRunResult"
+
+  # ─── Technical SEO Health ────────────────────────────────────────────────────
+
+  /websites/{websiteId}/technical:
+    get:
+      operationId: getTechnicalHealth
+      tags: [technical]
+      summary: Per-site technical SEO health — CWV trend, crawl findings, structured data, score
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Technical health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicalHealth"
+
+  /websites/{websiteId}/technical-config:
+    get:
+      operationId: getTechnicalConfig
+      tags: [technical]
+      summary: Get a website's technical crawl config
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Technical crawl config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicalConfig"
+    put:
+      operationId: updateTechnicalConfig
+      tags: [technical]
+      summary: Update a website's technical crawl config (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TechnicalConfigInput"
+      responses:
+        "200":
+          description: Updated technical crawl config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicalConfig"
+
+  /technical/issues:
+    get:
+      operationId: listTechnicalIssues
+      tags: [technical]
+      summary: Portfolio-wide technical crawl findings (filterable, severity-sortable)
+      parameters:
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [critical, high, medium, low]
+        - name: issueType
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Technical issues
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TechnicalIssue"
+
+  /technical/run-crawl:
+    post:
+      operationId: runTechnicalCrawl
+      tags: [technical]
+      summary: Manually force a technical crawl of all enabled websites (admin only)
+      responses:
+        "202":
+          description: Technical crawl run result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicalCrawlResult"
 
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
@@ -3087,6 +3197,205 @@ components:
         sitesTracked:
           type: integer
         snapshotsWritten:
+          type: integer
+        message:
+          type: string
+
+    # ── Technical SEO Health ──────────────────────────────────────────────────
+
+    TechnicalConfig:
+      type: object
+      required: [websiteId, crawlDepth, crawlRatePerMin, enabled]
+      properties:
+        websiteId:
+          type: integer
+        crawlDepth:
+          type: integer
+        crawlRatePerMin:
+          type: integer
+        enabled:
+          type: boolean
+        lastCrawledAt:
+          type: ["string", "null"]
+          format: date-time
+        technicalScore:
+          type: ["integer", "null"]
+        lastScoredAt:
+          type: ["string", "null"]
+          format: date-time
+
+    TechnicalConfigInput:
+      type: object
+      properties:
+        crawlDepth:
+          type: integer
+          minimum: 1
+          maximum: 10
+        crawlRatePerMin:
+          type: integer
+          minimum: 1
+          maximum: 600
+        enabled:
+          type: boolean
+
+    CwvSample:
+      type: object
+      required: [pageUrl, device, lcpMs, inpMs, cls, status]
+      properties:
+        pageUrl:
+          type: string
+        device:
+          type: string
+          enum: [mobile, desktop]
+        lcpMs:
+          type: integer
+        inpMs:
+          type: integer
+        cls:
+          type: number
+        status:
+          type: string
+          enum: [good, needs_improvement, poor]
+
+    CwvTrendPoint:
+      type: object
+      required: [date, lcpMs, inpMs, cls, passRate]
+      properties:
+        date:
+          type: string
+        lcpMs:
+          type: integer
+        inpMs:
+          type: integer
+        cls:
+          type: number
+        passRate:
+          type: number
+
+    TechnicalFinding:
+      type: object
+      required: [issueType, severity, pageUrl, detail]
+      properties:
+        issueType:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        pageUrl:
+          type: string
+        detail:
+          type: string
+
+    StructuredDataResult:
+      type: object
+      required: [pageUrl, schemaType, status, message]
+      properties:
+        pageUrl:
+          type: string
+        schemaType:
+          type: string
+          enum: [product, local_business, faq, review, breadcrumb, organization]
+        status:
+          type: string
+          enum: [valid, warning, error]
+        message:
+          type: string
+
+    TechnicalHealth:
+      type: object
+      required: [websiteId, domain, healthScore, cwv, findings, structuredData]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        technicalScore:
+          type: ["integer", "null"]
+        healthScore:
+          type: integer
+        lastCrawledAt:
+          type: ["string", "null"]
+          format: date-time
+        latestCrawlDate:
+          type: ["string", "null"]
+        cwv:
+          type: object
+          required: [latest, trend]
+          properties:
+            latest:
+              type: array
+              items:
+                $ref: "#/components/schemas/CwvSample"
+            trend:
+              type: array
+              items:
+                $ref: "#/components/schemas/CwvTrendPoint"
+        findings:
+          type: object
+          required: [bySeverity, items]
+          properties:
+            bySeverity:
+              type: object
+              required: [critical, high, medium, low]
+              properties:
+                critical:
+                  type: integer
+                high:
+                  type: integer
+                medium:
+                  type: integer
+                low:
+                  type: integer
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/TechnicalFinding"
+        structuredData:
+          type: object
+          required: [summary, items]
+          properties:
+            summary:
+              type: object
+              required: [valid, warning, error]
+              properties:
+                valid:
+                  type: integer
+                warning:
+                  type: integer
+                error:
+                  type: integer
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/StructuredDataResult"
+
+    TechnicalIssue:
+      type: object
+      required: [websiteId, domain, issueType, severity, pageUrl, detail, crawlDate]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        issueType:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        pageUrl:
+          type: string
+        detail:
+          type: string
+        crawlDate:
+          type: string
+
+    TechnicalCrawlResult:
+      type: object
+      required: [sitesCrawled, findingsWritten]
+      properties:
+        sitesCrawled:
+          type: integer
+        findingsWritten:
           type: integer
         message:
           type: string

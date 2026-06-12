@@ -55,6 +55,7 @@ import type {
   ListAuditLogsParams,
   ListNotificationsParams,
   ListPostsParams,
+  ListTechnicalIssuesParams,
   ListWebsitesParams,
   MediaAsset,
   MerchantOverview,
@@ -78,6 +79,11 @@ import type {
   SocialPost,
   SyncJobStatus,
   SyncTriggerInput,
+  TechnicalConfig,
+  TechnicalConfigInput,
+  TechnicalCrawlResult,
+  TechnicalHealth,
+  TechnicalIssue,
   UnreadCount,
   UpdateDataSourceInput,
   UpdatePostStatusInput,
@@ -2573,6 +2579,386 @@ export const useRunSerpTracking = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRunSerpTrackingMutationOptions(options));
+    }
+
+export const getGetTechnicalHealthUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/technical`
+}
+
+/**
+ * @summary Per-site technical SEO health — CWV trend, crawl findings, structured data, score
+ */
+export const getTechnicalHealth = async (websiteId: number, options?: RequestInit): Promise<TechnicalHealth> => {
+
+  return customFetch<TechnicalHealth>(getGetTechnicalHealthUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTechnicalHealthQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/technical`
+    ] as const;
+    }
+
+
+export const getGetTechnicalHealthQueryOptions = <TData = Awaited<ReturnType<typeof getTechnicalHealth>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTechnicalHealth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTechnicalHealthQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTechnicalHealth>>> = ({ signal }) => getTechnicalHealth(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTechnicalHealth>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTechnicalHealthQueryResult = NonNullable<Awaited<ReturnType<typeof getTechnicalHealth>>>
+export type GetTechnicalHealthQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Per-site technical SEO health — CWV trend, crawl findings, structured data, score
+ */
+
+export function useGetTechnicalHealth<TData = Awaited<ReturnType<typeof getTechnicalHealth>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTechnicalHealth>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTechnicalHealthQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetTechnicalConfigUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/technical-config`
+}
+
+/**
+ * @summary Get a website's technical crawl config
+ */
+export const getTechnicalConfig = async (websiteId: number, options?: RequestInit): Promise<TechnicalConfig> => {
+
+  return customFetch<TechnicalConfig>(getGetTechnicalConfigUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTechnicalConfigQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/technical-config`
+    ] as const;
+    }
+
+
+export const getGetTechnicalConfigQueryOptions = <TData = Awaited<ReturnType<typeof getTechnicalConfig>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTechnicalConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTechnicalConfigQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTechnicalConfig>>> = ({ signal }) => getTechnicalConfig(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTechnicalConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTechnicalConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getTechnicalConfig>>>
+export type GetTechnicalConfigQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get a website's technical crawl config
+ */
+
+export function useGetTechnicalConfig<TData = Awaited<ReturnType<typeof getTechnicalConfig>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTechnicalConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTechnicalConfigQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateTechnicalConfigUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/technical-config`
+}
+
+/**
+ * @summary Update a website's technical crawl config (admin/analyst only)
+ */
+export const updateTechnicalConfig = async (websiteId: number,
+    technicalConfigInput: TechnicalConfigInput, options?: RequestInit): Promise<TechnicalConfig> => {
+
+  return customFetch<TechnicalConfig>(getUpdateTechnicalConfigUrl(websiteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      technicalConfigInput,)
+  }
+);}
+
+
+
+
+export const getUpdateTechnicalConfigMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTechnicalConfig>>, TError,{websiteId: number;data: BodyType<TechnicalConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTechnicalConfig>>, TError,{websiteId: number;data: BodyType<TechnicalConfigInput>}, TContext> => {
+
+const mutationKey = ['updateTechnicalConfig'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTechnicalConfig>>, {websiteId: number;data: BodyType<TechnicalConfigInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  updateTechnicalConfig(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTechnicalConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateTechnicalConfig>>>
+    export type UpdateTechnicalConfigMutationBody = BodyType<TechnicalConfigInput>
+    export type UpdateTechnicalConfigMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a website's technical crawl config (admin/analyst only)
+ */
+export const useUpdateTechnicalConfig = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTechnicalConfig>>, TError,{websiteId: number;data: BodyType<TechnicalConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateTechnicalConfig>>,
+        TError,
+        {websiteId: number;data: BodyType<TechnicalConfigInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateTechnicalConfigMutationOptions(options));
+    }
+
+export const getListTechnicalIssuesUrl = (params?: ListTechnicalIssuesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/technical/issues?${stringifiedParams}` : `/api/technical/issues`
+}
+
+/**
+ * @summary Portfolio-wide technical crawl findings (filterable, severity-sortable)
+ */
+export const listTechnicalIssues = async (params?: ListTechnicalIssuesParams, options?: RequestInit): Promise<TechnicalIssue[]> => {
+
+  return customFetch<TechnicalIssue[]>(getListTechnicalIssuesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTechnicalIssuesQueryKey = (params?: ListTechnicalIssuesParams,) => {
+    return [
+    `/api/technical/issues`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTechnicalIssuesQueryOptions = <TData = Awaited<ReturnType<typeof listTechnicalIssues>>, TError = ErrorType<unknown>>(params?: ListTechnicalIssuesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTechnicalIssues>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTechnicalIssuesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTechnicalIssues>>> = ({ signal }) => listTechnicalIssues(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTechnicalIssues>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTechnicalIssuesQueryResult = NonNullable<Awaited<ReturnType<typeof listTechnicalIssues>>>
+export type ListTechnicalIssuesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Portfolio-wide technical crawl findings (filterable, severity-sortable)
+ */
+
+export function useListTechnicalIssues<TData = Awaited<ReturnType<typeof listTechnicalIssues>>, TError = ErrorType<unknown>>(
+ params?: ListTechnicalIssuesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTechnicalIssues>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTechnicalIssuesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunTechnicalCrawlUrl = () => {
+
+
+
+
+  return `/api/technical/run-crawl`
+}
+
+/**
+ * @summary Manually force a technical crawl of all enabled websites (admin only)
+ */
+export const runTechnicalCrawl = async ( options?: RequestInit): Promise<TechnicalCrawlResult> => {
+
+  return customFetch<TechnicalCrawlResult>(getRunTechnicalCrawlUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunTechnicalCrawlMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runTechnicalCrawl>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runTechnicalCrawl>>, TError,void, TContext> => {
+
+const mutationKey = ['runTechnicalCrawl'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runTechnicalCrawl>>, void> = () => {
+
+
+          return  runTechnicalCrawl(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunTechnicalCrawlMutationResult = NonNullable<Awaited<ReturnType<typeof runTechnicalCrawl>>>
+
+    export type RunTechnicalCrawlMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually force a technical crawl of all enabled websites (admin only)
+ */
+export const useRunTechnicalCrawl = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runTechnicalCrawl>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runTechnicalCrawl>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunTechnicalCrawlMutationOptions(options));
     }
 
 export const getListDiscoveriesUrl = () => {

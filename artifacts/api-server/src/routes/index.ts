@@ -16,6 +16,7 @@ import dataSourcesRouter from "./dataSources";
 import connectedAppsRouter from "./connectedApps";
 import competitorsRouter from "./competitors";
 import alertsRouter from "./alerts";
+import technicalRouter from "./technical";
 import { oauthApiRouter } from "./oauth";
 
 const router: IRouter = Router();
@@ -37,6 +38,7 @@ router.use(dataSourcesRouter);
 router.use(connectedAppsRouter);
 router.use(competitorsRouter);
 router.use(alertsRouter);
+router.use(technicalRouter);
 router.use(oauthApiRouter);
 
 export default router;

@@ -1146,6 +1146,181 @@ export interface SerpTrackingRunResult {
   message?: string;
 }
 
+export interface TechnicalConfig {
+  websiteId: number;
+  crawlDepth: number;
+  crawlRatePerMin: number;
+  enabled: boolean;
+  /** @nullable */
+  lastCrawledAt?: string | null;
+  /** @nullable */
+  technicalScore?: number | null;
+  /** @nullable */
+  lastScoredAt?: string | null;
+}
+
+export interface TechnicalConfigInput {
+  /**
+     * @minimum 1
+     * @maximum 10
+     */
+  crawlDepth?: number;
+  /**
+     * @minimum 1
+     * @maximum 600
+     */
+  crawlRatePerMin?: number;
+  enabled?: boolean;
+}
+
+export type CwvSampleDevice = typeof CwvSampleDevice[keyof typeof CwvSampleDevice];
+
+
+export const CwvSampleDevice = {
+  mobile: 'mobile',
+  desktop: 'desktop',
+} as const;
+
+export type CwvSampleStatus = typeof CwvSampleStatus[keyof typeof CwvSampleStatus];
+
+
+export const CwvSampleStatus = {
+  good: 'good',
+  needs_improvement: 'needs_improvement',
+  poor: 'poor',
+} as const;
+
+export interface CwvSample {
+  pageUrl: string;
+  device: CwvSampleDevice;
+  lcpMs: number;
+  inpMs: number;
+  cls: number;
+  status: CwvSampleStatus;
+}
+
+export interface CwvTrendPoint {
+  date: string;
+  lcpMs: number;
+  inpMs: number;
+  cls: number;
+  passRate: number;
+}
+
+export type TechnicalFindingSeverity = typeof TechnicalFindingSeverity[keyof typeof TechnicalFindingSeverity];
+
+
+export const TechnicalFindingSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export interface TechnicalFinding {
+  issueType: string;
+  severity: TechnicalFindingSeverity;
+  pageUrl: string;
+  detail: string;
+}
+
+export type StructuredDataResultSchemaType = typeof StructuredDataResultSchemaType[keyof typeof StructuredDataResultSchemaType];
+
+
+export const StructuredDataResultSchemaType = {
+  product: 'product',
+  local_business: 'local_business',
+  faq: 'faq',
+  review: 'review',
+  breadcrumb: 'breadcrumb',
+  organization: 'organization',
+} as const;
+
+export type StructuredDataResultStatus = typeof StructuredDataResultStatus[keyof typeof StructuredDataResultStatus];
+
+
+export const StructuredDataResultStatus = {
+  valid: 'valid',
+  warning: 'warning',
+  error: 'error',
+} as const;
+
+export interface StructuredDataResult {
+  pageUrl: string;
+  schemaType: StructuredDataResultSchemaType;
+  status: StructuredDataResultStatus;
+  message: string;
+}
+
+export type TechnicalHealthCwv = {
+  latest: CwvSample[];
+  trend: CwvTrendPoint[];
+};
+
+export type TechnicalHealthFindingsBySeverity = {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+};
+
+export type TechnicalHealthFindings = {
+  bySeverity: TechnicalHealthFindingsBySeverity;
+  items: TechnicalFinding[];
+};
+
+export type TechnicalHealthStructuredDataSummary = {
+  valid: number;
+  warning: number;
+  error: number;
+};
+
+export type TechnicalHealthStructuredData = {
+  summary: TechnicalHealthStructuredDataSummary;
+  items: StructuredDataResult[];
+};
+
+export interface TechnicalHealth {
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  technicalScore?: number | null;
+  healthScore: number;
+  /** @nullable */
+  lastCrawledAt?: string | null;
+  /** @nullable */
+  latestCrawlDate?: string | null;
+  cwv: TechnicalHealthCwv;
+  findings: TechnicalHealthFindings;
+  structuredData: TechnicalHealthStructuredData;
+}
+
+export type TechnicalIssueSeverity = typeof TechnicalIssueSeverity[keyof typeof TechnicalIssueSeverity];
+
+
+export const TechnicalIssueSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export interface TechnicalIssue {
+  websiteId: number;
+  domain: string;
+  issueType: string;
+  severity: TechnicalIssueSeverity;
+  pageUrl: string;
+  detail: string;
+  crawlDate: string;
+}
+
+export interface TechnicalCrawlResult {
+  sitesCrawled: number;
+  findingsWritten: number;
+  message?: string;
+}
+
 export interface ConnectedApp {
   id: number;
   clientName: string;
@@ -1357,6 +1532,22 @@ export type ListWebsitesSortDir = typeof ListWebsitesSortDir[keyof typeof ListWe
 export const ListWebsitesSortDir = {
   asc: 'asc',
   desc: 'desc',
+} as const;
+
+export type ListTechnicalIssuesParams = {
+severity?: ListTechnicalIssuesSeverity;
+issueType?: string;
+search?: string;
+};
+
+export type ListTechnicalIssuesSeverity = typeof ListTechnicalIssuesSeverity[keyof typeof ListTechnicalIssuesSeverity];
+
+
+export const ListTechnicalIssuesSeverity = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
 } as const;
 
 export type ListAiInsightsParams = {

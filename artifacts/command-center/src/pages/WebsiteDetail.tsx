@@ -27,6 +27,7 @@ import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { AiInsights } from "@/components/AiInsights";
 import { SearchSurfacesPanel } from "@/components/SearchSurfacesPanel";
+import { TechnicalHealthPanel } from "@/components/TechnicalHealthPanel";
 
 export default function WebsiteDetail() {
   const params = useParams();
@@ -304,6 +305,9 @@ export default function WebsiteDetail() {
             surfaces={searchSurfaces?.surfaces ?? []}
             description="How this site performs across each Google search surface (7d)."
           />
+
+          {/* Technical Health */}
+          <TechnicalHealthPanel websiteId={id} />
         </div>
 
         {/* Right Column - Edge, Flags, Breakdowns */}

@@ -16,6 +16,7 @@ import ShareOfVoice from "@/pages/ShareOfVoice";
 import Connections from "@/pages/Connections";
 import SearchSurfaces from "@/pages/SearchSurfaces";
 import Discoveries from "@/pages/Discoveries";
+import TechnicalIssues from "@/pages/TechnicalIssues";
 import PlatformCredentials from "@/pages/PlatformCredentials";
 import Users from "@/pages/Users";
 import SyncStatus from "@/pages/SyncStatus";
@@ -178,6 +179,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/oauth/authorize" component={OAuthConsent} />
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
+          <Route path="/technical"><ProtectedRoute component={TechnicalIssues} /></Route>
           <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
           <Route path="/websites/:id/competitors"><ProtectedRoute component={ShareOfVoice} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
