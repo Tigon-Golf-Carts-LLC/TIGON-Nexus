@@ -21,6 +21,9 @@ consent page is a frontend route that falls through the proxy and is Clerk-gated
   `401 invalid_client` if the client was deleted/revoked — do not fall back to a placeholder client.
 - Tokens & auth codes are stored SHA-256-hashed (opaque, never JWT); codes are single-use; refresh =
   revoke old row + mint new pair; bearer resolver rejects revoked/expired.
+- **Domain (@tigongolfcarts.com) must be re-enforced on EVERY MCP request** (in the bearer resolver),
+  not only at authorize/consent time — a still-valid token must never grant access to an out-of-domain
+  user whose access was later revoked by policy.
 
 ## Operational rules
 - **All MCP tools are read-only** (DB reads only; the only writes are best-effort audit logs).

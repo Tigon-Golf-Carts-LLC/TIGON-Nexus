@@ -15,6 +15,7 @@ import {
   dataSourceSettingsTable,
   socialPostsTable,
   aiDigestsTable,
+  merchantProductsTable,
   type User,
 } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
@@ -57,7 +58,9 @@ export function createMcpServer(user: User): McpServer {
       instructions:
         "TIGON Nexus marketing intelligence for Tigon Golf Carts. All tools are read-only. " +
         "Use get_portfolio_summary for a high-level overview, list_websites to find sites, and the " +
-        "per-website tools (detail/metrics/queries/breakdowns) for deep dives. Reference domains by " +
+        "per-website tools (detail/metrics/queries/breakdowns) for deep dives. Use list_opportunities " +
+        "to surface SEO gaps across the fleet, compare_websites to benchmark sites against each other, " +
+        "and get_merchant_status for Google Merchant Center feed health. Reference domains by " +
         "their exact domain string or numeric websiteId.",
     },
   );
@@ -362,7 +365,151 @@ export function createMcpServer(user: User): McpServer {
     },
   );
 
+  registerReadTool(
+    "compare_websites",
+    {
+      title: "Compare websites",
+      description:
+        "Compare 2–10 websites side by side on core 7-day metrics (clicks, impressions, CTR, avg position, sessions, click change, health). Reference each site by numeric websiteId or exact domain.",
+      inputSchema: {
+        websiteIds: z.array(z.number().int()).optional().describe("Numeric website ids to compare"),
+        domains: z.array(z.string()).optional().describe("Exact domains to compare"),
+      },
+    },
+    async (args) => {
+      const ids: number[] = args.websiteIds ?? [];
+      const domains: string[] = args.domains ?? [];
+      if (ids.length + domains.length < 2) {
+        return errorResult("Provide at least 2 websites (via websiteIds and/or domains) to compare.");
+      }
+      if (ids.length + domains.length > 10) {
+        return errorResult("Compare at most 10 websites at a time.");
+      }
+      const all = await db.select().from(websitesTable);
+      const byId = new Map(all.map((w) => [w.id, w]));
+      const byDomain = new Map(all.map((w) => [w.domain, w]));
+      const picked = [
+        ...ids.map((id) => byId.get(id)),
+        ...domains.map((d) => byDomain.get(d)),
+      ].filter((w): w is NonNullable<typeof w> => w != null);
+      if (picked.length < 2) {
+        return errorResult("Fewer than 2 of the requested websites were found.");
+      }
+      return json({
+        count: picked.length,
+        websites: picked.map((w) => ({
+          id: w.id,
+          domain: w.domain,
+          displayName: w.displayName,
+          healthScore: w.healthScore,
+          clicks7d: w.clicks7d,
+          impressions7d: w.impressions7d,
+          ctr7d: w.impressions7d > 0 ? (w.clicks7d / w.impressions7d) * 100 : 0,
+          avgPosition7d: Number(w.avgPosition7d),
+          sessions7d: w.sessions7d,
+          clicksChange: Number(w.clicksChange),
+          impressionsChange: Number(w.impressionsChange),
+        })),
+      });
+    },
+  );
+
+  registerReadTool(
+    "list_opportunities",
+    {
+      title: "List portfolio opportunities",
+      description:
+        "Scan the whole portfolio for SEO opportunity/gap flags and return the affected sites: striking_distance (avg position 11–20), low_ctr (CTR <1% with >500 impressions), and traffic_drop (clicks change ≤ -20%). Optionally filter to one flag type.",
+      inputSchema: {
+        type: z
+          .enum(["striking_distance", "low_ctr", "traffic_drop"])
+          .optional()
+          .describe("Limit to a single opportunity type"),
+        limit: z.number().int().min(1).max(200).optional().describe("Max sites per type (default 50)"),
+      },
+    },
+    async (args) => {
+      const all = await db.select().from(websitesTable);
+      const limit = args.limit ?? 50;
+      const flagged = all.map((w) => {
+        const ctr7d = w.impressions7d > 0 ? (w.clicks7d / w.impressions7d) * 100 : 0;
+        const flags: string[] = [];
+        if (Number(w.avgPosition7d) >= 11 && Number(w.avgPosition7d) <= 20) flags.push("striking_distance");
+        if (ctr7d < 1 && w.impressions7d > 500) flags.push("low_ctr");
+        if (Number(w.clicksChange) <= -20) flags.push("traffic_drop");
+        return { w, ctr7d, flags };
+      });
+      const build = (type: string) =>
+        flagged
+          .filter((f) => f.flags.includes(type))
+          .slice(0, limit)
+          .map((f) => ({
+            id: f.w.id,
+            domain: f.w.domain,
+            clicks7d: f.w.clicks7d,
+            impressions7d: f.w.impressions7d,
+            ctr7d: f.ctr7d,
+            avgPosition7d: Number(f.w.avgPosition7d),
+            clicksChange: Number(f.w.clicksChange),
+          }));
+      const types = args.type
+        ? [args.type]
+        : ["striking_distance", "low_ctr", "traffic_drop"];
+      const opportunities: Record<string, unknown[]> = {};
+      for (const t of types) opportunities[t] = build(t);
+      return json({ opportunities });
+    },
+  );
+
   // ── Operational tools ──────────────────────────────────────────────────────
+
+  registerReadTool(
+    "get_merchant_status",
+    {
+      title: "Get Merchant Center status",
+      description:
+        "Google Merchant Center product feed health: counts of approved/disapproved/pending products portfolio-wide (or for one site via websiteId/domain), plus the top disapproved products and their issues.",
+      inputSchema: {
+        websiteId: z.number().int().optional(),
+        domain: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional().describe("Max disapproved products to list (default 25)"),
+      },
+    },
+    async (args) => {
+      let websiteId: number | undefined;
+      let scopeDomain: string | undefined;
+      if (args.websiteId != null || args.domain) {
+        const w = await resolveWebsite(args);
+        if (!w) return errorResult("Website not found. Provide a valid websiteId or domain.");
+        websiteId = w.id;
+        scopeDomain = w.domain;
+      }
+      const rows = await db
+        .select()
+        .from(merchantProductsTable)
+        .where(websiteId != null ? eq(merchantProductsTable.websiteId, websiteId) : undefined);
+      const counts = { approved: 0, disapproved: 0, pending: 0 };
+      for (const p of rows) counts[p.status] += 1;
+      const disapproved = rows
+        .filter((p) => p.status === "disapproved")
+        .slice(0, args.limit ?? 25)
+        .map((p) => ({
+          websiteId: p.websiteId,
+          productId: p.productId,
+          title: p.title,
+          issue: p.issue,
+          price: p.price != null ? Number(p.price) : null,
+          clicks7d: p.clicks7d,
+          impressions7d: p.impressions7d,
+        }));
+      return json({
+        scope: scopeDomain ?? "portfolio",
+        totalProducts: rows.length,
+        counts,
+        disapprovedProducts: disapproved,
+      });
+    },
+  );
 
   registerReadTool(
     "list_connections",

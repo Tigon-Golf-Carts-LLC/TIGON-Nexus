@@ -37,6 +37,11 @@ export async function resolveMcpBearer(req: Request): Promise<McpAuthContext | n
   });
   if (!user) return null;
 
+  // Re-enforce the domain restriction at request time, not only at authorize
+  // time: a valid token must never grant MCP access to an out-of-domain user.
+  // Lower-cased so an uppercase domain does not slip past the check.
+  if (!user.email?.toLowerCase().endsWith("@tigongolfcarts.com")) return null;
+
   // Best-effort lastUsedAt touch (throttled to once per minute to avoid a write
   // on every single tool call within a session).
   const lastUsed = token.lastUsedAt?.getTime() ?? 0;
