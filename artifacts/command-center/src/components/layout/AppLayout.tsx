@@ -65,9 +65,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
           <SidebarHeader className="flex items-center justify-between px-4 py-4">
             <div className="flex items-center space-x-2">
               <div className="h-6 w-6 rounded bg-primary flex items-center justify-center">
-                <span className="text-primary-foreground font-bold text-xs">CC</span>
+                <span className="text-primary-foreground font-bold text-xs">TN</span>
               </div>
-              <span className="text-sm font-bold uppercase tracking-wider text-foreground">Command Center</span>
+              <span className="text-sm font-bold uppercase tracking-wider text-foreground">TIGON Nexus</span>
             </div>
           </SidebarHeader>
           

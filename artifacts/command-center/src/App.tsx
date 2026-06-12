@@ -157,7 +157,7 @@ function ClerkProviderWithRoutes() {
       localization={{
         signIn: {
           start: {
-            title: "Command Center",
+            title: "TIGON Nexus",
             subtitle: "Sign in to access marketing intelligence",
           },
         },

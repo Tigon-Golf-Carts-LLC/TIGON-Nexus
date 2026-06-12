@@ -1,6 +1,8 @@
-# Command Center
+# TIGON Nexus
 
 A unified AI marketing intelligence and publishing platform for Tigon Golf Carts' internal team. Manage and monitor performance across 400+ websites from a single mission-control interface.
+
+> The product is branded **TIGON Nexus** in all user-facing surfaces. The artifact/package directory remains `command-center` for stability.
 
 ## Run & Operate
 
