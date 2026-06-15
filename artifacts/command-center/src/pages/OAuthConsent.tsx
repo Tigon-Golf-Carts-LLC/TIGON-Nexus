@@ -3,6 +3,7 @@ import { SignIn, Show, useUser } from "@clerk/react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, Plug, AlertCircle } from "lucide-react";
+import { useProvisionStatus } from "@/lib/provision";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -34,10 +35,12 @@ function useAuthParams(): AuthParams {
 function ConsentCard() {
   const params = useAuthParams();
   const { user } = useUser();
+  const provisionState = useProvisionStatus();
   const [submitting, setSubmitting] = useState<"approve" | "deny" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const missing = !params.clientId || !params.redirectUri || !params.codeChallenge;
+  const notReady = provisionState !== "ready";
 
   const submit = async (decision: "approve" | "deny") => {
     setSubmitting(decision);
@@ -120,6 +123,12 @@ function ConsentCard() {
         <p className="text-xs text-muted-foreground">
           Redirects to <span className="font-mono text-foreground">{host}</span>
         </p>
+        {provisionState === "error" && (
+          <p className="rounded border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            We couldn't verify your TIGON Nexus account. Make sure you signed in with your
+            @tigongolfcarts.com Google account, then reload this page.
+          </p>
+        )}
         {error && (
           <p className="rounded border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
@@ -130,12 +139,20 @@ function ConsentCard() {
             variant="outline"
             className="flex-1"
             onClick={() => submit("deny")}
-            disabled={submitting !== null}
+            disabled={submitting !== null || notReady}
           >
             {submitting === "deny" ? "Cancelling…" : "Deny"}
           </Button>
-          <Button className="flex-1" onClick={() => submit("approve")} disabled={submitting !== null}>
-            {submitting === "approve" ? "Authorizing…" : "Authorize"}
+          <Button
+            className="flex-1"
+            onClick={() => submit("approve")}
+            disabled={submitting !== null || notReady}
+          >
+            {submitting === "approve"
+              ? "Authorizing…"
+              : provisionState === "provisioning"
+                ? "Preparing…"
+                : "Authorize"}
           </Button>
         </div>
       </CardContent>

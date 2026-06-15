@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { queryClient } from "@/lib/queryClient";
+import { ProvisionProvider } from "@/lib/provision";
 
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
@@ -180,6 +181,7 @@ function ClerkProviderWithRoutes() {
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
+        <ProvisionProvider>
         <Switch>
           <Route path="/" component={HomeRedirect} />
           <Route path="/sign-in/*?" component={SignInPage} />
@@ -211,6 +213,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/settings/alerts"><ProtectedRoute component={AlertPreferences} /></Route>
           <Route component={NotFound} />
         </Switch>
+        </ProvisionProvider>
       </QueryClientProvider>
     </ClerkProvider>
   );
