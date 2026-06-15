@@ -1,7 +1,9 @@
-import { useListConnections, getListConnectionsQueryKey, useInitiateOAuth, useRefreshConnection, useDeleteConnection } from "@workspace/api-client-react";
+import { useListConnections, getListConnectionsQueryKey, useInitiateOAuth, useRefreshConnection, useDeleteConnection, useConnectWithToken } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link2, AlertCircle, RefreshCw, Trash2, Plus, Search, Globe, ShoppingBag, Megaphone, Phone, Star } from "lucide-react";
@@ -34,9 +36,16 @@ export default function Connections() {
   const initiateOAuth = useInitiateOAuth();
   const refreshConnection = useRefreshConnection();
   const deleteConnection = useDeleteConnection();
+  const connectWithToken = useConnectWithToken();
   const { toast } = useToast();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  // Token-based connect dialog state (Cloudflare, Bing, Yandex, Google Ads,
+  // Microsoft Ads, CallRail, Google Business Profile).
+  const [tokenPlatform, setTokenPlatform] = useState<{ id: string; name: string } | null>(null);
+  const [tokenValue, setTokenValue] = useState("");
+  const [accountLabel, setAccountLabel] = useState("");
 
   // Surface the outcome of the OAuth redirect (the callback sends us back with
   // ?connect=success|error). Then strip the params so a refresh won't re-toast.
@@ -51,16 +60,20 @@ export default function Connections() {
     } else if (result === "error") {
       const reason = params.get("reason");
       const messages: Record<string, string> = {
-        denied: "You cancelled the authorization on Google.",
+        denied: "You cancelled the authorization.",
         domain: "That Google account isn't on the @tigongolfcarts.com domain.",
         credentials:
-          "Google isn't configured yet. An admin needs to add OAuth credentials under Settings → Platform Credentials.",
+          "This platform isn't configured yet. An admin needs to add OAuth credentials under Settings → Platform Credentials.",
         auth: "Your session expired. Please sign in again and retry.",
+        forbidden: "Your account couldn't be verified. Please sign in again.",
         state: "The authorization couldn't be verified. Please start the connection again.",
         state_expired: "The authorization link expired. Please start the connection again.",
         user_mismatch: "The authorization didn't match your account. Please start the connection again.",
         unsupported: "This platform can't be connected automatically yet.",
-        token_exchange: "Google rejected the authorization. Double-check the OAuth credentials and redirect URI.",
+        missing_code: "The provider didn't return an authorization code. Please try again.",
+        token_exchange: "The provider rejected the authorization. Double-check the OAuth credentials and redirect URI.",
+        userinfo: "Connected, but we couldn't read your account profile from the provider. Please try again.",
+        server_error: "Something went wrong during authorization. Please try again.",
       };
       toast({
         title: "Couldn't connect account",
@@ -94,6 +107,44 @@ export default function Connections() {
           });
         },
       }
+    );
+  };
+
+  const openTokenDialog = (id: string, name: string) => {
+    setTokenPlatform({ id, name });
+    setTokenValue("");
+    setAccountLabel("");
+  };
+
+  const handleTokenConnect = () => {
+    if (!tokenPlatform || !tokenValue.trim()) return;
+    connectWithToken.mutate(
+      {
+        data: {
+          platform: tokenPlatform.id,
+          apiToken: tokenValue.trim(),
+          accountLabel: accountLabel.trim() || null,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListConnectionsQueryKey() });
+          toast({ title: "Connected", description: `${tokenPlatform.name} is now linked.` });
+          setTokenPlatform(null);
+          setTokenValue("");
+          setAccountLabel("");
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Couldn't connect",
+            description:
+              err?.response?.data?.error ||
+              err?.message ||
+              "Unable to connect with that token. Please try again.",
+            variant: "destructive",
+          });
+        },
+      },
     );
   };
 
@@ -201,7 +252,17 @@ export default function Connections() {
                   <Trash2 className="h-4 w-4 mr-2" /> Disconnect
                 </Button>
                 {conn.status === 'expired' || conn.status === 'error' ? (
-                  <Button size="sm" onClick={() => handleConnect(conn.platform)}>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const def = PLATFORMS.find((p) => p.id === conn.platform);
+                      if (def?.type === 'token') {
+                        openTokenDialog(conn.platform, def.name);
+                      } else {
+                        handleConnect(conn.platform);
+                      }
+                    }}
+                  >
                     <RefreshCw className="h-4 w-4 mr-2" /> Reconnect
                   </Button>
                 ) : (
@@ -245,9 +306,7 @@ export default function Connections() {
                       if (platform.type === 'oauth') {
                         handleConnect(platform.id);
                       } else {
-                        // For token-based platforms in Phase 2, we would route to the credentials page
-                        // but since we're just wiring the picker, we can alert or redirect to settings
-                        window.location.href = "/settings/platform-credentials";
+                        openTokenDialog(platform.id, platform.name);
                       }
                       setIsDialogOpen(false);
                     }}
@@ -262,6 +321,50 @@ export default function Connections() {
                   </Button>
                 );
               })}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!tokenPlatform} onOpenChange={(open) => !open && setTokenPlatform(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Connect {tokenPlatform?.name}</DialogTitle>
+              <DialogDescription>
+                Paste the API token from {tokenPlatform?.name}. It's encrypted and stored securely.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-2">
+              <div className="grid gap-2">
+                <Label htmlFor="api-token">API Token</Label>
+                <Input
+                  id="api-token"
+                  type="password"
+                  autoComplete="off"
+                  placeholder="Paste your API token"
+                  value={tokenValue}
+                  onChange={(e) => setTokenValue(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="account-label">Account label (optional)</Label>
+                <Input
+                  id="account-label"
+                  placeholder={tokenPlatform?.name ?? "Account name"}
+                  value={accountLabel}
+                  onChange={(e) => setAccountLabel(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setTokenPlatform(null)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleTokenConnect}
+                disabled={!tokenValue.trim() || connectWithToken.isPending}
+              >
+                {connectWithToken.isPending ? "Connecting…" : "Connect"}
+              </Button>
             </div>
           </DialogContent>
         </Dialog>

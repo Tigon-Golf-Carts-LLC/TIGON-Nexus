@@ -35,6 +35,18 @@ export function signPayload(payload: unknown): string {
   return `${body}.${sig}`;
 }
 
+// Generate a URL-safe random token (used as an OAuth PKCE code_verifier and for
+// generic random identifiers). Defaults to 32 bytes → 43-char base64url string.
+export function randomUrlToken(bytes = 32): string {
+  return crypto.randomBytes(bytes).toString("base64url");
+}
+
+// Derive the PKCE S256 code_challenge from a code_verifier:
+// base64url(SHA256(verifier)). Used for OAuth 2.0 flows that require PKCE.
+export function pkceChallengeS256(verifier: string): string {
+  return crypto.createHash("sha256").update(verifier).digest("base64url");
+}
+
 // Verify and decode a token produced by signPayload. Returns null if the token
 // is malformed or the signature does not match (constant-time comparison).
 export function verifyPayload<T = unknown>(token: string): T | null {

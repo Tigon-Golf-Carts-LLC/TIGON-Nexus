@@ -1,6 +1,6 @@
 ---
 name: OAuth connections flow
-description: How real Google OAuth connect works for GA/GSC (and other Google products), multi-account support, and the state-signing security model.
+description: How real Google OAuth connect works for GA/GSC (and other Google products), the multi-provider OAuth dispatch (Meta/X/LinkedIn), token-based connect, multi-account support, and the state-signing security model.
 ---
 
 # Real Google OAuth connections
@@ -8,6 +8,46 @@ description: How real Google OAuth connect works for GA/GSC (and other Google pr
 The Connections Hub uses **real Google OAuth** (not demo). GA and GSC are
 distinct *products* the user connects separately, but they share one Google
 Cloud OAuth client stored under the single `"google"` platform_credentials row.
+
+## Multi-provider + token connect (every card connects by clicking)
+
+There are two connect mechanisms, picked by the platform's `type`:
+
+- **OAuth platforms** (`OAUTH_PRODUCTS`): Google products (GA/GSC/YouTube/
+  merchant_center) plus Meta, X, LinkedIn. `initiate` builds the provider auth
+  URL; the single callback **dispatches by provider** to an `exchangeX` fn
+  (`exchangeGoogle`/`exchangeMeta`/`exchangeLinkedIn`/`exchangeX`) that returns a
+  normalized `{account}` or `{error}`. A shared upsert then writes the connection.
+  - Each provider exchange returns a `NormalizedAccount` (externalAccountId,
+    accountName/accountEmail, tokens, expiresIn, scope, propertyCount) so the
+    upsert + audit + annotation code is provider-agnostic.
+  - The **@tigongolfcarts.com domain check is Google-only** and lives INSIDE
+    `exchangeGoogle` (other providers don't expose a corporate email).
+  - **X uses PKCE S256**: `initiate` generates a verifier, stores it in the
+    HMAC-signed `state` (`OAuthState.codeVerifier`), and sends the S256
+    challenge; the callback reads the verifier back from state for the exchange.
+    (An earlier impl using `code_challenge_method=plain` was wrong.)
+
+- **Token platforms** (`TOKEN_PLATFORMS` / `TOKEN_PLATFORM_LABELS`): Cloudflare,
+  Bing, Yandex, google_ads, microsoft_ads, callrail, google_business. These have
+  no OAuth round-trip. `POST /connections/token` (`connectWithToken`,
+  `TokenConnectInput {platform, apiToken, accountLabel?}`) encrypts the token and
+  upserts the connection by `(platform, accountLabel)`. Token is stored directly
+  on the **connection row**, NOT in platform_credentials — this keeps each card
+  self-contained ("connect by clicking"). Cloudflare is live-verified
+  (`/user/tokens/verify` + zone count); the rest are presence-checked only.
+  - **Connections are org-wide SHARED team resources, not per-user.** Both the
+    OAuth callback and the token endpoint upsert by `(platform, externalAccountId)`
+    with NO `userId` in the lookup, and set `userId` to the current actor on every
+    update; all mutations are gated only by `requireAuth` (any @tigongolfcarts.com
+    user). So re-connecting a platform refreshes the one shared org connection by
+    design — this is intentional, not a per-user takeover bug. Do NOT add per-user
+    scoping to the token path without also changing the OAuth path; it would create
+    duplicate rows per user for the same org account.
+  - `initiate` **rejects token platforms with 400** — the frontend must call the
+    token endpoint, not the OAuth initiate. Frontend opens a token-entry dialog
+    (Connections.tsx) for both first connect and per-card Reconnect when the
+    PLATFORMS def `type === 'token'`.
 
 ## Key decisions
 

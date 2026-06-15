@@ -114,6 +114,7 @@ import type {
   TechnicalCrawlResult,
   TechnicalHealth,
   TechnicalIssue,
+  TokenConnectInput,
   UnreadCount,
   UpdateDataSourceInput,
   UpdateIntegritySchedule,
@@ -883,6 +884,77 @@ export const useInitiateOAuth = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getInitiateOAuthMutationOptions(options));
+    }
+
+export const getConnectWithTokenUrl = () => {
+
+
+
+
+  return `/api/connections/token`
+}
+
+/**
+ * @summary Create a connection for an API-token-based platform
+ */
+export const connectWithToken = async (tokenConnectInput: TokenConnectInput, options?: RequestInit): Promise<Connection> => {
+
+  return customFetch<Connection>(getConnectWithTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tokenConnectInput,)
+  }
+);}
+
+
+
+
+export const getConnectWithTokenMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectWithToken>>, TError,{data: BodyType<TokenConnectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectWithToken>>, TError,{data: BodyType<TokenConnectInput>}, TContext> => {
+
+const mutationKey = ['connectWithToken'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectWithToken>>, {data: BodyType<TokenConnectInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  connectWithToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectWithTokenMutationResult = NonNullable<Awaited<ReturnType<typeof connectWithToken>>>
+    export type ConnectWithTokenMutationBody = BodyType<TokenConnectInput>
+    export type ConnectWithTokenMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a connection for an API-token-based platform
+ */
+export const useConnectWithToken = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectWithToken>>, TError,{data: BodyType<TokenConnectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof connectWithToken>>,
+        TError,
+        {data: BodyType<TokenConnectInput>},
+        TContext
+      > => {
+      return useMutation(getConnectWithTokenMutationOptions(options));
     }
 
 export const getDeleteConnectionUrl = (connectionId: number,) => {

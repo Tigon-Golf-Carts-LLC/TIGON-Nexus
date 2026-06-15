@@ -240,6 +240,7 @@ export * from './technicalHealthStructuredData';
 export * from './technicalHealthStructuredDataSummary';
 export * from './technicalIssue';
 export * from './technicalIssueSeverity';
+export * from './tokenConnectInput';
 export * from './unreadCount';
 export * from './updateDataSourceInput';
 export * from './updateDataSourceInputSyncFrequency';

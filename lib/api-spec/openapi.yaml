@@ -251,6 +251,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/OAuthInitiateResult"
 
+  /connections/token:
+    post:
+      operationId: connectWithToken
+      tags: [connections]
+      summary: Create a connection for an API-token-based platform
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenConnectInput"
+      responses:
+        "200":
+          description: The created or updated connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+
   /connections/{connectionId}:
     delete:
       operationId: deleteConnection
@@ -2418,6 +2437,17 @@ components:
           type: string
         state:
           type: string
+
+    TokenConnectInput:
+      type: object
+      required: [platform, apiToken]
+      properties:
+        platform:
+          type: string
+        apiToken:
+          type: string
+        accountLabel:
+          type: ["string", "null"]
 
     # ── Websites ───────────────────────────────────────────────────────────
 

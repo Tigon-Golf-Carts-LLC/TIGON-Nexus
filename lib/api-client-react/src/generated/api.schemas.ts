@@ -114,6 +114,13 @@ export interface OAuthInitiateResult {
   state: string;
 }
 
+export interface TokenConnectInput {
+  platform: string;
+  apiToken: string;
+  /** @nullable */
+  accountLabel?: string | null;
+}
+
 export type WebsiteDataStatus = typeof WebsiteDataStatus[keyof typeof WebsiteDataStatus];
 
 

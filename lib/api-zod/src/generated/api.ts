@@ -167,6 +167,30 @@ export const InitiateOAuthResponse = zod.object({
 
 
 /**
+ * @summary Create a connection for an API-token-based platform
+ */
+export const ConnectWithTokenBody = zod.object({
+  "platform": zod.string(),
+  "apiToken": zod.string(),
+  "accountLabel": zod.string().nullish()
+})
+
+export const ConnectWithTokenResponse = zod.object({
+  "id": zod.number(),
+  "platform": zod.string(),
+  "accountName": zod.string(),
+  "accountEmail": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "status": zod.enum(['connected', 'expired', 'error', 'syncing']),
+  "propertyCount": zod.number(),
+  "lastSynced": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "userId": zod.number()
+})
+
+
+/**
  * @summary Disconnect and remove an OAuth connection
  */
 export const DeleteConnectionParams = zod.object({

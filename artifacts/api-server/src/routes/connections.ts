@@ -3,7 +3,14 @@ import { db, connectionsTable, platformCredentialsTable, usersTable } from "@wor
 import { eq, and } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
 import { requireAuth } from "../middlewares/requireAuth";
-import { decrypt, encrypt, signPayload, verifyPayload } from "../lib/crypto";
+import {
+  decrypt,
+  encrypt,
+  signPayload,
+  verifyPayload,
+  randomUrlToken,
+  pkceChallengeS256,
+} from "../lib/crypto";
 import { writeAuditLog } from "../lib/auditLog";
 import { logConnectionAnnotation } from "../lib/annotationService";
 
@@ -21,7 +28,27 @@ interface OAuthState {
   userId: number;
   redirectTo: string | null;
   ts: number;
+  // PKCE code_verifier, only populated for providers that require PKCE (X).
+  // Carried inside the HMAC-signed state so the callback can recover it without
+  // server-side session storage; the auth URL sends only the S256 challenge.
+  codeVerifier?: string;
 }
+
+// Normalized account shape every OAuth provider resolves to, so the callback can
+// persist a connection with one shared upsert regardless of provider.
+interface NormalizedAccount {
+  accessToken: string;
+  refreshToken: string | null;
+  expiresIn: number | null;
+  scope: string | null;
+  externalAccountId: string;
+  accountName: string;
+  accountEmail: string | null;
+  avatarUrl: string | null;
+  propertyCount: number;
+}
+
+type ProviderResult = { account: NormalizedAccount } | { error: string };
 
 // Accept a redirect target only when it is an exact same-origin URL (parsed,
 // not prefix-matched, to avoid open redirects like https://origin.evil.tld).
@@ -81,6 +108,301 @@ const GOOGLE_PRODUCTS = new Set([
   "merchant_center",
 ]);
 
+// OAuth providers other than Google that complete a real code exchange.
+const OAUTH_PRODUCTS = new Set([...GOOGLE_PRODUCTS, "meta", "linkedin", "x"]);
+
+// Platforms that authenticate with a pasted API token instead of OAuth. The
+// data they feed is seeded, but the connection (and its encrypted token) is
+// real and created via POST /connections/token.
+const TOKEN_PLATFORM_LABELS: Record<string, string> = {
+  cloudflare: "Cloudflare",
+  bing: "Bing Webmaster",
+  yandex: "Yandex Webmaster",
+  google_ads: "Google Ads",
+  microsoft_ads: "Microsoft Advertising",
+  callrail: "CallRail",
+  google_business: "Google Business Profile",
+};
+const TOKEN_PLATFORMS = new Set(Object.keys(TOKEN_PLATFORM_LABELS));
+
+// ── Provider-specific OAuth code exchanges ──────────────────────────────────
+// Each resolves the authorization code into a NormalizedAccount or a coded
+// error string the callback maps to a user-facing message.
+
+async function exchangeGoogle(
+  clientId: string,
+  clientSecret: string,
+  code: string,
+  redirectUri: string,
+  product: string,
+  log: { error: (o: unknown, m: string) => void; warn: (o: unknown, m: string) => void },
+): Promise<ProviderResult> {
+  const tokenResp = await fetch(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: redirectUri,
+      grant_type: "authorization_code",
+    }).toString(),
+  });
+  if (!tokenResp.ok) {
+    log.error(
+      { status: tokenResp.status, body: await tokenResp.text() },
+      "Google token exchange failed",
+    );
+    return { error: "token_exchange" };
+  }
+  const tokens = (await tokenResp.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    scope?: string;
+  };
+  if (!tokens.access_token) return { error: "token_exchange" };
+
+  const infoResp = await fetch(GOOGLE_USERINFO_URL, {
+    headers: { Authorization: `Bearer ${tokens.access_token}` },
+  });
+  if (!infoResp.ok) return { error: "userinfo" };
+  const info = (await infoResp.json()) as {
+    sub?: string;
+    email?: string;
+    name?: string;
+    picture?: string;
+  };
+
+  // The company-domain restriction applies to Google sign-in only — non-Google
+  // providers (Meta/X/LinkedIn) authenticate with their own platform accounts.
+  const email = (info.email ?? "").toLowerCase();
+  if (!email.endsWith(`@${ALLOWED_DOMAIN}`)) return { error: "domain" };
+
+  // Best-effort: count the account's properties/sites so the card shows a real
+  // number. Never fatal — defaults to 0 if the listing call fails.
+  let propertyCount = 0;
+  try {
+    if (product === "google_search_console") {
+      const sitesResp = await fetch("https://www.googleapis.com/webmasters/v3/sites", {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+      });
+      if (sitesResp.ok) {
+        const data = (await sitesResp.json()) as { siteEntry?: unknown[] };
+        propertyCount = data.siteEntry?.length ?? 0;
+      }
+    } else if (product === "google_analytics") {
+      const propsResp = await fetch(
+        "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
+        { headers: { Authorization: `Bearer ${tokens.access_token}` } },
+      );
+      if (propsResp.ok) {
+        const data = (await propsResp.json()) as {
+          accountSummaries?: { propertySummaries?: unknown[] }[];
+        };
+        propertyCount =
+          data.accountSummaries?.reduce(
+            (sum, a) => sum + (a.propertySummaries?.length ?? 0),
+            0,
+          ) ?? 0;
+      }
+    }
+  } catch (err) {
+    log.warn({ err }, "Failed to count connection properties (non-fatal)");
+  }
+
+  return {
+    account: {
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token ?? null,
+      expiresIn: tokens.expires_in ?? null,
+      scope: tokens.scope ?? scopesFor(product).join(" "),
+      externalAccountId: info.sub ?? email,
+      accountName: info.name || email,
+      accountEmail: email,
+      avatarUrl: info.picture ?? null,
+      propertyCount,
+    },
+  };
+}
+
+async function exchangeMeta(
+  clientId: string,
+  clientSecret: string,
+  code: string,
+  redirectUri: string,
+  log: { error: (o: unknown, m: string) => void },
+): Promise<ProviderResult> {
+  const tokenUrl =
+    `https://graph.facebook.com/v19.0/oauth/access_token?` +
+    `client_id=${encodeURIComponent(clientId)}&` +
+    `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+    `client_secret=${encodeURIComponent(clientSecret)}&` +
+    `code=${encodeURIComponent(code)}`;
+  const tokenResp = await fetch(tokenUrl);
+  if (!tokenResp.ok) {
+    log.error(
+      { status: tokenResp.status, body: await tokenResp.text() },
+      "Meta token exchange failed",
+    );
+    return { error: "token_exchange" };
+  }
+  const tokens = (await tokenResp.json()) as {
+    access_token?: string;
+    expires_in?: number;
+  };
+  if (!tokens.access_token) return { error: "token_exchange" };
+
+  const infoResp = await fetch(
+    `https://graph.facebook.com/me?fields=id,name,email,picture&access_token=${encodeURIComponent(tokens.access_token)}`,
+  );
+  if (!infoResp.ok) return { error: "userinfo" };
+  const info = (await infoResp.json()) as {
+    id?: string;
+    name?: string;
+    email?: string;
+    picture?: { data?: { url?: string } };
+  };
+  if (!info.id) return { error: "userinfo" };
+
+  return {
+    account: {
+      accessToken: tokens.access_token,
+      refreshToken: null,
+      expiresIn: tokens.expires_in ?? null,
+      scope: null,
+      externalAccountId: info.id,
+      accountName: info.name || `Meta ${info.id}`,
+      accountEmail: info.email ?? null,
+      avatarUrl: info.picture?.data?.url ?? null,
+      propertyCount: 0,
+    },
+  };
+}
+
+async function exchangeLinkedIn(
+  clientId: string,
+  clientSecret: string,
+  code: string,
+  redirectUri: string,
+  log: { error: (o: unknown, m: string) => void },
+): Promise<ProviderResult> {
+  const tokenResp = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      client_secret: clientSecret,
+    }).toString(),
+  });
+  if (!tokenResp.ok) {
+    log.error(
+      { status: tokenResp.status, body: await tokenResp.text() },
+      "LinkedIn token exchange failed",
+    );
+    return { error: "token_exchange" };
+  }
+  const tokens = (await tokenResp.json()) as {
+    access_token?: string;
+    expires_in?: number;
+    scope?: string;
+  };
+  if (!tokens.access_token) return { error: "token_exchange" };
+
+  const infoResp = await fetch("https://api.linkedin.com/v2/userinfo", {
+    headers: { Authorization: `Bearer ${tokens.access_token}` },
+  });
+  if (!infoResp.ok) return { error: "userinfo" };
+  const info = (await infoResp.json()) as {
+    sub?: string;
+    name?: string;
+    email?: string;
+    picture?: string;
+  };
+  if (!info.sub) return { error: "userinfo" };
+
+  return {
+    account: {
+      accessToken: tokens.access_token,
+      refreshToken: null,
+      expiresIn: tokens.expires_in ?? null,
+      scope: tokens.scope ?? null,
+      externalAccountId: info.sub,
+      accountName: info.name || `LinkedIn ${info.sub}`,
+      accountEmail: info.email ?? null,
+      avatarUrl: info.picture ?? null,
+      propertyCount: 0,
+    },
+  };
+}
+
+async function exchangeX(
+  clientId: string,
+  clientSecret: string,
+  code: string,
+  redirectUri: string,
+  codeVerifier: string,
+  log: { error: (o: unknown, m: string) => void },
+): Promise<ProviderResult> {
+  // X requires PKCE; confidential clients also send HTTP Basic auth.
+  const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+  const tokenResp = await fetch("https://api.x.com/2/oauth2/token", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: `Basic ${basic}`,
+    },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: codeVerifier,
+      client_id: clientId,
+    }).toString(),
+  });
+  if (!tokenResp.ok) {
+    log.error(
+      { status: tokenResp.status, body: await tokenResp.text() },
+      "X token exchange failed",
+    );
+    return { error: "token_exchange" };
+  }
+  const tokens = (await tokenResp.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+    scope?: string;
+  };
+  if (!tokens.access_token) return { error: "token_exchange" };
+
+  const infoResp = await fetch(
+    "https://api.x.com/2/users/me?user.fields=profile_image_url",
+    { headers: { Authorization: `Bearer ${tokens.access_token}` } },
+  );
+  if (!infoResp.ok) return { error: "userinfo" };
+  const info = (await infoResp.json()) as {
+    data?: { id?: string; name?: string; username?: string; profile_image_url?: string };
+  };
+  if (!info.data?.id) return { error: "userinfo" };
+
+  return {
+    account: {
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token ?? null,
+      expiresIn: tokens.expires_in ?? null,
+      scope: tokens.scope ?? null,
+      externalAccountId: info.data.id,
+      accountName: info.data.name || (info.data.username ? `@${info.data.username}` : `X ${info.data.id}`),
+      accountEmail: null,
+      avatarUrl: info.data.profile_image_url ?? null,
+      propertyCount: 0,
+    },
+  };
+}
+
 function formatConnection(c: typeof connectionsTable.$inferSelect) {
   return {
     id: c.id,
@@ -119,15 +441,27 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
     // connection itself is recorded under the specific product the user clicked.
     const platform = credentialPlatformFor(product);
 
+    // Token-based platforms don't use OAuth — they connect via /connections/token.
+    if (TOKEN_PLATFORMS.has(product)) {
+      res.status(400).json({
+        error: "This platform connects with an API token, not OAuth. Use the token connect flow.",
+      });
+      return;
+    }
+
+    if (!OAUTH_PRODUCTS.has(product)) {
+      res.status(400).json({ error: `Unknown OAuth platform: ${product}` });
+      return;
+    }
+
     const cred = await db.query.platformCredentialsTable.findFirst({
       where: eq(platformCredentialsTable.platform, platform),
     });
 
-    const tokenBasedPlatforms = ["cloudflare", "bing", "yandex"];
-    if (!cred && !tokenBasedPlatforms.includes(platform)) {
+    if (!cred) {
       res.status(400).json({
         error:
-          "Google isn't configured yet. An admin needs to add OAuth credentials under Settings → Platform Credentials before accounts can be connected.",
+          "This platform isn't configured yet. An admin needs to add OAuth credentials under Settings → Platform Credentials before accounts can be connected.",
       });
       return;
     }
@@ -136,6 +470,10 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
     const proto = req.get("x-forwarded-proto") || req.protocol || "https";
     const redirectUri = `${proto}://${host}/api/connections/oauth/callback`;
 
+    // X requires PKCE: generate a verifier carried inside the signed state and
+    // send only the S256 challenge in the auth URL.
+    const codeVerifier = product === "x" ? randomUrlToken(32) : undefined;
+
     // Signed so the callback can trust the contents (anti-CSRF / no tampering).
     const state = signPayload({
       product,
@@ -143,6 +481,7 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
       userId: req.userId!,
       redirectTo: redirectTo ?? null,
       ts: Date.now(),
+      ...(codeVerifier ? { codeVerifier } : {}),
     } satisfies OAuthState);
 
     let authUrl = "";
@@ -182,21 +521,140 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
     } else if (platform === "x") {
       const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
       const scope = ["tweet.read", "tweet.write", "users.read", "offline.access"].join(" ");
+      const challenge = pkceChallengeS256(codeVerifier!);
       authUrl =
         `https://twitter.com/i/oauth2/authorize?` +
         `response_type=code&` +
         `client_id=${encodeURIComponent(clientId)}&` +
         `redirect_uri=${encodeURIComponent(redirectUri)}&` +
         `scope=${encodeURIComponent(scope)}&` +
-        `code_challenge=${encodeURIComponent(state)}&code_challenge_method=plain&` +
+        `code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&` +
         `state=${encodeURIComponent(state)}`;
-    } else {
-      authUrl = `/connections?platform=${platform}&manual=true`;
     }
 
     res.json({ authUrl, state });
   } catch (err) {
     req.log.error({ err }, "Failed to initiate OAuth");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Connect a token-based platform (no OAuth). The admin/user pastes an API token
+// which we validate where a provider exposes a token-check endpoint (Cloudflare),
+// encrypt at rest, and persist as a real connection. Downstream platform data is
+// seeded, but the connection and its stored credential are real.
+router.post("/connections/token", requireAuth, async (req, res) => {
+  try {
+    const { platform, apiToken, accountLabel } = req.body as {
+      platform: string;
+      apiToken: string;
+      accountLabel?: string | null;
+    };
+
+    if (!TOKEN_PLATFORMS.has(platform)) {
+      res.status(400).json({ error: `Unsupported token platform: ${platform}` });
+      return;
+    }
+
+    const token = typeof apiToken === "string" ? apiToken.trim() : "";
+    if (!token) {
+      res.status(400).json({ error: "An API token is required to connect this platform." });
+      return;
+    }
+
+    // Live validation where the provider supports it. Cloudflare exposes an
+    // official token-verify endpoint; use it to reject bad tokens up front and to
+    // count zones. Other token platforms have no uniform verify endpoint, so we
+    // presence-check the token, encrypt it, and mark the connection connected.
+    let propertyCount = 0;
+    if (platform === "cloudflare") {
+      try {
+        const verifyResp = await fetch(
+          "https://api.cloudflare.com/client/v4/user/tokens/verify",
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        const verifyJson = (await verifyResp.json().catch(() => null)) as {
+          result?: { status?: string };
+          success?: boolean;
+        } | null;
+        if (!verifyResp.ok || verifyJson?.result?.status !== "active") {
+          res.status(400).json({
+            error: "The Cloudflare API token was rejected. Check the token and its permissions.",
+          });
+          return;
+        }
+        const zonesResp = await fetch(
+          "https://api.cloudflare.com/client/v4/zones?per_page=1",
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (zonesResp.ok) {
+          const zonesJson = (await zonesResp.json()) as {
+            result_info?: { total_count?: number };
+          };
+          propertyCount = zonesJson.result_info?.total_count ?? 0;
+        }
+      } catch (err) {
+        req.log.error({ err }, "Cloudflare token verification failed");
+        res.status(400).json({ error: "Couldn't reach Cloudflare to verify the token." });
+        return;
+      }
+    }
+
+    const label = (accountLabel?.trim() || "").slice(0, 120) || TOKEN_PLATFORM_LABELS[platform];
+    // One connection per (platform, label): reconnecting under the same label
+    // refreshes; a different label adds another account.
+    const externalAccountId = label;
+
+    const existing = await db.query.connectionsTable.findFirst({
+      where: and(
+        eq(connectionsTable.platform, platform),
+        eq(connectionsTable.externalAccountId, externalAccountId),
+      ),
+    });
+
+    const values = {
+      platform,
+      userId: req.userId!,
+      accountName: label,
+      accountEmail: null,
+      avatarUrl: null,
+      status: "connected" as const,
+      accessTokenEncrypted: encrypt(token),
+      refreshTokenEncrypted: null,
+      tokenExpiresAt: null,
+      scopes: null,
+      propertyCount,
+      errorMessage: null,
+      externalAccountId,
+      updatedAt: new Date(),
+    };
+
+    let connection: typeof connectionsTable.$inferSelect;
+    if (existing) {
+      [connection] = await db
+        .update(connectionsTable)
+        .set(values)
+        .where(eq(connectionsTable.id, existing.id))
+        .returning();
+    } else {
+      [connection] = await db.insert(connectionsTable).values(values).returning();
+    }
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: existing ? "connection.reconnected" : "connection.connected",
+      entityType: "connection",
+      entityId: connection.id,
+      summary: `${existing ? "Reconnected" : "Connected"} ${platform} account "${label}"`,
+      metadata: { platform },
+    });
+
+    await logConnectionAnnotation(existing ? "reconnected" : "connected", platform, label);
+
+    res.json(formatConnection(connection));
+  } catch (err) {
+    req.log.error({ err }, "Failed to connect token-based platform");
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -246,8 +704,8 @@ router.get("/connections/oauth/callback", async (req, res) => {
     const product = parsed.product;
     const credentialPlatform = parsed.credentialPlatform ?? credentialPlatformFor(product);
 
-    // Only Google products complete the code exchange server-side today.
-    if (!GOOGLE_PRODUCTS.has(product)) return fail("unsupported");
+    // Only recognized OAuth providers complete the code exchange server-side.
+    if (!OAUTH_PRODUCTS.has(product)) return fail("unsupported");
 
     const cred = await db.query.platformCredentialsTable.findFirst({
       where: eq(platformCredentialsTable.platform, credentialPlatform),
@@ -257,88 +715,40 @@ router.get("/connections/oauth/callback", async (req, res) => {
     const clientId = decrypt(cred.clientIdEncrypted);
     const clientSecret = decrypt(cred.clientSecretEncrypted);
 
-    // 1) Exchange the authorization code for access/refresh tokens.
-    const tokenResp = await fetch(GOOGLE_TOKEN_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
+    // Dispatch to the provider-specific exchange, each resolving to a normalized
+    // account (or a coded error that maps to a user-facing message).
+    let result: ProviderResult;
+    if (GOOGLE_PRODUCTS.has(product)) {
+      result = await exchangeGoogle(clientId, clientSecret, code, redirectUri, product, req.log);
+    } else if (product === "meta") {
+      result = await exchangeMeta(clientId, clientSecret, code, redirectUri, req.log);
+    } else if (product === "linkedin") {
+      result = await exchangeLinkedIn(clientId, clientSecret, code, redirectUri, req.log);
+    } else if (product === "x") {
+      if (!parsed.codeVerifier) return fail("state");
+      result = await exchangeX(
+        clientId,
+        clientSecret,
         code,
-        client_id: clientId,
-        client_secret: clientSecret,
-        redirect_uri: redirectUri,
-        grant_type: "authorization_code",
-      }).toString(),
-    });
-    if (!tokenResp.ok) {
-      req.log.error(
-        { status: tokenResp.status, body: await tokenResp.text() },
-        "Google token exchange failed",
+        redirectUri,
+        parsed.codeVerifier,
+        req.log,
       );
-      return fail("token_exchange");
-    }
-    const tokens = (await tokenResp.json()) as {
-      access_token?: string;
-      refresh_token?: string;
-      expires_in?: number;
-      scope?: string;
-    };
-    if (!tokens.access_token) return fail("token_exchange");
-
-    // 2) Identify the Google account and enforce the company domain.
-    const infoResp = await fetch(GOOGLE_USERINFO_URL, {
-      headers: { Authorization: `Bearer ${tokens.access_token}` },
-    });
-    if (!infoResp.ok) return fail("userinfo");
-    const info = (await infoResp.json()) as {
-      sub?: string;
-      email?: string;
-      name?: string;
-      picture?: string;
-    };
-
-    const email = (info.email ?? "").toLowerCase();
-    if (!email.endsWith(`@${ALLOWED_DOMAIN}`)) return fail("domain");
-
-    // 3) Best-effort: count the account's properties/sites so the card shows a
-    // real number. Never fatal — defaults to 0 if the listing call fails.
-    let propertyCount = 0;
-    try {
-      if (product === "google_search_console") {
-        const sitesResp = await fetch("https://www.googleapis.com/webmasters/v3/sites", {
-          headers: { Authorization: `Bearer ${tokens.access_token}` },
-        });
-        if (sitesResp.ok) {
-          const data = (await sitesResp.json()) as { siteEntry?: unknown[] };
-          propertyCount = data.siteEntry?.length ?? 0;
-        }
-      } else if (product === "google_analytics") {
-        const propsResp = await fetch(
-          "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
-          { headers: { Authorization: `Bearer ${tokens.access_token}` } },
-        );
-        if (propsResp.ok) {
-          const data = (await propsResp.json()) as {
-            accountSummaries?: { propertySummaries?: unknown[] }[];
-          };
-          propertyCount =
-            data.accountSummaries?.reduce(
-              (sum, a) => sum + (a.propertySummaries?.length ?? 0),
-              0,
-            ) ?? 0;
-        }
-      }
-    } catch (err) {
-      req.log.warn({ err }, "Failed to count connection properties (non-fatal)");
+    } else {
+      return fail("unsupported");
     }
 
-    const externalAccountId = info.sub ?? email;
-    const expiresAt = tokens.expires_in
-      ? new Date(Date.now() + tokens.expires_in * 1000)
+    if ("error" in result) return fail(result.error);
+    const account = result.account;
+
+    const externalAccountId = account.externalAccountId;
+    const expiresAt = account.expiresIn
+      ? new Date(Date.now() + account.expiresIn * 1000)
       : null;
 
-    // Upsert by (product, external account): re-authorizing the SAME Google
-    // account refreshes that connection; a DIFFERENT account adds a new one, so
-    // multiple GA / GSC accounts can be linked.
+    // Upsert by (product, external account): re-authorizing the SAME account
+    // refreshes that connection; a DIFFERENT account adds a new one, so multiple
+    // accounts per platform can be linked.
     const existing = await db.query.connectionsTable.findFirst({
       where: and(
         eq(connectionsTable.platform, product),
@@ -349,15 +759,15 @@ router.get("/connections/oauth/callback", async (req, res) => {
     const values = {
       platform: product,
       userId: user.id,
-      accountName: info.name || email,
-      accountEmail: email,
-      avatarUrl: info.picture ?? null,
+      accountName: account.accountName || account.accountEmail || product,
+      accountEmail: account.accountEmail,
+      avatarUrl: account.avatarUrl,
       status: "connected" as const,
-      accessTokenEncrypted: encrypt(tokens.access_token),
-      refreshTokenEncrypted: tokens.refresh_token ? encrypt(tokens.refresh_token) : null,
+      accessTokenEncrypted: encrypt(account.accessToken),
+      refreshTokenEncrypted: account.refreshToken ? encrypt(account.refreshToken) : null,
       tokenExpiresAt: expiresAt,
-      scopes: tokens.scope ?? scopesFor(product).join(" "),
-      propertyCount,
+      scopes: account.scope,
+      propertyCount: account.propertyCount,
       errorMessage: null,
       externalAccountId,
       updatedAt: new Date(),
@@ -383,7 +793,7 @@ router.get("/connections/oauth/callback", async (req, res) => {
       entityType: "connection",
       entityId: connectionId,
       summary: `${existing ? "Reconnected" : "Connected"} ${product} account "${values.accountName}"`,
-      metadata: { platform: product, accountEmail: email },
+      metadata: { platform: product, accountEmail: account.accountEmail },
     });
 
     await logConnectionAnnotation(
