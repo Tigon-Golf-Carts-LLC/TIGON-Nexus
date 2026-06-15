@@ -1,10 +1,21 @@
 import { Router } from "express";
-import { getAuth } from "@clerk/express";
+import { getAuth, clerkClient } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router = Router();
+
+// Emails (server-controlled) that are always admins, regardless of signup
+// order. Comma-separated in ADMIN_EMAILS. Case-insensitive.
+function getAdminEmails(): Set<string> {
+  return new Set(
+    (process.env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
 
 router.get("/me", requireAuth, async (req, res) => {
   try {
@@ -42,11 +53,13 @@ router.post("/me/provision", async (req, res) => {
       return;
     }
 
-    const { email, name, avatarUrl } = req.body as {
-      email: string;
-      name?: string;
-      avatarUrl?: string;
-    };
+    // Derive identity from Clerk server-side. NEVER trust client-supplied
+    // email for domain/role decisions — that would let a logged-in user forge
+    // an allowlisted email in the request body and self-provision as admin.
+    const clerkUser = await clerkClient.users.getUser(clerkUserId);
+    const email = clerkUser.emailAddresses
+      .find((e) => e.id === clerkUser.primaryEmailAddressId)
+      ?.emailAddress.toLowerCase();
 
     if (!email) {
       res.status(400).json({ error: "Email is required" });
@@ -58,34 +71,61 @@ router.post("/me/provision", async (req, res) => {
       return;
     }
 
+    const { name, avatarUrl } = req.body as { name?: string; avatarUrl?: string };
+    const resolvedName =
+      name ?? ([clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") || null);
+    const resolvedAvatar = avatarUrl ?? clerkUser.imageUrl ?? null;
+
+    const adminEmails = getAdminEmails();
+
     const existing = await db.query.usersTable.findFirst({
       where: eq(usersTable.clerkId, clerkUserId),
     });
 
     if (existing) {
+      // Base the admin decision on the CURRENT Clerk-derived email, never the
+      // stored DB email (which could be stale or tainted by a prior, less
+      // strict implementation). Upgrade-only (never downgrade), and sync the
+      // persisted email to the Clerk-verified value.
+      const needsRoleUpgrade = adminEmails.has(email) && existing.role !== "admin";
+      const needsEmailSync = existing.email !== email;
+      let user = existing;
+      if (needsRoleUpgrade || needsEmailSync) {
+        const [updated] = await db
+          .update(usersTable)
+          .set({
+            email,
+            ...(needsRoleUpgrade ? { role: "admin" as const } : {}),
+          })
+          .where(eq(usersTable.id, existing.id))
+          .returning();
+        user = updated;
+      }
+
       res.json({
-        id: existing.id,
-        clerkId: existing.clerkId,
-        email: existing.email,
-        name: existing.name,
-        avatarUrl: existing.avatarUrl,
-        role: existing.role,
-        createdAt: existing.createdAt.toISOString(),
+        id: user.id,
+        clerkId: user.clerkId,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        role: user.role,
+        createdAt: user.createdAt.toISOString(),
       });
       return;
     }
 
     const allUsers = await db.select().from(usersTable).limit(1);
     const isFirstUser = allUsers.length === 0;
+    const role = adminEmails.has(email.toLowerCase()) || isFirstUser ? "admin" : "viewer";
 
     const [user] = await db
       .insert(usersTable)
       .values({
         clerkId: clerkUserId,
         email,
-        name: name ?? null,
-        avatarUrl: avatarUrl ?? null,
-        role: isFirstUser ? "admin" : "viewer",
+        name: resolvedName,
+        avatarUrl: resolvedAvatar,
+        role,
       })
       .returning();
 
