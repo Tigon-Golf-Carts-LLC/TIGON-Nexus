@@ -2220,6 +2220,21 @@ export interface IntegrityHistoryEntry {
   createdAt: string;
 }
 
+export type IntegrityOutcome = typeof IntegrityOutcome[keyof typeof IntegrityOutcome];
+
+
+export const IntegrityOutcome = {
+  passed: 'passed',
+  failed: 'failed',
+  inconclusive: 'inconclusive',
+  skipped: 'skipped',
+} as const;
+
+export interface IntegrityHistoryList {
+  total: number;
+  entries: IntegrityHistoryEntry[];
+}
+
 export interface BackupOverview {
   schedule: string;
   integrityCheckSchedule?: string;
@@ -2542,4 +2557,19 @@ export const ListReviewsPeriod = {
   '90d': '90d',
   all: 'all',
 } as const;
+
+export type GetIntegrityHistoryParams = {
+/**
+ * Inclusive lower bound (ISO date or datetime) on the check timestamp.
+ */
+from?: string;
+/**
+ * Inclusive upper bound (ISO date or datetime) on the check timestamp.
+ */
+to?: string;
+/**
+ * Filter by verdict.
+ */
+outcome?: IntegrityOutcome;
+};
 

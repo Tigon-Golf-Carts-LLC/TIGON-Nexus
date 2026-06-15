@@ -10,9 +10,12 @@ import {
   restoreBackupCheck,
   runScheduledIntegrityCheck,
   setIntegrityCadence,
+  getIntegrityHistory,
   INTEGRITY_CADENCES,
+  INTEGRITY_OUTCOMES,
   BackupError,
   type IntegrityCadence,
+  type IntegrityOutcome,
 } from "../lib/backupService";
 
 const router = Router();
@@ -163,6 +166,44 @@ router.post("/backups/integrity-check", requireAuth, requireAdmin, async (req, r
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+// ── Full searchable integrity-check history (admin) ──────────────────────────
+function parseDateParam(raw: string | string[] | undefined): Date | null {
+  if (typeof raw !== "string" || raw.trim() === "") return null;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+router.get(
+  "/backups/integrity-history",
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const outcomeRaw = req.query.outcome;
+      let outcome: IntegrityOutcome | null = null;
+      if (typeof outcomeRaw === "string" && outcomeRaw !== "") {
+        if (!(INTEGRITY_OUTCOMES as readonly string[]).includes(outcomeRaw)) {
+          res.status(400).json({
+            error: `Invalid outcome; expected one of: ${INTEGRITY_OUTCOMES.join(", ")}`,
+          });
+          return;
+        }
+        outcome = outcomeRaw as IntegrityOutcome;
+      }
+
+      const result = await getIntegrityHistory({
+        from: parseDateParam(req.query.from as string | string[] | undefined),
+        to: parseDateParam(req.query.to as string | string[] | undefined),
+        outcome,
+      });
+      res.json(result);
+    } catch (err) {
+      req.log.error({ err }, "Failed to get integrity history");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 // ── Restore a backup into a scratch DB and compare row counts (admin) ─────────
 router.post("/backups/:id/restore-check", requireAuth, requireAdmin, async (req, res) => {

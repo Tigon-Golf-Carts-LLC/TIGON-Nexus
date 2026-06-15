@@ -10,7 +10,7 @@ import {
   type BackupRun,
   type IntegrityCheckRun,
 } from "@workspace/db";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { createAlert } from "./alertService";
 import { logger } from "./logger";
@@ -888,4 +888,77 @@ export async function getBackupOverview(limit = 30): Promise<BackupOverview> {
     runs,
     integrityHistory: history.map(formatIntegrityHistory),
   };
+}
+
+export type IntegrityOutcome = "passed" | "failed" | "inconclusive" | "skipped";
+
+export const INTEGRITY_OUTCOMES = [
+  "passed",
+  "failed",
+  "inconclusive",
+  "skipped",
+] as const;
+
+export interface IntegrityHistoryQuery {
+  from?: Date | null;
+  to?: Date | null;
+  outcome?: IntegrityOutcome | null;
+}
+
+export interface IntegrityHistoryList {
+  total: number;
+  entries: IntegrityHistoryEntry[];
+}
+
+/**
+ * Full, searchable integrity-check history. Unlike the recent-window slice in
+ * getBackupOverview, this returns EVERY matching row (newest first) so admins
+ * can audit/export the complete compliance trail with date-range + outcome
+ * filters. Outcome maps onto the (ran, integrityOk) tri-state:
+ *   skipped      → ran = false
+ *   passed       → ran = true  AND integrityOk = true
+ *   failed       → ran = true  AND integrityOk = false
+ *   inconclusive → ran = true  AND integrityOk IS NULL
+ */
+export async function getIntegrityHistory(
+  query: IntegrityHistoryQuery = {},
+): Promise<IntegrityHistoryList> {
+  const conditions = [];
+  if (query.from) conditions.push(gte(integrityCheckRunsTable.createdAt, query.from));
+  if (query.to) conditions.push(lte(integrityCheckRunsTable.createdAt, query.to));
+
+  switch (query.outcome) {
+    case "skipped":
+      conditions.push(eq(integrityCheckRunsTable.ran, false));
+      break;
+    case "passed":
+      conditions.push(
+        eq(integrityCheckRunsTable.ran, true),
+        eq(integrityCheckRunsTable.integrityOk, true),
+      );
+      break;
+    case "failed":
+      conditions.push(
+        eq(integrityCheckRunsTable.ran, true),
+        eq(integrityCheckRunsTable.integrityOk, false),
+      );
+      break;
+    case "inconclusive":
+      conditions.push(
+        eq(integrityCheckRunsTable.ran, true),
+        isNull(integrityCheckRunsTable.integrityOk),
+      );
+      break;
+    default:
+      break;
+  }
+
+  const rows = await db
+    .select()
+    .from(integrityCheckRunsTable)
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(integrityCheckRunsTable.createdAt));
+
+  const entries = rows.map(formatIntegrityHistory);
+  return { total: entries.length, entries };
 }

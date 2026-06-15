@@ -2294,6 +2294,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScheduledIntegrityResult"
 
+  /backups/integrity-history:
+    get:
+      operationId: getIntegrityHistory
+      tags: [archive]
+      summary: Full searchable integrity-check history with date-range + outcome filters (admin only)
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Inclusive lower bound (ISO date or datetime) on the check timestamp.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: Inclusive upper bound (ISO date or datetime) on the check timestamp.
+          schema:
+            type: string
+        - name: outcome
+          in: query
+          required: false
+          description: Filter by verdict.
+          schema:
+            $ref: "#/components/schemas/IntegrityOutcome"
+      responses:
+        "200":
+          description: Matching integrity-check history (full set, newest first)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityHistoryList"
+
 components:
   schemas:
     HealthStatus:
@@ -5258,6 +5290,21 @@ components:
           type: string
         createdAt:
           type: string
+
+    IntegrityOutcome:
+      type: string
+      enum: [passed, failed, inconclusive, skipped]
+
+    IntegrityHistoryList:
+      type: object
+      required: [entries, total]
+      properties:
+        total:
+          type: integer
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntegrityHistoryEntry"
 
     BackupOverview:
       type: object

@@ -62,9 +62,11 @@ import type {
   GenerateAiInsightsResult,
   GetAttributionParams,
   GetCallConversionsParams,
+  GetIntegrityHistoryParams,
   GetLocalReputationParams,
   GetPaidPerformanceParams,
   HealthStatus,
+  IntegrityHistoryList,
   IntegrityScheduleResult,
   KeywordInput,
   ListAiInsightsParams,
@@ -8663,4 +8665,88 @@ export const useRunBackupIntegrityCheck = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRunBackupIntegrityCheckMutationOptions(options));
     }
+
+export const getGetIntegrityHistoryUrl = (params?: GetIntegrityHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backups/integrity-history?${stringifiedParams}` : `/api/backups/integrity-history`
+}
+
+/**
+ * @summary Full searchable integrity-check history with date-range + outcome filters (admin only)
+ */
+export const getIntegrityHistory = async (params?: GetIntegrityHistoryParams, options?: RequestInit): Promise<IntegrityHistoryList> => {
+
+  return customFetch<IntegrityHistoryList>(getGetIntegrityHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetIntegrityHistoryQueryKey = (params?: GetIntegrityHistoryParams,) => {
+    return [
+    `/api/backups/integrity-history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetIntegrityHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getIntegrityHistory>>, TError = ErrorType<unknown>>(params?: GetIntegrityHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getIntegrityHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetIntegrityHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getIntegrityHistory>>> = ({ signal }) => getIntegrityHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIntegrityHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetIntegrityHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getIntegrityHistory>>>
+export type GetIntegrityHistoryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Full searchable integrity-check history with date-range + outcome filters (admin only)
+ */
+
+export function useGetIntegrityHistory<TData = Awaited<ReturnType<typeof getIntegrityHistory>>, TError = ErrorType<unknown>>(
+ params?: GetIntegrityHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getIntegrityHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetIntegrityHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 

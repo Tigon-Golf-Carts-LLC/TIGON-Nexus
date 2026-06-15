@@ -9,17 +9,22 @@ import {
   useRestoreBackupCheck,
   useRunBackupIntegrityCheck,
   useUpdateIntegritySchedule,
+  useGetIntegrityHistory,
+  getGetIntegrityHistoryQueryKey,
   downloadBackup,
   useGetMe,
   IntegrityCadence,
+  IntegrityOutcome,
   type ArchiveSource,
   type BackupRun,
   type RestoreCheckResult,
   type IntegrityHistoryEntry,
+  type GetIntegrityHistoryParams,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -260,6 +265,35 @@ export default function DataArchive() {
   const verifyBackup = useVerifyBackup();
   const restoreCheck = useRestoreBackupCheck();
   const integrityCheck = useRunBackupIntegrityCheck();
+
+  // Integrity-check history filters (full searchable record, beyond recent 20).
+  const [historyFrom, setHistoryFrom] = useState("");
+  const [historyTo, setHistoryTo] = useState("");
+  const [historyOutcome, setHistoryOutcome] = useState<IntegrityOutcome | "all">("all");
+
+  const historyParams = useMemo<GetIntegrityHistoryParams>(() => {
+    const params: GetIntegrityHistoryParams = {};
+    if (historyFrom) params.from = new Date(`${historyFrom}T00:00:00.000`).toISOString();
+    if (historyTo) params.to = new Date(`${historyTo}T23:59:59.999`).toISOString();
+    if (historyOutcome !== "all") params.outcome = historyOutcome;
+    return params;
+  }, [historyFrom, historyTo, historyOutcome]);
+
+  const {
+    data: integrityHistory,
+    isLoading: isLoadingHistory,
+    isFetching: isFetchingHistory,
+  } = useGetIntegrityHistory(historyParams, {
+    query: {
+      enabled: isAdmin,
+      queryKey: getGetIntegrityHistoryQueryKey(historyParams),
+    },
+  });
+
+  const historyEntries = integrityHistory?.entries ?? [];
+  const hasHistoryFilters =
+    historyFrom !== "" || historyTo !== "" || historyOutcome !== "all";
+
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [restoreResult, setRestoreResult] = useState<RestoreCheckResult | null>(null);
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
@@ -355,6 +389,7 @@ export default function DataArchive() {
           variant: result.integrityOk === false ? "destructive" : undefined,
         });
         queryClient.invalidateQueries({ queryKey: getGetBackupOverviewQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetIntegrityHistoryQueryKey() });
       },
       onError: () => {
         toast({ title: "Integrity check failed to run", variant: "destructive" });
@@ -365,8 +400,7 @@ export default function DataArchive() {
   const sources = archive?.sources ?? [];
 
   const exportIntegrityHistory = () => {
-    const history = backups?.integrityHistory ?? [];
-    exportToCsv("integrity-check-history", history, [
+    exportToCsv("integrity-check-history", historyEntries, [
       { header: "When", accessor: (h) => new Date(h.createdAt).toISOString() },
       { header: "Trigger", accessor: (h) => h.triggeredBy },
       {
@@ -736,16 +770,83 @@ export default function DataArchive() {
                 variant="outline"
                 size="sm"
                 onClick={exportIntegrityHistory}
-                disabled={(backups?.integrityHistory ?? []).length === 0}
-                title="Download the integrity-check history as CSV"
+                disabled={historyEntries.length === 0}
+                title="Download the matching integrity-check history as CSV"
               >
                 <Download className="mr-2 h-4 w-4" />
                 Export CSV
               </Button>
             </div>
+            <div className="flex flex-wrap items-end gap-3 pt-2">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="history-from">
+                  From
+                </label>
+                <Input
+                  id="history-from"
+                  type="date"
+                  className="h-9 w-[150px]"
+                  value={historyFrom}
+                  max={historyTo || undefined}
+                  onChange={(e) => setHistoryFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="history-to">
+                  To
+                </label>
+                <Input
+                  id="history-to"
+                  type="date"
+                  className="h-9 w-[150px]"
+                  value={historyTo}
+                  min={historyFrom || undefined}
+                  onChange={(e) => setHistoryTo(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="history-outcome">
+                  Outcome
+                </label>
+                <Select
+                  value={historyOutcome}
+                  onValueChange={(v) => setHistoryOutcome(v as IntegrityOutcome | "all")}
+                >
+                  <SelectTrigger id="history-outcome" className="h-9 w-[160px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All outcomes</SelectItem>
+                    <SelectItem value={IntegrityOutcome.passed}>Passed</SelectItem>
+                    <SelectItem value={IntegrityOutcome.failed}>Failed</SelectItem>
+                    <SelectItem value={IntegrityOutcome.inconclusive}>Inconclusive</SelectItem>
+                    <SelectItem value={IntegrityOutcome.skipped}>Skipped</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {hasHistoryFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9"
+                  onClick={() => {
+                    setHistoryFrom("");
+                    setHistoryTo("");
+                    setHistoryOutcome("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
+              <span className="ml-auto self-center text-xs text-muted-foreground">
+                {isFetchingHistory
+                  ? "Loading…"
+                  : `${historyEntries.length} ${historyEntries.length === 1 ? "check" : "checks"}${hasHistoryFilters ? " (filtered)" : ""}`}
+              </span>
+            </div>
           </CardHeader>
           <CardContent>
-            {isLoadingBackups ? (
+            {isLoadingHistory ? (
               <Skeleton className="h-32 w-full" />
             ) : (
               <Table>
@@ -760,41 +861,41 @@ export default function DataArchive() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(backups?.integrityHistory ?? []).map(
-                    (h: IntegrityHistoryEntry) => (
-                      <TableRow key={h.id}>
-                        <TableCell>
-                          {formatDistanceToNow(new Date(h.createdAt), {
-                            addSuffix: true,
-                          })}
-                        </TableCell>
-                        <TableCell className="capitalize">{h.triggeredBy}</TableCell>
-                        <TableCell>
-                          <VerdictBadge ok={h.integrityOk} ran={h.ran} />
-                        </TableCell>
-                        <TableCell className="tabular-nums text-muted-foreground">
-                          {h.backupId != null ? `#${h.backupId}` : "—"}
-                        </TableCell>
-                        <TableCell>
-                          {h.alerted ? (
-                            <Badge variant="destructive" className="gap-1">
-                              <AlertCircle className="h-3 w-3" />
-                              Yes
-                            </Badge>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">No</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="max-w-md text-xs text-muted-foreground">
-                          {h.message}
-                        </TableCell>
-                      </TableRow>
-                    ),
-                  )}
-                  {(backups?.integrityHistory ?? []).length === 0 && (
+                  {historyEntries.map((h: IntegrityHistoryEntry) => (
+                    <TableRow key={h.id}>
+                      <TableCell title={new Date(h.createdAt).toLocaleString()}>
+                        {formatDistanceToNow(new Date(h.createdAt), {
+                          addSuffix: true,
+                        })}
+                      </TableCell>
+                      <TableCell className="capitalize">{h.triggeredBy}</TableCell>
+                      <TableCell>
+                        <VerdictBadge ok={h.integrityOk} ran={h.ran} />
+                      </TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground">
+                        {h.backupId != null ? `#${h.backupId}` : "—"}
+                      </TableCell>
+                      <TableCell>
+                        {h.alerted ? (
+                          <Badge variant="destructive" className="gap-1">
+                            <AlertCircle className="h-3 w-3" />
+                            Yes
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">No</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-md text-xs text-muted-foreground">
+                        {h.message}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {historyEntries.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center text-muted-foreground">
-                        No integrity checks have run yet.
+                        {hasHistoryFilters
+                          ? "No integrity checks match these filters."
+                          : "No integrity checks have run yet."}
                       </TableCell>
                     </TableRow>
                   )}

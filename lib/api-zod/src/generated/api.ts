@@ -2655,3 +2655,27 @@ export const RunBackupIntegrityCheckResponse = zod.object({
 })
 
 
+/**
+ * @summary Full searchable integrity-check history with date-range + outcome filters (admin only)
+ */
+export const GetIntegrityHistoryQueryParams = zod.object({
+  "from": zod.coerce.string().optional().describe('Inclusive lower bound (ISO date or datetime) on the check timestamp.'),
+  "to": zod.coerce.string().optional().describe('Inclusive upper bound (ISO date or datetime) on the check timestamp.'),
+  "outcome": zod.enum(['passed', 'failed', 'inconclusive', 'skipped']).optional().describe('Filter by verdict.')
+})
+
+export const GetIntegrityHistoryResponse = zod.object({
+  "total": zod.number(),
+  "entries": zod.array(zod.object({
+  "id": zod.number(),
+  "backupId": zod.number().nullish(),
+  "ran": zod.boolean(),
+  "integrityOk": zod.boolean().nullable(),
+  "alerted": zod.boolean(),
+  "triggeredBy": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+
