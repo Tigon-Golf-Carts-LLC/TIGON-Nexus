@@ -1,4 +1,15 @@
-import { useListConnections, getListConnectionsQueryKey, useInitiateOAuth, useRefreshConnection, useDeleteConnection, useConnectWithToken } from "@workspace/api-client-react";
+import { useListConnections, getListConnectionsQueryKey, useInitiateOAuth, useRefreshConnection, useDeleteConnection, useConnectWithToken, useGetMe, useResetSampleData } from "@workspace/api-client-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +48,29 @@ export default function Connections() {
   const refreshConnection = useRefreshConnection();
   const deleteConnection = useDeleteConnection();
   const connectWithToken = useConnectWithToken();
+  const { data: me } = useGetMe();
+  const isAdmin = me?.role === "admin";
+  const resetSampleData = useResetSampleData();
   const { toast } = useToast();
+
+  const handleResetSampleData = () => {
+    resetSampleData.mutate(undefined, {
+      onSuccess: (result) => {
+        toast({
+          title: "Sample data removed",
+          description: `Cleared ${result.deletedWebsites} demo domains and their data. Connect your real accounts below to discover your own domains.`,
+        });
+        queryClient.invalidateQueries();
+      },
+      onError: () => {
+        toast({
+          title: "Couldn't remove sample data",
+          description: "Please try again. If this persists, contact your administrator.",
+          variant: "destructive",
+        });
+      },
+    });
+  };
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
@@ -198,6 +231,50 @@ export default function Connections() {
           <p className="text-muted-foreground mt-2">Manage integrations with external marketing platforms.</p>
         </div>
       </div>
+
+      {isAdmin && (
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <AlertCircle className="h-4 w-4 text-destructive" />
+              Remove sample data
+            </CardTitle>
+            <CardDescription>
+              Clears the demo golf-cart domains and all their placeholder metrics.
+              Your connections and credentials are kept. After clearing, connect
+              your real Cloudflare and Google accounts below to discover your own
+              domains.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" disabled={resetSampleData.isPending}>
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  {resetSampleData.isPending ? "Removing…" : "Remove sample data"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Remove all sample data?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This permanently deletes every domain currently in the system
+                    along with its metrics, sync history, and discoveries. This
+                    cannot be undone. Connections and platform credentials are not
+                    affected.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleResetSampleData}>
+                    Remove sample data
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </CardFooter>
+        </Card>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {isLoading ? (

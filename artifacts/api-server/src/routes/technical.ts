@@ -12,6 +12,7 @@ import {
   runTechnicalCrawl,
   countTechnicalCrawlTargets,
 } from "../lib/technicalSeoService";
+import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 
 const router = Router();
 
@@ -116,6 +117,10 @@ router.get("/technical/issues", requireAuth, async (req, res) => {
 // ── Manual crawl trigger (admin) ─────────────────────────────────────────────
 router.post("/technical/run-crawl", requireAuth, requireAdmin, async (req, res) => {
   try {
+    if (!simulatedDataEnabled()) {
+      res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+      return;
+    }
     // The crawl is rate-limited (crawlRatePerMin) and can span minutes across the
     // fleet, so run it in the background and return the planned target count now.
     const planned = await countTechnicalCrawlTargets(true);

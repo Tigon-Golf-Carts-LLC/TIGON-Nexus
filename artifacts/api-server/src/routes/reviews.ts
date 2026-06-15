@@ -10,6 +10,7 @@ import {
   ResponseGateError,
   type ReviewPeriod,
 } from "../lib/reviewsService";
+import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 
 const router = Router();
 
@@ -122,6 +123,10 @@ router.post(
   requireAdmin,
   async (req, res) => {
     try {
+      if (!simulatedDataEnabled()) {
+        res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+        return;
+      }
       void runReviewsIngestion({
         actorUserId: req.userId ?? null,
         actorEmail: req.userEmail ?? null,

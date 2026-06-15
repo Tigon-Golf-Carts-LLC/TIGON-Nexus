@@ -5,6 +5,12 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export interface ResetSampleDataResult {
+  deletedWebsites: number;
+  deletedSyncJobs: number;
+  deletedDiscoveries: number;
+}
+
 export interface HealthStatus {
   status: string;
 }

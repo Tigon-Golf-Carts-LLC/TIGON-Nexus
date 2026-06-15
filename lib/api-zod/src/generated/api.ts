@@ -2687,3 +2687,13 @@ export const GetIntegrityHistoryResponse = zod.object({
 })
 
 
+/**
+ * @summary Remove all sample/demo website data and seed artifacts (admin only)
+ */
+export const ResetSampleDataResponse = zod.object({
+  "deletedWebsites": zod.number(),
+  "deletedSyncJobs": zod.number(),
+  "deletedDiscoveries": zod.number()
+})
+
+

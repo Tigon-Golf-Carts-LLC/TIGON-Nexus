@@ -96,6 +96,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/assets"}>
+                      <Link href="/assets">
+                        <Layers />
+                        <span>Digital Assets</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
                     <SidebarMenuButton asChild isActive={location === "/digest"}>
                       <Link href="/digest">
                         <Newspaper />

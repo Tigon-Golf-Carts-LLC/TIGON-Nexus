@@ -2343,8 +2343,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/IntegrityHistoryList"
 
+  /admin/reset-sample-data:
+    post:
+      operationId: resetSampleData
+      tags: [admin]
+      summary: Remove all sample/demo website data and seed artifacts (admin only)
+      responses:
+        "200":
+          description: Counts of removed rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetSampleDataResult"
+
 components:
   schemas:
+    ResetSampleDataResult:
+      type: object
+      required: [deletedWebsites, deletedSyncJobs, deletedDiscoveries]
+      properties:
+        deletedWebsites:
+          type: integer
+        deletedSyncJobs:
+          type: integer
+        deletedDiscoveries:
+          type: integer
     HealthStatus:
       type: object
       properties:

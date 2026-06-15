@@ -20,6 +20,7 @@ import {
   getSerpFeatureOwnership,
   runSerpTracking,
 } from "../lib/serpService";
+import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 
 const router = Router();
 
@@ -381,6 +382,10 @@ router.get("/websites/:websiteId/serp-features", requireAuth, async (req, res) =
 
 router.post("/serp-tracking/run", requireAuth, requireAnalyst, async (req, res) => {
   try {
+    if (!simulatedDataEnabled()) {
+      res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+      return;
+    }
     const result = await runSerpTracking({
       force: true,
       actorUserId: req.userId ?? null,

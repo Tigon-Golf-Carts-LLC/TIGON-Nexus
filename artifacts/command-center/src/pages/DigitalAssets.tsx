@@ -1,0 +1,511 @@
+import { useMemo, useState } from "react";
+import { Link } from "wouter";
+import { useListWebsites, type Website } from "@workspace/api-client-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Search,
+  Download,
+  ArrowUp,
+  ArrowDown,
+  Globe,
+  Layers,
+  MousePointerClick,
+  Eye,
+  Activity,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Cell,
+} from "recharts";
+import { exportToCsv } from "@/lib/exportCsv";
+
+type SortKey = "domain" | "clicks" | "impressions" | "sessions" | "healthScore" | "lastSynced";
+
+const BAR_COLORS = [
+  "hsl(184 100% 40%)",
+  "hsl(199 89% 48%)",
+  "hsl(212 95% 68%)",
+  "hsl(160 84% 39%)",
+  "hsl(43 96% 56%)",
+  "hsl(280 65% 60%)",
+];
+
+const STATUS_OPTIONS = ["all", "synced", "syncing", "pending", "new", "error"] as const;
+
+function weightedAvgPosition(items: Website[]): number | null {
+  let num = 0;
+  let den = 0;
+  for (const w of items) {
+    const imp = w.impressions7d ?? 0;
+    const pos = Number(w.avgPosition7d ?? 0);
+    if (imp > 0 && pos > 0) {
+      num += pos * imp;
+      den += imp;
+    }
+  }
+  return den > 0 ? num / den : null;
+}
+
+export default function DigitalAssets() {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("all");
+  const [tagFilter, setTagFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("clicks");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+
+  const { data: websites = [], isLoading } = useListWebsites({
+    search: search || undefined,
+    sortBy,
+    sortDir,
+  });
+
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of websites) for (const t of w.tags ?? []) set.add(t);
+    return Array.from(set).sort();
+  }, [websites]);
+
+  const filtered = useMemo(() => {
+    return websites.filter((w) => {
+      if (statusFilter !== "all" && w.dataStatus !== statusFilter) return false;
+      if (tagFilter !== "all" && !(w.tags ?? []).includes(tagFilter)) return false;
+      return true;
+    });
+  }, [websites, statusFilter, tagFilter]);
+
+  // Selection is derived from the full loaded set (not `filtered`) so manual
+  // selections persist even when the user changes status/tag/search filters.
+  const selected = useMemo(
+    () => websites.filter((w) => selectedIds.has(w.id)),
+    [websites, selectedIds],
+  );
+
+  // The collective scope: explicit selection if any, otherwise the whole filtered set.
+  const scope = selected.length > 0 ? selected : filtered;
+  const scopeIsSelection = selected.length > 0;
+  const scopeEmpty = scope.length === 0;
+
+  const agg = useMemo(() => {
+    const clicks = scope.reduce((s, w) => s + (w.clicks7d ?? 0), 0);
+    const impressions = scope.reduce((s, w) => s + (w.impressions7d ?? 0), 0);
+    const sessions = scope.reduce((s, w) => s + (w.sessions7d ?? 0), 0);
+    const cfRequests = scope.reduce((s, w) => s + (w.cfRequests7d ?? 0), 0);
+    const cfThreats = scope.reduce((s, w) => s + (w.cfThreatsBlocked7d ?? 0), 0);
+    const avgHealth =
+      scope.length > 0
+        ? scope.reduce((s, w) => s + (w.healthScore ?? 0), 0) / scope.length
+        : 0;
+    const avgPos = weightedAvgPosition(scope);
+    const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+    const hasSessions = scope.some((w) => w.sessions7d != null);
+    const hasCf = scope.some((w) => w.cfRequests7d != null);
+    return { clicks, impressions, sessions, cfRequests, cfThreats, avgHealth, avgPos, ctr, hasSessions, hasCf };
+  }, [scope]);
+
+  const topByClicks = useMemo(() => {
+    return [...scope]
+      .sort((a, b) => (b.clicks7d ?? 0) - (a.clicks7d ?? 0))
+      .slice(0, 10)
+      .map((w) => ({ domain: w.domain, clicks: w.clicks7d ?? 0 }));
+  }, [scope]);
+
+  const handleSort = (key: SortKey) => {
+    if (sortBy === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(key);
+      setSortDir(key === "domain" ? "asc" : "desc");
+    }
+  };
+
+  const toggleOne = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((w) => selectedIds.has(w.id));
+
+  const toggleAll = () => {
+    setSelectedIds((prev) => {
+      if (filtered.every((w) => prev.has(w.id))) {
+        const next = new Set(prev);
+        for (const w of filtered) next.delete(w.id);
+        return next;
+      }
+      const next = new Set(prev);
+      for (const w of filtered) next.add(w.id);
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const SortHeader = ({ label, sortKey }: { label: string; sortKey: SortKey }) => (
+    <button
+      type="button"
+      onClick={() => handleSort(sortKey)}
+      className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+    >
+      {label}
+      {sortBy === sortKey && (sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+    </button>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">TIGON Digital Assets</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Sort, filter, and group your domains — analyze each one individually or as a
+            collective portfolio.
+          </p>
+        </div>
+      </div>
+
+      {/* Collective scope banner */}
+      <Card className="border-primary/20 bg-primary/5">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-md bg-primary/15">
+              <Layers className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <CardTitle className="text-base">
+                {scopeIsSelection
+                  ? `Selected Group — ${scope.length} asset${scope.length === 1 ? "" : "s"}`
+                  : tagFilter !== "all"
+                    ? `Group "${tagFilter}" — ${scope.length} asset${scope.length === 1 ? "" : "s"}`
+                    : `All Digital Assets — ${scope.length} asset${scope.length === 1 ? "" : "s"}`}
+              </CardTitle>
+              <CardDescription>
+                {scopeIsSelection
+                  ? "Aggregated across your manual selection."
+                  : "Aggregated across the entire filtered portfolio. Select rows below to analyze a subset."}
+              </CardDescription>
+            </div>
+          </div>
+          {selectedIds.size > 0 && (
+            <Button variant="outline" size="sm" onClick={clearSelection}>
+              Clear selection
+            </Button>
+          )}
+        </CardHeader>
+      </Card>
+
+      {/* Aggregate KPI tiles */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <KpiTile
+          icon={<Globe className="h-4 w-4 text-muted-foreground" />}
+          label="Assets in scope"
+          value={isLoading ? null : scope.length.toLocaleString()}
+        />
+        <KpiTile
+          icon={<MousePointerClick className="h-4 w-4 text-muted-foreground" />}
+          label="Total Clicks (7d)"
+          value={isLoading ? null : scopeEmpty ? "—" : agg.clicks.toLocaleString()}
+          sub={scopeEmpty ? undefined : `${agg.ctr.toFixed(2)}% CTR`}
+        />
+        <KpiTile
+          icon={<Eye className="h-4 w-4 text-muted-foreground" />}
+          label="Total Impressions (7d)"
+          value={isLoading ? null : scopeEmpty ? "—" : agg.impressions.toLocaleString()}
+          sub={
+            scopeEmpty
+              ? undefined
+              : agg.avgPos != null
+                ? `Avg pos ${agg.avgPos.toFixed(1)}`
+                : "No position data"
+          }
+        />
+        <KpiTile
+          icon={<Activity className="h-4 w-4 text-muted-foreground" />}
+          label="Total Sessions (7d)"
+          value={isLoading ? null : scopeEmpty || !agg.hasSessions ? "—" : agg.sessions.toLocaleString()}
+          sub={scopeEmpty ? undefined : agg.hasSessions ? "GA4 connected" : "No GA4 data"}
+        />
+      </div>
+
+      {/* Secondary aggregate row */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <KpiTile
+          icon={<Activity className="h-4 w-4 text-muted-foreground" />}
+          label="Avg Health Score"
+          value={isLoading ? null : scopeEmpty ? "—" : Math.round(agg.avgHealth).toString()}
+        />
+        <KpiTile
+          icon={<ShieldCheck className="h-4 w-4 text-muted-foreground" />}
+          label="Cloudflare Requests (7d)"
+          value={isLoading ? null : scopeEmpty || !agg.hasCf ? "—" : agg.cfRequests.toLocaleString()}
+          sub={scopeEmpty || agg.hasCf ? undefined : "No Cloudflare data"}
+        />
+        <KpiTile
+          icon={<ShieldCheck className="h-4 w-4 text-muted-foreground" />}
+          label="Threats Blocked (7d)"
+          value={isLoading ? null : scopeEmpty || !agg.hasCf ? "—" : agg.cfThreats.toLocaleString()}
+          sub={scopeEmpty || agg.hasCf ? undefined : "No Cloudflare data"}
+        />
+      </div>
+
+      {/* Top assets by clicks within scope */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Assets by Clicks (in scope)</CardTitle>
+          <CardDescription>Compare individual contributors within the current group.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : topByClicks.length === 0 || topByClicks.every((d) => d.clicks === 0) ? (
+            <div className="h-64 flex items-center justify-center text-sm text-muted-foreground">
+              No click data yet. Connect Google Search Console and run a sync.
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topByClicks} layout="vertical" margin={{ left: 24, right: 16 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-border" />
+                  <XAxis type="number" className="text-xs" stroke="currentColor" />
+                  <YAxis
+                    type="category"
+                    dataKey="domain"
+                    width={160}
+                    className="text-xs"
+                    stroke="currentColor"
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "0.375rem",
+                      fontSize: "0.75rem",
+                    }}
+                  />
+                  <Bar dataKey="clicks" radius={[0, 4, 4, 0]}>
+                    {topByClicks.map((_, i) => (
+                      <Cell key={i} fill={BAR_COLORS[i % BAR_COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Assets table with grouping controls */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <CardTitle>Assets</CardTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  exportToCsv(
+                    scopeIsSelection ? "digital-assets-selection" : "digital-assets",
+                    scope,
+                    [
+                      { header: "Domain", accessor: (w) => w.domain },
+                      { header: "Status", accessor: (w) => w.dataStatus },
+                      { header: "Tags", accessor: (w) => (w.tags ?? []).join("; ") },
+                      { header: "Health", accessor: (w) => w.healthScore },
+                      { header: "Clicks (7d)", accessor: (w) => w.clicks7d },
+                      { header: "Impressions (7d)", accessor: (w) => w.impressions7d },
+                      { header: "Sessions (7d)", accessor: (w) => w.sessions7d ?? "" },
+                      { header: "Avg Position (7d)", accessor: (w) => w.avgPosition7d },
+                    ],
+                  )
+                }
+                disabled={scope.length === 0}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export {scopeIsSelection ? "selection" : "group"}
+              </Button>
+              <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
+                <SelectTrigger className="h-9 w-[140px]">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_OPTIONS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s === "all" ? "All statuses" : s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={tagFilter} onValueChange={setTagFilter}>
+                <SelectTrigger className="h-9 w-[160px]">
+                  <SelectValue placeholder="Group by tag" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All tags</SelectItem>
+                  {allTags.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="relative">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search domains..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-8 h-9 w-[200px]"
+                />
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[40px]">
+                    <Checkbox
+                      checked={allFilteredSelected}
+                      onCheckedChange={toggleAll}
+                      aria-label="Select all"
+                      disabled={filtered.length === 0}
+                    />
+                  </TableHead>
+                  <TableHead><SortHeader label="Domain" sortKey="domain" /></TableHead>
+                  <TableHead>Tags</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right"><SortHeader label="Health" sortKey="healthScore" /></TableHead>
+                  <TableHead className="text-right"><SortHeader label="Clicks (7d)" sortKey="clicks" /></TableHead>
+                  <TableHead className="text-right"><SortHeader label="Impressions" sortKey="impressions" /></TableHead>
+                  <TableHead className="text-right"><SortHeader label="Sessions" sortKey="sessions" /></TableHead>
+                  <TableHead className="text-right">Pos</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-8">
+                      <Skeleton className="h-8 w-[200px] mx-auto" />
+                    </TableCell>
+                  </TableRow>
+                ) : filtered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                      No assets match the current filters.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filtered.map((site) => (
+                    <TableRow key={site.id} data-state={selectedIds.has(site.id) ? "selected" : undefined}>
+                      <TableCell>
+                        <Checkbox
+                          checked={selectedIds.has(site.id)}
+                          onCheckedChange={() => toggleOne(site.id)}
+                          aria-label={`Select ${site.domain}`}
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/websites/${site.id}`} className="hover:underline">
+                          {site.domain}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {(site.tags ?? []).length === 0 ? (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          ) : (
+                            (site.tags ?? []).map((t) => (
+                              <Badge key={t} variant="outline" className="text-xs">
+                                {t}
+                              </Badge>
+                            ))
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={site.dataStatus === "synced" ? "default" : "secondary"}>
+                          {site.dataStatus}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">{site.healthScore}</TableCell>
+                      <TableCell className="text-right">{site.clicks7d?.toLocaleString() ?? 0}</TableCell>
+                      <TableCell className="text-right">{site.impressions7d?.toLocaleString() ?? 0}</TableCell>
+                      <TableCell className="text-right">
+                        {site.sessions7d != null ? site.sessions7d.toLocaleString() : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">{site.avgPosition7d?.toFixed(1) ?? "-"}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function KpiTile({
+  icon,
+  label,
+  value,
+  sub,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string | null;
+  sub?: string;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium">{label}</CardTitle>
+        {icon}
+      </CardHeader>
+      <CardContent>
+        {value === null ? (
+          <Skeleton className="h-7 w-20" />
+        ) : (
+          <div className="text-2xl font-bold">{value}</div>
+        )}
+        {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
+      </CardContent>
+    </Card>
+  );
+}

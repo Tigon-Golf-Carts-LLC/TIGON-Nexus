@@ -93,6 +93,7 @@ import type {
   PortfolioSummary,
   PriorityKeyword,
   RegenerateAttribution200,
+  ResetSampleDataResult,
   RestoreCheckResult,
   ReviewList,
   ReviewResponse,
@@ -8749,4 +8750,74 @@ export function useGetIntegrityHistory<TData = Awaited<ReturnType<typeof getInte
 
 
 
+
+export const getResetSampleDataUrl = () => {
+
+
+
+
+  return `/api/admin/reset-sample-data`
+}
+
+/**
+ * @summary Remove all sample/demo website data and seed artifacts (admin only)
+ */
+export const resetSampleData = async ( options?: RequestInit): Promise<ResetSampleDataResult> => {
+
+  return customFetch<ResetSampleDataResult>(getResetSampleDataUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getResetSampleDataMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetSampleData>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetSampleData>>, TError,void, TContext> => {
+
+const mutationKey = ['resetSampleData'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetSampleData>>, void> = () => {
+
+
+          return  resetSampleData(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetSampleDataMutationResult = NonNullable<Awaited<ReturnType<typeof resetSampleData>>>
+
+    export type ResetSampleDataMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove all sample/demo website data and seed artifacts (admin only)
+ */
+export const useResetSampleData = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetSampleData>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resetSampleData>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getResetSampleDataMutationOptions(options));
+    }
 

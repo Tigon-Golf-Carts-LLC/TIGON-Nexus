@@ -189,6 +189,7 @@ export * from './priorityKeyword';
 export * from './priorityKeywordSource';
 export * from './ratingTrendPoint';
 export * from './regenerateAttribution200';
+export * from './resetSampleDataResult';
 export * from './restoreCheckResult';
 export * from './restoreCheckTable';
 export * from './review';

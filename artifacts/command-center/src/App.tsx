@@ -12,6 +12,7 @@ import { ProvisionProvider } from "@/lib/provision";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import Dashboard from "@/pages/Dashboard";
+import DigitalAssets from "@/pages/DigitalAssets";
 import WebsiteDetail from "@/pages/WebsiteDetail";
 import ShareOfVoice from "@/pages/ShareOfVoice";
 import Connections from "@/pages/Connections";
@@ -187,6 +188,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/oauth/authorize" component={OAuthConsent} />
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
+          <Route path="/assets"><ProtectedRoute component={DigitalAssets} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
           <Route path="/changelog"><ProtectedRoute component={ChangeLog} /></Route>
           <Route path="/technical"><ProtectedRoute component={TechnicalIssues} /></Route>

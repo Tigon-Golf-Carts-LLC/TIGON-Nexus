@@ -1,9 +1,14 @@
 import { Router } from "express";
 import { db, syncJobsTable } from "@workspace/db";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { writeAuditLog } from "../lib/auditLog";
 import { runCriticalChecks } from "../lib/alertService";
+import {
+  runGscIngestion,
+  runGa4Ingestion,
+  runCloudflareIngestion,
+} from "../lib/ingestionService";
 import { logger } from "../lib/logger";
 
 const router = Router();
@@ -67,32 +72,59 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
       metadata: { source },
     });
 
-    // Simulate async sync job starting
     const jobId = job.id;
     const actor = { userId: req.userId, email: req.userEmail };
-    setTimeout(async () => {
-      try {
-        const { eq } = await import("drizzle-orm");
-        await db
-          .update(syncJobsTable)
-          .set({ status: "running", progress: 10 })
-          .where(eq(syncJobsTable.id, jobId));
-        // Simulate completion shortly after, then run critical alert checks.
-        setTimeout(async () => {
-          try {
-            await db
-              .update(syncJobsTable)
-              .set({ status: "completed", progress: 100, completedAt: new Date() })
-              .where(eq(syncJobsTable.id, jobId));
-            await runCriticalChecks({ triggeredBy: "sync", actor });
-          } catch (err) {
-            logger.error({ err, jobId }, "Post-sync critical checks failed");
-          }
-        }, 1500);
-      } catch (err) {
-        logger.error({ err, jobId }, "Sync job simulation failed");
-      }
-    }, 500);
+
+    const failJob = async (err: unknown, label: string) => {
+      logger.error({ err, jobId }, `Sync ${label} ingestion failed`);
+      await db
+        .update(syncJobsTable)
+        .set({
+          status: "failed",
+          errorMessage:
+            err instanceof Error ? err.message : "Ingestion failed",
+          completedAt: new Date(),
+        })
+        .where(eq(syncJobsTable.id, jobId))
+        .catch(() => {});
+    };
+
+    if (source === "google_search_console") {
+      // Real Google Search Console ingestion runs in the background; it updates
+      // this job to running → completed and writes real metrics to the websites.
+      void runGscIngestion({ jobId })
+        .then(() => runCriticalChecks({ triggeredBy: "sync", actor }))
+        .catch((err) => failJob(err, "GSC"));
+    } else if (source === "google_analytics") {
+      void runGa4Ingestion({ jobId }).catch((err) => failJob(err, "GA4"));
+    } else if (source === "cloudflare") {
+      void runCloudflareIngestion({ jobId }).catch((err) =>
+        failJob(err, "Cloudflare"),
+      );
+    } else if (source === "all") {
+      // Run every wired real ingestion sequentially against this one job, then
+      // re-run critical checks. Each call flips the job back to running; the
+      // last to finish leaves it completed.
+      void (async () => {
+        await runGscIngestion({ jobId });
+        await runGa4Ingestion({ jobId });
+        await runCloudflareIngestion({ jobId });
+        await runCriticalChecks({ triggeredBy: "sync", actor });
+      })().catch((err) => failJob(err, "portfolio"));
+    } else {
+      // No live ingestion is wired for this source yet (Bing / Yandex).
+      // Complete the job honestly with zero properties synced rather than
+      // faking progress.
+      await db
+        .update(syncJobsTable)
+        .set({
+          status: "completed",
+          progress: 100,
+          propertiesSynced: 0,
+          completedAt: new Date(),
+        })
+        .where(eq(syncJobsTable.id, jobId));
+    }
 
     res.status(202).json(formatSyncJob(job));
   } catch (err) {

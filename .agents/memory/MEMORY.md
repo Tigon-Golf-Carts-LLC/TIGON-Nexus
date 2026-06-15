@@ -7,3 +7,4 @@
 - [Historical Archive & Data Insurance](historical-archive.md) — REAL pg_dump backups (verified+tested restore, RESTORE.md); YoY hidden until 13mo history (no backfill); orval gotcha: never add a query param to an endpoint that already has a path param (TS2308).
 - [OAuth connections flow](oauth-connections.md) — real Google OAuth for GA/GSC; multi-account upsert by (product, google sub); HMAC-signed state + user binding (anti-CSRF), origin-equality redirect guard, callback redirects not JSON.
 - [User provisioning (JIT)](user-provisioning.md) — Clerk users need a `/me/provision` row or requireAuth 403s with "Access denied"; provisioning is client-triggered via ProvisionProvider.
+- [Real-data migration](real-data-migration.md) — demo data is manual/one-time (won't regenerate); prod DB read-only→admin purge endpoint; all metrics simulated; GSC Search Analytics is the core real source; needs Google token-refresh helper.

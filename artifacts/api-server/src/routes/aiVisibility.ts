@@ -5,6 +5,7 @@ import {
   getPortfolioAiVisibility,
   runAiVisibilityChecks,
 } from "../lib/aiVisibilityService";
+import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 
 const router = Router();
 
@@ -42,6 +43,10 @@ router.get("/websites/:websiteId/ai-visibility", requireAuth, async (req, res) =
 // ── Manual run (admin) ───────────────────────────────────────────────────────
 router.post("/ai-visibility/run-checks", requireAuth, requireAdmin, async (req, res) => {
   try {
+    if (!simulatedDataEnabled()) {
+      res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+      return;
+    }
     void runAiVisibilityChecks({
       actorUserId: req.userId ?? null,
       actorEmail: req.userEmail ?? null,

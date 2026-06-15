@@ -7,6 +7,7 @@ import {
   runPaidIngestion,
   type PaidPeriod,
 } from "../lib/paidChannelsService";
+import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 
 const router = Router();
 
@@ -77,6 +78,10 @@ router.post(
   requireAdmin,
   async (req, res) => {
     try {
+      if (!simulatedDataEnabled()) {
+        res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+        return;
+      }
       void runPaidIngestion({
         actorUserId: req.userId ?? null,
         actorEmail: req.userEmail ?? null,

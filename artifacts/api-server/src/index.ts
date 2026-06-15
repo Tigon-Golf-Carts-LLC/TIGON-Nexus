@@ -2,6 +2,12 @@ import cron from "node-cron";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { runDiscovery } from "./lib/discoveryEngine";
+import {
+  runGscIngestion,
+  runGa4Ingestion,
+  runCloudflareIngestion,
+} from "./lib/ingestionService";
+import { simulatedDataEnabled } from "./lib/featureFlags";
 import { generateInsights, generateDigest } from "./lib/aiService";
 import { runSerpTracking } from "./lib/serpService";
 import { runTechnicalCrawl } from "./lib/technicalSeoService";
@@ -53,6 +59,36 @@ app.listen(port, (err) => {
   });
   logger.info("Auto-discovery engine scheduled (every 6h)");
 
+  // Real Google Search Console ingestion: pull Search Analytics (clicks /
+  // impressions / CTR / position, top queries, top pages) for every connected
+  // GSC account into the matching websites. Runs every 6h, offset from
+  // discovery so newly discovered sites are ingested on the next pass.
+  cron.schedule("30 */6 * * *", () => {
+    runGscIngestion().catch((err) => {
+      logger.error({ err }, "Scheduled GSC ingestion failed");
+    });
+  });
+  logger.info("GSC Search Analytics ingestion scheduled (every 6h)");
+
+  // GA4 session ingestion: every 6h, offset 45 min after GSC so newly
+  // discovered sites get search + analytics on roughly the same pass. Real
+  // Google Analytics Data API — only runs against connected accounts.
+  cron.schedule("45 */6 * * *", () => {
+    runGa4Ingestion().catch((err) => {
+      logger.error({ err }, "Scheduled GA4 ingestion failed");
+    });
+  });
+  logger.info("GA4 analytics ingestion scheduled (every 6h)");
+
+  // Cloudflare analytics ingestion: every 6h, offset to spread API load. Real
+  // Cloudflare GraphQL analytics — only runs against connected accounts.
+  cron.schedule("50 */6 * * *", () => {
+    runCloudflareIngestion().catch((err) => {
+      logger.error({ err }, "Scheduled Cloudflare ingestion failed");
+    });
+  });
+  logger.info("Cloudflare analytics ingestion scheduled (every 6h)");
+
   // Weekly AI Digest: every Monday at 08:00. Refresh the portfolio insights
   // first, then compose the top-10-actions digest for the team.
   cron.schedule("0 8 * * 1", () => {
@@ -68,21 +104,31 @@ app.listen(port, (err) => {
   // SERP tracking: run hourly and let each site's config (daily/weekly cadence)
   // decide whether it is actually due. Seeded, deterministic — no live API calls.
   cron.schedule("0 * * * *", () => {
+    if (!simulatedDataEnabled()) return;
     runSerpTracking({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled SERP tracking run failed");
     });
   });
-  logger.info("SERP tracking scheduled (hourly, per-site cadence)");
+  logger.info(
+    simulatedDataEnabled()
+      ? "SERP tracking scheduled (hourly, per-site cadence)"
+      : "SERP tracking disabled (simulated data off)",
+  );
 
   // Technical SEO crawl: run every 6 hours and let each site's weekly cadence
   // decide whether it is actually due. Seeded/deterministic crawl — no live
   // network calls; per-site work is tiny and yields between sites.
   cron.schedule("15 */6 * * *", () => {
+    if (!simulatedDataEnabled()) return;
     runTechnicalCrawl({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled technical crawl failed");
     });
   });
-  logger.info("Technical SEO crawl scheduled (every 6h, per-site weekly cadence)");
+  logger.info(
+    simulatedDataEnabled()
+      ? "Technical SEO crawl scheduled (every 6h, per-site weekly cadence)"
+      : "Technical SEO crawl disabled (simulated data off)",
+  );
 
   // Anomaly + critical alert detection: daily at 06:30 UTC (before the workday).
   // Anomaly detection uses a rolling, day-of-week-aware baseline over daily
@@ -100,49 +146,74 @@ app.listen(port, (err) => {
   // Uptime / SSL monitoring: every 5 minutes. Simulated deterministically per
   // 5-minute bucket (no live pinging of 400+ domains); resilient + self-pruning.
   cron.schedule("*/5 * * * *", () => {
+    if (!simulatedDataEnabled()) return;
     runUptimeChecks({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled uptime check failed");
     });
   });
-  logger.info("Uptime monitoring scheduled (every 5 min)");
+  logger.info(
+    simulatedDataEnabled()
+      ? "Uptime monitoring scheduled (every 5 min)"
+      : "Uptime monitoring disabled (simulated data off)",
+  );
 
   // AI Search Visibility: daily at 06:45 UTC. Appends today's per-bot AI
   // crawler activity, refreshes the robots.txt/llms.txt audit snapshot, and
   // recomputes the AI Visibility Score per tracked site. Seeded/deterministic.
   cron.schedule("45 6 * * *", () => {
+    if (!simulatedDataEnabled()) return;
     runAiVisibilityChecks({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled AI visibility checks failed");
     });
   });
-  logger.info("AI visibility checks scheduled (daily 06:45)");
+  logger.info(
+    simulatedDataEnabled()
+      ? "AI visibility checks scheduled (daily 06:45)"
+      : "AI visibility checks disabled (simulated data off)",
+  );
 
   // UTM attribution: daily at 07:00 UTC. Extends each published post's seeded
   // sessions/conversions/revenue through today (capped at 90 days).
   cron.schedule("0 7 * * *", () => {
+    if (!simulatedDataEnabled()) return;
     regenerateAllAttribution().catch((err) => {
       logger.error({ err }, "Scheduled attribution regeneration failed");
     });
   });
-  logger.info("UTM attribution regeneration scheduled (daily 07:00)");
+  logger.info(
+    simulatedDataEnabled()
+      ? "UTM attribution regeneration scheduled (daily 07:00)"
+      : "UTM attribution regeneration disabled (simulated data off)",
+  );
 
   // Paid channels & call tracking: daily at 07:15 UTC. Appends today's campaign
   // daily performance + tracked phone calls for paid sites. Seeded/deterministic.
   cron.schedule("15 7 * * *", () => {
+    if (!simulatedDataEnabled()) return;
     runPaidIngestion({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled paid ingestion failed");
     });
   });
-  logger.info("Paid channel ingestion scheduled (daily 07:15)");
+  logger.info(
+    simulatedDataEnabled()
+      ? "Paid channel ingestion scheduled (daily 07:15)"
+      : "Paid channel ingestion disabled (simulated data off)",
+  );
 
   // Reviews & local reputation: daily at 07:30 UTC. Appends today's local-search
   // performance + new GBP reviews per tracked location and raises ≤3★ negative
   // review alerts. Seeded/deterministic — never auto-posts responses.
   cron.schedule("30 7 * * *", () => {
+    if (!simulatedDataEnabled()) return;
     runReviewsIngestion({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled reviews ingestion failed");
     });
   });
-  logger.info("Reviews ingestion scheduled (daily 07:30)");
+  logger.info(
+    simulatedDataEnabled()
+      ? "Reviews ingestion scheduled (daily 07:30)"
+      : "Reviews ingestion disabled (simulated data off)",
+  );
 
   // Database backup: nightly at 02:00 UTC. Runs a real pg_dump, verifies the
   // archive via pg_restore --list, prunes to the most recent 14, and records the
