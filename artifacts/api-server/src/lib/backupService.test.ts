@@ -15,45 +15,151 @@ import path from "node:path";
 
 const execFileAsync = promisify(execFile);
 
-// ── Mock the workspace DB + side-effect helpers ──────────────────────────────
-// backupService looks up a backup_runs row via db.query.backupRunsTable.findFirst
-// and refreshes it via db.update(...).set(...).where(...).returning(). We drive
-// both through a shared hoisted state object so each test can control the row
-// returned and inspect the values written back. The real Postgres work
-// (pg_dump / pg_restore / psql / CREATE DATABASE) is exercised for real against
-// throwaway scratch databases — only the ORM layer is faked.
-const hoisted = vi.hoisted(() => ({
-  state: {
-    row: undefined as unknown,
-    capturedSet: undefined as Record<string, unknown> | undefined,
-  },
+// ── Shared hoisted state ─────────────────────────────────────────────────────
+// Two of the surfaces under test only touch the ORM layer:
+//   - getBackupFile / verifyBackup look up a single row via findFirst and refresh
+//     it via update(...).set(...).where(...).returning(); driven by `state.row`
+//     and inspected via `state.capturedSet`.
+//   - runBackup / getBackupOverview need a real(ish) table: insert(), select()
+//     with where/orderBy/limit, and delete() (prune). Those run against an
+//     in-memory `store`. The actual Postgres work (pg_dump / pg_restore / psql /
+//     CREATE DATABASE) is exercised for real against throwaway scratch DBs — only
+//     the ORM layer is faked.
+// We also redirect BACKUP_DIR to a temp dir BEFORE the service module loads, so a
+// real runBackup writes its .dump there instead of into the repo.
+const hoisted = vi.hoisted(() => {
+  process.env.BACKUP_DIR = `/tmp/tigon-backup-run-test-${process.pid}-${Date.now()}`;
+  return {
+    store: { rows: [] as Record<string, unknown>[], nextId: 1 },
+    state: {
+      row: undefined as unknown,
+      capturedSet: undefined as Record<string, unknown> | undefined,
+    },
+    audit: vi.fn(async () => {}),
+  };
+});
+
+vi.mock("drizzle-orm", () => ({
+  eq: (col: unknown, val: unknown) => ({ op: "eq", col, val }),
+  desc: (col: unknown) => ({ op: "desc", col }),
+  inArray: (col: unknown, vals: unknown[]) => ({ op: "inArray", col, vals }),
 }));
 
-vi.mock("@workspace/db", () => ({
-  db: {
-    query: {
-      backupRunsTable: {
-        findFirst: async () => hoisted.state.row,
+vi.mock("@workspace/db", () => {
+  type Cond = { op: string; col: string; val?: unknown; vals?: unknown[] };
+  type Row = Record<string, unknown>;
+
+  const applyWhere = (rows: Row[], cond?: Cond): Row[] => {
+    if (!cond) return rows;
+    if (cond.op === "eq") return rows.filter((r) => r[cond.col] === cond.val);
+    return rows;
+  };
+  const applyOrder = (rows: Row[], cond?: Cond): Row[] => {
+    if (cond?.op === "desc") {
+      const col = cond.col;
+      return [...rows].sort((a, b) => {
+        const av = a[col];
+        const bv = b[col];
+        const at = av instanceof Date ? av.getTime() : ((av as number) ?? 0);
+        const bt = bv instanceof Date ? bv.getTime() : ((bv as number) ?? 0);
+        return bt - at;
+      });
+    }
+    return rows;
+  };
+  const makeSelect = () => {
+    let current = [...hoisted.store.rows];
+    const builder = {
+      where(cond: Cond) {
+        current = applyWhere(current, cond);
+        return builder;
       },
+      orderBy(cond: Cond) {
+        current = applyOrder(current, cond);
+        return builder;
+      },
+      limit(n: number) {
+        return Promise.resolve(current.slice(0, n));
+      },
+      then(onF: (v: Row[]) => unknown, onR?: (e: unknown) => unknown) {
+        return Promise.resolve(current).then(onF, onR);
+      },
+    };
+    return builder;
+  };
+
+  return {
+    db: {
+      query: {
+        backupRunsTable: {
+          findFirst: async () => hoisted.state.row,
+        },
+      },
+      insert: () => ({
+        values: (vals: Row) => ({
+          returning: async () => {
+            const row: Row = {
+              id: hoisted.store.nextId++,
+              status: "running",
+              sizeBytes: null,
+              tableCount: null,
+              verified: false,
+              verifiedAt: null,
+              errorMessage: null,
+              startedAt: new Date(),
+              completedAt: null,
+              ...vals,
+            };
+            hoisted.store.rows.push(row);
+            return [row];
+          },
+        }),
+      }),
+      update: () => ({
+        set: (vals: Row) => {
+          hoisted.state.capturedSet = vals;
+          return {
+            where: (cond: Cond) => ({
+              returning: async () => {
+                // Single-row mode (getBackupFile / verifyBackup tests).
+                if (hoisted.state.row !== undefined) {
+                  return [{ ...(hoisted.state.row as object), ...vals }];
+                }
+                // Store mode (runBackup) — locate by eq(id, …).
+                const id = cond?.val;
+                const idx = hoisted.store.rows.findIndex((r) => r.id === id);
+                if (idx >= 0) {
+                  hoisted.store.rows[idx] = {
+                    ...hoisted.store.rows[idx],
+                    ...vals,
+                  };
+                  return [hoisted.store.rows[idx]];
+                }
+                return [{ ...vals }];
+              },
+            }),
+          };
+        },
+      }),
+      delete: () => ({
+        where: (cond: Cond) => {
+          if (cond?.op === "inArray") {
+            const ids = new Set(cond.vals);
+            hoisted.store.rows = hoisted.store.rows.filter(
+              (r) => !ids.has(r.id),
+            );
+          }
+          return Promise.resolve();
+        },
+      }),
+      select: () => ({ from: () => makeSelect() }),
     },
-    update: () => ({
-      set: (vals: Record<string, unknown>) => {
-        hoisted.state.capturedSet = vals;
-        return {
-          where: () => ({
-            returning: async () => [
-              { ...(hoisted.state.row as object | undefined), ...vals },
-            ],
-          }),
-        };
-      },
-    }),
-  },
-  backupRunsTable: { id: "id", status: "status" },
-}));
+    backupRunsTable: { id: "id", status: "status", startedAt: "startedAt" },
+  };
+});
 
 vi.mock("./auditLog", () => ({
-  writeAuditLog: async () => {},
+  writeAuditLog: hoisted.audit,
 }));
 
 vi.mock("./logger", () => ({
@@ -69,6 +175,9 @@ import {
   getBackupFile,
   verifyBackup,
   restoreBackupCheck,
+  runBackup,
+  getBackupOverview,
+  BACKUP_DIR,
   BackupError,
 } from "./backupService";
 
@@ -163,6 +272,14 @@ async function makeDumpFixture(
   return filePath;
 }
 
+/** Push a completed backup_runs-shaped row directly into the in-memory store. */
+function pushStoreRow(row: Record<string, unknown>): void {
+  hoisted.store.rows.push(row);
+  if (typeof row.id === "number" && row.id >= hoisted.store.nextId) {
+    hoisted.store.nextId = row.id + 1;
+  }
+}
+
 beforeAll(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "backup-svc-test-"));
 });
@@ -174,11 +291,16 @@ afterAll(async () => {
   if (tmpDir) {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
+  // Clean up any real dumps runBackup wrote into the redirected BACKUP_DIR.
+  await fs.rm(BACKUP_DIR, { recursive: true, force: true });
 });
 
 beforeEach(() => {
   hoisted.state.row = undefined;
   hoisted.state.capturedSet = undefined;
+  hoisted.store.rows = [];
+  hoisted.store.nextId = 1;
+  hoisted.audit.mockClear();
 });
 
 describe("getBackupFile", () => {
@@ -335,5 +457,227 @@ describe("restoreBackupCheck", () => {
     await expect(
       restoreBackupCheck(999, { userId: null, email: null }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("runBackup", () => {
+  it("produces a verified, completed row with a real .dump file and an audit entry", async () => {
+    const result = await runBackup({
+      trigger: "manual",
+      actorUserId: 1,
+      actorEmail: "ops@tigongolfcarts.com",
+    });
+
+    expect(result.status).toBe("completed");
+    expect(result.verified).toBe(true);
+    expect(result.verifiedAt).toBeTruthy();
+    expect(result.completedAt).toBeTruthy();
+    expect(typeof result.tableCount).toBe("number");
+    expect(result.tableCount).toBeGreaterThanOrEqual(0);
+    expect(result.sizeBytes ?? 0).toBeGreaterThan(0);
+
+    // A real archive must exist on disk where the row points.
+    expect(result.filePath).toBeTruthy();
+    await expect(fs.access(result.filePath!)).resolves.toBeUndefined();
+
+    // The dump must be a readable custom-format pg_dump archive.
+    await expect(
+      execFileAsync("pg_restore", ["-l", result.filePath!]),
+    ).resolves.toBeTruthy();
+
+    // A completion audit entry is written.
+    expect(hoisted.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "backup.completed",
+        entityType: "backup",
+      }),
+    );
+  });
+
+  it("records a failed row (and never throws) when DATABASE_URL is missing", async () => {
+    const original = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      const result = await runBackup({ trigger: "schedule" });
+
+      expect(result.status).toBe("failed");
+      expect(result.errorMessage).toMatch(/DATABASE_URL/);
+      expect(result.completedAt).toBeTruthy();
+      expect(result.verified).toBe(false);
+
+      // A failure audit entry is written.
+      expect(hoisted.audit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "backup.failed",
+          entityType: "backup",
+        }),
+      );
+    } finally {
+      process.env.DATABASE_URL = original;
+    }
+  });
+
+  it("prunes completed backups past the retention limit", async () => {
+    // Seed 15 old completed rows (ids 1..15, oldest first); the real backup we
+    // run becomes the newest, pushing the total to 16. Retention keeps the 14
+    // most recent, so the two oldest (ids 1 and 2) must be deleted.
+    for (let i = 1; i <= 15; i++) {
+      pushStoreRow({
+        id: i,
+        status: "completed",
+        trigger: "seed",
+        fileName: `old-${i}.dump`,
+        // filePath null → prune skips fs.unlink for these synthetic rows.
+        filePath: null,
+        sizeBytes: 10,
+        tableCount: 1,
+        verified: true,
+        verifiedAt: new Date(2020, 0, i),
+        errorMessage: null,
+        startedAt: new Date(2020, 0, i),
+        completedAt: new Date(2020, 0, i),
+        createdByEmail: null,
+      });
+    }
+
+    const result = await runBackup({ trigger: "schedule" });
+    expect(result.status).toBe("completed");
+
+    const completed = hoisted.store.rows.filter(
+      (r) => r.status === "completed",
+    );
+    expect(completed).toHaveLength(14);
+
+    const remainingIds = new Set(completed.map((r) => r.id));
+    expect(remainingIds.has(1)).toBe(false);
+    expect(remainingIds.has(2)).toBe(false);
+    // The freshly-created backup survives pruning.
+    expect(remainingIds.has(result.id)).toBe(true);
+  });
+});
+
+describe("getBackupOverview", () => {
+  it("computes totals and last timestamps from completed runs only", async () => {
+    const completedOld = {
+      id: 1,
+      status: "completed",
+      trigger: "schedule",
+      fileName: "a.dump",
+      filePath: "/x/a.dump",
+      sizeBytes: 100,
+      tableCount: 5,
+      verified: true,
+      verifiedAt: new Date("2026-01-01T01:00:00Z"),
+      errorMessage: null,
+      startedAt: new Date("2026-01-01T00:00:00Z"),
+      completedAt: new Date("2026-01-01T00:30:00Z"),
+      createdByEmail: null,
+    };
+    const failedNewer = {
+      id: 2,
+      status: "failed",
+      trigger: "manual",
+      fileName: null,
+      filePath: null,
+      sizeBytes: null,
+      tableCount: null,
+      verified: false,
+      verifiedAt: null,
+      errorMessage: "boom",
+      startedAt: new Date("2026-01-02T00:00:00Z"),
+      completedAt: new Date("2026-01-02T00:01:00Z"),
+      createdByEmail: null,
+    };
+    const completedNewest = {
+      id: 3,
+      status: "completed",
+      trigger: "schedule",
+      fileName: "c.dump",
+      filePath: "/x/c.dump",
+      sizeBytes: 200,
+      tableCount: 6,
+      verified: true,
+      verifiedAt: new Date("2026-01-03T02:00:00Z"),
+      errorMessage: null,
+      startedAt: new Date("2026-01-03T00:00:00Z"),
+      completedAt: new Date("2026-01-03T00:45:00Z"),
+      createdByEmail: null,
+    };
+    pushStoreRow(completedOld);
+    pushStoreRow(failedNewer);
+    pushStoreRow(completedNewest);
+
+    const overview = await getBackupOverview();
+
+    // Totals exclude the failed run.
+    expect(overview.totalBackups).toBe(2);
+    expect(overview.totalSizeBytes).toBe(300);
+
+    // Last timestamps come from the most-recent COMPLETED run (id 3),
+    // not the newer failed run (id 2).
+    expect(overview.lastBackupAt).toBe(
+      completedNewest.completedAt.toISOString(),
+    );
+    expect(overview.lastVerifiedAt).toBe(
+      completedNewest.verifiedAt.toISOString(),
+    );
+
+    // All runs (including the failed one) appear, newest first.
+    expect(overview.runs).toHaveLength(3);
+    expect(overview.runs[0]!.id).toBe(3);
+
+    expect(overview.schedule).toBeTruthy();
+    expect(overview.backupDir).toBe(BACKUP_DIR);
+  });
+
+  it("returns null timestamps and zero totals when there are no completed runs", async () => {
+    pushStoreRow({
+      id: 9,
+      status: "failed",
+      trigger: "manual",
+      fileName: null,
+      filePath: null,
+      sizeBytes: null,
+      tableCount: null,
+      verified: false,
+      verifiedAt: null,
+      errorMessage: "nope",
+      startedAt: new Date("2026-02-01T00:00:00Z"),
+      completedAt: new Date("2026-02-01T00:01:00Z"),
+      createdByEmail: null,
+    });
+
+    const overview = await getBackupOverview();
+
+    expect(overview.totalBackups).toBe(0);
+    expect(overview.totalSizeBytes).toBe(0);
+    expect(overview.lastBackupAt).toBeNull();
+    expect(overview.lastVerifiedAt).toBeNull();
+    expect(overview.runs).toHaveLength(1);
+  });
+
+  it("respects the limit argument", async () => {
+    for (let i = 1; i <= 5; i++) {
+      pushStoreRow({
+        id: i,
+        status: "completed",
+        trigger: "schedule",
+        fileName: `r-${i}.dump`,
+        filePath: `/x/r-${i}.dump`,
+        sizeBytes: 1,
+        tableCount: 1,
+        verified: true,
+        verifiedAt: new Date(2026, 0, i),
+        errorMessage: null,
+        startedAt: new Date(2026, 0, i),
+        completedAt: new Date(2026, 0, i),
+        createdByEmail: null,
+      });
+    }
+
+    const overview = await getBackupOverview(2);
+    expect(overview.runs).toHaveLength(2);
+    // Newest first: ids 5 then 4.
+    expect(overview.runs.map((r) => r.id)).toEqual([5, 4]);
   });
 });
