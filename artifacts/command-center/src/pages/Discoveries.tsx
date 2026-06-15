@@ -3,7 +3,8 @@ import {
   useListDiscoveries, 
   getListDiscoveriesQueryKey,
   useRunDiscovery,
-  useUpdateDiscovery
+  useUpdateDiscovery,
+  useGetMe
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,8 @@ import { format, parseISO } from "date-fns";
 
 export default function Discoveries() {
   const { data: discoveries, isLoading } = useListDiscoveries();
+  const { data: me } = useGetMe();
+  const isAdmin = me?.role === "admin";
   const queryClient = useQueryClient();
   const runDiscovery = useRunDiscovery();
   const updateDiscovery = useUpdateDiscovery();
@@ -63,10 +66,12 @@ export default function Discoveries() {
           <h1 className="text-3xl font-bold tracking-tight">Discoveries</h1>
           <p className="text-muted-foreground mt-2">New digital properties found across your connected platforms.</p>
         </div>
-        <Button onClick={handleRunScan} disabled={runDiscovery.isPending}>
-          <Radar className={`h-4 w-4 mr-2 ${runDiscovery.isPending ? 'animate-spin' : ''}`} />
-          Run Scan
-        </Button>
+        {isAdmin && (
+          <Button onClick={handleRunScan} disabled={runDiscovery.isPending}>
+            <Radar className={`h-4 w-4 mr-2 ${runDiscovery.isPending ? 'animate-spin' : ''}`} />
+            Run Scan
+          </Button>
+        )}
       </div>
 
       <div className="flex gap-2 pb-2 overflow-x-auto">

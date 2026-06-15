@@ -34,6 +34,10 @@ router.get("/discoveries", requireAuth, async (req, res) => {
 
 router.post("/discoveries/run", requireAuth, async (req, res) => {
   try {
+    if (req.userRole !== "admin") {
+      res.status(403).json({ error: "Only admins can run a discovery scan" });
+      return;
+    }
     const result = await runDiscovery();
     res.status(202).json(result);
   } catch (err) {

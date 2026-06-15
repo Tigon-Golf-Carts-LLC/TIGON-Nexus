@@ -8,9 +8,11 @@ import {
   websiteSearchSurfacesTable,
   youtubeVideosTable,
   merchantProductsTable,
+  discoveriesTable,
 } from "@workspace/db";
 import { eq, desc, asc, ilike, and } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import { writeAuditLog } from "../lib/auditLog";
 import {
   yoyAvailabilityForWebsite,
   yoySeriesForWebsite,
@@ -204,6 +206,46 @@ router.get("/websites/:websiteId", requireAuth, async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Failed to get website");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/websites/:websiteId", requireAuth, async (req, res) => {
+  try {
+    if (req.userRole !== "admin") {
+      res.status(403).json({ error: "Only admins can delete assets" });
+      return;
+    }
+
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    // Remove any discovery rows for this asset so it isn't re-surfaced as "new".
+    await db.delete(discoveriesTable).where(eq(discoveriesTable.websiteId, websiteId));
+    // FK cascade / set-null cleans up all per-site series tables.
+    await db.delete(websitesTable).where(eq(websitesTable.id, websiteId));
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "website.deleted",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Deleted asset "${website.domain}"`,
+      metadata: { domain: website.domain },
+    });
+
+    res.status(204).send();
+  } catch (err) {
+    req.log.error({ err }, "Failed to delete website");
     res.status(500).json({ error: "Internal server error" });
   }
 });

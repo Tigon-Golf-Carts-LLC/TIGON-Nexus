@@ -27,7 +27,12 @@ description: Plan + constraints for replacing simulated metrics with real ingest
 - Grouping model: explicit per-row selection wins; if nothing is selected the current filtered set IS the collective scope. **Selection must be derived from the full loaded list, NOT the filtered list** — otherwise manual selections silently vanish when filters change. Tag/status are pure filters (no auto-selection) to avoid contradictory behavior under an active search.
 - Aggregate honesty: avg position is impressions-weighted; every tile shows "—" when the scope is empty or the underlying source (GA4 sessions / Cloudflare) isn't connected — never 0-as-measured.
 
+# Asset management on /assets (delete, discover, underperformers)
+- Individual asset delete = admin-only `DELETE /api/websites/{id}` (gated by `req.userRole !== "admin"` inline; no `requireAdmin` middleware exists — copy the inline pattern). Handler also deletes `discoveriesTable` rows by websiteId first, else the domain re-surfaces as a "new" discovery (FK is `set null`, not cascade, so the discovery row survives).
+- "Discover from accounts" reuses the existing `POST /api/discoveries/run` (not admin-gated server-side, but UI button shown to admins only) — it scans ALL connected accounts and auto-creates websites. No new endpoint needed.
+- Underperformer flags are computed CLIENT-SIDE from the websites list (same thresholds as per-site opportunity flags in `GET /websites/:id`): clicks down ≥20%, CTR<2% on >100 impressions, avg position >15, health<50, synced-but-zero-traffic, error status. Each flag carries a human reason string. **Why client-side:** keeps it consistent with the on-the-fly portfolio model; no aggregated underperformer endpoint.
+
 # User prerequisites (agent cannot do these)
 - Cloudflare: create read API token, paste in Connections.
 - Google: set OAuth consent screen to **Internal** (tigongolfcarts.com Workspace) to avoid Google verification for sensitive analytics.readonly/webmasters.readonly scopes; add prod redirect URI; enable Analytics + Search Console APIs; then connect each Google account.
-- Republish so noah@ becomes admin (server-side ADMIN_EMAILS allowlist) and can configure credentials + use the purge control.
+- Republish so the configured admin email becomes admin (server-side ADMIN_EMAILS allowlist) and can configure credentials + use the purge control.

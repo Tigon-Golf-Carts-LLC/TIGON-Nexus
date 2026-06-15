@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
-import { useListWebsites, type Website } from "@workspace/api-client-react";
+import {
+  useListWebsites,
+  getListWebsitesQueryKey,
+  useRunDiscovery,
+  useDeleteWebsite,
+  useGetMe,
+  type Website,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -23,6 +31,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Search,
   Download,
   ArrowUp,
@@ -33,6 +51,10 @@ import {
   Eye,
   Activity,
   ShieldCheck,
+  Radar,
+  Trash2,
+  Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -45,6 +67,7 @@ import {
   Cell,
 } from "recharts";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 
 type SortKey = "domain" | "clicks" | "impressions" | "sessions" | "healthScore" | "lastSynced";
 
@@ -73,6 +96,41 @@ function weightedAvgPosition(items: Website[]): number | null {
   return den > 0 ? num / den : null;
 }
 
+/**
+ * Compute honest "underperformance" reasons for a single asset. Every reason is
+ * derived from real metrics — if a site has no data, it is flagged as such
+ * rather than scored against fabricated numbers.
+ */
+function underperformReasons(w: Website): string[] {
+  const reasons: string[] = [];
+  const ctr = Number(w.ctr7d ?? 0);
+  const pos = Number(w.avgPosition7d ?? 0);
+  const imp = w.impressions7d ?? 0;
+  const clicks = w.clicks7d ?? 0;
+  const change = Number(w.clicksChange ?? 0);
+  const health = w.healthScore ?? 0;
+
+  if (change <= -20) {
+    reasons.push(`Clicks down ${Math.abs(Math.round(change))}% vs prior 7d`);
+  }
+  if (imp > 100 && ctr < 0.02) {
+    reasons.push(`Low CTR ${(ctr * 100).toFixed(1)}% on ${imp.toLocaleString()} impressions`);
+  }
+  if (pos > 15 && imp > 0) {
+    reasons.push(`Weak avg position ${pos.toFixed(1)} (beyond page 1)`);
+  }
+  if (health > 0 && health < 50) {
+    reasons.push(`Low health score ${health}`);
+  }
+  if (w.dataStatus === "synced" && clicks === 0 && imp === 0) {
+    reasons.push("Synced but no search traffic");
+  }
+  if (w.dataStatus === "error") {
+    reasons.push("Last sync failed");
+  }
+  return reasons;
+}
+
 export default function DigitalAssets() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("all");
@@ -80,12 +138,29 @@ export default function DigitalAssets() {
   const [sortBy, setSortBy] = useState<SortKey>("clicks");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [deleteTarget, setDeleteTarget] = useState<Website | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { data: me } = useGetMe();
+  const isAdmin = me?.role === "admin";
 
   const { data: websites = [], isLoading } = useListWebsites({
     search: search || undefined,
     sortBy,
     sortDir,
   });
+
+  const runDiscovery = useRunDiscovery();
+  const deleteWebsite = useDeleteWebsite();
+
+  const invalidateAssets = () => {
+    queryClient.invalidateQueries({ queryKey: getListWebsitesQueryKey() });
+    queryClient.invalidateQueries({
+      queryKey: getListWebsitesQueryKey({ search: search || undefined, sortBy, sortDir }),
+    });
+  };
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -137,6 +212,18 @@ export default function DigitalAssets() {
       .map((w) => ({ domain: w.domain, clicks: w.clicks7d ?? 0 }));
   }, [scope]);
 
+  // Underperformers respect the active status/tag/search filters (the `filtered`
+  // set) so the user can narrow a group and drill into its weak performers.
+  const underperformers = useMemo(() => {
+    return filtered
+      .map((w) => ({ site: w, reasons: underperformReasons(w) }))
+      .filter((x) => x.reasons.length > 0)
+      .sort((a, b) => {
+        if (b.reasons.length !== a.reasons.length) return b.reasons.length - a.reasons.length;
+        return Number(a.site.clicksChange ?? 0) - Number(b.site.clicksChange ?? 0);
+      });
+  }, [filtered]);
+
   const handleSort = (key: SortKey) => {
     if (sortBy === key) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -173,6 +260,73 @@ export default function DigitalAssets() {
 
   const clearSelection = () => setSelectedIds(new Set());
 
+  const handleDiscover = () => {
+    runDiscovery.mutate(undefined, {
+      onSuccess: (result) => {
+        invalidateAssets();
+        queryClient.invalidateQueries();
+        toast({
+          title: "Discovery scan complete",
+          description: result?.message ?? "Scanned connected accounts for new domains.",
+        });
+      },
+      onError: (err: unknown) => {
+        toast({
+          title: "Discovery failed",
+          description: err instanceof Error ? err.message : "Could not scan connected accounts.",
+          variant: "destructive",
+        });
+      },
+    });
+  };
+
+  const confirmDeleteOne = async () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    try {
+      await deleteWebsite.mutateAsync({ websiteId: target.id });
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(target.id);
+        return next;
+      });
+      invalidateAssets();
+      toast({ title: "Asset deleted", description: `Removed "${target.domain}".` });
+    } catch (err) {
+      toast({
+        title: "Delete failed",
+        description: err instanceof Error ? err.message : "Could not delete asset.",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
+  const confirmDeleteBulk = async () => {
+    const targets = [...selected];
+    let ok = 0;
+    let failed = 0;
+    for (const t of targets) {
+      try {
+        await deleteWebsite.mutateAsync({ websiteId: t.id });
+        ok += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    clearSelection();
+    invalidateAssets();
+    setBulkDeleteOpen(false);
+    toast({
+      title: failed === 0 ? "Assets deleted" : "Some deletions failed",
+      description: `${ok} removed${failed ? `, ${failed} failed` : ""}.`,
+      variant: failed === 0 ? undefined : "destructive",
+    });
+  };
+
+  const isDeleting = deleteWebsite.isPending;
+
   const SortHeader = ({ label, sortKey }: { label: string; sortKey: SortKey }) => (
     <button
       type="button"
@@ -186,14 +340,24 @@ export default function DigitalAssets() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">TIGON Digital Assets</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Sort, filter, and group your domains — analyze each one individually or as a
-            collective portfolio.
+            Every connected domain in one place. Sort, filter, and group your assets — analyze each
+            individually or as a collective, and remove anything outside your portfolio.
           </p>
         </div>
+        {isAdmin && (
+          <Button onClick={handleDiscover} disabled={runDiscovery.isPending}>
+            {runDiscovery.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Radar className="h-4 w-4 mr-2" />
+            )}
+            Discover from accounts
+          </Button>
+        )}
       </div>
 
       {/* Collective scope banner */}
@@ -218,11 +382,24 @@ export default function DigitalAssets() {
               </CardDescription>
             </div>
           </div>
-          {selectedIds.size > 0 && (
-            <Button variant="outline" size="sm" onClick={clearSelection}>
-              Clear selection
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {isAdmin && selectedIds.size > 0 && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setBulkDeleteOpen(true)}
+                disabled={isDeleting}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete {selected.length}
+              </Button>
+            )}
+            {selectedIds.size > 0 && (
+              <Button variant="outline" size="sm" onClick={clearSelection}>
+                Clear selection
+              </Button>
+            )}
+          </div>
         </CardHeader>
       </Card>
 
@@ -326,6 +503,83 @@ export default function DigitalAssets() {
         </CardContent>
       </Card>
 
+      {/* Underperforming assets drill-down */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <CardTitle>Underperforming Assets</CardTitle>
+          </div>
+          <CardDescription>
+            Domains in the current filter showing weak signals, with the specific reason why. Based on
+            real GSC/health metrics only — sites with no data are flagged, never scored against
+            fabricated numbers.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : underperformers.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              {filtered.length === 0
+                ? "No assets match the current filters."
+                : "No underperforming assets in this group. Everything looks healthy."}
+            </div>
+          ) : (
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Domain</TableHead>
+                    <TableHead className="text-right">Health</TableHead>
+                    <TableHead className="text-right">Clicks (7d)</TableHead>
+                    <TableHead className="text-right">Δ Clicks</TableHead>
+                    <TableHead>Why it's flagged</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {underperformers.map(({ site, reasons }) => {
+                    const change = Number(site.clicksChange ?? 0);
+                    return (
+                      <TableRow key={site.id}>
+                        <TableCell className="font-medium">
+                          <Link href={`/websites/${site.id}`} className="hover:underline">
+                            {site.domain}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-right">{site.healthScore}</TableCell>
+                        <TableCell className="text-right">
+                          {site.clicks7d?.toLocaleString() ?? 0}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right ${change < 0 ? "text-destructive" : change > 0 ? "text-emerald-600" : ""}`}
+                        >
+                          {change > 0 ? "+" : ""}
+                          {Math.round(change)}%
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {reasons.map((r) => (
+                              <Badge
+                                key={r}
+                                variant="outline"
+                                className="text-xs border-amber-500/40 text-amber-700 dark:text-amber-400"
+                              >
+                                {r}
+                              </Badge>
+                            ))}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Assets table with grouping controls */}
       <Card>
         <CardHeader>
@@ -414,18 +668,19 @@ export default function DigitalAssets() {
                   <TableHead className="text-right"><SortHeader label="Impressions" sortKey="impressions" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Sessions" sortKey="sessions" /></TableHead>
                   <TableHead className="text-right">Pos</TableHead>
+                  {isAdmin && <TableHead className="w-[48px]" />}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-8">
+                    <TableCell colSpan={isAdmin ? 10 : 9} className="text-center py-8">
                       <Skeleton className="h-8 w-[200px] mx-auto" />
                     </TableCell>
                   </TableRow>
                 ) : filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={isAdmin ? 10 : 9} className="text-center py-8 text-muted-foreground">
                       No assets match the current filters.
                     </TableCell>
                   </TableRow>
@@ -469,6 +724,19 @@ export default function DigitalAssets() {
                         {site.sessions7d != null ? site.sessions7d.toLocaleString() : "—"}
                       </TableCell>
                       <TableCell className="text-right">{site.avgPosition7d?.toFixed(1) ?? "-"}</TableCell>
+                      {isAdmin && (
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={() => setDeleteTarget(site)}
+                            aria-label={`Delete ${site.domain}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}
@@ -477,6 +745,62 @@ export default function DigitalAssets() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Single delete confirmation */}
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this asset?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes <span className="font-medium">{deleteTarget?.domain}</span> and
+              all of its stored metrics, queries, and history. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmDeleteOne();
+              }}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk delete confirmation */}
+      <AlertDialog open={bulkDeleteOpen} onOpenChange={(o) => !o && setBulkDeleteOpen(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {selected.length} asset{selected.length === 1 ? "" : "s"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the selected domains and all of their stored data. This cannot
+              be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmDeleteBulk();
+              }}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+              Delete {selected.length}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

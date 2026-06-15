@@ -364,6 +364,23 @@ paths:
                 $ref: "#/components/schemas/WebsiteDetail"
         "404":
           description: Not found
+    delete:
+      operationId: deleteWebsite
+      tags: [websites]
+      summary: Delete a website/asset and all of its data (admin only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Not authorized
+        "404":
+          description: Not found
 
   /websites/{websiteId}/star:
     patch:
@@ -1113,7 +1130,7 @@ paths:
     post:
       operationId: runDiscovery
       tags: [discoveries]
-      summary: Manually trigger an auto-discovery scan across connected accounts
+      summary: Manually trigger an auto-discovery scan across connected accounts (admin only)
       responses:
         "202":
           description: Discovery scan result
@@ -1121,6 +1138,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DiscoveryRunResult"
+        "403":
+          description: Not authorized
 
   /discoveries/{discoveryId}:
     patch:

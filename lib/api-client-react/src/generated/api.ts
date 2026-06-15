@@ -1261,6 +1261,76 @@ export function useGetWebsite<TData = Awaited<ReturnType<typeof getWebsite>>, TE
 
 
 
+export const getDeleteWebsiteUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}`
+}
+
+/**
+ * @summary Delete a website/asset and all of its data (admin only)
+ */
+export const deleteWebsite = async (websiteId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteWebsiteUrl(websiteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteWebsiteMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWebsite>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteWebsite>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['deleteWebsite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteWebsite>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  deleteWebsite(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteWebsiteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWebsite>>>
+
+    export type DeleteWebsiteMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete a website/asset and all of its data (admin only)
+ */
+export const useDeleteWebsite = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWebsite>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteWebsite>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteWebsiteMutationOptions(options));
+    }
+
 export const getToggleWebsiteStarUrl = (websiteId: number,) => {
 
 
@@ -4069,7 +4139,7 @@ export const getRunDiscoveryUrl = () => {
 }
 
 /**
- * @summary Manually trigger an auto-discovery scan across connected accounts
+ * @summary Manually trigger an auto-discovery scan across connected accounts (admin only)
  */
 export const runDiscovery = async ( options?: RequestInit): Promise<DiscoveryRunResult> => {
 
@@ -4085,7 +4155,7 @@ export const runDiscovery = async ( options?: RequestInit): Promise<DiscoveryRun
 
 
 
-export const getRunDiscoveryMutationOptions = <TError = ErrorType<unknown>,
+export const getRunDiscoveryMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext> => {
 
@@ -4114,12 +4184,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RunDiscoveryMutationResult = NonNullable<Awaited<ReturnType<typeof runDiscovery>>>
 
-    export type RunDiscoveryMutationError = ErrorType<unknown>
+    export type RunDiscoveryMutationError = ErrorType<void>
 
     /**
- * @summary Manually trigger an auto-discovery scan across connected accounts
+ * @summary Manually trigger an auto-discovery scan across connected accounts (admin only)
  */
-export const useRunDiscovery = <TError = ErrorType<unknown>,
+export const useRunDiscovery = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof runDiscovery>>,

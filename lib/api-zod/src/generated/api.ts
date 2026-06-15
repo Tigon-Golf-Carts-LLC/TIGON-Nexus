@@ -359,6 +359,14 @@ export const GetWebsiteResponse = zod.object({
 
 
 /**
+ * @summary Delete a website/asset and all of its data (admin only)
+ */
+export const DeleteWebsiteParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+/**
  * @summary Toggle starred status for a website
  */
 export const ToggleWebsiteStarParams = zod.object({
