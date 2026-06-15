@@ -5,9 +5,19 @@ description: How real Google OAuth connect works for GA/GSC (and other Google pr
 
 # Real Google OAuth connections
 
-The Connections Hub uses **real Google OAuth** (not demo). GA and GSC are
-distinct *products* the user connects separately, but they share one Google
-Cloud OAuth client stored under the single `"google"` platform_credentials row.
+The Connections Hub uses **real Google OAuth** (not demo). GA, GSC, YouTube and
+Merchant Center are distinct *products* the user connects separately, but they
+ALL share one Google Cloud OAuth client stored under the single `"google"`
+platform_credentials row (only the requested scopes differ per product).
+**Gotcha (two places must agree):** (1) `credentialPlatformFor(product)` MUST
+map every member of `GOOGLE_PRODUCTS` to `"google"`. If YouTube/Merchant Center
+fall through to return their own name, `initiate` looks up a non-existent
+`"youtube"` credential and 400s with "This platform isn't configured yet" even
+though GA/GSC connect fine. (2) The Platform Credentials wizard (`PLATFORMS` in
+`routes/platformCredentials.ts`) must NOT list youtube/merchant_center as their
+own OAuth credential cards — only ONE `google` card. Otherwise they show "not
+configured" while the runtime actually uses the `google` row. Keep both in
+lockstep with `GOOGLE_PRODUCTS`.
 
 ## Multi-provider + token connect (every card connects by clicking)
 

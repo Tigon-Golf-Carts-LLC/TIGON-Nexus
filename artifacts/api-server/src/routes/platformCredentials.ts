@@ -19,17 +19,17 @@ type PlatformDef = {
 const PLATFORMS: PlatformDef[] = [
   {
     platform: "google",
-    displayName: "Google (Search Console + Analytics)",
+    displayName: "Google (Search Console, Analytics, YouTube, Merchant Center)",
     oauthSupported: true,
     consoleUrl: "https://console.cloud.google.com/",
     setupSteps: [
       "Open Google Cloud Console",
       "Create a new project (or select existing)",
-      "Enable Search Console API and Analytics Data API",
+      "Enable the APIs for the products you'll connect: Search Console API, Analytics Data API, YouTube Data API v3 + YouTube Analytics API, Content API for Shopping",
       "Go to APIs & Services → Credentials → Create OAuth 2.0 Client ID",
       "Set Application type to 'Web application'",
       "Add this Redirect URI: {redirectUri}",
-      "Paste your Client ID and Secret below",
+      "Paste your Client ID and Secret below — this one credential covers all Google products (only the requested scopes differ per product)",
     ],
   },
   {
@@ -77,36 +77,6 @@ const PLATFORMS: PlatformDef[] = [
       "Enable the Yandex Webmaster API scope",
       "Generate an OAuth token for the Webmaster API",
       "Paste your OAuth Token below (Client ID can be left blank)",
-    ],
-  },
-  {
-    platform: "youtube",
-    displayName: "YouTube (Data + Analytics)",
-    oauthSupported: true,
-    consoleUrl: "https://console.cloud.google.com/",
-    setupSteps: [
-      "Open Google Cloud Console",
-      "Create a new project (or select existing)",
-      "Enable YouTube Data API v3 and YouTube Analytics API",
-      "Go to APIs & Services → Credentials → Create OAuth 2.0 Client ID",
-      "Set Application type to 'Web application'",
-      "Add this Redirect URI: {redirectUri}",
-      "Paste your Client ID and Secret below",
-    ],
-  },
-  {
-    platform: "merchant_center",
-    displayName: "Google Merchant Center (Shopping)",
-    oauthSupported: true,
-    consoleUrl: "https://console.cloud.google.com/",
-    setupSteps: [
-      "Open Google Cloud Console",
-      "Create a new project (or select existing)",
-      "Enable the Content API for Shopping",
-      "Go to APIs & Services → Credentials → Create OAuth 2.0 Client ID",
-      "Set Application type to 'Web application'",
-      "Add this Redirect URI: {redirectUri}",
-      "Paste your Client ID and Secret below",
     ],
   },
   {

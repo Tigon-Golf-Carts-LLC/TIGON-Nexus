@@ -64,11 +64,18 @@ function safeAppRedirect(origin: string, redirectTo: string | null): string {
   }
 }
 
-// Google Analytics and Search Console are distinct products the user connects
-// separately, but they share a single Google Cloud OAuth client (stored under
-// the "google" credential record).
+// The Google products (Analytics, Search Console, YouTube, Merchant Center) are
+// distinct products the user connects separately, but they all share a single
+// Google Cloud OAuth client (stored under the "google" credential record).
 function credentialPlatformFor(product: string): string {
-  if (product === "google_analytics" || product === "google_search_console") {
+  // All Google products (GA / GSC / YouTube / Merchant Center) share ONE
+  // `google` OAuth client credential row — only the requested scopes differ.
+  if (
+    product === "google_analytics" ||
+    product === "google_search_console" ||
+    product === "youtube" ||
+    product === "merchant_center"
+  ) {
     return "google";
   }
   return product;
