@@ -94,7 +94,7 @@ export default function Connections() {
       const reason = params.get("reason");
       const messages: Record<string, string> = {
         denied: "You cancelled the authorization.",
-        domain: "That Google account isn't on the @tigongolfcarts.com domain.",
+        domain: "That Google account couldn't be connected. Please try a different account.",
         credentials:
           "This platform isn't configured yet. An admin needs to add OAuth credentials under Settings → Platform Credentials.",
         auth: "Your session expired. Please sign in again and retry.",

@@ -21,8 +21,16 @@ There are two connect mechanisms, picked by the platform's `type`:
   - Each provider exchange returns a `NormalizedAccount` (externalAccountId,
     accountName/accountEmail, tokens, expiresIn, scope, propertyCount) so the
     upsert + audit + annotation code is provider-agnostic.
-  - The **@tigongolfcarts.com domain check is Google-only** and lives INSIDE
-    `exchangeGoogle` (other providers don't expose a corporate email).
+  - **Connected Google accounts are NOT domain-restricted**:
+    `exchangeGoogle` accepts any Gmail / Workspace account so the team can link
+    arbitrary accounts (tigongolfcarts@gmail.com, marketing.tigongolfcarts@gmail.com,
+    etc.) as data sources. No `hd=` param on the auth URL either. The
+    @tigongolfcarts.com restriction now lives ONLY in app sign-in (`routes/me.ts`
+    `/me/provision`) and the MCP connector (`mcp/auth.ts`, `oauth.ts`) — keep those.
+    **Why:** sign-in gates who can use the app; connections only gate which external
+    data sources are linked. The two are independent. NOTE: Google itself still
+    blocks non-Workspace Gmail unless the Cloud OAuth consent screen is **External**
+    (with those Gmails as test users) or the app is published — a user-side config.
   - **X uses PKCE S256**: `initiate` generates a verifier, stores it in the
     HMAC-signed `state` (`OAuthState.codeVerifier`), and sends the S256
     challenge; the callback reads the verifier back from state for the exchange.
@@ -68,8 +76,7 @@ There are two connect mechanisms, picked by the platform's `type`:
   signature, enforce a TTL, and bind `state.userId` to the authenticated Clerk
   user before exchanging the code.
   **Why:** an unsigned state allows OAuth login-CSRF / account-linking — an
-  attacker can bind their `code`+`state` to a different signed-in app user. A
-  prior review failed the task for exactly this.
+  attacker can bind their `code`+`state` to a different signed-in app user.
   **How to apply:** any new OAuth provider added here reuses the same signed
   state + user-binding checks; never trust decoded state contents directly.
 

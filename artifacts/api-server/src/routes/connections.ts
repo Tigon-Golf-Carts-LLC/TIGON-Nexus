@@ -18,7 +18,6 @@ const router = Router();
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo";
-const ALLOWED_DOMAIN = "tigongolfcarts.com";
 // OAuth state is only valid for a short window to limit replay.
 const STATE_TTL_MS = 15 * 60 * 1000;
 
@@ -174,10 +173,12 @@ async function exchangeGoogle(
     picture?: string;
   };
 
-  // The company-domain restriction applies to Google sign-in only — non-Google
-  // providers (Meta/X/LinkedIn) authenticate with their own platform accounts.
+  // No domain restriction on connected Google accounts: the team needs to link
+  // arbitrary Gmail / Workspace accounts (e.g. tigongolfcarts@gmail.com,
+  // marketing.tigongolfcarts@gmail.com) as data sources. The company-domain
+  // restriction still applies to app SIGN-IN (see routes/me.ts) and the MCP
+  // connector — it just does not gate which Google accounts can be connected.
   const email = (info.email ?? "").toLowerCase();
-  if (!email.endsWith(`@${ALLOWED_DOMAIN}`)) return { error: "domain" };
 
   // Best-effort: count the account's properties/sites so the card shows a real
   // number. Never fatal — defaults to 0 if the listing call fails.
@@ -496,9 +497,9 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
         `response_type=code&` +
         `scope=${encodeURIComponent(scope)}&` +
         // select_account lets a user pick a different Google login each time so
-        // multiple GA / GSC accounts can be connected.
+        // multiple GA / GSC accounts can be connected. No `hd` param — any
+        // Gmail / Workspace account is allowed, not just the company domain.
         `access_type=offline&prompt=${encodeURIComponent("consent select_account")}&` +
-        `hd=${encodeURIComponent(ALLOWED_DOMAIN)}&` +
         `state=${encodeURIComponent(state)}`;
     } else if (platform === "meta") {
       const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
@@ -661,9 +662,10 @@ router.post("/connections/token", requireAuth, async (req, res) => {
 
 // OAuth redirect target. The browser lands here (a top-level GET that carries
 // the Clerk session cookie) after the user authorizes on Google. We exchange
-// the code for tokens, identify the Google account, enforce the company domain,
-// and persist a connection. On any failure we redirect back to the app with an
-// error reason rather than rendering raw JSON.
+// the code for tokens, identify the Google account (no company-domain gate —
+// any Gmail / Workspace account may be connected), and persist a connection.
+// On any failure we redirect back to the app with an error reason rather than
+// rendering raw JSON.
 router.get("/connections/oauth/callback", async (req, res) => {
   const host = req.get("x-forwarded-host") || req.get("host") || "localhost";
   const proto = req.get("x-forwarded-proto") || req.protocol || "https";
