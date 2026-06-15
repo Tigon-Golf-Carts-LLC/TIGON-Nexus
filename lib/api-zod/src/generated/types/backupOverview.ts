@@ -6,10 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BackupRun } from './backupRun';
+import type { IntegrityCadence } from './integrityCadence';
+import type { IntegrityHistoryEntry } from './integrityHistoryEntry';
 
 export interface BackupOverview {
   schedule: string;
   integrityCheckSchedule?: string;
+  integrityCadence: IntegrityCadence;
   backupDir?: string;
   /** @nullable */
   lastBackupAt: string | null;
@@ -18,4 +21,5 @@ export interface BackupOverview {
   totalBackups: number;
   totalSizeBytes: number;
   runs: BackupRun[];
+  integrityHistory: IntegrityHistoryEntry[];
 }

@@ -2243,6 +2243,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/RestoreCheckResult"
 
+  /backups/integrity-schedule:
+    patch:
+      operationId: updateIntegritySchedule
+      tags: [archive]
+      summary: Set the integrity-check cadence — off/daily/weekly (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIntegritySchedule"
+      responses:
+        "200":
+          description: Updated integrity-check cadence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityScheduleResult"
+
   /backups/integrity-check:
     post:
       operationId: runBackupIntegrityCheck
@@ -5185,15 +5204,50 @@ components:
         createdByEmail:
           type: ["string", "null"]
 
+    IntegrityCadence:
+      type: string
+      enum: [off, daily, weekly]
+
+    IntegrityHistoryEntry:
+      type: object
+      required: [id, ran, integrityOk, alerted, triggeredBy, message, createdAt]
+      properties:
+        id:
+          type: integer
+        backupId:
+          type: ["integer", "null"]
+        ran:
+          type: boolean
+        integrityOk:
+          type: ["boolean", "null"]
+        alerted:
+          type: boolean
+        triggeredBy:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+
     BackupOverview:
       type: object
       required:
-        [schedule, lastBackupAt, totalBackups, totalSizeBytes, runs]
+        [
+          schedule,
+          integrityCadence,
+          lastBackupAt,
+          totalBackups,
+          totalSizeBytes,
+          runs,
+          integrityHistory,
+        ]
       properties:
         schedule:
           type: string
         integrityCheckSchedule:
           type: string
+        integrityCadence:
+          $ref: "#/components/schemas/IntegrityCadence"
         backupDir:
           type: string
         lastBackupAt:
@@ -5208,6 +5262,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BackupRun"
+        integrityHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntegrityHistoryEntry"
+
+    UpdateIntegritySchedule:
+      type: object
+      required: [cadence]
+      properties:
+        cadence:
+          $ref: "#/components/schemas/IntegrityCadence"
+
+    IntegrityScheduleResult:
+      type: object
+      required: [cadence]
+      properties:
+        cadence:
+          $ref: "#/components/schemas/IntegrityCadence"
 
     RunBackupResult:
       type: object

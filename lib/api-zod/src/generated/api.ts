@@ -2519,6 +2519,7 @@ export const GetDataArchiveResponse = zod.object({
 export const GetBackupOverviewResponse = zod.object({
   "schedule": zod.string(),
   "integrityCheckSchedule": zod.string().optional(),
+  "integrityCadence": zod.enum(['off', 'daily', 'weekly']),
   "backupDir": zod.string().optional(),
   "lastBackupAt": zod.string().nullable(),
   "lastVerifiedAt": zod.string().nullish(),
@@ -2540,6 +2541,16 @@ export const GetBackupOverviewResponse = zod.object({
   "startedAt": zod.string(),
   "completedAt": zod.string().nullish(),
   "createdByEmail": zod.string().nullish()
+})),
+  "integrityHistory": zod.array(zod.object({
+  "id": zod.number(),
+  "backupId": zod.number().nullish(),
+  "ran": zod.boolean(),
+  "integrityOk": zod.boolean().nullable(),
+  "alerted": zod.boolean(),
+  "triggeredBy": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.string()
 }))
 })
 
@@ -2593,6 +2604,18 @@ export const RestoreBackupCheckResponse = zod.object({
   "environmentLimited": zod.boolean(),
   "regressionCount": zod.number(),
   "integrityOk": zod.boolean().nullable()
+})
+
+
+/**
+ * @summary Set the integrity-check cadence — off/daily/weekly (admin only)
+ */
+export const UpdateIntegrityScheduleBody = zod.object({
+  "cadence": zod.enum(['off', 'daily', 'weekly'])
+})
+
+export const UpdateIntegrityScheduleResponse = zod.object({
+  "cadence": zod.enum(['off', 'daily', 'weekly'])
 })
 
 

@@ -9,7 +9,10 @@ import {
   verifyBackup,
   restoreBackupCheck,
   runScheduledIntegrityCheck,
+  setIntegrityCadence,
+  INTEGRITY_CADENCES,
   BackupError,
+  type IntegrityCadence,
 } from "../lib/backupService";
 
 const router = Router();
@@ -117,6 +120,35 @@ router.post("/backups/:id/verify", requireAuth, requireAdmin, async (req, res) =
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+// ── Set the integrity-check cadence (admin) ──────────────────────────────────
+router.patch(
+  "/backups/integrity-schedule",
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const cadence = (req.body as { cadence?: unknown })?.cadence;
+      if (
+        typeof cadence !== "string" ||
+        !(INTEGRITY_CADENCES as readonly string[]).includes(cadence)
+      ) {
+        res.status(400).json({
+          error: `Invalid cadence; expected one of: ${INTEGRITY_CADENCES.join(", ")}`,
+        });
+        return;
+      }
+      const saved = await setIntegrityCadence(cadence as IntegrityCadence, {
+        userId: req.userId ?? null,
+        email: req.userEmail ?? null,
+      });
+      res.json({ cadence: saved });
+    } catch (err) {
+      req.log.error({ err }, "Failed to set integrity cadence");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 // ── Run the scheduled integrity check on the newest backup now (admin) ────────
 router.post("/backups/integrity-check", requireAuth, requireAdmin, async (req, res) => {

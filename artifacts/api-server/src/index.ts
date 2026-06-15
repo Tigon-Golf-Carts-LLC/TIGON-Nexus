@@ -9,7 +9,12 @@ import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
 import { regenerateAllAttribution } from "./lib/attributionService";
 import { runPaidIngestion } from "./lib/paidChannelsService";
 import { runReviewsIngestion } from "./lib/reviewsService";
-import { runBackup, runScheduledIntegrityCheck } from "./lib/backupService";
+import {
+  runBackup,
+  runScheduledIntegrityCheck,
+  getIntegrityCadence,
+  shouldRunIntegrityCheckNow,
+} from "./lib/backupService";
 import {
   runAnomalyDetection,
   runCriticalChecks,
@@ -149,14 +154,24 @@ app.listen(port, (err) => {
   });
   logger.info("Database backup scheduled (nightly 02:00)");
 
-  // Backup integrity check: weekly on Sundays at 03:00 UTC (after the nightly
-  // backup). Runs the guarded scratch-DB restore smoke test against the most
-  // recent backup and raises a critical alert if it can't be restored. Turns
-  // "data insurance" from a manual click into an always-on guarantee.
-  cron.schedule("0 3 * * 0", () => {
-    runScheduledIntegrityCheck({ triggeredBy: "schedule" }).catch((err) => {
-      logger.error({ err }, "Scheduled backup integrity check failed");
-    });
+  // Backup integrity check: fires daily at 03:00 UTC (after the nightly backup),
+  // but the admin-configurable cadence (off/daily/weekly, default weekly) gates
+  // whether it actually runs on a given tick. Runs the guarded scratch-DB restore
+  // smoke test against the most recent backup and raises a critical alert if it
+  // can't be restored. Turns "data insurance" into an always-on guarantee.
+  cron.schedule("0 3 * * *", () => {
+    void (async () => {
+      try {
+        const cadence = await getIntegrityCadence();
+        if (!shouldRunIntegrityCheckNow(cadence)) {
+          logger.info({ cadence }, "Backup integrity check skipped for this tick");
+          return;
+        }
+        await runScheduledIntegrityCheck({ triggeredBy: "schedule" });
+      } catch (err) {
+        logger.error({ err }, "Scheduled backup integrity check failed");
+      }
+    })();
   });
-  logger.info("Backup integrity check scheduled (weekly Sundays 03:00)");
+  logger.info("Backup integrity check scheduled (daily 03:00, cadence-gated)");
 });

@@ -55,3 +55,37 @@ export const insertBackupRunSchema = createInsertSchema(backupRunsTable).omit({
 });
 export type InsertBackupRun = z.infer<typeof insertBackupRunSchema>;
 export type BackupRun = typeof backupRunsTable.$inferSelect;
+
+/**
+ * History of scheduled/manual restore-integrity checks. Each row is one
+ * invocation of the integrity check (the latest verdict is still mirrored onto
+ * backup_runs for the per-file column, but this table keeps the full trail so
+ * admins can see how checks have trended over time). integrityOk is tri-state:
+ * true=passed, false=failed, null=inconclusive (or no backup was available).
+ */
+export const integrityCheckRunsTable = pgTable(
+  "integrity_check_runs",
+  {
+    id: serial("id").primaryKey(),
+    // The backup that was checked, if any (null when no backup existed). Set to
+    // null rather than cascade-deleted so history survives backup pruning.
+    backupId: integer("backup_id").references(() => backupRunsTable.id, {
+      onDelete: "set null",
+    }),
+    // Whether the check actually ran (false when there was no backup to check).
+    ran: boolean("ran").notNull().default(false),
+    integrityOk: boolean("integrity_ok"),
+    alerted: boolean("alerted").notNull().default(false),
+    // "schedule" | "manual".
+    triggeredBy: text("triggered_by").notNull().default("schedule"),
+    message: text("message").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("integrity_check_runs_created_at_idx").on(t.createdAt)],
+);
+
+export const insertIntegrityCheckRunSchema = createInsertSchema(
+  integrityCheckRunsTable,
+).omit({ id: true });
+export type InsertIntegrityCheckRun = z.infer<typeof insertIntegrityCheckRunSchema>;
+export type IntegrityCheckRun = typeof integrityCheckRunsTable.$inferSelect;

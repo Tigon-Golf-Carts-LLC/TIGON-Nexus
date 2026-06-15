@@ -39,11 +39,25 @@ and a Year-over-Year chart toggle on Website Detail.
   changed since the backup was taken (nightly ingestion/cron crons add rows during the
   day). The result `message` says so; don't "fix" it by forcing equality.
 
-## Scheduled integrity checks (weekly cron)
-- A weekly cron (Sundays 03:00 UTC) runs the restore-check smoke test on the **newest
-  completed** backup and persists a tri-state verdict onto `backup_runs`
-  (`integrity_ok` boolean nullable, `integrity_checked_at`, `integrity_message`).
-  Manual trigger: admin `POST /backups/integrity-check`.
+## Scheduled integrity checks (admin-configurable cadence)
+- The cron fires **daily 03:00 UTC** but is gated by an admin-configurable cadence
+  (`off`/`daily`/`weekly`, default `weekly` to preserve old Sunday-only behavior).
+  `shouldRunIntegrityCheckNow(cadence)` decides per-tick: off→never, daily→always,
+  weekly→Sundays only. Cadence is stored PLAINTEXT in `app_settings` under key
+  `backup_integrity_cadence` (it reuses the `valueEncrypted` column but is NOT
+  encrypted — it's not a secret). Set via admin `PATCH /backups/integrity-schedule`.
+- Each run (including skipped no-backup runs) appends one row to
+  `integrity_check_runs` (separate history table, `backup_id` nullable→set null) via
+  best-effort `recordIntegrityHistory`. `getBackupOverview` returns `integrityCadence`
+  + recent 20 `integrityHistory` + a dynamic `integrityCheckSchedule` label. The
+  `/archive` Backups card has a cadence `Select` + an admin-only history table.
+  **Why a new table, not more columns on `backup_runs`:** a run may have no target
+  backup (none completed yet), and we want a full chronological audit of every check
+  attempt independent of which backup it hit.
+- The per-backup verdict is STILL also persisted onto `backup_runs`
+  (`integrity_ok` boolean nullable, `integrity_checked_at`, `integrity_message`) via
+  `persistIntegrityResult` — the history table is additive, not a replacement.
+  Manual trigger: admin `POST /backups/integrity-check` (triggeredBy `manual`).
 - **Tri-state verdict, and the alert rule hangs off it.** `integrity_ok = true`
   (restore succeeded — row-count drift is still a pass), `false` (real failure),
   `null` = inconclusive (env limit: `CREATE DATABASE` not permitted →

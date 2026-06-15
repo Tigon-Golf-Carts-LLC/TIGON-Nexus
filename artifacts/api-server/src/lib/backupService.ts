@@ -2,7 +2,14 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { db, backupRunsTable, type BackupRun } from "@workspace/db";
+import {
+  db,
+  backupRunsTable,
+  integrityCheckRunsTable,
+  appSettingsTable,
+  type BackupRun,
+  type IntegrityCheckRun,
+} from "@workspace/db";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { createAlert } from "./alertService";
@@ -532,7 +539,104 @@ async function persistIntegrityResult(
   }
 }
 
-export const INTEGRITY_CHECK_SCHEDULE = "Weekly (Sundays 03:00 UTC)";
+// ── Integrity-check cadence (admin-configurable) ─────────────────────────────
+
+/** How often the scheduled restore-integrity check runs. */
+export type IntegrityCadence = "off" | "daily" | "weekly";
+
+export const INTEGRITY_CADENCES: readonly IntegrityCadence[] = [
+  "off",
+  "daily",
+  "weekly",
+];
+
+export const DEFAULT_INTEGRITY_CADENCE: IntegrityCadence = "weekly";
+
+// app_settings key holding the cadence. Stored as a plain (non-secret) string
+// in the value column — unlike Slack/UTM settings this is not sensitive.
+const INTEGRITY_CADENCE_KEY = "backup_integrity_cadence";
+
+function isIntegrityCadence(v: unknown): v is IntegrityCadence {
+  return typeof v === "string" && (INTEGRITY_CADENCES as readonly string[]).includes(v);
+}
+
+/** Read the configured integrity-check cadence (defaults to weekly). */
+export async function getIntegrityCadence(): Promise<IntegrityCadence> {
+  try {
+    const row = await db.query.appSettingsTable.findFirst({
+      where: eq(appSettingsTable.key, INTEGRITY_CADENCE_KEY),
+    });
+    const value = row?.valueEncrypted;
+    return isIntegrityCadence(value) ? value : DEFAULT_INTEGRITY_CADENCE;
+  } catch (err) {
+    logger.warn({ err }, "Failed to read integrity cadence; using default");
+    return DEFAULT_INTEGRITY_CADENCE;
+  }
+}
+
+/** Persist a new integrity-check cadence (admin only). */
+export async function setIntegrityCadence(
+  cadence: IntegrityCadence,
+  actor: { userId?: number | null; email?: string | null },
+): Promise<IntegrityCadence> {
+  const existing = await db.query.appSettingsTable.findFirst({
+    where: eq(appSettingsTable.key, INTEGRITY_CADENCE_KEY),
+  });
+  if (existing) {
+    await db
+      .update(appSettingsTable)
+      .set({
+        valueEncrypted: cadence,
+        updatedByUserId: actor.userId ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(appSettingsTable.key, INTEGRITY_CADENCE_KEY));
+  } else {
+    await db.insert(appSettingsTable).values({
+      key: INTEGRITY_CADENCE_KEY,
+      valueEncrypted: cadence,
+      updatedByUserId: actor.userId ?? null,
+    });
+  }
+
+  await writeAuditLog({
+    actorUserId: actor.userId ?? null,
+    actorEmail: actor.email ?? null,
+    action: "backup.integrity_schedule_updated",
+    entityType: "backup",
+    entityId: null,
+    summary: `Backup integrity-check cadence set to ${cadence}`,
+    metadata: { cadence },
+  });
+
+  return cadence;
+}
+
+/** Human-readable label for a cadence (used in the Backups overview). */
+export function integrityScheduleLabel(cadence: IntegrityCadence): string {
+  switch (cadence) {
+    case "off":
+      return "Off";
+    case "daily":
+      return "Daily at 03:00 UTC";
+    case "weekly":
+      return "Weekly (Sundays 03:00 UTC)";
+  }
+}
+
+/**
+ * Decide whether the scheduled integrity check should run on this daily tick.
+ * The cron fires every day at 03:00 UTC; this gate honors the configured
+ * cadence: "off" never runs, "daily" always runs, "weekly" runs only on Sunday.
+ */
+export function shouldRunIntegrityCheckNow(
+  cadence: IntegrityCadence,
+  now: Date = new Date(),
+): boolean {
+  if (cadence === "off") return false;
+  if (cadence === "daily") return true;
+  return now.getUTCDay() === 0; // weekly → Sundays (UTC)
+}
 
 export interface ScheduledIntegrityResult {
   ran: boolean;
@@ -575,6 +679,28 @@ async function raiseBackupIntegrityAlert(
 }
 
 /**
+ * Append one row to the integrity-check history. Best-effort: a logging failure
+ * must never break the check itself, so swallow + log.
+ */
+async function recordIntegrityHistory(
+  triggeredBy: string,
+  result: ScheduledIntegrityResult,
+): Promise<void> {
+  try {
+    await db.insert(integrityCheckRunsTable).values({
+      backupId: result.backupId,
+      ran: result.ran,
+      integrityOk: result.integrityOk,
+      alerted: result.alerted,
+      triggeredBy,
+      message: result.message,
+    });
+  } catch (err) {
+    logger.warn({ err }, "Failed to record integrity-check history");
+  }
+}
+
+/**
  * Scheduled backup-integrity check: run the guarded scratch-DB restore smoke
  * test against the most recent completed backup. A definite failure raises a
  * `backup_integrity` alert via the existing alerting system. Two failure modes
@@ -602,13 +728,15 @@ export async function runScheduledIntegrityCheck(opts?: {
 
   if (!target) {
     logger.info("Scheduled integrity check skipped — no completed backup found");
-    return {
+    const noTargetResult: ScheduledIntegrityResult = {
       ran: false,
       backupId: null,
       integrityOk: null,
       alerted: false,
       message: "No completed backup available to check.",
     };
+    await recordIntegrityHistory(triggeredBy, noTargetResult);
+    return noTargetResult;
   }
 
   let result: RestoreCheckResult;
@@ -639,13 +767,15 @@ export async function runScheduledIntegrityCheck(opts?: {
       summary: `Scheduled integrity check (${triggeredBy}) FAILED for backup #${target.id}: ${message}`,
       metadata: { triggeredBy, integrityOk: false, alerted, error: message },
     });
-    return {
+    const threwResult: ScheduledIntegrityResult = {
       ran: true,
       backupId: target.id,
       integrityOk: false,
       alerted,
       message: failMessage,
     };
+    await recordIntegrityHistory(triggeredBy, threwResult);
+    return threwResult;
   }
 
   let alerted = false;
@@ -676,39 +806,76 @@ export async function runScheduledIntegrityCheck(opts?: {
     metadata: { triggeredBy, integrityOk: result.integrityOk, alerted },
   });
 
-  return {
+  const finalResult: ScheduledIntegrityResult = {
     ran: true,
     backupId: target.id,
     integrityOk: result.integrityOk,
     alerted,
     message: result.message,
   };
+  await recordIntegrityHistory(triggeredBy, finalResult);
+  return finalResult;
+}
+
+export interface IntegrityHistoryEntry {
+  id: number;
+  backupId: number | null;
+  ran: boolean;
+  integrityOk: boolean | null;
+  alerted: boolean;
+  triggeredBy: string;
+  message: string;
+  createdAt: string;
 }
 
 export interface BackupOverview {
   schedule: string;
   integrityCheckSchedule: string;
+  integrityCadence: IntegrityCadence;
   backupDir: string;
   lastBackupAt: string | null;
   lastVerifiedAt: string | null;
   totalBackups: number;
   totalSizeBytes: number;
   runs: BackupRun[];
+  integrityHistory: IntegrityHistoryEntry[];
+}
+
+function formatIntegrityHistory(row: IntegrityCheckRun): IntegrityHistoryEntry {
+  return {
+    id: row.id,
+    backupId: row.backupId,
+    ran: row.ran,
+    integrityOk: row.integrityOk,
+    alerted: row.alerted,
+    triggeredBy: row.triggeredBy,
+    message: row.message,
+    createdAt: new Date(row.createdAt).toISOString(),
+  };
 }
 
 export async function getBackupOverview(limit = 30): Promise<BackupOverview> {
-  const runs = await db
-    .select()
-    .from(backupRunsTable)
-    .orderBy(desc(backupRunsTable.startedAt))
-    .limit(limit);
+  const [runs, cadence, history] = await Promise.all([
+    db
+      .select()
+      .from(backupRunsTable)
+      .orderBy(desc(backupRunsTable.startedAt))
+      .limit(limit),
+    getIntegrityCadence(),
+    db
+      .select()
+      .from(integrityCheckRunsTable)
+      .orderBy(desc(integrityCheckRunsTable.createdAt))
+      .limit(20),
+  ]);
 
   const completed = runs.filter((r) => r.status === "completed");
   const lastCompleted = completed[0] ?? null;
 
   return {
     schedule: BACKUP_SCHEDULE,
-    integrityCheckSchedule: INTEGRITY_CHECK_SCHEDULE,
+    integrityCheckSchedule: integrityScheduleLabel(cadence),
+    integrityCadence: cadence,
     backupDir: BACKUP_DIR,
     lastBackupAt: lastCompleted?.completedAt
       ? new Date(lastCompleted.completedAt).toISOString()
@@ -719,5 +886,6 @@ export async function getBackupOverview(limit = 30): Promise<BackupOverview> {
     totalBackups: completed.length,
     totalSizeBytes: completed.reduce((acc, r) => acc + (r.sizeBytes ?? 0), 0),
     runs,
+    integrityHistory: history.map(formatIntegrityHistory),
   };
 }

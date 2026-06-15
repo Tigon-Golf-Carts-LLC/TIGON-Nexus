@@ -8,11 +8,14 @@ import {
   useVerifyBackup,
   useRestoreBackupCheck,
   useRunBackupIntegrityCheck,
+  useUpdateIntegritySchedule,
   downloadBackup,
   useGetMe,
+  IntegrityCadence,
   type ArchiveSource,
   type BackupRun,
   type RestoreCheckResult,
+  type IntegrityHistoryEntry,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -29,6 +32,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatDistanceToNow } from "date-fns";
 import {
   Archive,
@@ -142,6 +152,45 @@ function IntegrityCell({ run }: { run: BackupRun }) {
     </div>
   );
 }
+
+function VerdictBadge({ ok, ran }: { ok: boolean | null; ran: boolean }) {
+  if (!ran) {
+    return (
+      <Badge variant="outline" className="gap-1 text-muted-foreground">
+        <HelpCircle className="h-3 w-3" />
+        Skipped
+      </Badge>
+    );
+  }
+  if (ok === true) {
+    return (
+      <Badge className="gap-1 bg-emerald-600 hover:bg-emerald-600">
+        <ShieldCheck className="h-3 w-3" />
+        Passed
+      </Badge>
+    );
+  }
+  if (ok === false) {
+    return (
+      <Badge variant="destructive" className="gap-1">
+        <ShieldAlert className="h-3 w-3" />
+        Failed
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="gap-1 text-muted-foreground">
+      <HelpCircle className="h-3 w-3" />
+      Inconclusive
+    </Badge>
+  );
+}
+
+const CADENCE_LABELS: Record<string, string> = {
+  off: "Off",
+  daily: "Daily",
+  weekly: "Weekly",
+};
 
 function statusBadge(status: BackupRun["status"]) {
   if (status === "completed") {
@@ -263,6 +312,27 @@ export default function DataArchive() {
         },
         onError: () => {
           toast({ title: "Restore check failed", variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const updateSchedule = useUpdateIntegritySchedule();
+
+  const handleCadenceChange = (cadence: string) => {
+    updateSchedule.mutate(
+      { data: { cadence: cadence as IntegrityCadence } },
+      {
+        onSuccess: (result) => {
+          const label =
+            result.cadence === "off"
+              ? "Integrity checks turned off"
+              : `Integrity checks set to ${result.cadence}`;
+          toast({ title: "Schedule updated", description: label });
+          queryClient.invalidateQueries({ queryKey: getGetBackupOverviewQueryKey() });
+        },
+        onError: () => {
+          toast({ title: "Failed to update schedule", variant: "destructive" });
         },
       },
     );
@@ -456,6 +526,24 @@ export default function DataArchive() {
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
+              <Select
+                value={backups?.integrityCadence ?? IntegrityCadence.weekly}
+                onValueChange={handleCadenceChange}
+                disabled={updateSchedule.isPending || !backups}
+              >
+                <SelectTrigger
+                  className="h-9 w-[150px]"
+                  title="How often the integrity check runs automatically"
+                >
+                  <CalendarClock className="mr-1 h-4 w-4 text-muted-foreground" />
+                  <SelectValue placeholder="Schedule" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={IntegrityCadence.weekly}>Weekly</SelectItem>
+                  <SelectItem value={IntegrityCadence.daily}>Daily</SelectItem>
+                  <SelectItem value={IntegrityCadence.off}>Off</SelectItem>
+                </SelectContent>
+              </Select>
               <Button
                 size="sm"
                 variant="outline"
@@ -600,6 +688,83 @@ export default function DataArchive() {
               </Table>
             )}
             <Progress value={Math.min(100, ((backups?.totalBackups ?? 0) / 14) * 100)} className="h-1.5" />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Integrity-check history — admin only */}
+      {isAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5" />
+              Integrity-check history
+            </CardTitle>
+            <CardDescription>
+              Recent restore-integrity checks and their outcomes. Runs{" "}
+              {backups?.integrityCadence
+                ? CADENCE_LABELS[backups.integrityCadence].toLowerCase()
+                : "on schedule"}
+              , plus any manual checks.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoadingBackups ? (
+              <Skeleton className="h-32 w-full" />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>When</TableHead>
+                    <TableHead>Trigger</TableHead>
+                    <TableHead>Outcome</TableHead>
+                    <TableHead>Backup</TableHead>
+                    <TableHead>Alerted</TableHead>
+                    <TableHead>Detail</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(backups?.integrityHistory ?? []).map(
+                    (h: IntegrityHistoryEntry) => (
+                      <TableRow key={h.id}>
+                        <TableCell>
+                          {formatDistanceToNow(new Date(h.createdAt), {
+                            addSuffix: true,
+                          })}
+                        </TableCell>
+                        <TableCell className="capitalize">{h.triggeredBy}</TableCell>
+                        <TableCell>
+                          <VerdictBadge ok={h.integrityOk} ran={h.ran} />
+                        </TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground">
+                          {h.backupId != null ? `#${h.backupId}` : "—"}
+                        </TableCell>
+                        <TableCell>
+                          {h.alerted ? (
+                            <Badge variant="destructive" className="gap-1">
+                              <AlertCircle className="h-3 w-3" />
+                              Yes
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">No</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="max-w-md text-xs text-muted-foreground">
+                          {h.message}
+                        </TableCell>
+                      </TableRow>
+                    ),
+                  )}
+                  {(backups?.integrityHistory ?? []).length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground">
+                        No integrity checks have run yet.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
       )}

@@ -65,6 +65,7 @@ import type {
   GetLocalReputationParams,
   GetPaidPerformanceParams,
   HealthStatus,
+  IntegrityScheduleResult,
   KeywordInput,
   ListAiInsightsParams,
   ListAlertsParams,
@@ -115,6 +116,7 @@ import type {
   TechnicalIssue,
   UnreadCount,
   UpdateDataSourceInput,
+  UpdateIntegritySchedule,
   UpdatePostStatusInput,
   UpdateSocialPostInput,
   UptimeSummary,
@@ -8447,6 +8449,77 @@ export const useRestoreBackupCheck = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRestoreBackupCheckMutationOptions(options));
+    }
+
+export const getUpdateIntegrityScheduleUrl = () => {
+
+
+
+
+  return `/api/backups/integrity-schedule`
+}
+
+/**
+ * @summary Set the integrity-check cadence — off/daily/weekly (admin only)
+ */
+export const updateIntegritySchedule = async (updateIntegritySchedule: UpdateIntegritySchedule, options?: RequestInit): Promise<IntegrityScheduleResult> => {
+
+  return customFetch<IntegrityScheduleResult>(getUpdateIntegrityScheduleUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateIntegritySchedule,)
+  }
+);}
+
+
+
+
+export const getUpdateIntegrityScheduleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIntegritySchedule>>, TError,{data: BodyType<UpdateIntegritySchedule>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateIntegritySchedule>>, TError,{data: BodyType<UpdateIntegritySchedule>}, TContext> => {
+
+const mutationKey = ['updateIntegritySchedule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateIntegritySchedule>>, {data: BodyType<UpdateIntegritySchedule>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateIntegritySchedule(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateIntegrityScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof updateIntegritySchedule>>>
+    export type UpdateIntegrityScheduleMutationBody = BodyType<UpdateIntegritySchedule>
+    export type UpdateIntegrityScheduleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Set the integrity-check cadence — off/daily/weekly (admin only)
+ */
+export const useUpdateIntegritySchedule = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIntegritySchedule>>, TError,{data: BodyType<UpdateIntegritySchedule>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateIntegritySchedule>>,
+        TError,
+        {data: BodyType<UpdateIntegritySchedule>},
+        TContext
+      > => {
+      return useMutation(getUpdateIntegrityScheduleMutationOptions(options));
     }
 
 export const getRunBackupIntegrityCheckUrl = () => {

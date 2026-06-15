@@ -2191,9 +2191,32 @@ export interface BackupRun {
   createdByEmail?: string | null;
 }
 
+export type IntegrityCadence = typeof IntegrityCadence[keyof typeof IntegrityCadence];
+
+
+export const IntegrityCadence = {
+  off: 'off',
+  daily: 'daily',
+  weekly: 'weekly',
+} as const;
+
+export interface IntegrityHistoryEntry {
+  id: number;
+  /** @nullable */
+  backupId?: number | null;
+  ran: boolean;
+  /** @nullable */
+  integrityOk: boolean | null;
+  alerted: boolean;
+  triggeredBy: string;
+  message: string;
+  createdAt: string;
+}
+
 export interface BackupOverview {
   schedule: string;
   integrityCheckSchedule?: string;
+  integrityCadence: IntegrityCadence;
   backupDir?: string;
   /** @nullable */
   lastBackupAt: string | null;
@@ -2202,6 +2225,15 @@ export interface BackupOverview {
   totalBackups: number;
   totalSizeBytes: number;
   runs: BackupRun[];
+  integrityHistory: IntegrityHistoryEntry[];
+}
+
+export interface UpdateIntegritySchedule {
+  cadence: IntegrityCadence;
+}
+
+export interface IntegrityScheduleResult {
+  cadence: IntegrityCadence;
 }
 
 export interface RunBackupResult {
