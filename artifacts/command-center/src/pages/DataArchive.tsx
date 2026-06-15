@@ -364,6 +364,28 @@ export default function DataArchive() {
 
   const sources = archive?.sources ?? [];
 
+  const exportIntegrityHistory = () => {
+    const history = backups?.integrityHistory ?? [];
+    exportToCsv("integrity-check-history", history, [
+      { header: "When", accessor: (h) => new Date(h.createdAt).toISOString() },
+      { header: "Trigger", accessor: (h) => h.triggeredBy },
+      {
+        header: "Outcome",
+        accessor: (h) =>
+          !h.ran
+            ? "Skipped"
+            : h.integrityOk === true
+              ? "Passed"
+              : h.integrityOk === false
+                ? "Failed"
+                : "Inconclusive",
+      },
+      { header: "Backup", accessor: (h) => (h.backupId != null ? `#${h.backupId}` : "") },
+      { header: "Alerted", accessor: (h) => (h.alerted ? "yes" : "no") },
+      { header: "Detail", accessor: (h) => h.message },
+    ]);
+  };
+
   const exportSources = () => {
     exportToCsv("data-archive-retention", sources, [
       { header: "Source", accessor: (s) => s.label },
@@ -696,17 +718,31 @@ export default function DataArchive() {
       {isAdmin && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5" />
-              Integrity-check history
-            </CardTitle>
-            <CardDescription>
-              Recent restore-integrity checks and their outcomes. Runs{" "}
-              {backups?.integrityCadence
-                ? CADENCE_LABELS[backups.integrityCadence].toLowerCase()
-                : "on schedule"}
-              , plus any manual checks.
-            </CardDescription>
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1.5">
+                <CardTitle className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5" />
+                  Integrity-check history
+                </CardTitle>
+                <CardDescription>
+                  Recent restore-integrity checks and their outcomes. Runs{" "}
+                  {backups?.integrityCadence
+                    ? CADENCE_LABELS[backups.integrityCadence].toLowerCase()
+                    : "on schedule"}
+                  , plus any manual checks.
+                </CardDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportIntegrityHistory}
+                disabled={(backups?.integrityHistory ?? []).length === 0}
+                title="Download the integrity-check history as CSV"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Export CSV
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {isLoadingBackups ? (
