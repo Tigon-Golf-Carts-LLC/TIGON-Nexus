@@ -119,7 +119,7 @@ describe("restoreBackupCheck when CREATE DATABASE is denied", () => {
     expect(result.id).toBe(31);
     expect(result.tables).toEqual([]);
     expect(result.mismatchCount).toBe(0);
-    expect(result.message).toMatch(/could not complete/i);
+    expect(result.message).toMatch(/could not run in this environment/i);
     expect(result.message).toMatch(/permission denied/i);
   });
 

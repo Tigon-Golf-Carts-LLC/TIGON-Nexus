@@ -73,6 +73,12 @@ and a Year-over-Year chart toggle on Website Detail.
   as inconclusive; a missing/unreadable dump is a genuine data-insurance failure. Only
   the in-restore env-limit branch (CREATE DATABASE denied, caught internally) yields
   `null`.
+- **Multi-channel (email/Slack) delivery is automatic — do NOT add a separate path.**
+  `backup_integrity` alerts go through the standard `createAlert` → `fanoutDelivery`,
+  so email/Slack honoring per-user prefs + severity thresholds works for free. The
+  only gating that matters is calling `createAlert` solely on `integrityOk === false`
+  (never on `null`/pass). Regression test: `backupService.integrity-notify.test.ts`
+  exercises the REAL createAlert/fanout (alertService unmocked).
 
 ## Provisioning model blocks fresh-admin e2e tests
 - This app has **no client-side `/me/provision` call** — the frontend only does
