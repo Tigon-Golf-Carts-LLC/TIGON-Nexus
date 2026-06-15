@@ -2658,14 +2658,22 @@ export const RunBackupIntegrityCheckResponse = zod.object({
 /**
  * @summary Full searchable integrity-check history with date-range + outcome filters (admin only)
  */
+export const getIntegrityHistoryQueryLimitMax = 500;
+
+export const getIntegrityHistoryQueryOffsetMin = 0;
+
+
+
 export const GetIntegrityHistoryQueryParams = zod.object({
   "from": zod.coerce.string().optional().describe('Inclusive lower bound (ISO date or datetime) on the check timestamp.'),
   "to": zod.coerce.string().optional().describe('Inclusive upper bound (ISO date or datetime) on the check timestamp.'),
-  "outcome": zod.enum(['passed', 'failed', 'inconclusive', 'skipped']).optional().describe('Filter by verdict.')
+  "outcome": zod.enum(['passed', 'failed', 'inconclusive', 'skipped']).optional().describe('Filter by verdict.'),
+  "limit": zod.coerce.number().min(1).max(getIntegrityHistoryQueryLimitMax).optional().describe('Max rows to return for this page. Omit to return every matching row (used by CSV export). When supplied, must be 1–500.'),
+  "offset": zod.coerce.number().min(getIntegrityHistoryQueryOffsetMin).optional().describe('Number of matching rows to skip before this page (defaults to 0).')
 })
 
 export const GetIntegrityHistoryResponse = zod.object({
-  "total": zod.number(),
+  "total": zod.number().describe('Total number of rows matching the filters (across all pages), independent of limit\/offset.'),
   "entries": zod.array(zod.object({
   "id": zod.number(),
   "backupId": zod.number().nullish(),
@@ -2675,7 +2683,7 @@ export const GetIntegrityHistoryResponse = zod.object({
   "triggeredBy": zod.string(),
   "message": zod.string(),
   "createdAt": zod.string()
-}))
+})).describe('The requested page of matching rows (or all rows when no limit is supplied), newest first.')
 })
 
 

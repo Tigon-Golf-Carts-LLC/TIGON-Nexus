@@ -8,6 +8,8 @@
 import type { IntegrityHistoryEntry } from './integrityHistoryEntry';
 
 export interface IntegrityHistoryList {
+  /** Total number of rows matching the filters (across all pages), independent of limit/offset. */
   total: number;
+  /** The requested page of matching rows (or all rows when no limit is supplied), newest first. */
   entries: IntegrityHistoryEntry[];
 }

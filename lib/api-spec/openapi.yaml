@@ -2318,9 +2318,26 @@ paths:
           description: Filter by verdict.
           schema:
             $ref: "#/components/schemas/IntegrityOutcome"
+        - name: limit
+          in: query
+          required: false
+          description: >-
+            Max rows to return for this page. Omit to return every matching row
+            (used by CSV export). When supplied, must be 1–500.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+        - name: offset
+          in: query
+          required: false
+          description: Number of matching rows to skip before this page (defaults to 0).
+          schema:
+            type: integer
+            minimum: 0
       responses:
         "200":
-          description: Matching integrity-check history (full set, newest first)
+          description: A page of matching integrity-check history (newest first) plus the total matching count
           content:
             application/json:
               schema:
@@ -5301,8 +5318,10 @@ components:
       properties:
         total:
           type: integer
+          description: Total number of rows matching the filters (across all pages), independent of limit/offset.
         entries:
           type: array
+          description: The requested page of matching rows (or all rows when no limit is supplied), newest first.
           items:
             $ref: "#/components/schemas/IntegrityHistoryEntry"
 

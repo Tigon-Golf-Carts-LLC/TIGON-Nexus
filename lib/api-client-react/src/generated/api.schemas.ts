@@ -2231,7 +2231,9 @@ export const IntegrityOutcome = {
 } as const;
 
 export interface IntegrityHistoryList {
+  /** Total number of rows matching the filters (across all pages), independent of limit/offset. */
   total: number;
+  /** The requested page of matching rows (or all rows when no limit is supplied), newest first. */
   entries: IntegrityHistoryEntry[];
 }
 
@@ -2571,5 +2573,16 @@ to?: string;
  * Filter by verdict.
  */
 outcome?: IntegrityOutcome;
+/**
+ * Max rows to return for this page. Omit to return every matching row (used by CSV export). When supplied, must be 1–500.
+ * @minimum 1
+ * @maximum 500
+ */
+limit?: number;
+/**
+ * Number of matching rows to skip before this page (defaults to 0).
+ * @minimum 0
+ */
+offset?: number;
 };
 

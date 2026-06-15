@@ -174,6 +174,24 @@ function parseDateParam(raw: string | string[] | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+const INVALID = Symbol("invalid-page-param");
+
+// Parses an optional non-negative integer query param. Returns null when
+// absent, the clamped/validated number when valid, or INVALID when malformed
+// or out of range so the caller can respond 400.
+function parsePageInt(
+  raw: unknown,
+  bounds: { min: number; max?: number },
+): number | null | typeof INVALID {
+  if (raw === undefined || raw === "") return null;
+  if (typeof raw !== "string") return INVALID;
+  const n = Number(raw);
+  if (!Number.isInteger(n)) return INVALID;
+  if (n < bounds.min) return INVALID;
+  if (bounds.max !== undefined && n > bounds.max) return INVALID;
+  return n;
+}
+
 router.get(
   "/backups/integrity-history",
   requireAuth,
@@ -192,10 +210,23 @@ router.get(
         outcome = outcomeRaw as IntegrityOutcome;
       }
 
+      const limit = parsePageInt(req.query.limit, { min: 1, max: 500 });
+      if (limit === INVALID) {
+        res.status(400).json({ error: "Invalid limit; expected an integer 1–500" });
+        return;
+      }
+      const offset = parsePageInt(req.query.offset, { min: 0 });
+      if (offset === INVALID) {
+        res.status(400).json({ error: "Invalid offset; expected a non-negative integer" });
+        return;
+      }
+
       const result = await getIntegrityHistory({
         from: parseDateParam(req.query.from as string | string[] | undefined),
         to: parseDateParam(req.query.to as string | string[] | undefined),
         outcome,
+        limit,
+        offset,
       });
       res.json(result);
     } catch (err) {

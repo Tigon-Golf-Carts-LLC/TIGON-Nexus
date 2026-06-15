@@ -10,7 +10,7 @@ import {
   type BackupRun,
   type IntegrityCheckRun,
 } from "@workspace/db";
-import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { createAlert } from "./alertService";
 import { logger } from "./logger";
@@ -903,6 +903,10 @@ export interface IntegrityHistoryQuery {
   from?: Date | null;
   to?: Date | null;
   outcome?: IntegrityOutcome | null;
+  /** Max rows to return for this page. Omit/null to return every matching row. */
+  limit?: number | null;
+  /** Rows to skip before the page (defaults to 0). */
+  offset?: number | null;
 }
 
 export interface IntegrityHistoryList {
@@ -953,12 +957,29 @@ export async function getIntegrityHistory(
       break;
   }
 
-  const rows = await db
+  const where = conditions.length ? and(...conditions) : undefined;
+
+  // Total matching count is independent of the requested page so the UI can
+  // show "page X of Y" and decide whether more pages exist.
+  const [{ value: total }] = await db
+    .select({ value: count() })
+    .from(integrityCheckRunsTable)
+    .where(where);
+
+  const baseQuery = db
     .select()
     .from(integrityCheckRunsTable)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(integrityCheckRunsTable.createdAt));
+    .where(where)
+    .orderBy(desc(integrityCheckRunsTable.createdAt))
+    .$dynamic();
 
+  // A limit means "give me one page"; omitting it returns every matching row
+  // (used by CSV export so it always covers the full filtered set).
+  if (query.limit != null) {
+    baseQuery.limit(query.limit).offset(query.offset ?? 0);
+  }
+
+  const rows = await baseQuery;
   const entries = rows.map(formatIntegrityHistory);
-  return { total: entries.length, entries };
+  return { total, entries };
 }

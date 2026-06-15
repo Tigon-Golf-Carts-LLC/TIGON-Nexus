@@ -11,6 +11,7 @@ import {
   useUpdateIntegritySchedule,
   useGetIntegrityHistory,
   getGetIntegrityHistoryQueryKey,
+  getIntegrityHistory,
   downloadBackup,
   useGetMe,
   IntegrityCadence,
@@ -197,6 +198,8 @@ const CADENCE_LABELS: Record<string, string> = {
   weekly: "Weekly",
 };
 
+const HISTORY_PAGE_SIZE = 25;
+
 function statusBadge(status: BackupRun["status"]) {
   if (status === "completed") {
     return (
@@ -270,14 +273,26 @@ export default function DataArchive() {
   const [historyFrom, setHistoryFrom] = useState("");
   const [historyTo, setHistoryTo] = useState("");
   const [historyOutcome, setHistoryOutcome] = useState<IntegrityOutcome | "all">("all");
+  const [historyPage, setHistoryPage] = useState(0);
 
-  const historyParams = useMemo<GetIntegrityHistoryParams>(() => {
+  // Filters that scope the matching set (shared by the paged query and export).
+  const historyFilters = useMemo<GetIntegrityHistoryParams>(() => {
     const params: GetIntegrityHistoryParams = {};
     if (historyFrom) params.from = new Date(`${historyFrom}T00:00:00.000`).toISOString();
     if (historyTo) params.to = new Date(`${historyTo}T23:59:59.999`).toISOString();
     if (historyOutcome !== "all") params.outcome = historyOutcome;
     return params;
   }, [historyFrom, historyTo, historyOutcome]);
+
+  // Changing filters always returns to the first page.
+  const historyParams = useMemo<GetIntegrityHistoryParams>(
+    () => ({
+      ...historyFilters,
+      limit: HISTORY_PAGE_SIZE,
+      offset: historyPage * HISTORY_PAGE_SIZE,
+    }),
+    [historyFilters, historyPage],
+  );
 
   const {
     data: integrityHistory,
@@ -291,8 +306,19 @@ export default function DataArchive() {
   });
 
   const historyEntries = integrityHistory?.entries ?? [];
+  const historyTotal = integrityHistory?.total ?? 0;
+  const historyPageCount = Math.max(1, Math.ceil(historyTotal / HISTORY_PAGE_SIZE));
   const hasHistoryFilters =
     historyFrom !== "" || historyTo !== "" || historyOutcome !== "all";
+
+  // Clamp the page if the matching set shrank (e.g. after applying a filter).
+  // Only act on a real loaded total — during a page refetch the query data is
+  // briefly undefined (total 0), which must NOT bounce the user back to page 1.
+  if (integrityHistory && historyPage > 0 && historyPage >= historyPageCount) {
+    setHistoryPage(historyPageCount - 1);
+  }
+
+  const [isExportingHistory, setIsExportingHistory] = useState(false);
 
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [restoreResult, setRestoreResult] = useState<RestoreCheckResult | null>(null);
@@ -399,25 +425,40 @@ export default function DataArchive() {
 
   const sources = archive?.sources ?? [];
 
-  const exportIntegrityHistory = () => {
-    exportToCsv("integrity-check-history", historyEntries, [
-      { header: "When", accessor: (h) => new Date(h.createdAt).toISOString() },
-      { header: "Trigger", accessor: (h) => h.triggeredBy },
-      {
-        header: "Outcome",
-        accessor: (h) =>
-          !h.ran
-            ? "Skipped"
-            : h.integrityOk === true
-              ? "Passed"
-              : h.integrityOk === false
-                ? "Failed"
-                : "Inconclusive",
-      },
-      { header: "Backup", accessor: (h) => (h.backupId != null ? `#${h.backupId}` : "") },
-      { header: "Alerted", accessor: (h) => (h.alerted ? "yes" : "no") },
-      { header: "Detail", accessor: (h) => h.message },
-    ]);
+  const exportIntegrityHistory = async () => {
+    setIsExportingHistory(true);
+    try {
+      // The table is paginated, but export must cover the full filtered set.
+      // Omitting limit/offset returns every matching row.
+      const full = await getIntegrityHistory(historyFilters);
+      const rows = full.entries;
+      if (rows.length === 0) {
+        toast({ title: "Nothing to export", description: "No checks match these filters." });
+        return;
+      }
+      exportToCsv("integrity-check-history", rows, [
+        { header: "When", accessor: (h) => new Date(h.createdAt).toISOString() },
+        { header: "Trigger", accessor: (h) => h.triggeredBy },
+        {
+          header: "Outcome",
+          accessor: (h) =>
+            !h.ran
+              ? "Skipped"
+              : h.integrityOk === true
+                ? "Passed"
+                : h.integrityOk === false
+                  ? "Failed"
+                  : "Inconclusive",
+        },
+        { header: "Backup", accessor: (h) => (h.backupId != null ? `#${h.backupId}` : "") },
+        { header: "Alerted", accessor: (h) => (h.alerted ? "yes" : "no") },
+        { header: "Detail", accessor: (h) => h.message },
+      ]);
+    } catch {
+      toast({ title: "Export failed", variant: "destructive" });
+    } finally {
+      setIsExportingHistory(false);
+    }
   };
 
   const exportSources = () => {
@@ -770,10 +811,14 @@ export default function DataArchive() {
                 variant="outline"
                 size="sm"
                 onClick={exportIntegrityHistory}
-                disabled={historyEntries.length === 0}
-                title="Download the matching integrity-check history as CSV"
+                disabled={historyTotal === 0 || isExportingHistory}
+                title="Download every matching integrity-check (all pages) as CSV"
               >
-                <Download className="mr-2 h-4 w-4" />
+                {isExportingHistory ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" />
+                )}
                 Export CSV
               </Button>
             </div>
@@ -788,7 +833,10 @@ export default function DataArchive() {
                   className="h-9 w-[150px]"
                   value={historyFrom}
                   max={historyTo || undefined}
-                  onChange={(e) => setHistoryFrom(e.target.value)}
+                  onChange={(e) => {
+                    setHistoryFrom(e.target.value);
+                    setHistoryPage(0);
+                  }}
                 />
               </div>
               <div className="space-y-1">
@@ -801,7 +849,10 @@ export default function DataArchive() {
                   className="h-9 w-[150px]"
                   value={historyTo}
                   min={historyFrom || undefined}
-                  onChange={(e) => setHistoryTo(e.target.value)}
+                  onChange={(e) => {
+                    setHistoryTo(e.target.value);
+                    setHistoryPage(0);
+                  }}
                 />
               </div>
               <div className="space-y-1">
@@ -810,7 +861,10 @@ export default function DataArchive() {
                 </label>
                 <Select
                   value={historyOutcome}
-                  onValueChange={(v) => setHistoryOutcome(v as IntegrityOutcome | "all")}
+                  onValueChange={(v) => {
+                    setHistoryOutcome(v as IntegrityOutcome | "all");
+                    setHistoryPage(0);
+                  }}
                 >
                   <SelectTrigger id="history-outcome" className="h-9 w-[160px]">
                     <SelectValue />
@@ -833,6 +887,7 @@ export default function DataArchive() {
                     setHistoryFrom("");
                     setHistoryTo("");
                     setHistoryOutcome("all");
+                    setHistoryPage(0);
                   }}
                 >
                   Clear filters
@@ -841,7 +896,7 @@ export default function DataArchive() {
               <span className="ml-auto self-center text-xs text-muted-foreground">
                 {isFetchingHistory
                   ? "Loading…"
-                  : `${historyEntries.length} ${historyEntries.length === 1 ? "check" : "checks"}${hasHistoryFilters ? " (filtered)" : ""}`}
+                  : `${historyTotal.toLocaleString("en-US")} ${historyTotal === 1 ? "check" : "checks"}${hasHistoryFilters ? " (filtered)" : ""}`}
               </span>
             </div>
           </CardHeader>
@@ -901,6 +956,39 @@ export default function DataArchive() {
                   )}
                 </TableBody>
               </Table>
+            )}
+            {historyTotal > HISTORY_PAGE_SIZE && (
+              <div className="flex items-center justify-between gap-4 pt-4">
+                <span className="text-xs text-muted-foreground">
+                  {`Showing ${(historyPage * HISTORY_PAGE_SIZE + 1).toLocaleString("en-US")}–${Math.min(
+                    (historyPage + 1) * HISTORY_PAGE_SIZE,
+                    historyTotal,
+                  ).toLocaleString("en-US")} of ${historyTotal.toLocaleString("en-US")}`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    Page {historyPage + 1} of {historyPageCount.toLocaleString("en-US")}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    disabled={historyPage === 0 || isFetchingHistory}
+                    onClick={() => setHistoryPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    disabled={historyPage + 1 >= historyPageCount || isFetchingHistory}
+                    onClick={() => setHistoryPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
             )}
           </CardContent>
         </Card>
