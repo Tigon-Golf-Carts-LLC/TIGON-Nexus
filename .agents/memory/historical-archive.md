@@ -19,10 +19,18 @@ and a Year-over-Year chart toggle on Website Detail.
   does NOT create dump files. Backups are not a deterministic metric generator, so —
   unlike most other features here — there is **no service/seed byte-identical mirror**.
 
-## YoY is hidden until 13+ months — no backfill
-- **Why:** real seeded source history is short (well under a year), so no source meets
-  the 13-month threshold and the YoY toggle never appears yet. This is intentional
-  honesty — backfilling history was explicitly out of scope.
+## YoY unlocks at 13+ months — flagship site is now backfilled
+- The flagship site `tigongolfcarts.com` (website id 1) now has ~14 months of
+  continuous daily GSC history via `scripts/src/seedYoyHistory.ts`
+  (`pnpm --filter @workspace/scripts run seed:yoy-history`), so its Website Detail
+  YoY toggle is live. Other sites still have only the short recent window, so YoY
+  stays hidden for them by design.
+- The backfill PREPENDS rows strictly before the existing earliest row and never
+  touches the real recent window; re-running clears+reinserts only that prepended
+  range (idempotent). GSC-only (source "gsc", sessions null) to match existing rows.
+- **Why YoY was hidden originally:** real seeded source history was short (well under
+  a year), so no source met the 13-month threshold. Backfilling was out of scope for
+  Phase 8.9; this seed is the deliberate, later opt-in.
 - **How to apply:** the metrics endpoint returns a `yoyAvailable` flag plus a nullable
   prior-year series computed parallel to the current daily window; the frontend aligns
   them by index after slicing both to the selected period. The metrics window must be

@@ -17,6 +17,7 @@
     "seed:phase87": "tsx ./src/seedPhase87.ts",
     "seed:phase88": "tsx ./src/seedPhase88.ts",
     "seed:phase89": "tsx ./src/seedPhase89.ts",
+    "seed:yoy-history": "tsx ./src/seedYoyHistory.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
