@@ -27,6 +27,24 @@ Seeded/deterministic, matching the app's no-live-API philosophy.
 
 `recentAlertsForContext(websiteId?)` returns unresolved critical/high alerts from the last 14 days; injected into both `buildPortfolioContext` and `buildSiteContext` in `aiService.ts` as `recentAlerts`, and the prompt instructs Claude to treat them as "declining" insights.
 
+## Channel escalation for critical backup-integrity failures
+
+`fanoutDelivery` delegates the per-user channel choice to the pure, exported
+`resolveUserDeliveryChannels(...)` (testable without DB mocks). Email/Slack are
+opt-in (default off), so by default a critical event only reaches users in-app.
+
+**Escalation rule:** an admin with NO `notification_preferences` row is opted
+into email + Slack for `backup_integrity` alerts only (so a broken backup
+pipeline always reaches an admin who can act). An admin who HAS a prefs row
+keeps full control — explicit channel-off is respected. Non-admins and other
+alert types are unchanged.
+
+**Why:** the escalation hangs off `pref == null` (never-configured), not a
+forced override, precisely so explicit user preferences still win. Min-severity,
+muted-types, and starred-only filters apply before the channel decision. Because
+the `backup_integrity` alert is only ever created on `integrityOk === false`,
+passes/inconclusive runs never notify — no extra guard needed in delivery.
+
 ## Auth gating
 
 acknowledge/resolve = any authenticated user. test-alert, run-detection, and slack-webhook routes = admin-only.

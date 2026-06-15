@@ -11,6 +11,7 @@ import {
   socialPostTargetsTable,
   syncJobsTable,
   appSettingsTable,
+  type NotificationPreference,
 } from "@workspace/db";
 import { and, eq, desc, gte, inArray, sql, ne, lt } from "drizzle-orm";
 import { logger } from "./logger";
@@ -19,7 +20,7 @@ import { decrypt } from "./crypto";
 
 export const SLACK_WEBHOOK_KEY = "slack_webhook_url";
 
-type Severity = "critical" | "high" | "medium" | "low" | "info";
+export type Severity = "critical" | "high" | "medium" | "low" | "info";
 
 const SEVERITY_RANK: Record<Severity, number> = {
   critical: 5,
@@ -29,7 +30,7 @@ const SEVERITY_RANK: Record<Severity, number> = {
   info: 1,
 };
 
-type AlertType = (typeof alertsTable.$inferInsert)["type"];
+export type AlertType = (typeof alertsTable.$inferInsert)["type"];
 
 export interface CreateAlertInput {
   type: AlertType;
@@ -83,6 +84,56 @@ async function getSlackWebhookUrl(): Promise<string | null> {
   }
 }
 
+export interface DeliveryChannelDecision {
+  inApp: boolean;
+  email: boolean;
+  slack: boolean;
+}
+
+/**
+ * Decide which channels a single user should be notified on for an alert.
+ * Returns null when the user should receive nothing (filtered out by min
+ * severity, a muted type, or a starred-sites-only preference).
+ *
+ * Channel defaults follow each user's saved notification preferences. The one
+ * escalation: a critical `backup_integrity` failure is a data-insurance event
+ * that admins must not miss, so an admin who has NOT configured any preferences
+ * is opted into email + Slack by default (un-configured non-admins still get
+ * in-app only). An admin who HAS saved preferences keeps full control — their
+ * explicit channel choices (including turning email/Slack off) are respected.
+ */
+export function resolveUserDeliveryChannels(args: {
+  alertType: AlertType;
+  alertSeverity: Severity;
+  alertWebsiteId: number | null;
+  isAdmin: boolean;
+  pref: NotificationPreference | undefined;
+  isStarredSite: boolean;
+}): DeliveryChannelDecision | null {
+  const { alertType, alertSeverity, alertWebsiteId, isAdmin, pref, isStarredSite } =
+    args;
+
+  const sevRank = SEVERITY_RANK[alertSeverity] ?? 0;
+  const minSeverity = (pref?.minSeverity as Severity) ?? "medium";
+  const mutedTypes = pref?.mutedTypes ?? [];
+  const starredOnly = pref?.starredSitesOnly ?? false;
+
+  if (sevRank < (SEVERITY_RANK[minSeverity] ?? 0)) return null;
+  if (mutedTypes.includes(alertType)) return null;
+  if (starredOnly && (alertWebsiteId == null || !isStarredSite)) return null;
+
+  // Escalate un-configured admins onto email + Slack for backup-integrity
+  // failures so a broken backup pipeline always reaches someone who can act.
+  const adminBackupBoost =
+    isAdmin && pref == null && alertType === "backup_integrity";
+
+  return {
+    inApp: pref?.channelInApp ?? true,
+    email: pref?.channelEmail ?? adminBackupBoost,
+    slack: pref?.channelSlack ?? adminBackupBoost,
+  };
+}
+
 /**
  * Fan an alert out to every user according to their notification preferences.
  * Email/Slack delivery is simulated — we record a delivery row but never make a
@@ -91,7 +142,13 @@ async function getSlackWebhookUrl(): Promise<string | null> {
 async function fanoutDelivery(alert: typeof alertsTable.$inferSelect): Promise<void> {
   try {
     const [users, prefRows, starredSites, slackUrl] = await Promise.all([
-      db.select({ id: usersTable.id, email: usersTable.email }).from(usersTable),
+      db
+        .select({
+          id: usersTable.id,
+          email: usersTable.email,
+          role: usersTable.role,
+        })
+        .from(usersTable),
       db.select().from(notificationPreferencesTable),
       db
         .select({ id: websitesTable.id })
@@ -102,25 +159,22 @@ async function fanoutDelivery(alert: typeof alertsTable.$inferSelect): Promise<v
 
     const prefByUser = new Map(prefRows.map((p) => [p.userId, p]));
     const starredIds = new Set(starredSites.map((s) => s.id));
-    const sevRank = SEVERITY_RANK[alert.severity as Severity] ?? 0;
 
     const deliveries: (typeof alertDeliveriesTable.$inferInsert)[] = [];
 
     for (const user of users) {
       const pref = prefByUser.get(user.id);
-      const channelInApp = pref?.channelInApp ?? true;
-      const channelEmail = pref?.channelEmail ?? false;
-      const channelSlack = pref?.channelSlack ?? false;
-      const minSeverity = (pref?.minSeverity as Severity) ?? "medium";
-      const mutedTypes = pref?.mutedTypes ?? [];
-      const starredOnly = pref?.starredSitesOnly ?? false;
+      const decision = resolveUserDeliveryChannels({
+        alertType: alert.type,
+        alertSeverity: alert.severity as Severity,
+        alertWebsiteId: alert.websiteId,
+        isAdmin: user.role === "admin",
+        pref,
+        isStarredSite: alert.websiteId != null && starredIds.has(alert.websiteId),
+      });
+      if (!decision) continue;
 
-      if (sevRank < (SEVERITY_RANK[minSeverity] ?? 0)) continue;
-      if (mutedTypes.includes(alert.type)) continue;
-      if (starredOnly && (alert.websiteId == null || !starredIds.has(alert.websiteId)))
-        continue;
-
-      if (channelInApp) {
+      if (decision.inApp) {
         deliveries.push({
           alertId: alert.id,
           userId: user.id,
@@ -128,7 +182,7 @@ async function fanoutDelivery(alert: typeof alertsTable.$inferSelect): Promise<v
           status: "sent",
         });
       }
-      if (channelEmail) {
+      if (decision.email) {
         deliveries.push({
           alertId: alert.id,
           userId: user.id,
@@ -137,7 +191,7 @@ async function fanoutDelivery(alert: typeof alertsTable.$inferSelect): Promise<v
           detail: `Simulated email to ${user.email}`,
         });
       }
-      if (channelSlack) {
+      if (decision.slack) {
         deliveries.push({
           alertId: alert.id,
           userId: user.id,
