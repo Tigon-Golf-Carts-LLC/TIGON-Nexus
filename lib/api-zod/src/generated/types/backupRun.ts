@@ -21,6 +21,12 @@ export interface BackupRun {
   /** @nullable */
   verifiedAt?: string | null;
   /** @nullable */
+  integrityCheckedAt?: string | null;
+  /** @nullable */
+  integrityOk?: boolean | null;
+  /** @nullable */
+  integrityMessage?: string | null;
+  /** @nullable */
   errorMessage?: string | null;
   startedAt: string;
   /** @nullable */

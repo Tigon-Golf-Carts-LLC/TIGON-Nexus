@@ -9,6 +9,7 @@ import type { BackupRun } from './backupRun';
 
 export interface BackupOverview {
   schedule: string;
+  integrityCheckSchedule?: string;
   backupDir?: string;
   /** @nullable */
   lastBackupAt: string | null;

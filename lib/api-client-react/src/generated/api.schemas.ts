@@ -2177,6 +2177,12 @@ export interface BackupRun {
   /** @nullable */
   verifiedAt?: string | null;
   /** @nullable */
+  integrityCheckedAt?: string | null;
+  /** @nullable */
+  integrityOk?: boolean | null;
+  /** @nullable */
+  integrityMessage?: string | null;
+  /** @nullable */
   errorMessage?: string | null;
   startedAt: string;
   /** @nullable */
@@ -2187,6 +2193,7 @@ export interface BackupRun {
 
 export interface BackupOverview {
   schedule: string;
+  integrityCheckSchedule?: string;
   backupDir?: string;
   /** @nullable */
   lastBackupAt: string | null;
@@ -2233,6 +2240,21 @@ export interface RestoreCheckResult {
   durationMs: number;
   tables: RestoreCheckTable[];
   mismatchCount: number;
+  message: string;
+  completed: boolean;
+  environmentLimited: boolean;
+  regressionCount: number;
+  /** @nullable */
+  integrityOk: boolean | null;
+}
+
+export interface ScheduledIntegrityResult {
+  ran: boolean;
+  /** @nullable */
+  backupId: number | null;
+  /** @nullable */
+  integrityOk: boolean | null;
+  alerted: boolean;
   message: string;
 }
 

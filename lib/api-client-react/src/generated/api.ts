@@ -96,6 +96,7 @@ import type {
   ReviewResponsePosted,
   ReviewsRunResult,
   RunBackupResult,
+  ScheduledIntegrityResult,
   SearchQuery,
   SerpConfig,
   SerpConfigInput,
@@ -8446,5 +8447,75 @@ export const useRestoreBackupCheck = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRestoreBackupCheckMutationOptions(options));
+    }
+
+export const getRunBackupIntegrityCheckUrl = () => {
+
+
+
+
+  return `/api/backups/integrity-check`
+}
+
+/**
+ * @summary Run the scheduled restore-integrity check on the newest backup now (admin only)
+ */
+export const runBackupIntegrityCheck = async ( options?: RequestInit): Promise<ScheduledIntegrityResult> => {
+
+  return customFetch<ScheduledIntegrityResult>(getRunBackupIntegrityCheckUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunBackupIntegrityCheckMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBackupIntegrityCheck>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runBackupIntegrityCheck>>, TError,void, TContext> => {
+
+const mutationKey = ['runBackupIntegrityCheck'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runBackupIntegrityCheck>>, void> = () => {
+
+
+          return  runBackupIntegrityCheck(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunBackupIntegrityCheckMutationResult = NonNullable<Awaited<ReturnType<typeof runBackupIntegrityCheck>>>
+
+    export type RunBackupIntegrityCheckMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Run the scheduled restore-integrity check on the newest backup now (admin only)
+ */
+export const useRunBackupIntegrityCheck = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBackupIntegrityCheck>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runBackupIntegrityCheck>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunBackupIntegrityCheckMutationOptions(options));
     }
 

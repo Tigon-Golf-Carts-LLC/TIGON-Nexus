@@ -192,6 +192,7 @@ export * from './reviewResponsePosted';
 export * from './reviewResponseStatus';
 export * from './reviewsRunResult';
 export * from './runBackupResult';
+export * from './scheduledIntegrityResult';
 export * from './searchQuery';
 export * from './searchQueryTrend';
 export * from './searchSurfaceMetric';

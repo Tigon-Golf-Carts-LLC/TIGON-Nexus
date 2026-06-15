@@ -3,8 +3,9 @@ import { promisify } from "node:util";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { db, backupRunsTable, type BackupRun } from "@workspace/db";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
+import { createAlert } from "./alertService";
 import { logger } from "./logger";
 
 const execFileAsync = promisify(execFile);
@@ -297,6 +298,18 @@ export interface RestoreCheckResult {
   tables: RestoreCheckTable[];
   mismatchCount: number;
   message: string;
+  // True when the restore + row-count comparison ran to completion.
+  completed: boolean;
+  // True when the check could not run because the environment forbids the
+  // scratch-DB step (e.g. CREATE DATABASE not permitted) — this is NOT a backup
+  // integrity failure, just an inconclusive result.
+  environmentLimited: boolean;
+  // Number of tables that are populated live but came back EMPTY from the
+  // restored archive — a genuine "data missing from the backup" regression
+  // (distinct from the expected row drift when live data changed since backup).
+  regressionCount: number;
+  // Tri-state integrity verdict: true=passed, false=failed, null=inconclusive.
+  integrityOk: boolean | null;
 }
 
 function scratchUrlFrom(databaseUrl: string, dbName: string): string {
@@ -399,7 +412,19 @@ export async function restoreBackupCheck(
     });
     const mismatchCount = rows.filter((r) => !r.match).length;
     const ok = mismatchCount === 0;
+    // A genuine integrity regression: a table populated live but entirely empty
+    // in the restored archive (data missing from the backup). Plain row-count
+    // drift (restored < live but still populated) is EXPECTED when live data
+    // changed since the backup and is NOT treated as a failure.
+    const regressionCount = rows.filter(
+      (r) => r.restoredCount === 0 && r.liveCount > 0,
+    ).length;
+    const integrityOk = regressionCount === 0;
     const durationMs = Date.now() - started;
+
+    const message = ok
+      ? `Restored ${rows.length} tables into a scratch database; all row counts matched live.`
+      : `Restored into a scratch database, but ${mismatchCount} table(s) had row-count differences (expected if live data changed since the backup).`;
 
     await writeAuditLog({
       actorUserId: actor.userId ?? null,
@@ -410,8 +435,10 @@ export async function restoreBackupCheck(
       summary: ok
         ? `Restore smoke test passed (${rows.length} tables matched)`
         : `Restore smoke test found ${mismatchCount} row-count mismatch(es)`,
-      metadata: { tables: rows.length, mismatchCount },
+      metadata: { tables: rows.length, mismatchCount, regressionCount },
     });
+
+    await persistIntegrityResult(id, integrityOk, message);
 
     return {
       id,
@@ -420,22 +447,39 @@ export async function restoreBackupCheck(
       durationMs,
       tables: rows,
       mismatchCount,
-      message: ok
-        ? `Restored ${rows.length} tables into a scratch database; all row counts matched live.`
-        : `Restored into a scratch database, but ${mismatchCount} table(s) had row-count differences (expected if live data changed since the backup).`,
+      message,
+      completed: true,
+      environmentLimited: false,
+      regressionCount,
+      integrityOk,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error({ err, id, scratchDb }, "Restore smoke test failed");
+    // If the scratch DB was never created, the environment forbids the check
+    // (e.g. CREATE DATABASE not permitted) — inconclusive, not an integrity
+    // failure. If it WAS created but the restore/compare then failed, the
+    // archive is genuinely unrestorable — a real failure.
+    const environmentLimited = !created;
+    const integrityOk = environmentLimited ? null : false;
+    const resultMessage = environmentLimited
+      ? `Restore smoke test could not run in this environment: ${message}`
+      : `Restore smoke test FAILED — the archive could not be restored: ${message}`;
+
     await writeAuditLog({
       actorUserId: actor.userId ?? null,
       actorEmail: actor.email ?? null,
       action: "backup.restore_check",
       entityType: "backup",
       entityId: id,
-      summary: `Restore smoke test could not complete: ${message}`,
-      metadata: { error: message },
+      summary: environmentLimited
+        ? `Restore smoke test could not run (environment limited): ${message}`
+        : `Restore smoke test could not complete: ${message}`,
+      metadata: { error: message, environmentLimited },
     });
+
+    await persistIntegrityResult(id, integrityOk, resultMessage);
+
     return {
       id,
       ok: false,
@@ -443,7 +487,11 @@ export async function restoreBackupCheck(
       durationMs: Date.now() - started,
       tables: [],
       mismatchCount: 0,
-      message: `Restore smoke test could not complete in this environment: ${message}`,
+      message: resultMessage,
+      completed: false,
+      environmentLimited,
+      regressionCount: 0,
+      integrityOk,
     };
   } finally {
     if (created) {
@@ -460,8 +508,186 @@ export async function restoreBackupCheck(
   }
 }
 
+/**
+ * Persist the latest restore-integrity verdict onto a backup row so the admin
+ * Backups UI can show "last integrity check" per file. integrityOk is tri-state
+ * (true=passed, false=failed, null=inconclusive/environment-limited).
+ */
+async function persistIntegrityResult(
+  id: number,
+  integrityOk: boolean | null,
+  message: string,
+): Promise<void> {
+  try {
+    await db
+      .update(backupRunsTable)
+      .set({
+        integrityCheckedAt: new Date(),
+        integrityOk,
+        integrityMessage: message,
+      })
+      .where(eq(backupRunsTable.id, id));
+  } catch (err) {
+    logger.warn({ err, id }, "Failed to persist backup integrity result");
+  }
+}
+
+export const INTEGRITY_CHECK_SCHEDULE = "Weekly (Sundays 03:00 UTC)";
+
+export interface ScheduledIntegrityResult {
+  ran: boolean;
+  backupId: number | null;
+  integrityOk: boolean | null;
+  alerted: boolean;
+  message: string;
+}
+
+/**
+ * Raise the critical `backup_integrity` alert for a failed scheduled check.
+ * Returns true if a new alert was created (createAlert dedupes and returns null
+ * when an open duplicate already exists). Shared by both failure paths: a
+ * completed-but-failed restore and a restore that threw before it could run.
+ */
+async function raiseBackupIntegrityAlert(
+  target: { id: number; fileName: string | null },
+  detail: string,
+  triggeredBy: string,
+  actor: { userId?: number | null; email?: string | null },
+  payloadExtra?: Record<string, unknown>,
+): Promise<boolean> {
+  const alert = await createAlert(
+    {
+      type: "backup_integrity",
+      severity: "critical",
+      title: `Backup integrity check failed (#${target.id})`,
+      message: `The scheduled restore smoke test on the latest database backup${target.fileName ? ` (${target.fileName})` : ""} failed: ${detail}. Investigate the backup pipeline — data insurance may be compromised.`,
+      payload: {
+        backupId: target.id,
+        fileName: target.fileName,
+        triggeredBy,
+        ...payloadExtra,
+      },
+      dedupeKey: `backup_integrity:${target.id}`,
+    },
+    actor,
+  );
+  return alert != null;
+}
+
+/**
+ * Scheduled backup-integrity check: run the guarded scratch-DB restore smoke
+ * test against the most recent completed backup. A definite failure raises a
+ * `backup_integrity` alert via the existing alerting system. Two failure modes
+ * alert: (1) the restore ran but a live table came back empty (integrityOk ===
+ * false), and (2) the restore could not even be attempted — e.g. the dump file
+ * is missing/unreadable, which makes `restoreBackupCheck` throw. Only genuinely
+ * inconclusive results (environment limits, e.g. CREATE DATABASE not permitted)
+ * and passes never alert. Always best-effort: never throws to the cron caller.
+ */
+export async function runScheduledIntegrityCheck(opts?: {
+  triggeredBy?: string;
+  actor?: { userId?: number | null; email?: string | null };
+}): Promise<ScheduledIntegrityResult> {
+  const triggeredBy = opts?.triggeredBy ?? "schedule";
+  const actor = opts?.actor ?? {};
+
+  // Pick the newest completed backup that still has a dump file on disk.
+  const newest = await db
+    .select()
+    .from(backupRunsTable)
+    .where(eq(backupRunsTable.status, "completed"))
+    .orderBy(desc(backupRunsTable.startedAt))
+    .limit(1);
+  const target = newest[0];
+
+  if (!target) {
+    logger.info("Scheduled integrity check skipped — no completed backup found");
+    return {
+      ran: false,
+      backupId: null,
+      integrityOk: null,
+      alerted: false,
+      message: "No completed backup available to check.",
+    };
+  }
+
+  let result: RestoreCheckResult;
+  try {
+    result = await restoreBackupCheck(target.id, actor);
+  } catch (err) {
+    // A thrown error means the restore could not even be attempted at the
+    // precondition level (e.g. the dump file is missing/unreadable on disk).
+    // That is a genuine data-insurance failure, NOT an inconclusive result, so
+    // persist a failure verdict and raise the alert.
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error({ err, id: target.id }, "Scheduled integrity check failed before restore");
+    const failMessage = `Restore smoke test FAILED — the backup could not be restored: ${message}`;
+    await persistIntegrityResult(target.id, false, failMessage);
+    const alerted = await raiseBackupIntegrityAlert(
+      target,
+      "the backup could not be restored (its dump file may be missing or unreadable)",
+      triggeredBy,
+      actor,
+      { error: message },
+    );
+    await writeAuditLog({
+      actorUserId: actor.userId ?? null,
+      actorEmail: actor.email ?? null,
+      action: "backup.integrity_check",
+      entityType: "backup",
+      entityId: target.id,
+      summary: `Scheduled integrity check (${triggeredBy}) FAILED for backup #${target.id}: ${message}`,
+      metadata: { triggeredBy, integrityOk: false, alerted, error: message },
+    });
+    return {
+      ran: true,
+      backupId: target.id,
+      integrityOk: false,
+      alerted,
+      message: failMessage,
+    };
+  }
+
+  let alerted = false;
+  // Only a definite failure raises an alert. Expected row drift (integrityOk
+  // true) and inconclusive/environment-limited runs (null) never do.
+  if (result.integrityOk === false) {
+    const detail = result.completed
+      ? `${result.regressionCount} table(s) restored empty despite holding live data`
+      : "the archive could not be restored into a scratch database";
+    alerted = await raiseBackupIntegrityAlert(target, detail, triggeredBy, actor, {
+      completed: result.completed,
+      regressionCount: result.regressionCount,
+    });
+  }
+
+  await writeAuditLog({
+    actorUserId: actor.userId ?? null,
+    actorEmail: actor.email ?? null,
+    action: "backup.integrity_check",
+    entityType: "backup",
+    entityId: target.id,
+    summary:
+      result.integrityOk === true
+        ? `Scheduled integrity check (${triggeredBy}) passed for backup #${target.id}`
+        : result.integrityOk === false
+          ? `Scheduled integrity check (${triggeredBy}) FAILED for backup #${target.id}`
+          : `Scheduled integrity check (${triggeredBy}) inconclusive for backup #${target.id}`,
+    metadata: { triggeredBy, integrityOk: result.integrityOk, alerted },
+  });
+
+  return {
+    ran: true,
+    backupId: target.id,
+    integrityOk: result.integrityOk,
+    alerted,
+    message: result.message,
+  };
+}
+
 export interface BackupOverview {
   schedule: string;
+  integrityCheckSchedule: string;
   backupDir: string;
   lastBackupAt: string | null;
   lastVerifiedAt: string | null;
@@ -482,6 +708,7 @@ export async function getBackupOverview(limit = 30): Promise<BackupOverview> {
 
   return {
     schedule: BACKUP_SCHEDULE,
+    integrityCheckSchedule: INTEGRITY_CHECK_SCHEDULE,
     backupDir: BACKUP_DIR,
     lastBackupAt: lastCompleted?.completedAt
       ? new Date(lastCompleted.completedAt).toISOString()

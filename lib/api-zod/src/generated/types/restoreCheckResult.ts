@@ -15,4 +15,9 @@ export interface RestoreCheckResult {
   tables: RestoreCheckTable[];
   mismatchCount: number;
   message: string;
+  completed: boolean;
+  environmentLimited: boolean;
+  regressionCount: number;
+  /** @nullable */
+  integrityOk: boolean | null;
 }

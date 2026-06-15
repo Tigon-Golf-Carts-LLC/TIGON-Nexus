@@ -2243,6 +2243,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/RestoreCheckResult"
 
+  /backups/integrity-check:
+    post:
+      operationId: runBackupIntegrityCheck
+      tags: [archive]
+      summary: Run the scheduled restore-integrity check on the newest backup now (admin only)
+      responses:
+        "200":
+          description: Scheduled integrity check result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduledIntegrityResult"
+
 components:
   schemas:
     HealthStatus:
@@ -5157,6 +5170,12 @@ components:
           type: boolean
         verifiedAt:
           type: ["string", "null"]
+        integrityCheckedAt:
+          type: ["string", "null"]
+        integrityOk:
+          type: ["boolean", "null"]
+        integrityMessage:
+          type: ["string", "null"]
         errorMessage:
           type: ["string", "null"]
         startedAt:
@@ -5172,6 +5191,8 @@ components:
         [schedule, lastBackupAt, totalBackups, totalSizeBytes, runs]
       properties:
         schedule:
+          type: string
+        integrityCheckSchedule:
           type: string
         backupDir:
           type: string
@@ -5228,7 +5249,20 @@ components:
 
     RestoreCheckResult:
       type: object
-      required: [id, ok, scratchDb, durationMs, tables, mismatchCount, message]
+      required:
+        [
+          id,
+          ok,
+          scratchDb,
+          durationMs,
+          tables,
+          mismatchCount,
+          message,
+          completed,
+          environmentLimited,
+          regressionCount,
+          integrityOk,
+        ]
       properties:
         id:
           type: integer
@@ -5244,5 +5278,28 @@ components:
             $ref: "#/components/schemas/RestoreCheckTable"
         mismatchCount:
           type: integer
+        message:
+          type: string
+        completed:
+          type: boolean
+        environmentLimited:
+          type: boolean
+        regressionCount:
+          type: integer
+        integrityOk:
+          type: ["boolean", "null"]
+
+    ScheduledIntegrityResult:
+      type: object
+      required: [ran, backupId, integrityOk, alerted, message]
+      properties:
+        ran:
+          type: boolean
+        backupId:
+          type: ["integer", "null"]
+        integrityOk:
+          type: ["boolean", "null"]
+        alerted:
+          type: boolean
         message:
           type: string

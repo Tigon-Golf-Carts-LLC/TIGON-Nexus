@@ -36,6 +36,12 @@ export const backupRunsTable = pgTable(
     tableCount: integer("table_count"),
     verified: boolean("verified").notNull().default(false),
     verifiedAt: timestamp("verified_at"),
+    // Last restore-integrity (scratch-DB smoke test) result for this backup.
+    // integrityOk is tri-state: true=passed, false=failed, null=never run or
+    // inconclusive (e.g. CREATE DATABASE not permitted in this environment).
+    integrityCheckedAt: timestamp("integrity_checked_at"),
+    integrityOk: boolean("integrity_ok"),
+    integrityMessage: text("integrity_message"),
     errorMessage: text("error_message"),
     startedAt: timestamp("started_at").notNull().defaultNow(),
     completedAt: timestamp("completed_at"),

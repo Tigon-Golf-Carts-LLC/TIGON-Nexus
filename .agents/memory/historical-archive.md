@@ -39,6 +39,27 @@ and a Year-over-Year chart toggle on Website Detail.
   changed since the backup was taken (nightly ingestion/cron crons add rows during the
   day). The result `message` says so; don't "fix" it by forcing equality.
 
+## Scheduled integrity checks (weekly cron)
+- A weekly cron (Sundays 03:00 UTC) runs the restore-check smoke test on the **newest
+  completed** backup and persists a tri-state verdict onto `backup_runs`
+  (`integrity_ok` boolean nullable, `integrity_checked_at`, `integrity_message`).
+  Manual trigger: admin `POST /backups/integrity-check`.
+- **Tri-state verdict, and the alert rule hangs off it.** `integrity_ok = true`
+  (restore succeeded — row-count drift is still a pass), `false` (real failure),
+  `null` = inconclusive (env limit: `CREATE DATABASE` not permitted →
+  `environmentLimited`). An Alert (`backup_integrity` type, severity critical, dedupe
+  `backup_integrity:${backupId}`) fires on `false` ONLY. Inconclusive must NEVER alert
+  — sandboxed/prod-restricted envs would false-alarm weekly otherwise.
+  **Why:** row-count drift is the normal/expected state (see above), so alerting on it
+  would make the check pure noise.
+- **`false` (alert-worthy) has TWO sources, both must alert:** (1) the restore ran but
+  a live-populated table came back empty (data missing from the archive), and (2)
+  `restoreBackupCheck` *threw* before it could run — e.g. the chosen newest backup's
+  dump file is gone from disk (410). The scheduled wrapper must NOT swallow that throw
+  as inconclusive; a missing/unreadable dump is a genuine data-insurance failure. Only
+  the in-restore env-limit branch (CREATE DATABASE denied, caught internally) yields
+  `null`.
+
 ## Provisioning model blocks fresh-admin e2e tests
 - This app has **no client-side `/me/provision` call** — the frontend only does
   `GET /me`, which `requireAuth`-403s for any Clerk user without a matching DB row.

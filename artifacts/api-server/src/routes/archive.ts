@@ -8,6 +8,7 @@ import {
   getBackupFile,
   verifyBackup,
   restoreBackupCheck,
+  runScheduledIntegrityCheck,
   BackupError,
 } from "../lib/backupService";
 
@@ -113,6 +114,20 @@ router.post("/backups/:id/verify", requireAuth, requireAdmin, async (req, res) =
       return;
     }
     req.log.error({ err, id }, "Failed to verify backup");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Run the scheduled integrity check on the newest backup now (admin) ────────
+router.post("/backups/integrity-check", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const result = await runScheduledIntegrityCheck({
+      triggeredBy: "manual",
+      actor: { userId: req.userId ?? null, email: req.userEmail ?? null },
+    });
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "Failed to run scheduled integrity check");
     res.status(500).json({ error: "Internal server error" });
   }
 });

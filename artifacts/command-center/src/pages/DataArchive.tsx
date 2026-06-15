@@ -7,6 +7,7 @@ import {
   useRunBackup,
   useVerifyBackup,
   useRestoreBackupCheck,
+  useRunBackupIntegrityCheck,
   downloadBackup,
   useGetMe,
   type ArchiveSource,
@@ -41,6 +42,8 @@ import {
   Loader2,
   ShieldQuestion,
   FlaskConical,
+  ShieldAlert,
+  HelpCircle,
 } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
 
@@ -97,6 +100,46 @@ function CoverageBadge({ source }: { source: ArchiveSource }) {
       <CalendarClock className="h-3 w-3" />
       Building history
     </Badge>
+  );
+}
+
+function IntegrityCell({ run }: { run: BackupRun }) {
+  if (run.integrityCheckedAt == null) {
+    return <span className="text-xs text-muted-foreground">Not checked</span>;
+  }
+  const when = formatDistanceToNow(new Date(run.integrityCheckedAt), {
+    addSuffix: true,
+  });
+  if (run.integrityOk === true) {
+    return (
+      <div className="space-y-0.5" title={run.integrityMessage ?? undefined}>
+        <Badge className="gap-1 bg-emerald-600 hover:bg-emerald-600">
+          <ShieldCheck className="h-3 w-3" />
+          Passed
+        </Badge>
+        <div className="text-xs text-muted-foreground">{when}</div>
+      </div>
+    );
+  }
+  if (run.integrityOk === false) {
+    return (
+      <div className="space-y-0.5" title={run.integrityMessage ?? undefined}>
+        <Badge variant="destructive" className="gap-1">
+          <ShieldAlert className="h-3 w-3" />
+          Failed
+        </Badge>
+        <div className="text-xs text-muted-foreground">{when}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-0.5" title={run.integrityMessage ?? undefined}>
+      <Badge variant="outline" className="gap-1 text-muted-foreground">
+        <HelpCircle className="h-3 w-3" />
+        Inconclusive
+      </Badge>
+      <div className="text-xs text-muted-foreground">{when}</div>
+    </div>
   );
 }
 
@@ -167,6 +210,7 @@ export default function DataArchive() {
 
   const verifyBackup = useVerifyBackup();
   const restoreCheck = useRestoreBackupCheck();
+  const integrityCheck = useRunBackupIntegrityCheck();
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [restoreResult, setRestoreResult] = useState<RestoreCheckResult | null>(null);
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
@@ -222,6 +266,30 @@ export default function DataArchive() {
         },
       },
     );
+  };
+
+  const handleIntegrityCheck = () => {
+    integrityCheck.mutate(undefined, {
+      onSuccess: (result) => {
+        const title =
+          result.integrityOk === true
+            ? "Integrity check passed"
+            : result.integrityOk === false
+              ? "Integrity check failed"
+              : result.ran
+                ? "Integrity check inconclusive"
+                : "No backup to check";
+        toast({
+          title,
+          description: result.message,
+          variant: result.integrityOk === false ? "destructive" : undefined,
+        });
+        queryClient.invalidateQueries({ queryKey: getGetBackupOverviewQueryKey() });
+      },
+      onError: () => {
+        toast({ title: "Integrity check failed to run", variant: "destructive" });
+      },
+    });
   };
 
   const sources = archive?.sources ?? [];
@@ -384,17 +452,33 @@ export default function DataArchive() {
                 Database backups
               </CardTitle>
               <CardDescription>
-                {backups?.schedule ?? "Nightly"} · verified via restore check · most recent 14 retained
+                {backups?.schedule ?? "Nightly"} · integrity check {backups?.integrityCheckSchedule ?? "weekly"} · most recent 14 retained
               </CardDescription>
             </div>
-            <Button size="sm" onClick={handleRunBackup} disabled={runBackup.isPending}>
-              {runBackup.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Play className="mr-2 h-4 w-4" />
-              )}
-              Run backup
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleIntegrityCheck}
+                disabled={integrityCheck.isPending || !backups?.totalBackups}
+                title="Run the restore-integrity smoke test on the newest backup now"
+              >
+                {integrityCheck.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <ShieldCheck className="mr-2 h-4 w-4" />
+                )}
+                Check integrity
+              </Button>
+              <Button size="sm" onClick={handleRunBackup} disabled={runBackup.isPending}>
+                {runBackup.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Play className="mr-2 h-4 w-4" />
+                )}
+                Run backup
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
@@ -428,6 +512,7 @@ export default function DataArchive() {
                     <TableHead>Tables</TableHead>
                     <TableHead className="text-right">Size</TableHead>
                     <TableHead>Verified</TableHead>
+                    <TableHead>Integrity</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -451,6 +536,9 @@ export default function DataArchive() {
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
+                        </TableCell>
+                        <TableCell>
+                          <IntegrityCell run={r} />
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center justify-end gap-1">
@@ -503,7 +591,7 @@ export default function DataArchive() {
                   })}
                   {(backups?.runs ?? []).length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center text-muted-foreground">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground">
                         No backups recorded yet.
                       </TableCell>
                     </TableRow>

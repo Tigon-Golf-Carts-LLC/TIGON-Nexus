@@ -2518,6 +2518,7 @@ export const GetDataArchiveResponse = zod.object({
  */
 export const GetBackupOverviewResponse = zod.object({
   "schedule": zod.string(),
+  "integrityCheckSchedule": zod.string().optional(),
   "backupDir": zod.string().optional(),
   "lastBackupAt": zod.string().nullable(),
   "lastVerifiedAt": zod.string().nullish(),
@@ -2532,6 +2533,9 @@ export const GetBackupOverviewResponse = zod.object({
   "tableCount": zod.number().nullish(),
   "verified": zod.boolean(),
   "verifiedAt": zod.string().nullish(),
+  "integrityCheckedAt": zod.string().nullish(),
+  "integrityOk": zod.boolean().nullish(),
+  "integrityMessage": zod.string().nullish(),
   "errorMessage": zod.string().nullish(),
   "startedAt": zod.string(),
   "completedAt": zod.string().nullish(),
@@ -2584,6 +2588,22 @@ export const RestoreBackupCheckResponse = zod.object({
   "match": zod.boolean()
 })),
   "mismatchCount": zod.number(),
+  "message": zod.string(),
+  "completed": zod.boolean(),
+  "environmentLimited": zod.boolean(),
+  "regressionCount": zod.number(),
+  "integrityOk": zod.boolean().nullable()
+})
+
+
+/**
+ * @summary Run the scheduled restore-integrity check on the newest backup now (admin only)
+ */
+export const RunBackupIntegrityCheckResponse = zod.object({
+  "ran": zod.boolean(),
+  "backupId": zod.number().nullable(),
+  "integrityOk": zod.boolean().nullable(),
+  "alerted": zod.boolean(),
   "message": zod.string()
 })
 
