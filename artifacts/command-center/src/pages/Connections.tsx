@@ -8,7 +8,8 @@ import { Link2, AlertCircle, RefreshCw, Trash2, Plus, Search, Globe, ShoppingBag
 import { SiGoogle, SiGoogleanalytics, SiCloudflare, SiYandexcloud, SiYoutube, SiX, SiMeta, SiGoogleads, SiGooglemaps } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa6";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 const PLATFORMS = [
   { id: 'google_search_console', name: 'Google Search Console', icon: SiGoogle, color: '#4285F4', type: 'oauth' },
@@ -33,8 +34,47 @@ export default function Connections() {
   const initiateOAuth = useInitiateOAuth();
   const refreshConnection = useRefreshConnection();
   const deleteConnection = useDeleteConnection();
-  
+  const { toast } = useToast();
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  // Surface the outcome of the OAuth redirect (the callback sends us back with
+  // ?connect=success|error). Then strip the params so a refresh won't re-toast.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("connect");
+    if (!result) return;
+
+    if (result === "success") {
+      toast({ title: "Account connected", description: "Your account is now linked." });
+      queryClient.invalidateQueries({ queryKey: getListConnectionsQueryKey() });
+    } else if (result === "error") {
+      const reason = params.get("reason");
+      const messages: Record<string, string> = {
+        denied: "You cancelled the authorization on Google.",
+        domain: "That Google account isn't on the @tigongolfcarts.com domain.",
+        credentials:
+          "Google isn't configured yet. An admin needs to add OAuth credentials under Settings → Platform Credentials.",
+        auth: "Your session expired. Please sign in again and retry.",
+        state: "The authorization couldn't be verified. Please start the connection again.",
+        state_expired: "The authorization link expired. Please start the connection again.",
+        user_mismatch: "The authorization didn't match your account. Please start the connection again.",
+        unsupported: "This platform can't be connected automatically yet.",
+        token_exchange: "Google rejected the authorization. Double-check the OAuth credentials and redirect URI.",
+      };
+      toast({
+        title: "Couldn't connect account",
+        description: messages[reason ?? ""] ?? "Something went wrong during authorization. Please try again.",
+        variant: "destructive",
+      });
+    }
+
+    params.delete("connect");
+    params.delete("reason");
+    params.delete("platform");
+    const qs = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
+  }, [toast, queryClient]);
 
   const handleConnect = (platform: string) => {
     initiateOAuth.mutate(
@@ -42,7 +82,17 @@ export default function Connections() {
       {
         onSuccess: (data) => {
           window.location.href = data.authUrl;
-        }
+        },
+        onError: (err: any) => {
+          toast({
+            title: "Couldn't start connection",
+            description:
+              err?.response?.data?.error ||
+              err?.message ||
+              "Unable to start the authorization flow. Please try again.",
+            variant: "destructive",
+          });
+        },
       }
     );
   };

@@ -47,7 +47,7 @@ A unified AI marketing intelligence and publishing platform for Tigon Golf Carts
 
 - **Dashboard** — Portfolio overview: KPI tiles, website fleet table (sortable/filterable/star-able), movers panel
 - **Website Detail** — Per-site metrics chart, top search queries, opportunity flags (striking distance, low CTR, traffic drop)
-- **Connections Hub** — OAuth connection cards per platform, status badges, reconnect flow
+- **Connections Hub** (`/connections`) — Real Google OAuth connect flow (not demo). GA and Search Console are connected as **separate products** that share one Google OAuth client (credential row `google`). Supports **multiple GA and multiple GSC accounts**: connections upsert by `(platform=product, externalAccountId=Google sub)` — same account re-auth refreshes, a different account adds a new card (`prompt=consent select_account`). `GET /api/connections/oauth/callback` exchanges the code, enforces @tigongolfcarts.com, encrypts tokens, audit-logs, and **redirects** back with `?connect=success|error&reason=` (frontend toasts + invalidates). OAuth `state` is HMAC-signed (SESSION_SECRET) with a 15-min TTL and bound to the initiating user (anti-CSRF/account-linking); redirect targets validated by exact origin equality. See `.agents/memory/oauth-connections.md`.
 - **Platform Credentials** — Admin wizard to store/test OAuth client credentials for 5+ platforms
 - **User Management** — Admin interface to manage team roles
 - **Sync Status** — View sync job history and trigger manual syncs

@@ -1,12 +1,85 @@
 import { Router } from "express";
-import { db, connectionsTable, platformCredentialsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, connectionsTable, platformCredentialsTable, usersTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+import { getAuth } from "@clerk/express";
 import { requireAuth } from "../middlewares/requireAuth";
-import { decrypt } from "../lib/crypto";
+import { decrypt, encrypt, signPayload, verifyPayload } from "../lib/crypto";
 import { writeAuditLog } from "../lib/auditLog";
 import { logConnectionAnnotation } from "../lib/annotationService";
 
 const router = Router();
+
+const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo";
+const ALLOWED_DOMAIN = "tigongolfcarts.com";
+// OAuth state is only valid for a short window to limit replay.
+const STATE_TTL_MS = 15 * 60 * 1000;
+
+interface OAuthState {
+  product: string;
+  credentialPlatform: string;
+  userId: number;
+  redirectTo: string | null;
+  ts: number;
+}
+
+// Accept a redirect target only when it is an exact same-origin URL (parsed,
+// not prefix-matched, to avoid open redirects like https://origin.evil.tld).
+// Returns the path+query of the validated target, or a safe default.
+function safeAppRedirect(origin: string, redirectTo: string | null): string {
+  const fallback = `${origin}/connections`;
+  if (!redirectTo) return fallback;
+  try {
+    const url = new URL(redirectTo);
+    if (url.origin !== origin) return fallback;
+    return `${origin}${url.pathname}`;
+  } catch {
+    return fallback;
+  }
+}
+
+// Google Analytics and Search Console are distinct products the user connects
+// separately, but they share a single Google Cloud OAuth client (stored under
+// the "google" credential record).
+function credentialPlatformFor(product: string): string {
+  if (product === "google_analytics" || product === "google_search_console") {
+    return "google";
+  }
+  return product;
+}
+
+// Per-product OAuth scopes — each Google product requests only what it needs so
+// the resulting connection reflects exactly one product.
+function scopesFor(product: string): string[] {
+  const base = [
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+  ];
+  switch (product) {
+    case "google_search_console":
+      return ["https://www.googleapis.com/auth/webmasters.readonly", ...base];
+    case "google_analytics":
+      return ["https://www.googleapis.com/auth/analytics.readonly", ...base];
+    case "youtube":
+      return [
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/yt-analytics.readonly",
+        ...base,
+      ];
+    case "merchant_center":
+      return ["https://www.googleapis.com/auth/content", ...base];
+    default:
+      return base;
+  }
+}
+
+// Products that complete the OAuth code exchange server-side via Google.
+const GOOGLE_PRODUCTS = new Set([
+  "google_search_console",
+  "google_analytics",
+  "youtube",
+  "merchant_center",
+]);
 
 function formatConnection(c: typeof connectionsTable.$inferSelect) {
   return {
@@ -36,15 +109,15 @@ router.get("/connections", requireAuth, async (req, res) => {
 
 router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
   try {
-    const { platform: rawPlatform } = req.body as { platform: string };
+    const { platform: product, redirectTo } = req.body as {
+      platform: string;
+      redirectTo?: string | null;
+    };
 
-    // Google Search Console and Google Analytics share a single Google OAuth
-    // flow (combined webmasters + analytics scopes), so normalize both to the
-    // "google" platform used for credential lookup and connection records.
-    const platform =
-      rawPlatform === "google_search_console" || rawPlatform === "google_analytics"
-        ? "google"
-        : rawPlatform;
+    // The credential record may be shared across products (Google Analytics and
+    // Search Console both use the single "google" OAuth client), while the
+    // connection itself is recorded under the specific product the user clicked.
+    const platform = credentialPlatformFor(product);
 
     const cred = await db.query.platformCredentialsTable.findFirst({
       where: eq(platformCredentialsTable.platform, platform),
@@ -52,7 +125,10 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
 
     const tokenBasedPlatforms = ["cloudflare", "bing", "yandex"];
     if (!cred && !tokenBasedPlatforms.includes(platform)) {
-      res.status(400).json({ error: "Platform credentials not configured. Please ask your admin to set them up." });
+      res.status(400).json({
+        error:
+          "Google isn't configured yet. An admin needs to add OAuth credentials under Settings → Platform Credentials before accounts can be connected.",
+      });
       return;
     }
 
@@ -60,41 +136,30 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
     const proto = req.get("x-forwarded-proto") || req.protocol || "https";
     const redirectUri = `${proto}://${host}/api/connections/oauth/callback`;
 
-    const state = Buffer.from(
-      JSON.stringify({ platform, userId: req.userId, ts: Date.now() }),
-    ).toString("base64");
+    // Signed so the callback can trust the contents (anti-CSRF / no tampering).
+    const state = signPayload({
+      product,
+      credentialPlatform: platform,
+      userId: req.userId!,
+      redirectTo: redirectTo ?? null,
+      ts: Date.now(),
+    } satisfies OAuthState);
 
     let authUrl = "";
 
-    // All Google-family platforms use the same OAuth endpoint, differing only
-    // in the requested scopes. Each platform has its own credential record.
-    const googleScopes: Record<string, string[]> = {
-      google: [
-        "https://www.googleapis.com/auth/webmasters.readonly",
-        "https://www.googleapis.com/auth/analytics.readonly",
-      ],
-      youtube: [
-        "https://www.googleapis.com/auth/youtube.readonly",
-        "https://www.googleapis.com/auth/yt-analytics.readonly",
-      ],
-      merchant_center: ["https://www.googleapis.com/auth/content"],
-    };
-
-    if (platform in googleScopes) {
+    if (GOOGLE_PRODUCTS.has(product)) {
       const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
-      const scope = [
-        ...googleScopes[platform],
-        "https://www.googleapis.com/auth/userinfo.email",
-        "https://www.googleapis.com/auth/userinfo.profile",
-      ].join(" ");
+      const scope = scopesFor(product).join(" ");
       authUrl =
         `https://accounts.google.com/o/oauth2/v2/auth?` +
         `client_id=${encodeURIComponent(clientId)}&` +
         `redirect_uri=${encodeURIComponent(redirectUri)}&` +
         `response_type=code&` +
         `scope=${encodeURIComponent(scope)}&` +
-        `access_type=offline&prompt=consent&` +
-        `hd=tigongolfcarts.com&` +
+        // select_account lets a user pick a different Google login each time so
+        // multiple GA / GSC accounts can be connected.
+        `access_type=offline&prompt=${encodeURIComponent("consent select_account")}&` +
+        `hd=${encodeURIComponent(ALLOWED_DOMAIN)}&` +
         `state=${encodeURIComponent(state)}`;
     } else if (platform === "meta") {
       const clientId = cred ? decrypt(cred.clientIdEncrypted) : "";
@@ -133,6 +198,206 @@ router.post("/connections/oauth/initiate", requireAuth, async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "Failed to initiate OAuth");
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// OAuth redirect target. The browser lands here (a top-level GET that carries
+// the Clerk session cookie) after the user authorizes on Google. We exchange
+// the code for tokens, identify the Google account, enforce the company domain,
+// and persist a connection. On any failure we redirect back to the app with an
+// error reason rather than rendering raw JSON.
+router.get("/connections/oauth/callback", async (req, res) => {
+  const host = req.get("x-forwarded-host") || req.get("host") || "localhost";
+  const proto = req.get("x-forwarded-proto") || req.protocol || "https";
+  const origin = `${proto}://${host}`;
+  const redirectUri = `${origin}/api/connections/oauth/callback`;
+
+  // Verify the signature before trusting anything in state (anti-tamper/CSRF).
+  const parsed = verifyPayload<OAuthState>(String(req.query.state ?? ""));
+
+  const appRedirect = safeAppRedirect(origin, parsed?.redirectTo ?? null);
+
+  const fail = (reason: string) =>
+    res.redirect(`${appRedirect}?connect=error&reason=${encodeURIComponent(reason)}`);
+
+  try {
+    if (req.query.error) return fail("denied");
+
+    // A missing/invalid signature means tampered or forged state — reject.
+    if (!parsed) return fail("state");
+    if (Date.now() - parsed.ts > STATE_TTL_MS) return fail("state_expired");
+
+    const code = String(req.query.code ?? "");
+    if (!code) return fail("missing_code");
+
+    const auth = getAuth(req);
+    const clerkUserId = auth?.userId;
+    if (!clerkUserId) return fail("auth");
+
+    const user = await db.query.usersTable.findFirst({
+      where: eq(usersTable.clerkId, clerkUserId),
+    });
+    if (!user) return fail("forbidden");
+
+    // Bind the flow to the user who initiated it: the browser completing the
+    // callback must be the same app user named in the signed state.
+    if (parsed.userId !== user.id) return fail("user_mismatch");
+
+    const product = parsed.product;
+    const credentialPlatform = parsed.credentialPlatform ?? credentialPlatformFor(product);
+
+    // Only Google products complete the code exchange server-side today.
+    if (!GOOGLE_PRODUCTS.has(product)) return fail("unsupported");
+
+    const cred = await db.query.platformCredentialsTable.findFirst({
+      where: eq(platformCredentialsTable.platform, credentialPlatform),
+    });
+    if (!cred) return fail("credentials");
+
+    const clientId = decrypt(cred.clientIdEncrypted);
+    const clientSecret = decrypt(cred.clientSecretEncrypted);
+
+    // 1) Exchange the authorization code for access/refresh tokens.
+    const tokenResp = await fetch(GOOGLE_TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+      }).toString(),
+    });
+    if (!tokenResp.ok) {
+      req.log.error(
+        { status: tokenResp.status, body: await tokenResp.text() },
+        "Google token exchange failed",
+      );
+      return fail("token_exchange");
+    }
+    const tokens = (await tokenResp.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      scope?: string;
+    };
+    if (!tokens.access_token) return fail("token_exchange");
+
+    // 2) Identify the Google account and enforce the company domain.
+    const infoResp = await fetch(GOOGLE_USERINFO_URL, {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
+    if (!infoResp.ok) return fail("userinfo");
+    const info = (await infoResp.json()) as {
+      sub?: string;
+      email?: string;
+      name?: string;
+      picture?: string;
+    };
+
+    const email = (info.email ?? "").toLowerCase();
+    if (!email.endsWith(`@${ALLOWED_DOMAIN}`)) return fail("domain");
+
+    // 3) Best-effort: count the account's properties/sites so the card shows a
+    // real number. Never fatal — defaults to 0 if the listing call fails.
+    let propertyCount = 0;
+    try {
+      if (product === "google_search_console") {
+        const sitesResp = await fetch("https://www.googleapis.com/webmasters/v3/sites", {
+          headers: { Authorization: `Bearer ${tokens.access_token}` },
+        });
+        if (sitesResp.ok) {
+          const data = (await sitesResp.json()) as { siteEntry?: unknown[] };
+          propertyCount = data.siteEntry?.length ?? 0;
+        }
+      } else if (product === "google_analytics") {
+        const propsResp = await fetch(
+          "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
+          { headers: { Authorization: `Bearer ${tokens.access_token}` } },
+        );
+        if (propsResp.ok) {
+          const data = (await propsResp.json()) as {
+            accountSummaries?: { propertySummaries?: unknown[] }[];
+          };
+          propertyCount =
+            data.accountSummaries?.reduce(
+              (sum, a) => sum + (a.propertySummaries?.length ?? 0),
+              0,
+            ) ?? 0;
+        }
+      }
+    } catch (err) {
+      req.log.warn({ err }, "Failed to count connection properties (non-fatal)");
+    }
+
+    const externalAccountId = info.sub ?? email;
+    const expiresAt = tokens.expires_in
+      ? new Date(Date.now() + tokens.expires_in * 1000)
+      : null;
+
+    // Upsert by (product, external account): re-authorizing the SAME Google
+    // account refreshes that connection; a DIFFERENT account adds a new one, so
+    // multiple GA / GSC accounts can be linked.
+    const existing = await db.query.connectionsTable.findFirst({
+      where: and(
+        eq(connectionsTable.platform, product),
+        eq(connectionsTable.externalAccountId, externalAccountId),
+      ),
+    });
+
+    const values = {
+      platform: product,
+      userId: user.id,
+      accountName: info.name || email,
+      accountEmail: email,
+      avatarUrl: info.picture ?? null,
+      status: "connected" as const,
+      accessTokenEncrypted: encrypt(tokens.access_token),
+      refreshTokenEncrypted: tokens.refresh_token ? encrypt(tokens.refresh_token) : null,
+      tokenExpiresAt: expiresAt,
+      scopes: tokens.scope ?? scopesFor(product).join(" "),
+      propertyCount,
+      errorMessage: null,
+      externalAccountId,
+      updatedAt: new Date(),
+    };
+
+    let connectionId: number;
+    if (existing) {
+      const [updated] = await db
+        .update(connectionsTable)
+        .set(values)
+        .where(eq(connectionsTable.id, existing.id))
+        .returning();
+      connectionId = updated.id;
+    } else {
+      const [inserted] = await db.insert(connectionsTable).values(values).returning();
+      connectionId = inserted.id;
+    }
+
+    await writeAuditLog({
+      actorUserId: user.id,
+      actorEmail: user.email,
+      action: existing ? "connection.reconnected" : "connection.connected",
+      entityType: "connection",
+      entityId: connectionId,
+      summary: `${existing ? "Reconnected" : "Connected"} ${product} account "${values.accountName}"`,
+      metadata: { platform: product, accountEmail: email },
+    });
+
+    await logConnectionAnnotation(
+      existing ? "reconnected" : "connected",
+      product,
+      values.accountName,
+    );
+
+    return res.redirect(
+      `${appRedirect}?connect=success&platform=${encodeURIComponent(product)}`,
+    );
+  } catch (err) {
+    req.log.error({ err }, "OAuth callback failed");
+    return fail("server_error");
   }
 });
 
