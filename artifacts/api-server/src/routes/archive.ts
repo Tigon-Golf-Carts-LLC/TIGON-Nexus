@@ -1,9 +1,23 @@
 import { Router } from "express";
+import { createReadStream } from "node:fs";
 import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
 import { getDataArchive } from "../lib/archiveService";
-import { runBackup, getBackupOverview } from "../lib/backupService";
+import {
+  runBackup,
+  getBackupOverview,
+  getBackupFile,
+  verifyBackup,
+  restoreBackupCheck,
+  BackupError,
+} from "../lib/backupService";
 
 const router = Router();
+
+function parseId(raw: string | string[] | undefined): number | null {
+  if (typeof raw !== "string") return null;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 // ── Data archive: retention model per data source ────────────────────────────
 router.get("/data-archive", requireAuth, async (req, res) => {
@@ -42,6 +56,86 @@ router.post("/backups/run", requireAuth, requireAdmin, async (req, res) => {
     });
   } catch (err) {
     req.log.error({ err }, "Failed to start backup");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Download a backup dump file (admin) ──────────────────────────────────────
+router.get("/backups/:id/download", requireAuth, requireAdmin, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id == null) {
+    res.status(400).json({ error: "Invalid backup id" });
+    return;
+  }
+  try {
+    const { filePath, fileName } = await getBackupFile(id);
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${fileName.replace(/"/g, "")}"`,
+    );
+    const stream = createReadStream(filePath);
+    stream.on("error", (err) => {
+      req.log.error({ err, id }, "Failed to stream backup file");
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to read backup file" });
+      } else {
+        res.destroy(err);
+      }
+    });
+    stream.pipe(res);
+  } catch (err) {
+    if (err instanceof BackupError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    req.log.error({ err, id }, "Failed to download backup");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Re-verify a backup's archive (admin) ─────────────────────────────────────
+router.post("/backups/:id/verify", requireAuth, requireAdmin, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id == null) {
+    res.status(400).json({ error: "Invalid backup id" });
+    return;
+  }
+  try {
+    const result = await verifyBackup(id, {
+      userId: req.userId ?? null,
+      email: req.userEmail ?? null,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof BackupError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    req.log.error({ err, id }, "Failed to verify backup");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Restore a backup into a scratch DB and compare row counts (admin) ─────────
+router.post("/backups/:id/restore-check", requireAuth, requireAdmin, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id == null) {
+    res.status(400).json({ error: "Invalid backup id" });
+    return;
+  }
+  try {
+    const result = await restoreBackupCheck(id, {
+      userId: req.userId ?? null,
+      email: req.userEmail ?? null,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof BackupError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    req.log.error({ err, id }, "Failed to run restore check");
     res.status(500).json({ error: "Internal server error" });
   }
 });

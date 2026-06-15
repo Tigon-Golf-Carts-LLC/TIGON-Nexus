@@ -2185,6 +2185,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/RunBackupResult"
 
+  /backups/{id}/download:
+    get:
+      operationId: downloadBackup
+      tags: [archive]
+      summary: Download a backup dump file (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Backup dump file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+
+  /backups/{id}/verify:
+    post:
+      operationId: verifyBackup
+      tags: [archive]
+      summary: Re-verify a backup archive via pg_restore -l (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupVerifyResult"
+
+  /backups/{id}/restore-check:
+    post:
+      operationId: restoreBackupCheck
+      tags: [archive]
+      summary: Restore a backup into a scratch DB and compare row counts (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Restore smoke-test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreCheckResult"
+
 components:
   schemas:
     HealthStatus:
@@ -5134,5 +5192,57 @@ components:
       type: object
       required: [message]
       properties:
+        message:
+          type: string
+
+    BackupVerifyResult:
+      type: object
+      required: [id, verified, status, tableCount, sizeBytes, verifiedAt]
+      properties:
+        id:
+          type: integer
+        verified:
+          type: boolean
+        status:
+          type: string
+          enum: [running, completed, failed]
+        tableCount:
+          type: integer
+        sizeBytes:
+          type: integer
+        verifiedAt:
+          type: string
+
+    RestoreCheckTable:
+      type: object
+      required: [table, liveCount, restoredCount, match]
+      properties:
+        table:
+          type: string
+        liveCount:
+          type: integer
+        restoredCount:
+          type: integer
+        match:
+          type: boolean
+
+    RestoreCheckResult:
+      type: object
+      required: [id, ok, scratchDb, durationMs, tables, mismatchCount, message]
+      properties:
+        id:
+          type: integer
+        ok:
+          type: boolean
+        scratchDb:
+          type: string
+        durationMs:
+          type: integer
+        tables:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestoreCheckTable"
+        mismatchCount:
+          type: integer
         message:
           type: string

@@ -172,6 +172,294 @@ export async function runBackup(args: RunBackupArgs): Promise<BackupRun> {
   }
 }
 
+// ── Errors surfaced to route handlers ────────────────────────────────────────
+
+export class BackupError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "BackupError";
+  }
+}
+
+/**
+ * Look up a completed backup run and confirm its dump file is present on disk.
+ * Throws a BackupError (404/409) when the run is missing, not completed, or the
+ * file is gone. Used by the download and verify/restore routes.
+ */
+export async function getBackupFile(
+  id: number,
+): Promise<{ run: BackupRun; filePath: string; fileName: string }> {
+  const run = await db.query.backupRunsTable.findFirst({
+    where: eq(backupRunsTable.id, id),
+  });
+  if (!run) {
+    throw new BackupError("Backup not found", 404);
+  }
+  if (run.status !== "completed" || !run.filePath) {
+    throw new BackupError("Backup is not available for download", 409);
+  }
+  try {
+    await fs.access(run.filePath);
+  } catch {
+    throw new BackupError("Backup file is no longer on disk", 410);
+  }
+  return {
+    run,
+    filePath: run.filePath,
+    fileName: run.fileName ?? path.basename(run.filePath),
+  };
+}
+
+export interface BackupVerifyResult {
+  id: number;
+  verified: boolean;
+  status: BackupRun["status"];
+  tableCount: number;
+  sizeBytes: number;
+  verifiedAt: string;
+}
+
+/**
+ * Re-validate an existing backup by re-running `pg_restore -l` against its dump
+ * file, recounting TABLE DATA entries, and refreshing verified/verifiedAt and
+ * sizeBytes on the run. Throws BackupError if the archive is unreadable.
+ */
+export async function verifyBackup(
+  id: number,
+  actor: { userId?: number | null; email?: string | null },
+): Promise<BackupVerifyResult> {
+  const { filePath } = await getBackupFile(id);
+
+  let tableCount: number;
+  let size: number;
+  try {
+    const stat = await fs.stat(filePath);
+    size = stat.size;
+    const { stdout } = await execFileAsync("pg_restore", ["-l", filePath], {
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 60_000,
+    });
+    tableCount = stdout
+      .split("\n")
+      .filter((line) => line.includes("TABLE DATA")).length;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new BackupError(`Archive failed verification: ${message}`, 422);
+  }
+
+  const now = new Date();
+  const [updated] = await db
+    .update(backupRunsTable)
+    .set({
+      verified: true,
+      verifiedAt: now,
+      tableCount,
+      sizeBytes: size,
+    })
+    .where(eq(backupRunsTable.id, id))
+    .returning();
+
+  await writeAuditLog({
+    actorUserId: actor.userId ?? null,
+    actorEmail: actor.email ?? null,
+    action: "backup.verified",
+    entityType: "backup",
+    entityId: id,
+    summary: `Backup re-verified (${tableCount} tables readable)`,
+    metadata: { tableCount },
+  });
+
+  return {
+    id,
+    verified: true,
+    status: updated!.status,
+    tableCount,
+    sizeBytes: size,
+    verifiedAt: now.toISOString(),
+  };
+}
+
+export interface RestoreCheckTable {
+  table: string;
+  liveCount: number;
+  restoredCount: number;
+  match: boolean;
+}
+
+export interface RestoreCheckResult {
+  id: number;
+  ok: boolean;
+  scratchDb: string;
+  durationMs: number;
+  tables: RestoreCheckTable[];
+  mismatchCount: number;
+  message: string;
+}
+
+function scratchUrlFrom(databaseUrl: string, dbName: string): string {
+  const url = new URL(databaseUrl);
+  url.pathname = `/${dbName}`;
+  return url.toString();
+}
+
+async function tableCounts(
+  connStr: string,
+  tables: string[],
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  if (tables.length === 0) return result;
+  const union = tables
+    .map(
+      (t) =>
+        `SELECT '${t}' AS t, count(*)::bigint AS c FROM "${t.replace(/"/g, '""')}"`,
+    )
+    .join(" UNION ALL ");
+  const { stdout } = await execFileAsync(
+    "psql",
+    [connStr, "-tA", "-F", "\t", "-c", union],
+    { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 },
+  );
+  for (const line of stdout.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const [name, count] = trimmed.split("\t");
+    if (name != null && count != null) {
+      result.set(name, Number(count));
+    }
+  }
+  return result;
+}
+
+/**
+ * Guarded smoke restore: restore a chosen backup into a throwaway scratch
+ * database, compare row counts of every public table against the live DB, then
+ * drop the scratch DB. Never touches live data. Returns a structured result;
+ * environment limitations (e.g. CREATE DATABASE not permitted) surface as
+ * ok:false rather than throwing, so the admin UI can show the reason.
+ */
+export async function restoreBackupCheck(
+  id: number,
+  actor: { userId?: number | null; email?: string | null },
+): Promise<RestoreCheckResult> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new BackupError("DATABASE_URL is not set", 500);
+  }
+  const { filePath } = await getBackupFile(id);
+
+  const scratchDb = `tigon_restore_check_${id}_${Date.now()}`;
+  const scratchUrl = scratchUrlFrom(databaseUrl, scratchDb);
+  const started = Date.now();
+
+  let created = false;
+  try {
+    // Create the scratch database (autocommit; CREATE DATABASE can't run in a tx).
+    await execFileAsync(
+      "psql",
+      [databaseUrl, "-v", "ON_ERROR_STOP=1", "-c", `CREATE DATABASE "${scratchDb}"`],
+      { timeout: 30_000 },
+    );
+    created = true;
+
+    // Restore the dump into the scratch DB.
+    await execFileAsync(
+      "pg_restore",
+      ["--no-owner", "--no-privileges", "-d", scratchUrl, filePath],
+      { maxBuffer: 64 * 1024 * 1024, timeout: 180_000 },
+    );
+
+    // List public tables from the restored DB and compare counts to live.
+    const { stdout: tableList } = await execFileAsync(
+      "psql",
+      [
+        scratchUrl,
+        "-tA",
+        "-c",
+        "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename",
+      ],
+      { timeout: 30_000 },
+    );
+    const tables = tableList
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const [liveCounts, restoredCounts] = await Promise.all([
+      tableCounts(databaseUrl, tables),
+      tableCounts(scratchUrl, tables),
+    ]);
+
+    const rows: RestoreCheckTable[] = tables.map((t) => {
+      const liveCount = liveCounts.get(t) ?? 0;
+      const restoredCount = restoredCounts.get(t) ?? 0;
+      return { table: t, liveCount, restoredCount, match: liveCount === restoredCount };
+    });
+    const mismatchCount = rows.filter((r) => !r.match).length;
+    const ok = mismatchCount === 0;
+    const durationMs = Date.now() - started;
+
+    await writeAuditLog({
+      actorUserId: actor.userId ?? null,
+      actorEmail: actor.email ?? null,
+      action: "backup.restore_check",
+      entityType: "backup",
+      entityId: id,
+      summary: ok
+        ? `Restore smoke test passed (${rows.length} tables matched)`
+        : `Restore smoke test found ${mismatchCount} row-count mismatch(es)`,
+      metadata: { tables: rows.length, mismatchCount },
+    });
+
+    return {
+      id,
+      ok,
+      scratchDb,
+      durationMs,
+      tables: rows,
+      mismatchCount,
+      message: ok
+        ? `Restored ${rows.length} tables into a scratch database; all row counts matched live.`
+        : `Restored into a scratch database, but ${mismatchCount} table(s) had row-count differences (expected if live data changed since the backup).`,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error({ err, id, scratchDb }, "Restore smoke test failed");
+    await writeAuditLog({
+      actorUserId: actor.userId ?? null,
+      actorEmail: actor.email ?? null,
+      action: "backup.restore_check",
+      entityType: "backup",
+      entityId: id,
+      summary: `Restore smoke test could not complete: ${message}`,
+      metadata: { error: message },
+    });
+    return {
+      id,
+      ok: false,
+      scratchDb,
+      durationMs: Date.now() - started,
+      tables: [],
+      mismatchCount: 0,
+      message: `Restore smoke test could not complete in this environment: ${message}`,
+    };
+  } finally {
+    if (created) {
+      try {
+        await execFileAsync(
+          "psql",
+          [databaseUrl, "-c", `DROP DATABASE IF EXISTS "${scratchDb}" WITH (FORCE)`],
+          { timeout: 30_000 },
+        );
+      } catch (err) {
+        logger.warn({ err, scratchDb }, "Failed to drop scratch restore DB");
+      }
+    }
+  }
+}
+
 export interface BackupOverview {
   schedule: string;
   backupDir: string;

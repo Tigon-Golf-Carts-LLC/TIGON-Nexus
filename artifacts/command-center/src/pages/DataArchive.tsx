@@ -1,13 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   useGetDataArchive,
   getGetDataArchiveQueryKey,
   useGetBackupOverview,
   getGetBackupOverviewQueryKey,
   useRunBackup,
+  useVerifyBackup,
+  useRestoreBackupCheck,
+  downloadBackup,
   useGetMe,
   type ArchiveSource,
   type BackupRun,
+  type RestoreCheckResult,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,6 +21,13 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { formatDistanceToNow } from "date-fns";
 import {
   Archive,
@@ -28,6 +39,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  ShieldQuestion,
+  FlaskConical,
 } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
 
@@ -150,6 +163,65 @@ export default function DataArchive() {
         });
       },
     });
+  };
+
+  const verifyBackup = useVerifyBackup();
+  const restoreCheck = useRestoreBackupCheck();
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [restoreResult, setRestoreResult] = useState<RestoreCheckResult | null>(null);
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
+
+  const handleDownload = async (run: BackupRun) => {
+    setDownloadingId(run.id);
+    try {
+      const blob = await downloadBackup(run.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = run.fileName ?? `backup-${run.id}.dump`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ title: "Download failed", variant: "destructive" });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleVerify = (run: BackupRun) => {
+    verifyBackup.mutate(
+      { id: run.id },
+      {
+        onSuccess: (result) => {
+          toast({
+            title: "Backup verified",
+            description: `Archive is readable — ${result.tableCount} tables.`,
+          });
+          queryClient.invalidateQueries({ queryKey: getGetBackupOverviewQueryKey() });
+        },
+        onError: () => {
+          toast({ title: "Verification failed", variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const handleRestoreCheck = (run: BackupRun) => {
+    restoreCheck.mutate(
+      { id: run.id },
+      {
+        onSuccess: (result) => {
+          setRestoreResult(result);
+          setRestoreDialogOpen(true);
+          queryClient.invalidateQueries({ queryKey: getGetBackupOverviewQueryKey() });
+        },
+        onError: () => {
+          toast({ title: "Restore check failed", variant: "destructive" });
+        },
+      },
+    );
   };
 
   const sources = archive?.sources ?? [];
@@ -356,30 +428,82 @@ export default function DataArchive() {
                     <TableHead>Tables</TableHead>
                     <TableHead className="text-right">Size</TableHead>
                     <TableHead>Verified</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(backups?.runs ?? []).map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell>
-                        {formatDistanceToNow(new Date(r.startedAt), { addSuffix: true })}
-                      </TableCell>
-                      <TableCell className="capitalize">{r.trigger}</TableCell>
-                      <TableCell>{statusBadge(r.status)}</TableCell>
-                      <TableCell>{r.tableCount ?? "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmtBytes(r.sizeBytes)}</TableCell>
-                      <TableCell>
-                        {r.verified ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {(backups?.runs ?? []).map((r) => {
+                    const canAct = r.status === "completed";
+                    const verifyingThis = verifyBackup.isPending && verifyBackup.variables?.id === r.id;
+                    const restoringThis = restoreCheck.isPending && restoreCheck.variables?.id === r.id;
+                    return (
+                      <TableRow key={r.id}>
+                        <TableCell>
+                          {formatDistanceToNow(new Date(r.startedAt), { addSuffix: true })}
+                        </TableCell>
+                        <TableCell className="capitalize">{r.trigger}</TableCell>
+                        <TableCell>{statusBadge(r.status)}</TableCell>
+                        <TableCell>{r.tableCount ?? "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtBytes(r.sizeBytes)}</TableCell>
+                        <TableCell>
+                          {r.verified ? (
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              title="Download dump file"
+                              disabled={!canAct || downloadingId === r.id}
+                              onClick={() => handleDownload(r)}
+                            >
+                              {downloadingId === r.id ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Download className="h-4 w-4" />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              title="Re-verify archive (pg_restore -l)"
+                              disabled={!canAct || verifyingThis}
+                              onClick={() => handleVerify(r)}
+                            >
+                              {verifyingThis ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <ShieldQuestion className="h-4 w-4" />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              title="Restore into scratch DB & compare row counts"
+                              disabled={!canAct || restoringThis}
+                              onClick={() => handleRestoreCheck(r)}
+                            >
+                              {restoringThis ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <FlaskConical className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                   {(backups?.runs ?? []).length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center text-muted-foreground">
+                      <TableCell colSpan={7} className="text-center text-muted-foreground">
                         No backups recorded yet.
                       </TableCell>
                     </TableRow>
@@ -391,6 +515,74 @@ export default function DataArchive() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={restoreDialogOpen} onOpenChange={setRestoreDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {restoreResult?.ok ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-amber-600" />
+              )}
+              Restore smoke test
+            </DialogTitle>
+            <DialogDescription>{restoreResult?.message}</DialogDescription>
+          </DialogHeader>
+          {restoreResult && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-4 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Scratch DB: </span>
+                  <span className="font-mono text-xs">{restoreResult.scratchDb}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Duration: </span>
+                  {(restoreResult.durationMs / 1000).toFixed(1)}s
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Mismatches: </span>
+                  {restoreResult.mismatchCount}
+                </div>
+              </div>
+              {restoreResult.tables.length > 0 && (
+                <div className="max-h-80 overflow-auto rounded-md border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Table</TableHead>
+                        <TableHead className="text-right">Live</TableHead>
+                        <TableHead className="text-right">Restored</TableHead>
+                        <TableHead className="text-right">Match</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {restoreResult.tables.map((t) => (
+                        <TableRow key={t.table}>
+                          <TableCell className="font-mono text-xs">{t.table}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {t.liveCount.toLocaleString("en-US")}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {t.restoredCount.toLocaleString("en-US")}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {t.match ? (
+                              <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-600" />
+                            ) : (
+                              <AlertCircle className="ml-auto h-4 w-4 text-amber-600" />
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

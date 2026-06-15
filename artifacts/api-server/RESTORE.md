@@ -18,10 +18,31 @@ for restoring one.
 - **Retention:** the 14 most recent successful backups are kept; older files are pruned.
 - Every backup run is recorded in the `backup_runs` table and audit-logged.
 
+## In-app admin actions (no shell required)
+
+Admins can manage individual backups from **Historical Archive** (`/archive`) → the
+"Database backups" table. Each completed row has three actions (all admin-only):
+
+- **Download** (`GET /api/backups/:id/download`) — streams the `.dump` file to the
+  browser as `application/octet-stream`.
+- **Re-verify** (`POST /api/backups/:id/verify`) — re-runs `pg_restore -l` against the
+  file, recounts `TABLE DATA` entries, and refreshes `verified` / `verifiedAt`.
+- **Restore check** (`POST /api/backups/:id/restore-check`) — a **guarded smoke test**:
+  it restores the dump into a throwaway scratch database, compares row counts of every
+  public table against the live DB, then drops the scratch DB. It never touches live
+  data. Row-count mismatches are normal when live data has changed since the backup was
+  taken (e.g. nightly cron jobs added rows); the result message says so. If the
+  environment doesn't permit `CREATE DATABASE`, the action returns `ok:false` with the
+  reason instead of failing.
+
+These are convenience/verification actions. **Restoring into the live database is still a
+deliberate shell operation** (below) — there is intentionally no one-click live restore.
+
 ## Restore procedure (tested)
 
 > Verified end-to-end: a custom-format dump restored into a scratch database produced
-> identical row counts to the live database (e.g. `websites=12`, `users=1`).
+> identical row counts to the live database (e.g. `websites=12`, `users=1`). The
+> in-app "Restore check" action automates exactly this scratch-DB comparison.
 
 Restore into a **scratch database first** to verify before touching anything live.
 

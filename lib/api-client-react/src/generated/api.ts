@@ -43,6 +43,7 @@ import type {
   AttributionReport,
   AuditLog,
   BackupOverview,
+  BackupVerifyResult,
   CallConversionsReport,
   Competitor,
   CompetitorInput,
@@ -89,6 +90,7 @@ import type {
   PortfolioSummary,
   PriorityKeyword,
   RegenerateAttribution200,
+  RestoreCheckResult,
   ReviewList,
   ReviewResponse,
   ReviewResponsePosted,
@@ -8227,5 +8229,222 @@ export const useRunBackup = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRunBackupMutationOptions(options));
+    }
+
+export const getDownloadBackupUrl = (id: number,) => {
+
+
+
+
+  return `/api/backups/${id}/download`
+}
+
+/**
+ * @summary Download a backup dump file (admin only)
+ */
+export const downloadBackup = async (id: number, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadBackupUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadBackupQueryKey = (id: number,) => {
+    return [
+    `/api/backups/${id}/download`
+    ] as const;
+    }
+
+
+export const getDownloadBackupQueryOptions = <TData = Awaited<ReturnType<typeof downloadBackup>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadBackup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadBackupQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadBackup>>> = ({ signal }) => downloadBackup(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadBackup>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadBackupQueryResult = NonNullable<Awaited<ReturnType<typeof downloadBackup>>>
+export type DownloadBackupQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Download a backup dump file (admin only)
+ */
+
+export function useDownloadBackup<TData = Awaited<ReturnType<typeof downloadBackup>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadBackup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadBackupQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getVerifyBackupUrl = (id: number,) => {
+
+
+
+
+  return `/api/backups/${id}/verify`
+}
+
+/**
+ * @summary Re-verify a backup archive via pg_restore -l (admin only)
+ */
+export const verifyBackup = async (id: number, options?: RequestInit): Promise<BackupVerifyResult> => {
+
+  return customFetch<BackupVerifyResult>(getVerifyBackupUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getVerifyBackupMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyBackup>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyBackup>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['verifyBackup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyBackup>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  verifyBackup(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyBackupMutationResult = NonNullable<Awaited<ReturnType<typeof verifyBackup>>>
+
+    export type VerifyBackupMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Re-verify a backup archive via pg_restore -l (admin only)
+ */
+export const useVerifyBackup = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyBackup>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof verifyBackup>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getVerifyBackupMutationOptions(options));
+    }
+
+export const getRestoreBackupCheckUrl = (id: number,) => {
+
+
+
+
+  return `/api/backups/${id}/restore-check`
+}
+
+/**
+ * @summary Restore a backup into a scratch DB and compare row counts (admin only)
+ */
+export const restoreBackupCheck = async (id: number, options?: RequestInit): Promise<RestoreCheckResult> => {
+
+  return customFetch<RestoreCheckResult>(getRestoreBackupCheckUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRestoreBackupCheckMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreBackupCheck>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreBackupCheck>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['restoreBackupCheck'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreBackupCheck>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  restoreBackupCheck(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreBackupCheckMutationResult = NonNullable<Awaited<ReturnType<typeof restoreBackupCheck>>>
+
+    export type RestoreBackupCheckMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Restore a backup into a scratch DB and compare row counts (admin only)
+ */
+export const useRestoreBackupCheck = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreBackupCheck>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof restoreBackupCheck>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getRestoreBackupCheckMutationOptions(options));
     }
 

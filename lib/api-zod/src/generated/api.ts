@@ -2540,3 +2540,51 @@ export const GetBackupOverviewResponse = zod.object({
 })
 
 
+/**
+ * @summary Download a backup dump file (admin only)
+ */
+export const DownloadBackupParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary Re-verify a backup archive via pg_restore -l (admin only)
+ */
+export const VerifyBackupParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const VerifyBackupResponse = zod.object({
+  "id": zod.number(),
+  "verified": zod.boolean(),
+  "status": zod.enum(['running', 'completed', 'failed']),
+  "tableCount": zod.number(),
+  "sizeBytes": zod.number(),
+  "verifiedAt": zod.string()
+})
+
+
+/**
+ * @summary Restore a backup into a scratch DB and compare row counts (admin only)
+ */
+export const RestoreBackupCheckParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const RestoreBackupCheckResponse = zod.object({
+  "id": zod.number(),
+  "ok": zod.boolean(),
+  "scratchDb": zod.string(),
+  "durationMs": zod.number(),
+  "tables": zod.array(zod.object({
+  "table": zod.string(),
+  "liveCount": zod.number(),
+  "restoredCount": zod.number(),
+  "match": zod.boolean()
+})),
+  "mismatchCount": zod.number(),
+  "message": zod.string()
+})
+
+

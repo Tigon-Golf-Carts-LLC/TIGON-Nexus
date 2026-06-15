@@ -2201,6 +2201,41 @@ export interface RunBackupResult {
   message: string;
 }
 
+export type BackupVerifyResultStatus = typeof BackupVerifyResultStatus[keyof typeof BackupVerifyResultStatus];
+
+
+export const BackupVerifyResultStatus = {
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface BackupVerifyResult {
+  id: number;
+  verified: boolean;
+  status: BackupVerifyResultStatus;
+  tableCount: number;
+  sizeBytes: number;
+  verifiedAt: string;
+}
+
+export interface RestoreCheckTable {
+  table: string;
+  liveCount: number;
+  restoredCount: number;
+  match: boolean;
+}
+
+export interface RestoreCheckResult {
+  id: number;
+  ok: boolean;
+  scratchDb: string;
+  durationMs: number;
+  tables: RestoreCheckTable[];
+  mismatchCount: number;
+  message: string;
+}
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;
