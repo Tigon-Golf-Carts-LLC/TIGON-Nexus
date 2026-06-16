@@ -60,7 +60,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/favicon.svg`,
+    logoImageUrl: `${window.location.origin}${basePath}/tigon-logo.png`,
   },
   variables: {
     colorPrimary: "hsl(184 100% 40%)",
