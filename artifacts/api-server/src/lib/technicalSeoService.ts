@@ -16,127 +16,16 @@ import { asc, eq } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { recomputeHealthScore } from "./healthService";
 import { logger } from "./logger";
+import { measureCwv } from "./pagespeed";
+import { crawlSiteReal } from "./siteCrawler";
 
-// ── Deterministic generators (shared shape with scripts/seedPhase83) ─────────
-function hashString(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function dayNumber(dateStr: string): number {
-  return Math.floor(Date.parse(`${dateStr}T00:00:00Z`) / 86400000);
-}
-
-// ── Page model ────────────────────────────────────────────────────────────────
-// Representative dealership page paths. Crawl breadth scales with crawlDepth.
-const PAGE_PATHS = [
-  "/",
-  "/products",
-  "/financing",
-  "/locations",
-  "/about",
-  "/contact",
-  "/service",
-  "/parts",
-  "/blog",
-  "/inventory",
-  "/golf-carts/electric",
-  "/golf-carts/gas",
-  "/faq",
-  "/reviews",
-  "/warranty",
-  "/specials",
-  "/golf-carts/used",
-  "/accessories",
-  "/financing/apply",
-  "/locations/orlando",
-] as const;
-
-// The handful of "key pages" sampled for Core Web Vitals.
-const CWV_PAGE_COUNT = 6;
+// ── Shared rating types ──────────────────────────────────────────────────────
+// Data is collected live (PageSpeed Insights + real crawler); these unions match
+// the DB enums and are consumed by scoring + read aggregations below.
 export const CWV_DEVICES = ["mobile", "desktop"] as const;
 type CwvDevice = (typeof CWV_DEVICES)[number];
-
-function pageUrl(domain: string, path: string): string {
-  return `https://${domain}${path}`;
-}
-
-/** Pages reachable within the configured crawl depth (deterministic). */
-function crawlPages(crawlDepth: number): string[] {
-  const n = Math.min(PAGE_PATHS.length, Math.max(5, crawlDepth * 4));
-  return PAGE_PATHS.slice(0, n);
-}
-
-function cwvPages(): string[] {
-  return PAGE_PATHS.slice(0, CWV_PAGE_COUNT);
-}
-
-// ── Core Web Vitals ───────────────────────────────────────────────────────────
 type CwvStatus = "good" | "needs_improvement" | "poor";
 
-function rateMetric(value: number, good: number, poor: number): CwvStatus {
-  if (value <= good) return "good";
-  if (value <= poor) return "needs_improvement";
-  return "poor";
-}
-
-function worstStatus(...statuses: CwvStatus[]): CwvStatus {
-  const rank: Record<CwvStatus, number> = { good: 0, needs_improvement: 1, poor: 2 };
-  return statuses.reduce((w, s) => (rank[s] > rank[w] ? s : w), "good" as CwvStatus);
-}
-
-export type CwvValues = {
-  lcpMs: number;
-  inpMs: number;
-  cls: number;
-  status: CwvStatus;
-};
-
-/** Deterministic Core Web Vitals for a page/device on a given day. */
-export function cwvForDate(
-  domain: string,
-  path: string,
-  device: CwvDevice,
-  day: number,
-): CwvValues {
-  // Stable per-page baseline quality in [0,1]; higher = faster.
-  const quality = mulberry32(hashString(`${domain}|${path}|quality`))();
-  const wobble = mulberry32(hashString(`${domain}|${path}|${device}|${day}`))();
-  // Gentle drift over time (improving or regressing).
-  const driftDir = mulberry32(hashString(`${domain}|${path}|drift`))() < 0.5 ? -1 : 1;
-  const drift = (driftDir * (day % 30)) / 30; // -1..1 scaled
-  const deviceFactor = device === "mobile" ? 1 : 0.68;
-
-  const slow = Math.max(0, Math.min(1, 1 - quality + wobble * 0.25 + drift * 0.15));
-
-  const lcpMs = Math.round((1500 + slow * 4200) * deviceFactor);
-  const inpMs = Math.round((70 + slow * 520) * deviceFactor);
-  const cls = +Math.max(0, (0.02 + slow * 0.32) * (device === "mobile" ? 1 : 0.8)).toFixed(3);
-
-  const status = worstStatus(
-    rateMetric(lcpMs, 2500, 4000),
-    rateMetric(inpMs, 200, 500),
-    rateMetric(cls, 0.1, 0.25),
-  );
-  return { lcpMs, inpMs, cls, status };
-}
-
-// ── Crawl findings ────────────────────────────────────────────────────────────
 type Severity = "critical" | "high" | "medium" | "low";
 type IssueType =
   | "broken_link"
@@ -150,124 +39,6 @@ type IssueType =
   | "orphan_page"
   | "oversized_image";
 
-type IssueDef = {
-  type: IssueType;
-  severity: Severity;
-  probability: number; // chance the site has this issue at all
-  maxCount: number; // max affected pages
-  detail: (path: string) => string;
-};
-
-const ISSUE_DEFS: IssueDef[] = [
-  {
-    type: "noindex_with_traffic",
-    severity: "critical",
-    probability: 0.28,
-    maxCount: 2,
-    detail: (p) => `${p} carries a noindex directive but is receiving organic traffic.`,
-  },
-  {
-    type: "broken_link",
-    severity: "high",
-    probability: 0.55,
-    maxCount: 4,
-    detail: (p) => `Internal link on ${p} returns HTTP 404.`,
-  },
-  {
-    type: "missing_title",
-    severity: "high",
-    probability: 0.4,
-    maxCount: 3,
-    detail: (p) => `${p} is missing a <title> tag.`,
-  },
-  {
-    type: "missing_h1",
-    severity: "medium",
-    probability: 0.45,
-    maxCount: 3,
-    detail: (p) => `${p} has no <h1> heading.`,
-  },
-  {
-    type: "redirect_chain",
-    severity: "medium",
-    probability: 0.4,
-    maxCount: 3,
-    detail: (p) => `${p} resolves through a 3-hop redirect chain.`,
-  },
-  {
-    type: "duplicate_title",
-    severity: "medium",
-    probability: 0.5,
-    maxCount: 4,
-    detail: (p) => `Title tag on ${p} is duplicated across multiple pages.`,
-  },
-  {
-    type: "orphan_page",
-    severity: "medium",
-    probability: 0.35,
-    maxCount: 3,
-    detail: (p) => `${p} has no internal links pointing to it (orphan page).`,
-  },
-  {
-    type: "duplicate_meta_description",
-    severity: "low",
-    probability: 0.5,
-    maxCount: 5,
-    detail: (p) => `Meta description on ${p} is duplicated elsewhere.`,
-  },
-  {
-    type: "missing_meta_description",
-    severity: "low",
-    probability: 0.55,
-    maxCount: 5,
-    detail: (p) => `${p} is missing a meta description.`,
-  },
-  {
-    type: "oversized_image",
-    severity: "low",
-    probability: 0.6,
-    maxCount: 6,
-    detail: (p) => `${p} loads an image larger than 1 MB.`,
-  },
-];
-
-export type GeneratedFinding = {
-  issueType: IssueType;
-  severity: Severity;
-  pageUrl: string;
-  detail: string;
-};
-
-/** Deterministic set of crawl findings for a site, scoped to crawl depth. */
-export function findingsForSite(domain: string, crawlDepth: number, day: number): GeneratedFinding[] {
-  const pages = crawlPages(crawlDepth);
-  const findings: GeneratedFinding[] = [];
-  const weekBucket = Math.floor(day / 7);
-
-  for (const def of ISSUE_DEFS) {
-    const rng = mulberry32(hashString(`${domain}|${def.type}|${weekBucket}`));
-    if (rng() >= def.probability) continue;
-    const count = 1 + Math.floor(rng() * def.maxCount);
-    const chosen = new Set<string>();
-    let guard = 0;
-    while (chosen.size < count && guard < count * 4) {
-      const idx = Math.floor(rng() * pages.length);
-      chosen.add(pages[idx]);
-      guard++;
-    }
-    for (const path of chosen) {
-      findings.push({
-        issueType: def.type,
-        severity: def.severity,
-        pageUrl: pageUrl(domain, path),
-        detail: def.detail(path),
-      });
-    }
-  }
-  return findings;
-}
-
-// ── Structured-data validation ─────────────────────────────────────────────────
 type SchemaType =
   | "product"
   | "local_business"
@@ -276,73 +47,6 @@ type SchemaType =
   | "breadcrumb"
   | "organization";
 type SdStatus = "valid" | "warning" | "error";
-
-const SD_CANDIDATES: { path: string; type: SchemaType }[] = [
-  { path: "/", type: "organization" },
-  { path: "/", type: "local_business" },
-  { path: "/locations", type: "local_business" },
-  { path: "/products", type: "product" },
-  { path: "/inventory", type: "product" },
-  { path: "/golf-carts/electric", type: "product" },
-  { path: "/products", type: "breadcrumb" },
-  { path: "/faq", type: "faq" },
-  { path: "/reviews", type: "review" },
-];
-
-const SD_MESSAGES: Record<SchemaType, { warning: string; error: string }> = {
-  product: {
-    warning: "Product schema is missing the recommended 'aggregateRating' field.",
-    error: "Product schema is missing required 'offers.price' — blocks rich results.",
-  },
-  local_business: {
-    warning: "LocalBusiness schema is missing 'openingHours'.",
-    error: "LocalBusiness schema is missing required 'address' — blocks rich results.",
-  },
-  faq: {
-    warning: "FAQPage schema has a question with empty 'acceptedAnswer' text.",
-    error: "FAQPage schema has malformed 'mainEntity' markup.",
-  },
-  review: {
-    warning: "Review schema is missing 'author'.",
-    error: "Review schema is missing required 'reviewRating' — blocks rich results.",
-  },
-  breadcrumb: {
-    warning: "BreadcrumbList is missing 'position' on one item.",
-    error: "BreadcrumbList 'itemListElement' is empty.",
-  },
-  organization: {
-    warning: "Organization schema is missing 'logo'.",
-    error: "Organization schema has an invalid 'url' value.",
-  },
-};
-
-export type GeneratedSdFinding = {
-  pageUrl: string;
-  schemaType: SchemaType;
-  status: SdStatus;
-  message: string;
-};
-
-/** Deterministic structured-data validation results for a site. */
-export function structuredDataForSite(domain: string, day: number): GeneratedSdFinding[] {
-  const weekBucket = Math.floor(day / 7);
-  return SD_CANDIDATES.map(({ path, type }) => {
-    const r = mulberry32(hashString(`${domain}|sd|${path}|${type}|${weekBucket}`))();
-    let status: SdStatus;
-    let message: string;
-    if (r < 0.6) {
-      status = "valid";
-      message = "Valid — eligible for rich results.";
-    } else if (r < 0.85) {
-      status = "warning";
-      message = SD_MESSAGES[type].warning;
-    } else {
-      status = "error";
-      message = SD_MESSAGES[type].error;
-    }
-    return { pageUrl: pageUrl(domain, path), schemaType: type, status, message };
-  });
-}
 
 // ── Technical health score ─────────────────────────────────────────────────────
 const SEVERITY_PENALTY: Record<Severity, number> = {
@@ -469,48 +173,55 @@ function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+// Number of real pages (homepage first) sampled for Core Web Vitals per site.
+// Kept small because each page costs 2 PageSpeed Insights calls (mobile+desktop)
+// and PSI is slow + rate-limited across 400+ sites.
+const CWV_REAL_PAGE_COUNT = 3;
 
 /**
- * Run a (simulated) technical crawl for one site at a given date: refresh CWV
- * samples, on-page findings, and structured-data results, then recompute the
- * site's technical + overall health score. Findings/structured-data represent
- * the current snapshot (older snapshots are pruned); CWV retains history.
+ * Run a REAL technical crawl for one site at a given date: fetch live pages and
+ * measure Core Web Vitals (Google PageSpeed Insights / CrUX field data with a
+ * Lighthouse lab fallback), collect on-page + link findings and structured-data
+ * validation from the crawled HTML, then recompute the site's technical +
+ * overall health score. Findings/structured-data represent the current snapshot
+ * (older snapshots are pruned); CWV retains history.
+ *
+ * Core Web Vitals require GOOGLE_PAGESPEED_API_KEY; without it the CWV step is
+ * skipped (no fabricated samples) while findings + structured data still run.
  */
 export async function crawlSite(
   website: Website,
   config: TechnicalConfig,
   date: string,
 ): Promise<number> {
-  const day = dayNumber(date);
+  const hasTraffic = website.clicks7d > 0;
 
-  // Simulated crawl traversal: walk the site's pages at the configured rate.
-  // `crawlRatePerMin` bounds how fast the (simulated) crawler visits pages, so a
-  // lower rate genuinely makes a crawl take longer. `crawlDepth` bounds breadth.
-  const visitedPages = crawlPages(config.crawlDepth);
-  const msPerPage = config.crawlRatePerMin > 0 ? 60_000 / config.crawlRatePerMin : 0;
-  if (msPerPage > 0) {
-    for (let visited = 0; visited < visitedPages.length; visited++) {
-      await sleep(msPerPage);
-    }
-  }
+  // ── Real on-page crawl (also paces itself via crawlRatePerMin) ──
+  const crawl = await crawlSiteReal(website.domain, config.crawlDepth, {
+    hasTraffic,
+    ratePerMin: config.crawlRatePerMin,
+  });
 
-  // Core Web Vitals (history retained).
+  // ── Core Web Vitals via PageSpeed Insights (history retained) ──
+  // Sample the homepage first, then a few additional real pages we crawled.
+  const cwvTargets =
+    crawl.pages.length > 0
+      ? crawl.pages.slice(0, CWV_REAL_PAGE_COUNT)
+      : [`https://${website.domain}/`];
   const cwvRows: CwvSampleInsert[] = [];
-  for (const path of cwvPages()) {
+  for (const url of cwvTargets) {
     for (const device of CWV_DEVICES) {
-      const v = cwvForDate(website.domain, path, device, day);
+      const m = await measureCwv(url, device);
+      if (!m) continue; // missing key / failure / no field+lab data — skip
       cwvRows.push({
         websiteId: website.id,
-        pageUrl: pageUrl(website.domain, path),
+        pageUrl: url,
         device,
         sampleDate: date,
-        lcpMs: v.lcpMs,
-        inpMs: v.inpMs,
-        cls: v.cls.toFixed(3),
-        status: v.status,
+        lcpMs: m.lcpMs,
+        inpMs: m.inpMs,
+        cls: m.cls.toFixed(3),
+        status: m.status,
       });
     }
   }
@@ -524,7 +235,7 @@ export async function crawlSite(
     .delete(structuredDataFindingsTable)
     .where(eq(structuredDataFindingsTable.websiteId, website.id));
 
-  const findings = findingsForSite(website.domain, config.crawlDepth, day);
+  const findings = crawl.findings;
   for (const f of findings) {
     await db
       .insert(crawlFindingsTable)
@@ -539,7 +250,7 @@ export async function crawlSite(
       .onConflictDoNothing();
   }
 
-  const sd = structuredDataForSite(website.domain, day);
+  const sd = crawl.structuredData;
   for (const s of sd) {
     await db
       .insert(structuredDataFindingsTable)
