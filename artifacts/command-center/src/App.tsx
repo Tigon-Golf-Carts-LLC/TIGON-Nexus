@@ -34,6 +34,7 @@ import Attribution from "@/pages/Attribution";
 import UtmSettings from "@/pages/UtmSettings";
 import AiUsage from "@/pages/AiUsage";
 import AuditLog from "@/pages/AuditLog";
+import Reports from "@/pages/Reports";
 import Alerts from "@/pages/Alerts";
 import AlertPreferences from "@/pages/AlertPreferences";
 import ConnectClaude from "@/pages/ConnectClaude";
@@ -236,6 +237,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/publisher"><ProtectedRoute component={Publisher} /></Route>
           <Route path="/attribution"><ProtectedRoute component={Attribution} /></Route>
           <Route path="/alerts"><ProtectedRoute component={Alerts} /></Route>
+          <Route path="/reports"><ProtectedRoute component={Reports} /></Route>
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>
           <Route path="/results"><ProtectedRoute component={Results} /></Route>
           <Route path="/settings/connect-claude"><ProtectedRoute component={ConnectClaude} /></Route>

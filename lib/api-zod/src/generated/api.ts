@@ -1334,6 +1334,126 @@ export const ClearAssetReviewParams = zod.object({
 
 
 /**
+ * @summary Feed of completed work — "done" AI insights + "reviewed & fixed" assets
+ */
+export const GetCompletedWorkReportResponseItem = zod.object({
+  "id": zod.string(),
+  "kind": zod.enum(['insight', 'asset_review']),
+  "title": zod.string(),
+  "domain": zod.string().nullish(),
+  "websiteId": zod.number().nullish(),
+  "category": zod.string().nullish(),
+  "priority": zod.string().nullish(),
+  "reviewedBy": zod.string().nullish(),
+  "completedAt": zod.coerce.date()
+})
+export const GetCompletedWorkReportResponse = zod.array(GetCompletedWorkReportResponseItem)
+
+
+/**
+ * @summary Portfolio performance overview (KPIs, breakdowns, top + needs-attention)
+ */
+export const GetPerformanceReportResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "totals": zod.object({
+  "websites": zod.number(),
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number(),
+  "sessions7d": zod.number(),
+  "avgCtr": zod.number(),
+  "avgPosition": zod.number(),
+  "avgHealth": zod.number(),
+  "avgAiVisibility": zod.number().nullable(),
+  "threatsBlocked7d": zod.number()
+}),
+  "statusBreakdown": zod.array(zod.object({
+  "status": zod.string(),
+  "count": zod.number()
+})),
+  "topPerformers": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "clicks7d": zod.number(),
+  "clicksChange": zod.number(),
+  "healthScore": zod.number()
+})),
+  "bottomPerformers": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "clicks7d": zod.number(),
+  "clicksChange": zod.number(),
+  "healthScore": zod.number()
+})),
+  "needsAttention": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "reason": zod.string(),
+  "clicks7d": zod.number(),
+  "healthScore": zod.number(),
+  "avgPosition": zod.number()
+}))
+})
+
+
+/**
+ * @summary Marketing report — search + published content + attribution, time-bucketed
+ */
+export const getMarketingReportQueryGranularityDefault = `month`;
+
+export const GetMarketingReportQueryParams = zod.object({
+  "granularity": zod.enum(['week', 'month', 'quarter', 'year']).default(getMarketingReportQueryGranularityDefault)
+})
+
+export const GetMarketingReportResponse = zod.object({
+  "granularity": zod.enum(['week', 'month', 'quarter', 'year']),
+  "generatedAt": zod.coerce.date(),
+  "buckets": zod.array(zod.object({
+  "period": zod.string(),
+  "periodStart": zod.string(),
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "sessions": zod.number(),
+  "postsPublished": zod.number(),
+  "attributedSessions": zod.number(),
+  "conversions": zod.number(),
+  "revenue": zod.number()
+})),
+  "totals": zod.object({
+  "clicks": zod.number(),
+  "impressions": zod.number(),
+  "sessions": zod.number(),
+  "postsPublished": zod.number(),
+  "attributedSessions": zod.number(),
+  "conversions": zod.number(),
+  "revenue": zod.number()
+})
+})
+
+
+/**
+ * @summary Next-month priorities — data-driven focus list + templated narrative
+ */
+export const GetReportPrioritiesResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "monthLabel": zod.string(),
+  "narrative": zod.string(),
+  "focusItems": zod.array(zod.object({
+  "title": zod.string(),
+  "detail": zod.string(),
+  "severity": zod.enum(['high', 'medium', 'low']),
+  "kind": zod.enum(['declining', 'insight', 'unreviewed', 'error', 'opportunity']),
+  "domain": zod.string().nullish()
+})),
+  "summary": zod.object({
+  "completedLast30d": zod.number(),
+  "openHighPriorityInsights": zod.number(),
+  "decliningDomains": zod.number(),
+  "needsAttention": zod.number()
+})
+})
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({

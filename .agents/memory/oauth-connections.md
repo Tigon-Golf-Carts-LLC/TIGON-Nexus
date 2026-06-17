@@ -33,8 +33,8 @@ There are two connect mechanisms, picked by the platform's `type`:
     upsert + audit + annotation code is provider-agnostic.
   - **Connected Google accounts are NOT domain-restricted**:
     `exchangeGoogle` accepts any Gmail / Workspace account so the team can link
-    arbitrary accounts (tigongolfcarts@gmail.com, marketing.tigongolfcarts@gmail.com,
-    etc.) as data sources. No `hd=` param on the auth URL either. The
+    arbitrary accounts (any external Gmail/Workspace mailbox) as data sources.
+    No `hd=` param on the auth URL either. The
     @tigongolfcarts.com restriction now lives ONLY in app sign-in (`routes/me.ts`
     `/me/provision`) and the MCP connector (`mcp/auth.ts`, `oauth.ts`) — keep those.
     **Why:** sign-in gates who can use the app; connections only gate which external

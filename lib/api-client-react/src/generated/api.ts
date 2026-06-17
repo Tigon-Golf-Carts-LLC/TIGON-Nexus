@@ -51,6 +51,7 @@ import type {
   Competitor,
   CompetitorInput,
   CompetitorMovements,
+  CompletedWorkItem,
   ConnectedApp,
   Connection,
   CreateMediaInput,
@@ -67,6 +68,7 @@ import type {
   GetCallConversionsParams,
   GetIntegrityHistoryParams,
   GetLocalReputationParams,
+  GetMarketingReportParams,
   GetPaidPerformanceParams,
   HealthStatus,
   IntegrityHistoryList,
@@ -84,6 +86,7 @@ import type {
   LocalReputation,
   MarkAllReviewedInput,
   MarkAllReviewedResult,
+  MarketingReport,
   MediaAsset,
   MerchantOverview,
   Notification,
@@ -91,11 +94,13 @@ import type {
   OAuthInitiateResult,
   PaidPortfolio,
   PaidRunResult,
+  PerformanceReport,
   PlatformCredentialInput,
   PlatformCredentialStatus,
   PortfolioMovers,
   PortfolioSearchSurfaces,
   PortfolioSummary,
+  PrioritiesReport,
   PriorityKeyword,
   RegenerateAttribution200,
   ResetSampleDataResult,
@@ -4346,6 +4351,321 @@ export const useClearAssetReview = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getClearAssetReviewMutationOptions(options));
     }
+
+export const getGetCompletedWorkReportUrl = () => {
+
+
+
+
+  return `/api/reports/completed-work`
+}
+
+/**
+ * @summary Feed of completed work — "done" AI insights + "reviewed & fixed" assets
+ */
+export const getCompletedWorkReport = async ( options?: RequestInit): Promise<CompletedWorkItem[]> => {
+
+  return customFetch<CompletedWorkItem[]>(getGetCompletedWorkReportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCompletedWorkReportQueryKey = () => {
+    return [
+    `/api/reports/completed-work`
+    ] as const;
+    }
+
+
+export const getGetCompletedWorkReportQueryOptions = <TData = Awaited<ReturnType<typeof getCompletedWorkReport>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompletedWorkReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCompletedWorkReportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompletedWorkReport>>> = ({ signal }) => getCompletedWorkReport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompletedWorkReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCompletedWorkReportQueryResult = NonNullable<Awaited<ReturnType<typeof getCompletedWorkReport>>>
+export type GetCompletedWorkReportQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Feed of completed work — "done" AI insights + "reviewed & fixed" assets
+ */
+
+export function useGetCompletedWorkReport<TData = Awaited<ReturnType<typeof getCompletedWorkReport>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompletedWorkReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCompletedWorkReportQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetPerformanceReportUrl = () => {
+
+
+
+
+  return `/api/reports/performance`
+}
+
+/**
+ * @summary Portfolio performance overview (KPIs, breakdowns, top + needs-attention)
+ */
+export const getPerformanceReport = async ( options?: RequestInit): Promise<PerformanceReport> => {
+
+  return customFetch<PerformanceReport>(getGetPerformanceReportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPerformanceReportQueryKey = () => {
+    return [
+    `/api/reports/performance`
+    ] as const;
+    }
+
+
+export const getGetPerformanceReportQueryOptions = <TData = Awaited<ReturnType<typeof getPerformanceReport>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPerformanceReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPerformanceReportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPerformanceReport>>> = ({ signal }) => getPerformanceReport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPerformanceReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPerformanceReportQueryResult = NonNullable<Awaited<ReturnType<typeof getPerformanceReport>>>
+export type GetPerformanceReportQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Portfolio performance overview (KPIs, breakdowns, top + needs-attention)
+ */
+
+export function useGetPerformanceReport<TData = Awaited<ReturnType<typeof getPerformanceReport>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPerformanceReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPerformanceReportQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetMarketingReportUrl = (params?: GetMarketingReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/reports/marketing?${stringifiedParams}` : `/api/reports/marketing`
+}
+
+/**
+ * @summary Marketing report — search + published content + attribution, time-bucketed
+ */
+export const getMarketingReport = async (params?: GetMarketingReportParams, options?: RequestInit): Promise<MarketingReport> => {
+
+  return customFetch<MarketingReport>(getGetMarketingReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMarketingReportQueryKey = (params?: GetMarketingReportParams,) => {
+    return [
+    `/api/reports/marketing`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMarketingReportQueryOptions = <TData = Awaited<ReturnType<typeof getMarketingReport>>, TError = ErrorType<unknown>>(params?: GetMarketingReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMarketingReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMarketingReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMarketingReport>>> = ({ signal }) => getMarketingReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMarketingReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMarketingReportQueryResult = NonNullable<Awaited<ReturnType<typeof getMarketingReport>>>
+export type GetMarketingReportQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Marketing report — search + published content + attribution, time-bucketed
+ */
+
+export function useGetMarketingReport<TData = Awaited<ReturnType<typeof getMarketingReport>>, TError = ErrorType<unknown>>(
+ params?: GetMarketingReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMarketingReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMarketingReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetReportPrioritiesUrl = () => {
+
+
+
+
+  return `/api/reports/priorities`
+}
+
+/**
+ * @summary Next-month priorities — data-driven focus list + templated narrative
+ */
+export const getReportPriorities = async ( options?: RequestInit): Promise<PrioritiesReport> => {
+
+  return customFetch<PrioritiesReport>(getGetReportPrioritiesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReportPrioritiesQueryKey = () => {
+    return [
+    `/api/reports/priorities`
+    ] as const;
+    }
+
+
+export const getGetReportPrioritiesQueryOptions = <TData = Awaited<ReturnType<typeof getReportPriorities>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReportPriorities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReportPrioritiesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReportPriorities>>> = ({ signal }) => getReportPriorities({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReportPriorities>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReportPrioritiesQueryResult = NonNullable<Awaited<ReturnType<typeof getReportPriorities>>>
+export type GetReportPrioritiesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Next-month priorities — data-driven focus list + templated narrative
+ */
+
+export function useGetReportPriorities<TData = Awaited<ReturnType<typeof getReportPriorities>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReportPriorities>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReportPrioritiesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListDiscoveriesUrl = () => {
 

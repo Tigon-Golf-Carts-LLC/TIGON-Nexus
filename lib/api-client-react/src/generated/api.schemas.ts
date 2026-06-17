@@ -688,6 +688,158 @@ export interface AssetReviewBulkInput {
   websiteIds: number[];
 }
 
+export type CompletedWorkItemKind = typeof CompletedWorkItemKind[keyof typeof CompletedWorkItemKind];
+
+
+export const CompletedWorkItemKind = {
+  insight: 'insight',
+  asset_review: 'asset_review',
+} as const;
+
+export interface CompletedWorkItem {
+  id: string;
+  kind: CompletedWorkItemKind;
+  title: string;
+  /** @nullable */
+  domain?: string | null;
+  /** @nullable */
+  websiteId?: number | null;
+  /** @nullable */
+  category?: string | null;
+  /** @nullable */
+  priority?: string | null;
+  /** @nullable */
+  reviewedBy?: string | null;
+  completedAt: string;
+}
+
+export interface PerformanceTotals {
+  websites: number;
+  clicks7d: number;
+  impressions7d: number;
+  sessions7d: number;
+  avgCtr: number;
+  avgPosition: number;
+  avgHealth: number;
+  /** @nullable */
+  avgAiVisibility: number | null;
+  threatsBlocked7d: number;
+}
+
+export interface StatusBreakdownItem {
+  status: string;
+  count: number;
+}
+
+export interface PerformerItem {
+  websiteId: number;
+  domain: string;
+  clicks7d: number;
+  clicksChange: number;
+  healthScore: number;
+}
+
+export interface NeedsAttentionItem {
+  websiteId: number;
+  domain: string;
+  reason: string;
+  clicks7d: number;
+  healthScore: number;
+  avgPosition: number;
+}
+
+export interface PerformanceReport {
+  generatedAt: string;
+  totals: PerformanceTotals;
+  statusBreakdown: StatusBreakdownItem[];
+  topPerformers: PerformerItem[];
+  bottomPerformers: PerformerItem[];
+  needsAttention: NeedsAttentionItem[];
+}
+
+export interface MarketingBucket {
+  period: string;
+  periodStart: string;
+  clicks: number;
+  impressions: number;
+  sessions: number;
+  postsPublished: number;
+  attributedSessions: number;
+  conversions: number;
+  revenue: number;
+}
+
+export interface MarketingTotals {
+  clicks: number;
+  impressions: number;
+  sessions: number;
+  postsPublished: number;
+  attributedSessions: number;
+  conversions: number;
+  revenue: number;
+}
+
+export type MarketingReportGranularity = typeof MarketingReportGranularity[keyof typeof MarketingReportGranularity];
+
+
+export const MarketingReportGranularity = {
+  week: 'week',
+  month: 'month',
+  quarter: 'quarter',
+  year: 'year',
+} as const;
+
+export interface MarketingReport {
+  granularity: MarketingReportGranularity;
+  generatedAt: string;
+  buckets: MarketingBucket[];
+  totals: MarketingTotals;
+}
+
+export type FocusItemSeverity = typeof FocusItemSeverity[keyof typeof FocusItemSeverity];
+
+
+export const FocusItemSeverity = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export type FocusItemKind = typeof FocusItemKind[keyof typeof FocusItemKind];
+
+
+export const FocusItemKind = {
+  declining: 'declining',
+  insight: 'insight',
+  unreviewed: 'unreviewed',
+  error: 'error',
+  opportunity: 'opportunity',
+} as const;
+
+export interface FocusItem {
+  title: string;
+  detail: string;
+  severity: FocusItemSeverity;
+  kind: FocusItemKind;
+  /** @nullable */
+  domain?: string | null;
+}
+
+export interface PrioritiesSummary {
+  completedLast30d: number;
+  openHighPriorityInsights: number;
+  decliningDomains: number;
+  needsAttention: number;
+}
+
+export interface PrioritiesReport {
+  generatedAt: string;
+  monthLabel: string;
+  narrative: string;
+  focusItems: FocusItem[];
+  summary: PrioritiesSummary;
+}
+
 export type GenerateAiInsightsInputScope = typeof GenerateAiInsightsInputScope[keyof typeof GenerateAiInsightsInputScope];
 
 
@@ -2447,6 +2599,20 @@ export const ListAnnotationsPeriod = {
   '30d': '30d',
   '90d': '90d',
   all: 'all',
+} as const;
+
+export type GetMarketingReportParams = {
+granularity?: GetMarketingReportGranularity;
+};
+
+export type GetMarketingReportGranularity = typeof GetMarketingReportGranularity[keyof typeof GetMarketingReportGranularity];
+
+
+export const GetMarketingReportGranularity = {
+  week: 'week',
+  month: 'month',
+  quarter: 'quarter',
+  year: 'year',
 } as const;
 
 export type ListAiInsightsParams = {

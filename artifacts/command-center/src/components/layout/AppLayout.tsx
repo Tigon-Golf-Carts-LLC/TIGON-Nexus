@@ -29,7 +29,8 @@ import {
   Megaphone,
   Archive,
   CalendarClock,
-  Star
+  Star,
+  FileBarChart
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -212,6 +213,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/alerts">
                         <ShieldAlert />
                         <span>Alerts</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/reports"}>
+                      <Link href="/reports">
+                        <FileBarChart />
+                        <span>Reports</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

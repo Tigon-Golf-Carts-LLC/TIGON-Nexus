@@ -40,6 +40,8 @@ tags:
     description: Historical Archive & Data Insurance — per-source data retention vs platform limits, and verified database backups
   - name: asset-reviews
     description: Manual "Reviewed & Fixed" check-offs for underperforming digital assets (records who + when)
+  - name: reports
+    description: Cross-portfolio reports — completed work, performance, marketing, and next-month priorities (live aggregations)
 
 paths:
   /healthz:
@@ -1181,6 +1183,69 @@ paths:
       responses:
         "204":
           description: Cleared
+
+  # ─── Reports ─────────────────────────────────────────────────────────────────
+  /reports/completed-work:
+    get:
+      operationId: getCompletedWorkReport
+      tags: [reports]
+      summary: Feed of completed work — "done" AI insights + "reviewed & fixed" assets
+      responses:
+        "200":
+          description: Completed work items, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompletedWorkItem"
+
+  /reports/performance:
+    get:
+      operationId: getPerformanceReport
+      tags: [reports]
+      summary: Portfolio performance overview (KPIs, breakdowns, top + needs-attention)
+      responses:
+        "200":
+          description: Performance report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PerformanceReport"
+
+  /reports/marketing:
+    get:
+      operationId: getMarketingReport
+      tags: [reports]
+      summary: Marketing report — search + published content + attribution, time-bucketed
+      parameters:
+        - name: granularity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [week, month, quarter, year]
+            default: month
+      responses:
+        "200":
+          description: Marketing report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketingReport"
+
+  /reports/priorities:
+    get:
+      operationId: getReportPriorities
+      tags: [reports]
+      summary: Next-month priorities — data-driven focus list + templated narrative
+      responses:
+        "200":
+          description: Priorities report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrioritiesReport"
 
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
@@ -3359,6 +3424,273 @@ components:
           type: array
           items:
             type: integer
+
+    CompletedWorkItem:
+      type: object
+      required: [id, kind, title, completedAt]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [insight, asset_review]
+        title:
+          type: string
+        domain:
+          type: ["string", "null"]
+        websiteId:
+          type: ["integer", "null"]
+        category:
+          type: ["string", "null"]
+        priority:
+          type: ["string", "null"]
+        reviewedBy:
+          type: ["string", "null"]
+        completedAt:
+          type: string
+          format: date-time
+
+    PerformanceTotals:
+      type: object
+      required:
+        [
+          websites,
+          clicks7d,
+          impressions7d,
+          sessions7d,
+          avgCtr,
+          avgPosition,
+          avgHealth,
+          avgAiVisibility,
+          threatsBlocked7d,
+        ]
+      properties:
+        websites:
+          type: integer
+        clicks7d:
+          type: integer
+        impressions7d:
+          type: integer
+        sessions7d:
+          type: integer
+        avgCtr:
+          type: number
+        avgPosition:
+          type: number
+        avgHealth:
+          type: integer
+        avgAiVisibility:
+          type: ["integer", "null"]
+        threatsBlocked7d:
+          type: integer
+
+    StatusBreakdownItem:
+      type: object
+      required: [status, count]
+      properties:
+        status:
+          type: string
+        count:
+          type: integer
+
+    PerformerItem:
+      type: object
+      required: [websiteId, domain, clicks7d, clicksChange, healthScore]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        clicks7d:
+          type: integer
+        clicksChange:
+          type: integer
+        healthScore:
+          type: integer
+
+    NeedsAttentionItem:
+      type: object
+      required: [websiteId, domain, reason, clicks7d, healthScore, avgPosition]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        reason:
+          type: string
+        clicks7d:
+          type: integer
+        healthScore:
+          type: integer
+        avgPosition:
+          type: number
+
+    PerformanceReport:
+      type: object
+      required:
+        [
+          generatedAt,
+          totals,
+          statusBreakdown,
+          topPerformers,
+          bottomPerformers,
+          needsAttention,
+        ]
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        totals:
+          $ref: "#/components/schemas/PerformanceTotals"
+        statusBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusBreakdownItem"
+        topPerformers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PerformerItem"
+        bottomPerformers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PerformerItem"
+        needsAttention:
+          type: array
+          items:
+            $ref: "#/components/schemas/NeedsAttentionItem"
+
+    MarketingBucket:
+      type: object
+      required:
+        [
+          period,
+          periodStart,
+          clicks,
+          impressions,
+          sessions,
+          postsPublished,
+          attributedSessions,
+          conversions,
+          revenue,
+        ]
+      properties:
+        period:
+          type: string
+        periodStart:
+          type: string
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        sessions:
+          type: integer
+        postsPublished:
+          type: integer
+        attributedSessions:
+          type: integer
+        conversions:
+          type: integer
+        revenue:
+          type: number
+
+    MarketingTotals:
+      type: object
+      required:
+        [
+          clicks,
+          impressions,
+          sessions,
+          postsPublished,
+          attributedSessions,
+          conversions,
+          revenue,
+        ]
+      properties:
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        sessions:
+          type: integer
+        postsPublished:
+          type: integer
+        attributedSessions:
+          type: integer
+        conversions:
+          type: integer
+        revenue:
+          type: number
+
+    MarketingReport:
+      type: object
+      required: [granularity, generatedAt, buckets, totals]
+      properties:
+        granularity:
+          type: string
+          enum: [week, month, quarter, year]
+        generatedAt:
+          type: string
+          format: date-time
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketingBucket"
+        totals:
+          $ref: "#/components/schemas/MarketingTotals"
+
+    FocusItem:
+      type: object
+      required: [title, detail, severity, kind]
+      properties:
+        title:
+          type: string
+        detail:
+          type: string
+        severity:
+          type: string
+          enum: [high, medium, low]
+        kind:
+          type: string
+          enum: [declining, insight, unreviewed, error, opportunity]
+        domain:
+          type: ["string", "null"]
+
+    PrioritiesSummary:
+      type: object
+      required:
+        [
+          completedLast30d,
+          openHighPriorityInsights,
+          decliningDomains,
+          needsAttention,
+        ]
+      properties:
+        completedLast30d:
+          type: integer
+        openHighPriorityInsights:
+          type: integer
+        decliningDomains:
+          type: integer
+        needsAttention:
+          type: integer
+
+    PrioritiesReport:
+      type: object
+      required: [generatedAt, monthLabel, narrative, focusItems, summary]
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        monthLabel:
+          type: string
+        narrative:
+          type: string
+        focusItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/FocusItem"
+        summary:
+          $ref: "#/components/schemas/PrioritiesSummary"
 
     GenerateAiInsightsInput:
       type: object
