@@ -18,12 +18,13 @@ import { ArrowUpRight, ArrowDownRight, ArrowUp, ArrowDown, Search, Star, Globe, 
 import { useQueryClient } from "@tanstack/react-query";
 import { useToggleWebsiteStar } from "@workspace/api-client-react";
 import { AiInsights } from "@/components/AiInsights";
+import { gscHealth, HealthCell } from "@/components/HealthCell";
 import { exportToCsv } from "@/lib/exportCsv";
 
 export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [showStarred, setShowStarred] = useState(false);
-  const [sortBy, setSortBy] = useState<"clicks7d" | "impressions7d" | "avgPosition7d" | "healthScore" | null>(null);
+  const [sortBy, setSortBy] = useState<"clicks7d" | "impressions7d" | "avgPosition7d" | "gscHealth" | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const { data: summary, isLoading: isLoadingSummary } = useGetPortfolioSummary();
@@ -59,7 +60,7 @@ export default function Dashboard() {
     );
   };
 
-  const handleSort = (key: "clicks7d" | "impressions7d" | "avgPosition7d" | "healthScore") => {
+  const handleSort = (key: "clicks7d" | "impressions7d" | "avgPosition7d" | "gscHealth") => {
     if (sortBy === key) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
@@ -70,19 +71,31 @@ export default function Dashboard() {
 
   const sortedWebsites = useMemo(() => {
     if (!sortBy) return websites;
+    // "gscHealth" is a computed signal (no fabricated default) — sort by it
+    // client-side and always sink sites with no Search Console data to the
+    // bottom regardless of direction, so "—" rows never outrank real numbers.
+    if (sortBy === "gscHealth") {
+      return [...websites].sort((a, b) => {
+        const av = gscHealth(a);
+        const bv = gscHealth(b);
+        if (av == null && bv == null) return 0;
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        return sortDir === "asc" ? av - bv : bv - av;
+      });
+    }
     const val = (w: (typeof websites)[number]) => {
       switch (sortBy) {
         case "clicks7d": return w.clicks7d ?? 0;
         case "impressions7d": return w.impressions7d ?? 0;
         case "avgPosition7d": return Number(w.avgPosition7d ?? 0);
-        case "healthScore": return w.healthScore ?? 0;
         default: return 0;
       }
     };
     return [...websites].sort((a, b) => (sortDir === "asc" ? val(a) - val(b) : val(b) - val(a)));
   }, [websites, sortBy, sortDir]);
 
-  const SortHeader = ({ label, sortKey }: { label: string; sortKey: "clicks7d" | "impressions7d" | "avgPosition7d" | "healthScore" }) => (
+  const SortHeader = ({ label, sortKey }: { label: string; sortKey: "clicks7d" | "impressions7d" | "avgPosition7d" | "gscHealth" }) => (
     <button
       type="button"
       onClick={() => handleSort(sortKey)}
@@ -243,7 +256,9 @@ export default function Dashboard() {
                   exportToCsv("fleet-directory", sortedWebsites, [
                     { header: "Domain", accessor: (w) => w.domain },
                     { header: "Status", accessor: (w) => w.dataStatus },
-                    { header: "Health", accessor: (w) => w.healthScore },
+                    { header: "GSC Health", accessor: (w) => gscHealth(w) ?? "—" },
+                    { header: "CF Threats Blocked (7d)", accessor: (w) => w.cfThreatsBlocked7d ?? "—" },
+                    { header: "CF Requests (7d)", accessor: (w) => w.cfRequests7d ?? "—" },
                     { header: "Clicks (7d)", accessor: (w) => w.clicks7d },
                     { header: "Impressions (7d)", accessor: (w) => w.impressions7d },
                     { header: "CTR (7d)", accessor: (w) => w.ctr7d },
@@ -284,7 +299,7 @@ export default function Dashboard() {
                   <TableHead className="w-[50px]"></TableHead>
                   <TableHead>Domain</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right"><SortHeader label="Health" sortKey="healthScore" /></TableHead>
+                  <TableHead className="text-right"><SortHeader label="Health" sortKey="gscHealth" /></TableHead>
                   <TableHead className="text-right">Uptime</TableHead>
                   <TableHead className="text-right"><SortHeader label="Clicks (7d)" sortKey="clicks7d" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Impressions" sortKey="impressions7d" /></TableHead>
@@ -319,7 +334,7 @@ export default function Dashboard() {
                           {site.dataStatus}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">{site.healthScore}</TableCell>
+                      <TableCell className="text-right"><HealthCell site={site} /></TableCell>
                       <TableCell className="text-right">
                         {uptimeByWebsite.has(site.id) ? (
                           <span className={
