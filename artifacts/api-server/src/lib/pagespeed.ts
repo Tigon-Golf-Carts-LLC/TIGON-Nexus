@@ -20,6 +20,27 @@ const PSI_ENDPOINT =
   "https://www.googleapis.com/pagespeedonline/v5/runPagespeed";
 const PSI_TIMEOUT_MS = 75_000;
 
+// ── Multi-key support ────────────────────────────────────────────────────────
+// The fleet (400+ sites × mobile/desktop) can exhaust a single Google account's
+// PSI quota, and the user runs several Google accounts that feed this system.
+// We read every configured key (GOOGLE_PAGESPEED_API_KEY plus numbered variants
+// GOOGLE_PAGESPEED_API_KEY_2, _3, …), spread load across them with a rotating
+// start index, and fail over to the next key on quota/permission errors.
+const QUOTA_OR_PERMISSION_STATUSES = new Set([403, 429]);
+let rotationCursor = 0;
+
+function pageSpeedKeys(): string[] {
+  const keys: string[] = [];
+  const primary = process.env.GOOGLE_PAGESPEED_API_KEY?.trim();
+  if (primary) keys.push(primary);
+  for (let i = 2; i <= 10; i++) {
+    const k = process.env[`GOOGLE_PAGESPEED_API_KEY_${i}`]?.trim();
+    if (k) keys.push(k);
+  }
+  // De-dupe in case the same key is set under multiple names.
+  return [...new Set(keys)];
+}
+
 function rateMetric(value: number, good: number, poor: number): CwvStatus {
   if (value <= good) return "good";
   if (value <= poor) return "needs_improvement";
@@ -93,53 +114,81 @@ export async function measureCwv(
   url: string,
   strategy: CwvStrategy,
 ): Promise<CwvMeasurement | null> {
-  const key = process.env.GOOGLE_PAGESPEED_API_KEY;
-  if (!key) return null;
+  const keys = pageSpeedKeys();
+  if (keys.length === 0) return null;
 
-  const qs = new URLSearchParams({
-    url,
-    strategy,
-    category: "performance",
-    key,
-  });
+  // Rotate the starting key so load is spread across the configured accounts;
+  // on a quota/permission error fail over to the remaining keys in order.
+  const start = rotationCursor++ % keys.length;
+  let quotaExhausted = false;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PSI_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${PSI_ENDPOINT}?${qs.toString()}`, {
-      signal: controller.signal,
-      headers: { "User-Agent": "TigonNexusBot/1.0 (Technical SEO Health)" },
+  for (let offset = 0; offset < keys.length; offset++) {
+    const keyIndex = (start + offset) % keys.length;
+    const key = keys[keyIndex];
+
+    const qs = new URLSearchParams({
+      url,
+      strategy,
+      category: "performance",
+      key,
     });
-    if (!res.ok) {
-      logger.warn(
-        { url, strategy, status: res.status },
-        "PageSpeed Insights request failed",
-      );
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PSI_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${PSI_ENDPOINT}?${qs.toString()}`, {
+        signal: controller.signal,
+        headers: { "User-Agent": "TigonNexusBot/1.0 (Technical SEO Health)" },
+      });
+      if (!res.ok) {
+        const failover = QUOTA_OR_PERMISSION_STATUSES.has(res.status);
+        logger.warn(
+          { url, strategy, status: res.status, keyIndex, willFailover: failover },
+          "PageSpeed Insights request failed",
+        );
+        if (failover) {
+          quotaExhausted = true;
+          continue; // try the next configured key
+        }
+        return null; // non-quota error: do not burn other keys' quota
+      }
+      const data = (await res.json()) as {
+        loadingExperience?: { metrics?: FieldMetrics };
+        originLoadingExperience?: { metrics?: FieldMetrics };
+        lighthouseResult?: { audits?: LhAudits };
+      };
+
+      const field =
+        fromField(data.loadingExperience?.metrics) ??
+        fromField(data.originLoadingExperience?.metrics);
+      if (field) return { ...field, source: "field" };
+
+      const lab = fromLab(data.lighthouseResult?.audits);
+      if (lab) return { ...lab, source: "lab" };
+
       return null;
+    } catch (err) {
+      logger.warn({ url, strategy, keyIndex, err }, "PageSpeed Insights request errored");
+      return null;
+    } finally {
+      clearTimeout(timer);
     }
-    const data = (await res.json()) as {
-      loadingExperience?: { metrics?: FieldMetrics };
-      originLoadingExperience?: { metrics?: FieldMetrics };
-      lighthouseResult?: { audits?: LhAudits };
-    };
-
-    const field =
-      fromField(data.loadingExperience?.metrics) ??
-      fromField(data.originLoadingExperience?.metrics);
-    if (field) return { ...field, source: "field" };
-
-    const lab = fromLab(data.lighthouseResult?.audits);
-    if (lab) return { ...lab, source: "lab" };
-
-    return null;
-  } catch (err) {
-    logger.warn({ url, strategy, err }, "PageSpeed Insights request errored");
-    return null;
-  } finally {
-    clearTimeout(timer);
   }
+
+  if (quotaExhausted) {
+    logger.warn(
+      { url, strategy, keyCount: keys.length },
+      "PageSpeed Insights: all configured API keys are quota/permission blocked",
+    );
+  }
+  return null;
 }
 
 export function pageSpeedConfigured(): boolean {
-  return Boolean(process.env.GOOGLE_PAGESPEED_API_KEY);
+  return pageSpeedKeys().length > 0;
+}
+
+/** Number of configured PageSpeed API keys (for diagnostics/logging). */
+export function pageSpeedKeyCount(): number {
+  return pageSpeedKeys().length;
 }
