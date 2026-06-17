@@ -30,5 +30,10 @@ export interface AiInsight {
   snoozedUntil?: Date | null;
   /** @nullable */
   doneAt?: Date | null;
+  /**
+     * Email of the team member who marked this insight reviewed & fixed (set when status becomes done)
+     * @nullable
+     */
+  reviewedBy?: string | null;
   createdAt: Date;
 }

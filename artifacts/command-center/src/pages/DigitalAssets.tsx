@@ -6,6 +6,11 @@ import {
   useRunDiscovery,
   useDeleteWebsite,
   useGetMe,
+  useListAssetReviews,
+  getListAssetReviewsQueryKey,
+  useMarkAssetReviewed,
+  useClearAssetReview,
+  useMarkAssetsReviewedBulk,
   type Website,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,7 +60,9 @@ import {
   Trash2,
   Loader2,
   AlertTriangle,
+  CheckCircle2,
 } from "lucide-react";
+import { format } from "date-fns";
 import {
   ResponsiveContainer,
   BarChart,
@@ -135,6 +142,11 @@ export default function DigitalAssets() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("all");
   const [tagFilter, setTagFilter] = useState<string>("all");
+  // Independent controls for the Underperforming Assets card so it can be
+  // searched / filtered / exported on its own, separately from the Assets table.
+  const [upSearch, setUpSearch] = useState("");
+  const [upStatusFilter, setUpStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("all");
+  const [upTagFilter, setUpTagFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortKey>("clicks");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -154,6 +166,67 @@ export default function DigitalAssets() {
 
   const runDiscovery = useRunDiscovery();
   const deleteWebsite = useDeleteWebsite();
+
+  const { data: assetReviews = [] } = useListAssetReviews();
+  const markReviewed = useMarkAssetReviewed();
+  const clearReview = useClearAssetReview();
+  const markReviewedBulk = useMarkAssetsReviewedBulk();
+
+  const reviewMap = useMemo(() => {
+    const m = new Map<number, (typeof assetReviews)[number]>();
+    for (const r of assetReviews) m.set(r.websiteId, r);
+    return m;
+  }, [assetReviews]);
+
+  const invalidateReviews = () =>
+    queryClient.invalidateQueries({ queryKey: getListAssetReviewsQueryKey() });
+
+  const handleToggleReview = (websiteId: number, reviewed: boolean) => {
+    if (reviewed) {
+      clearReview.mutate(
+        { websiteId },
+        {
+          onSuccess: () => {
+            invalidateReviews();
+            toast({ title: "Review cleared" });
+          },
+          onError: (err: any) =>
+            toast({ title: "Failed", description: err.message, variant: "destructive" }),
+        },
+      );
+    } else {
+      markReviewed.mutate(
+        { data: { websiteId } },
+        {
+          onSuccess: () => {
+            invalidateReviews();
+            toast({ title: "Marked reviewed & fixed" });
+          },
+          onError: (err: any) =>
+            toast({ title: "Failed", description: err.message, variant: "destructive" }),
+        },
+      );
+    }
+  };
+
+  const handleMarkAllReviewed = () => {
+    const ids = underperformers.map((u) => u.site.id).filter((id) => !reviewMap.has(id));
+    if (ids.length === 0) {
+      toast({ title: "Everything here is already reviewed" });
+      return;
+    }
+    markReviewedBulk.mutate(
+      { data: { websiteIds: ids } },
+      {
+        onSuccess: () => {
+          invalidateReviews();
+          toast({ title: `Marked ${ids.length} asset(s) reviewed & fixed` });
+        },
+        onError: (err: any) =>
+          toast({ title: "Failed", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
 
   const invalidateAssets = () => {
     queryClient.invalidateQueries({ queryKey: getListWebsitesQueryKey() });
@@ -212,17 +285,28 @@ export default function DigitalAssets() {
       .map((w) => ({ domain: w.domain, clicks: w.clicks7d ?? 0 }));
   }, [scope]);
 
-  // Underperformers respect the active status/tag/search filters (the `filtered`
-  // set) so the user can narrow a group and drill into its weak performers.
+  // The Underperforming Assets card has its OWN search / status / tag controls
+  // (independent of the Assets table) so it can be drilled into and exported on
+  // its own. `upFiltered` is the working set before the underperformance test.
+  const upFiltered = useMemo(() => {
+    const q = upSearch.trim().toLowerCase();
+    return websites.filter((w) => {
+      if (upStatusFilter !== "all" && w.dataStatus !== upStatusFilter) return false;
+      if (upTagFilter !== "all" && !(w.tags ?? []).includes(upTagFilter)) return false;
+      if (q && !w.domain.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [websites, upStatusFilter, upTagFilter, upSearch]);
+
   const underperformers = useMemo(() => {
-    return filtered
+    return upFiltered
       .map((w) => ({ site: w, reasons: underperformReasons(w) }))
       .filter((x) => x.reasons.length > 0)
       .sort((a, b) => {
         if (b.reasons.length !== a.reasons.length) return b.reasons.length - a.reasons.length;
         return Number(a.site.clicksChange ?? 0) - Number(b.site.clicksChange ?? 0);
       });
-  }, [filtered]);
+  }, [upFiltered]);
 
   const handleSort = (key: SortKey) => {
     if (sortBy === key) {
@@ -506,22 +590,111 @@ export default function DigitalAssets() {
       {/* Underperforming assets drill-down */}
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-5 w-5 text-amber-500" />
-            <CardTitle>Underperforming Assets</CardTitle>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-500" />
+                <CardTitle>Underperforming Assets</CardTitle>
+              </div>
+              <CardDescription className="mt-1.5">
+                Domains showing weak signals, with the specific reason why. Based on real GSC/health
+                metrics only — sites with no data are flagged, never scored against fabricated
+                numbers.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleMarkAllReviewed}
+                disabled={
+                  underperformers.length === 0 ||
+                  markReviewedBulk.isPending ||
+                  underperformers.every((u) => reviewMap.has(u.site.id))
+                }
+              >
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Mark all reviewed
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  exportToCsv("underperforming-assets", underperformers, [
+                    { header: "Domain", accessor: (u) => u.site.domain },
+                    { header: "Status", accessor: (u) => u.site.dataStatus },
+                    { header: "Tags", accessor: (u) => (u.site.tags ?? []).join("; ") },
+                    { header: "Health", accessor: (u) => u.site.healthScore },
+                    { header: "Clicks (7d)", accessor: (u) => u.site.clicks7d },
+                    {
+                      header: "Δ Clicks %",
+                      accessor: (u) => Math.round(Number(u.site.clicksChange ?? 0)),
+                    },
+                    { header: "Why it's flagged", accessor: (u) => u.reasons.join("; ") },
+                    {
+                      header: "Reviewed by",
+                      accessor: (u) => reviewMap.get(u.site.id)?.reviewedBy ?? "",
+                    },
+                    {
+                      header: "Reviewed at",
+                      accessor: (u) => {
+                        const r = reviewMap.get(u.site.id);
+                        return r ? format(new Date(r.reviewedAt), "yyyy-MM-dd HH:mm") : "";
+                      },
+                    },
+                  ])
+                }
+                disabled={underperformers.length === 0}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export group
+              </Button>
+              <Select
+                value={upStatusFilter}
+                onValueChange={(v) => setUpStatusFilter(v as typeof upStatusFilter)}
+              >
+                <SelectTrigger className="h-9 w-[140px]">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_OPTIONS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s === "all" ? "All statuses" : s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={upTagFilter} onValueChange={setUpTagFilter}>
+                <SelectTrigger className="h-9 w-[160px]">
+                  <SelectValue placeholder="All tags" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All tags</SelectItem>
+                  {allTags.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="relative">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search domains..."
+                  value={upSearch}
+                  onChange={(e) => setUpSearch(e.target.value)}
+                  className="pl-8 h-9 w-[200px]"
+                />
+              </div>
+            </div>
           </div>
-          <CardDescription>
-            Domains in the current filter showing weak signals, with the specific reason why. Based on
-            real GSC/health metrics only — sites with no data are flagged, never scored against
-            fabricated numbers.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <Skeleton className="h-32 w-full" />
           ) : underperformers.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {filtered.length === 0
+              {upFiltered.length === 0
                 ? "No assets match the current filters."
                 : "No underperforming assets in this group. Everything looks healthy."}
             </div>
@@ -535,6 +708,7 @@ export default function DigitalAssets() {
                     <TableHead className="text-right">Clicks (7d)</TableHead>
                     <TableHead className="text-right">Δ Clicks</TableHead>
                     <TableHead>Why it's flagged</TableHead>
+                    <TableHead>Reviewed &amp; fixed</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -569,6 +743,38 @@ export default function DigitalAssets() {
                               </Badge>
                             ))}
                           </div>
+                        </TableCell>
+                        <TableCell>
+                          {(() => {
+                            const review = reviewMap.get(site.id);
+                            return (
+                              <div className="flex items-start gap-2">
+                                <Checkbox
+                                  checked={!!review}
+                                  disabled={markReviewed.isPending || clearReview.isPending}
+                                  onCheckedChange={() =>
+                                    handleToggleReview(site.id, !!review)
+                                  }
+                                  aria-label={`Mark ${site.domain} reviewed and fixed`}
+                                  className="mt-0.5"
+                                />
+                                {review ? (
+                                  <div className="text-xs leading-tight text-muted-foreground">
+                                    <div className="font-medium text-emerald-600 dark:text-emerald-400">
+                                      {review.reviewedBy ?? "Reviewed"}
+                                    </div>
+                                    <div>
+                                      {format(new Date(review.reviewedAt), "MMM d, yyyy")}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">
+                                    Not reviewed
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </TableCell>
                       </TableRow>
                     );

@@ -38,6 +38,8 @@ tags:
     description: Reviews & Local Reputation — Google Business Profile reviews, local-search performance, and AI-drafted responses requiring human approval
   - name: archive
     description: Historical Archive & Data Insurance — per-source data retention vs platform limits, and verified database backups
+  - name: asset-reviews
+    description: Manual "Reviewed & Fixed" check-offs for underperforming digital assets (records who + when)
 
 paths:
   /healthz:
@@ -1109,6 +1111,77 @@ paths:
                 items:
                   $ref: "#/components/schemas/Annotation"
 
+  # ─── Asset Reviews ("Reviewed & Fixed" check-offs) ───────────────────────────
+  /asset-reviews:
+    get:
+      operationId: listAssetReviews
+      tags: [asset-reviews]
+      summary: List all "Reviewed & Fixed" check-offs (one current review per website)
+      responses:
+        "200":
+          description: Asset review records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssetReview"
+    post:
+      operationId: markAssetReviewed
+      tags: [asset-reviews]
+      summary: Mark a website as reviewed & fixed (upsert — records who + when)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetReviewInput"
+      responses:
+        "200":
+          description: The current review record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetReview"
+        "404":
+          description: Website not found
+
+  /asset-reviews/bulk:
+    post:
+      operationId: markAssetsReviewedBulk
+      tags: [asset-reviews]
+      summary: Mark multiple websites reviewed & fixed in one call
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetReviewBulkInput"
+      responses:
+        "200":
+          description: Updated review records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssetReview"
+
+  /asset-reviews/{websiteId}:
+    delete:
+      operationId: clearAssetReview
+      tags: [asset-reviews]
+      summary: Clear a website's reviewed & fixed check-off
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Cleared
+
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
   /discoveries:
@@ -1313,6 +1386,25 @@ paths:
                 $ref: "#/components/schemas/AiInsight"
         "404":
           description: Not found
+
+  /ai/insights/mark-all-reviewed:
+    post:
+      operationId: markAllAiInsightsReviewed
+      tags: [ai]
+      summary: Mark every active (new) insight in a scope as reviewed & fixed (done)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkAllReviewedInput"
+      responses:
+        "200":
+          description: Count of insights marked reviewed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkAllReviewedResult"
 
   /ai/results:
     get:
@@ -3213,9 +3305,60 @@ components:
         doneAt:
           type: ["string", "null"]
           format: date-time
+        reviewedBy:
+          type: ["string", "null"]
+          description: Email of the team member who marked this insight reviewed & fixed (set when status becomes done)
         createdAt:
           type: string
           format: date-time
+
+    MarkAllReviewedInput:
+      type: object
+      required: [scope]
+      properties:
+        scope:
+          type: string
+          enum: [portfolio, site]
+        websiteId:
+          type: integer
+
+    MarkAllReviewedResult:
+      type: object
+      required: [count]
+      properties:
+        count:
+          type: integer
+          description: Number of insights transitioned to done/reviewed
+
+    AssetReview:
+      type: object
+      required: [id, websiteId, reviewedAt]
+      properties:
+        id:
+          type: integer
+        websiteId:
+          type: integer
+        reviewedBy:
+          type: ["string", "null"]
+        reviewedAt:
+          type: string
+          format: date-time
+
+    AssetReviewInput:
+      type: object
+      required: [websiteId]
+      properties:
+        websiteId:
+          type: integer
+
+    AssetReviewBulkInput:
+      type: object
+      required: [websiteIds]
+      properties:
+        websiteIds:
+          type: array
+          items:
+            type: integer
 
     GenerateAiInsightsInput:
       type: object

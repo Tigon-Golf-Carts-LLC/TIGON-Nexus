@@ -40,6 +40,9 @@ import type {
   AnnotationInput,
   AnnotationUpdate,
   ApproveReviewResponseInput,
+  AssetReview,
+  AssetReviewBulkInput,
+  AssetReviewInput,
   AttributionReport,
   AuditLog,
   BackupOverview,
@@ -79,6 +82,8 @@ import type {
   ListTechnicalIssuesParams,
   ListWebsitesParams,
   LocalReputation,
+  MarkAllReviewedInput,
+  MarkAllReviewedResult,
   MediaAsset,
   MerchantOverview,
   Notification,
@@ -4053,6 +4058,295 @@ export function useListAlgorithmUpdates<TData = Awaited<ReturnType<typeof listAl
 
 
 
+export const getListAssetReviewsUrl = () => {
+
+
+
+
+  return `/api/asset-reviews`
+}
+
+/**
+ * @summary List all "Reviewed & Fixed" check-offs (one current review per website)
+ */
+export const listAssetReviews = async ( options?: RequestInit): Promise<AssetReview[]> => {
+
+  return customFetch<AssetReview[]>(getListAssetReviewsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAssetReviewsQueryKey = () => {
+    return [
+    `/api/asset-reviews`
+    ] as const;
+    }
+
+
+export const getListAssetReviewsQueryOptions = <TData = Awaited<ReturnType<typeof listAssetReviews>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAssetReviews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAssetReviewsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAssetReviews>>> = ({ signal }) => listAssetReviews({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAssetReviews>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAssetReviewsQueryResult = NonNullable<Awaited<ReturnType<typeof listAssetReviews>>>
+export type ListAssetReviewsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all "Reviewed & Fixed" check-offs (one current review per website)
+ */
+
+export function useListAssetReviews<TData = Awaited<ReturnType<typeof listAssetReviews>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAssetReviews>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAssetReviewsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getMarkAssetReviewedUrl = () => {
+
+
+
+
+  return `/api/asset-reviews`
+}
+
+/**
+ * @summary Mark a website as reviewed & fixed (upsert — records who + when)
+ */
+export const markAssetReviewed = async (assetReviewInput: AssetReviewInput, options?: RequestInit): Promise<AssetReview> => {
+
+  return customFetch<AssetReview>(getMarkAssetReviewedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      assetReviewInput,)
+  }
+);}
+
+
+
+
+export const getMarkAssetReviewedMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAssetReviewed>>, TError,{data: BodyType<AssetReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAssetReviewed>>, TError,{data: BodyType<AssetReviewInput>}, TContext> => {
+
+const mutationKey = ['markAssetReviewed'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAssetReviewed>>, {data: BodyType<AssetReviewInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  markAssetReviewed(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAssetReviewedMutationResult = NonNullable<Awaited<ReturnType<typeof markAssetReviewed>>>
+    export type MarkAssetReviewedMutationBody = BodyType<AssetReviewInput>
+    export type MarkAssetReviewedMutationError = ErrorType<void>
+
+    /**
+ * @summary Mark a website as reviewed & fixed (upsert — records who + when)
+ */
+export const useMarkAssetReviewed = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAssetReviewed>>, TError,{data: BodyType<AssetReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markAssetReviewed>>,
+        TError,
+        {data: BodyType<AssetReviewInput>},
+        TContext
+      > => {
+      return useMutation(getMarkAssetReviewedMutationOptions(options));
+    }
+
+export const getMarkAssetsReviewedBulkUrl = () => {
+
+
+
+
+  return `/api/asset-reviews/bulk`
+}
+
+/**
+ * @summary Mark multiple websites reviewed & fixed in one call
+ */
+export const markAssetsReviewedBulk = async (assetReviewBulkInput: AssetReviewBulkInput, options?: RequestInit): Promise<AssetReview[]> => {
+
+  return customFetch<AssetReview[]>(getMarkAssetsReviewedBulkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      assetReviewBulkInput,)
+  }
+);}
+
+
+
+
+export const getMarkAssetsReviewedBulkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAssetsReviewedBulk>>, TError,{data: BodyType<AssetReviewBulkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAssetsReviewedBulk>>, TError,{data: BodyType<AssetReviewBulkInput>}, TContext> => {
+
+const mutationKey = ['markAssetsReviewedBulk'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAssetsReviewedBulk>>, {data: BodyType<AssetReviewBulkInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  markAssetsReviewedBulk(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAssetsReviewedBulkMutationResult = NonNullable<Awaited<ReturnType<typeof markAssetsReviewedBulk>>>
+    export type MarkAssetsReviewedBulkMutationBody = BodyType<AssetReviewBulkInput>
+    export type MarkAssetsReviewedBulkMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark multiple websites reviewed & fixed in one call
+ */
+export const useMarkAssetsReviewedBulk = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAssetsReviewedBulk>>, TError,{data: BodyType<AssetReviewBulkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markAssetsReviewedBulk>>,
+        TError,
+        {data: BodyType<AssetReviewBulkInput>},
+        TContext
+      > => {
+      return useMutation(getMarkAssetsReviewedBulkMutationOptions(options));
+    }
+
+export const getClearAssetReviewUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/asset-reviews/${websiteId}`
+}
+
+/**
+ * @summary Clear a website's reviewed & fixed check-off
+ */
+export const clearAssetReview = async (websiteId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getClearAssetReviewUrl(websiteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getClearAssetReviewMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearAssetReview>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearAssetReview>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['clearAssetReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearAssetReview>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  clearAssetReview(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearAssetReviewMutationResult = NonNullable<Awaited<ReturnType<typeof clearAssetReview>>>
+
+    export type ClearAssetReviewMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Clear a website's reviewed & fixed check-off
+ */
+export const useClearAssetReview = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearAssetReview>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof clearAssetReview>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getClearAssetReviewMutationOptions(options));
+    }
+
 export const getListDiscoveriesUrl = () => {
 
 
@@ -4805,6 +5099,77 @@ export const useUpdateAiInsight = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateAiInsightMutationOptions(options));
+    }
+
+export const getMarkAllAiInsightsReviewedUrl = () => {
+
+
+
+
+  return `/api/ai/insights/mark-all-reviewed`
+}
+
+/**
+ * @summary Mark every active (new) insight in a scope as reviewed & fixed (done)
+ */
+export const markAllAiInsightsReviewed = async (markAllReviewedInput: MarkAllReviewedInput, options?: RequestInit): Promise<MarkAllReviewedResult> => {
+
+  return customFetch<MarkAllReviewedResult>(getMarkAllAiInsightsReviewedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      markAllReviewedInput,)
+  }
+);}
+
+
+
+
+export const getMarkAllAiInsightsReviewedMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>, TError,{data: BodyType<MarkAllReviewedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>, TError,{data: BodyType<MarkAllReviewedInput>}, TContext> => {
+
+const mutationKey = ['markAllAiInsightsReviewed'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>, {data: BodyType<MarkAllReviewedInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  markAllAiInsightsReviewed(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAllAiInsightsReviewedMutationResult = NonNullable<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>>
+    export type MarkAllAiInsightsReviewedMutationBody = BodyType<MarkAllReviewedInput>
+    export type MarkAllAiInsightsReviewedMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark every active (new) insight in a scope as reviewed & fixed (done)
+ */
+export const useMarkAllAiInsightsReviewed = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>, TError,{data: BodyType<MarkAllReviewedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markAllAiInsightsReviewed>>,
+        TError,
+        {data: BodyType<MarkAllReviewedInput>},
+        TContext
+      > => {
+      return useMutation(getMarkAllAiInsightsReviewedMutationOptions(options));
     }
 
 export const getGetAiResultsUrl = () => {

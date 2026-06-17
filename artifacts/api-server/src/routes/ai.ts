@@ -8,9 +8,14 @@ import {
   type AiInsight,
   type AiDigest,
 } from "@workspace/db";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, sql, and, isNull } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
-import { GenerateAiInsightsBody, UpdateAiInsightBody, AiAssistBody } from "@workspace/api-zod";
+import {
+  GenerateAiInsightsBody,
+  UpdateAiInsightBody,
+  AiAssistBody,
+  MarkAllAiInsightsReviewedBody,
+} from "@workspace/api-zod";
 import {
   listInsights,
   generateInsights,
@@ -20,6 +25,7 @@ import {
   capturePortfolioSnapshot,
   GenerationInProgressError,
 } from "../lib/aiService";
+import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
@@ -38,6 +44,7 @@ function formatInsight(i: AiInsight & { websiteDomain?: string | null }) {
     status: i.status,
     snoozedUntil: i.snoozedUntil ? i.snoozedUntil.toISOString() : null,
     doneAt: i.doneAt ? i.doneAt.toISOString() : null,
+    reviewedBy: i.reviewedBy ?? null,
     createdAt: i.createdAt.toISOString(),
   };
 }
@@ -151,6 +158,7 @@ router.patch("/ai/insights/:insightId", requireAuth, async (req, res) => {
 
     if (body.status === "done") {
       update.doneAt = new Date();
+      update.reviewedBy = req.userEmail ?? null;
       // Capture a baseline metric snapshot for results tracking.
       if (existing.scope === "site" && existing.websiteId != null) {
         const site = await db.query.websitesTable.findFirst({
@@ -185,6 +193,75 @@ router.patch("/ai/insights/:insightId", requireAuth, async (req, res) => {
     res.json(formatInsight({ ...updated, websiteDomain: domain }));
   } catch (err) {
     req.log.error({ err }, "Failed to update AI insight");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/ai/insights/mark-all-reviewed", requireAuth, async (req, res) => {
+  try {
+    const parsed = MarkAllAiInsightsReviewedBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request body" });
+      return;
+    }
+    const body = parsed.data;
+    const websiteId =
+      body.scope === "site" ? body.websiteId ?? null : null;
+    if (body.scope === "site" && websiteId == null) {
+      res.status(400).json({ error: "websiteId is required for site scope" });
+      return;
+    }
+
+    // Capture a single baseline snapshot reused for every insight in scope.
+    let snapshot: ReturnType<typeof captureWebsiteSnapshot> | null = null;
+    if (body.scope === "site" && websiteId != null) {
+      const site = await db.query.websitesTable.findFirst({
+        where: eq(websitesTable.id, websiteId),
+      });
+      if (!site) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+      snapshot = captureWebsiteSnapshot(site);
+    } else {
+      const sites = await db.select().from(websitesTable);
+      snapshot = capturePortfolioSnapshot(sites);
+    }
+
+    const scopeCondition =
+      body.scope === "site" && websiteId != null
+        ? and(
+            eq(aiInsightsTable.scope, "site"),
+            eq(aiInsightsTable.websiteId, websiteId),
+          )
+        : and(
+            eq(aiInsightsTable.scope, "portfolio"),
+            isNull(aiInsightsTable.websiteId),
+          );
+
+    const updated = await db
+      .update(aiInsightsTable)
+      .set({
+        status: "done",
+        doneAt: new Date(),
+        reviewedBy: req.userEmail ?? null,
+        metricSnapshot: snapshot,
+      })
+      .where(and(eq(aiInsightsTable.status, "new"), scopeCondition))
+      .returning({ id: aiInsightsTable.id });
+
+    await writeAuditLog({
+      entityType: "ai_insight",
+      entityId: updated.map((u) => u.id).join(","),
+      action: "ai_insights_mark_all_reviewed",
+      actorEmail: req.userEmail,
+      summary: `Marked ${updated.length} ${body.scope} AI insight(s) reviewed & fixed`,
+      metadata: { scope: body.scope, websiteId, count: updated.length },
+    }).catch(() => {});
+
+    res.json({ count: updated.length });
+  } catch (err) {
+    req.log.error({ err }, "Failed to mark all AI insights reviewed");
     res.status(500).json({ error: "Internal server error" });
   }
 });

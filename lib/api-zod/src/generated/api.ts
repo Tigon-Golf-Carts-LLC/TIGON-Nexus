@@ -1283,6 +1283,57 @@ export const ListAlgorithmUpdatesResponse = zod.array(ListAlgorithmUpdatesRespon
 
 
 /**
+ * @summary List all "Reviewed & Fixed" check-offs (one current review per website)
+ */
+export const ListAssetReviewsResponseItem = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date()
+})
+export const ListAssetReviewsResponse = zod.array(ListAssetReviewsResponseItem)
+
+
+/**
+ * @summary Mark a website as reviewed & fixed (upsert — records who + when)
+ */
+export const MarkAssetReviewedBody = zod.object({
+  "websiteId": zod.number()
+})
+
+export const MarkAssetReviewedResponse = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Mark multiple websites reviewed & fixed in one call
+ */
+export const MarkAssetsReviewedBulkBody = zod.object({
+  "websiteIds": zod.array(zod.number())
+})
+
+export const MarkAssetsReviewedBulkResponseItem = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "reviewedBy": zod.string().nullish(),
+  "reviewedAt": zod.coerce.date()
+})
+export const MarkAssetsReviewedBulkResponse = zod.array(MarkAssetsReviewedBulkResponseItem)
+
+
+/**
+ * @summary Clear a website's reviewed & fixed check-off
+ */
+export const ClearAssetReviewParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({
@@ -1423,6 +1474,7 @@ export const ListAiInsightsResponseItem = zod.object({
   "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
   "snoozedUntil": zod.coerce.date().nullish(),
   "doneAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().nullish().describe('Email of the team member who marked this insight reviewed & fixed (set when status becomes done)'),
   "createdAt": zod.coerce.date()
 })
 export const ListAiInsightsResponse = zod.array(ListAiInsightsResponseItem)
@@ -1456,6 +1508,7 @@ export const GenerateAiInsightsResponse = zod.object({
   "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
   "snoozedUntil": zod.coerce.date().nullish(),
   "doneAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().nullish().describe('Email of the team member who marked this insight reviewed & fixed (set when status becomes done)'),
   "createdAt": zod.coerce.date()
 })),
   "run": zod.union([zod.object({
@@ -1504,7 +1557,21 @@ export const UpdateAiInsightResponse = zod.object({
   "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
   "snoozedUntil": zod.coerce.date().nullish(),
   "doneAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().nullish().describe('Email of the team member who marked this insight reviewed & fixed (set when status becomes done)'),
   "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Mark every active (new) insight in a scope as reviewed & fixed (done)
+ */
+export const MarkAllAiInsightsReviewedBody = zod.object({
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.number().optional()
+})
+
+export const MarkAllAiInsightsReviewedResponse = zod.object({
+  "count": zod.number().describe('Number of insights transitioned to done\/reviewed')
 })
 
 
@@ -1530,6 +1597,7 @@ export const GetAiResultsResponseItem = zod.object({
   "status": zod.enum(['new', 'done', 'dismissed', 'snoozed']),
   "snoozedUntil": zod.coerce.date().nullish(),
   "doneAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().nullish().describe('Email of the team member who marked this insight reviewed & fixed (set when status becomes done)'),
   "createdAt": zod.coerce.date()
 }),
   "baseline": zod.union([zod.object({

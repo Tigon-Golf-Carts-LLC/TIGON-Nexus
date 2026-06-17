@@ -646,7 +646,46 @@ export interface AiInsight {
   snoozedUntil?: string | null;
   /** @nullable */
   doneAt?: string | null;
+  /**
+     * Email of the team member who marked this insight reviewed & fixed (set when status becomes done)
+     * @nullable
+     */
+  reviewedBy?: string | null;
   createdAt: string;
+}
+
+export type MarkAllReviewedInputScope = typeof MarkAllReviewedInputScope[keyof typeof MarkAllReviewedInputScope];
+
+
+export const MarkAllReviewedInputScope = {
+  portfolio: 'portfolio',
+  site: 'site',
+} as const;
+
+export interface MarkAllReviewedInput {
+  scope: MarkAllReviewedInputScope;
+  websiteId?: number;
+}
+
+export interface MarkAllReviewedResult {
+  /** Number of insights transitioned to done/reviewed */
+  count: number;
+}
+
+export interface AssetReview {
+  id: number;
+  websiteId: number;
+  /** @nullable */
+  reviewedBy?: string | null;
+  reviewedAt: string;
+}
+
+export interface AssetReviewInput {
+  websiteId: number;
+}
+
+export interface AssetReviewBulkInput {
+  websiteIds: number[];
 }
 
 export type GenerateAiInsightsInputScope = typeof GenerateAiInsightsInputScope[keyof typeof GenerateAiInsightsInputScope];

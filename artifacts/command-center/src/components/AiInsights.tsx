@@ -3,6 +3,7 @@ import {
   useListAiInsights, 
   useGenerateAiInsights, 
   useUpdateAiInsight,
+  useMarkAllAiInsightsReviewed,
   useGetMe,
   getListAiInsightsQueryKey,
   AiInsight,
@@ -25,7 +26,8 @@ import {
   TrendingDown, 
   AlertTriangle, 
   Zap, 
-  LineChart 
+  LineChart,
+  CheckCheck,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -49,6 +51,29 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
 
   const generateInsights = useGenerateAiInsights();
   const updateInsight = useUpdateAiInsight();
+  const markAllReviewed = useMarkAllAiInsightsReviewed();
+
+  const handleMarkAllReviewed = () => {
+    markAllReviewed.mutate(
+      { data: { scope, websiteId } },
+      {
+        onSuccess: (data) => {
+          toast({
+            title: "Reviewed",
+            description: data.count > 0
+              ? `Marked ${data.count} insight(s) reviewed & fixed.`
+              : "No active insights to review.",
+          });
+          queryClient.invalidateQueries({
+            queryKey: getListAiInsightsQueryKey(),
+          });
+        },
+        onError: (err: any) => {
+          toast({ title: "Failed", description: err.message, variant: "destructive" });
+        },
+      },
+    );
+  };
 
   const handleGenerate = (force: boolean = false) => {
     generateInsights.mutate(
@@ -106,6 +131,17 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
           </CardDescription>
         </div>
         <div className="flex gap-2">
+          {filter === "active" && insights && insights.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleMarkAllReviewed}
+              disabled={markAllReviewed.isPending}
+            >
+              <CheckCheck className="mr-2 h-4 w-4" />
+              Mark all reviewed
+            </Button>
+          )}
           <Button 
             variant="outline" 
             size="sm" 
@@ -193,6 +229,17 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
                             </li>
                           ))}
                         </ul>
+                      </div>
+                    )}
+
+                    {insight.status === "done" && insight.doneAt && (
+                      <div className="mt-2 flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+                        <Check className="h-3.5 w-3.5" />
+                        <span>
+                          Reviewed &amp; fixed
+                          {insight.reviewedBy ? ` by ${insight.reviewedBy}` : ""} ·{" "}
+                          {format(new Date(insight.doneAt), "MMM d, yyyy")}
+                        </span>
                       </div>
                     )}
                   </div>

@@ -82,6 +82,7 @@ export const aiInsightsTable = pgTable("ai_insights", {
   status: aiInsightStatusEnum("status").notNull().default("new"),
   snoozedUntil: timestamp("snoozed_until"),
   doneAt: timestamp("done_at"),
+  reviewedBy: text("reviewed_by"),
   metricSnapshot: jsonb("metric_snapshot").$type<AiInsightMetricSnapshot | null>(),
   resultSnapshot: jsonb("result_snapshot").$type<AiInsightMetricSnapshot | null>(),
   runId: integer("run_id").references(() => aiRunsTable.id, {
