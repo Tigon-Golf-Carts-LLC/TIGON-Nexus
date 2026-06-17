@@ -15,7 +15,12 @@ The technical crawl (both the 6h cron and the admin manual trigger) must run reg
 ## Never fabricate CWV / findings
 PageSpeed (`measureCwv`) returns `null` on missing/blocked key, 403 (`API_KEY_SERVICE_BLOCKED`), or any failure — it never invents numbers; the crawl still records findings/structured-data without CWV. The crawler (`crawlSiteReal`) never throws. Trend aggregation skips dates with no mobile sample rather than emitting zeros.
 **Why:** the whole point of the migration is honest measurements; a partial PSI failure must not surface as a fake "0ms / 0% pass" data point.
-**Requires:** the user's Google Cloud project must have the **PageSpeed Insights API enabled** for the `GOOGLE_PAGESPEED_API_KEY`, or CWV silently stays empty (crawl findings still work).
+**Requires:** the user's Google Cloud project must have the **PageSpeed Insights API enabled** for the key, or CWV silently stays empty (crawl findings still work).
+
+## Multiple PSI keys: load-spread + failover
+`measureCwv` reads every configured key — `GOOGLE_PAGESPEED_API_KEY` plus numbered `GOOGLE_PAGESPEED_API_KEY_2..10` — de-dupes them, rotates the starting key per call to spread load across the user's several Google accounts, and fails over to the next key only on **403/429** (quota/permission). Any other non-OK status returns null without burning other keys' quota.
+**Why:** 400+ sites × mobile/desktop can exhaust one account's daily PSI quota, and the user runs multiple Google accounts feeding the system.
+**How to apply:** each key needs the PageSpeed Insights API enabled in ITS OWN Google Cloud project — a new key defaults to `API_KEY_SERVICE_BLOCKED` (403) until enabled. `pageSpeedKeyCount()` reports how many are configured.
 
 ## Crawler safety (SSRF) + redirect detection
 The crawler issues server-side requests to externally-supplied domains, so every outbound request (page GET per redirect hop + HEAD checks) is host-validated against private/loopback/link-local IPs (incl. 169.254.169.254 metadata). Redirect-chain detection requires manual redirect following (`redirect:"manual"`) to count hops — `redirect:"follow"` collapses to a final 200 and never detects chains.
