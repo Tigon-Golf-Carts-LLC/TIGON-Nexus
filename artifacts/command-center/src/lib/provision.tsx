@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useUser } from "@clerk/react";
+import { useUser, useClerk } from "@clerk/react";
 import { queryClient } from "@/lib/queryClient";
+
+const signInUrl = `${import.meta.env.BASE_URL}sign-in`;
 
 export type ProvisionState = "idle" | "provisioning" | "ready" | "error";
 
@@ -16,6 +18,7 @@ const ProvisionContext = createContext<ProvisionState>("idle");
  */
 export function ProvisionProvider({ children }: { children: ReactNode }) {
   const { isSignedIn, user } = useUser();
+  const { signOut } = useClerk();
   const [state, setState] = useState<ProvisionState>("idle");
   const attemptedFor = useRef<string | null>(null);
 
@@ -39,6 +42,21 @@ export function ProvisionProvider({ children }: { children: ReactNode }) {
       }),
     })
       .then((res) => {
+        // 403 = email is not on the @tigongolfcarts.com domain. App sign-in is
+        // restricted to team members, so immediately sign the Clerk session out
+        // and bounce back to the sign-in screen with an explanatory banner.
+        // (This is separate from — and does NOT affect — which Google/other
+        // accounts can be linked as data sources in Connections.)
+        if (res.status === 403) {
+          if (cancelled) return;
+          try {
+            sessionStorage.setItem("tigon_access_restricted", "1");
+          } catch {
+            // sessionStorage may be unavailable; the sign-out below still runs.
+          }
+          void signOut({ redirectUrl: signInUrl });
+          return;
+        }
         if (!res.ok) throw new Error(`Provision failed (${res.status})`);
         if (cancelled) return;
         setState("ready");
@@ -54,7 +72,7 @@ export function ProvisionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [isSignedIn, user]);
+  }, [isSignedIn, user, signOut]);
 
   return <ProvisionContext.Provider value={state}>{children}</ProvisionContext.Provider>;
 }

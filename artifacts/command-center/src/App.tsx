@@ -2,7 +2,7 @@ import { Switch, Route, Redirect, useLocation, Router as WouterRouter } from "wo
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider, SignIn, Show, useClerk } from "@clerk/react";
 import { dark } from "@clerk/themes";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -76,7 +76,7 @@ const clerkAppearance = {
   },
   elements: {
     rootBox: "w-full flex justify-center",
-    cardBox: "bg-card rounded-md w-[440px] max-w-full overflow-hidden border border-border shadow-md",
+    cardBox: "!bg-transparent !border-0 !shadow-none !rounded-none w-full",
     card: "!shadow-none !border-0 !bg-transparent !rounded-none",
     footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
     headerTitle: "text-2xl font-bold text-foreground",
@@ -104,9 +104,42 @@ const clerkAppearance = {
 };
 
 function SignInPage() {
+  const [restricted, setRestricted] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("tigon_access_restricted") === "1") {
+        setRestricted(true);
+        sessionStorage.removeItem("tigon_access_restricted");
+      }
+    } catch {
+      // sessionStorage may be unavailable; ignore.
+    }
+  }, []);
+
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4">
-      <SignIn routing="path" path={`${basePath}/sign-in`} />
+      <div className="w-[440px] max-w-full">
+        {restricted && (
+          <div className="mb-4 rounded-md border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            Access is restricted to Tigon Golf Carts team members. Please sign in
+            with your <strong>@tigongolfcarts.com</strong> account.
+          </div>
+        )}
+        <div className="overflow-hidden rounded-md border border-border bg-card shadow-md">
+          <SignIn routing="path" path={`${basePath}/sign-in`} />
+          <div className="border-t border-border px-6 py-4 text-center">
+            <a
+              href="https://tigongolfcarts.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-primary transition-colors hover:text-primary/90"
+            >
+              TIGON Golf Carts
+            </a>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

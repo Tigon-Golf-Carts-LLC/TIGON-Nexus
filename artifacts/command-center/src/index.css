@@ -165,3 +165,17 @@
     @apply hidden;
   }
 }
+
+/*
+ * Hide Clerk's built-in footer items — the striped "Development mode" badge
+ * (dev instances only) and the "Secured by Clerk" branding. The dev badge text
+ * is rendered with emotion-hashed classes, but it sits inside the stable
+ * `.cl-footerItem` descriptor, which is what we target here. Our own branded
+ * "TIGON Golf Carts" footer link is rendered outside <SignIn> in SignInPage,
+ * so it is unaffected. footerAction links (e.g. sign-up) use a different
+ * descriptor and remain visible. Kept outside @layer so it reliably overrides
+ * Clerk's own styles.
+ */
+.cl-footerItem {
+  display: none !important;
+}
