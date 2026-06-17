@@ -452,16 +452,21 @@ function buildCwv(samples: CwvSample[]): TechnicalHealthResponse["cwv"] {
     }))
     .sort((a, b) => a.pageUrl.localeCompare(b.pageUrl) || a.device.localeCompare(b.device));
 
-  // Trend over mobile samples (the stricter field-data view).
-  const trend = dates.map((date) => {
-    const mobile = samples.filter((s) => s.sampleDate === date && s.device === "mobile");
-    const n = mobile.length || 1;
-    const lcpMs = Math.round(mobile.reduce((sum, s) => sum + s.lcpMs, 0) / n);
-    const inpMs = Math.round(mobile.reduce((sum, s) => sum + s.inpMs, 0) / n);
-    const cls = +(mobile.reduce((sum, s) => sum + Number(s.cls), 0) / n).toFixed(3);
-    const passRate = +((mobile.filter((s) => s.status === "good").length / n) * 100).toFixed(1);
-    return { date, lcpMs, inpMs, cls, passRate };
-  });
+  // Trend over mobile samples (the stricter field-data view). Dates without any
+  // mobile sample (e.g. a partial PageSpeed failure that only yielded desktop)
+  // are skipped rather than emitting fabricated zero metrics.
+  const trend = dates
+    .map((date) => {
+      const mobile = samples.filter((s) => s.sampleDate === date && s.device === "mobile");
+      if (mobile.length === 0) return null;
+      const n = mobile.length;
+      const lcpMs = Math.round(mobile.reduce((sum, s) => sum + s.lcpMs, 0) / n);
+      const inpMs = Math.round(mobile.reduce((sum, s) => sum + s.inpMs, 0) / n);
+      const cls = +(mobile.reduce((sum, s) => sum + Number(s.cls), 0) / n).toFixed(3);
+      const passRate = +((mobile.filter((s) => s.status === "good").length / n) * 100).toFixed(1);
+      return { date, lcpMs, inpMs, cls, passRate };
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null);
 
   return { latest, trend };
 }

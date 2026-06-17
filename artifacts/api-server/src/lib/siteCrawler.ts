@@ -1,4 +1,6 @@
 import * as cheerio from "cheerio";
+import net from "node:net";
+import { lookup } from "node:dns/promises";
 import { logger } from "./logger";
 
 // ── Real on-page / link crawler ──────────────────────────────────────────────
@@ -65,64 +67,124 @@ function stripHash(u: URL): string {
   return u.toString();
 }
 
-async function fetchText(
-  url: string,
-): Promise<{ status: number; html: string | null; robotsHeader: string | null }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PAGE_TIMEOUT_MS);
+const MAX_REDIRECT_HOPS = 6;
+
+// ── SSRF guardrails ──────────────────────────────────────────────────────────
+// The crawler issues server-side requests to externally-supplied domains, so it
+// must never be coaxed into probing loopback/private/link-local addresses (e.g.
+// 169.254.169.254 cloud metadata). We resolve each host and reject private IPs
+// before every outbound request, including each redirect hop. Note: this is
+// defense-in-depth, not a hard DNS-rebinding guarantee (resolve-then-connect
+// TOCTOU remains); domains here originate from the curated websites table.
+function isPrivateIp(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map(Number);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true; // link-local (incl. metadata)
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    const lower = ip.toLowerCase();
+    if (lower === "::1" || lower === "::") return true;
+    if (lower.startsWith("fe80")) return true; // link-local
+    if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // ULA
+    const mapped = lower.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPrivateIp(mapped[1]);
+    return false;
+  }
+  return false;
+}
+
+async function isSafeUrl(raw: string): Promise<boolean> {
+  let u: URL;
   try {
-    const res = await fetch(url, {
-      redirect: "follow",
-      signal: controller.signal,
-      headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
-    });
-    const robotsHeader = res.headers.get("x-robots-tag");
-    const ct = res.headers.get("content-type") ?? "";
-    if (!res.ok || !ct.includes("html")) {
-      return { status: res.status, html: null, robotsHeader };
-    }
-    return { status: res.status, html: await res.text(), robotsHeader };
+    u = new URL(raw);
   } catch {
-    return { status: 0, html: null, robotsHeader: null };
-  } finally {
-    clearTimeout(timer);
+    return false;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase();
+  if (!host) return false;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return false;
+  }
+  if (net.isIP(host)) return !isPrivateIp(host);
+  try {
+    const addrs = await lookup(host, { all: true });
+    return addrs.length > 0 && addrs.every((a) => !isPrivateIp(a.address));
+  } catch {
+    return false;
   }
 }
 
-/** Count redirect hops by following manually (bounded). */
-async function countRedirectHops(url: string): Promise<number> {
+/**
+ * Fetch a page, following redirects manually so we can both count hops (for
+ * redirect-chain detection) and re-validate each hop's host against the SSRF
+ * guard. Returns the final response's HTML (only when it is OK + HTML) plus the
+ * number of redirect hops taken.
+ */
+async function fetchPage(url: string): Promise<{
+  status: number;
+  html: string | null;
+  robotsHeader: string | null;
+  hops: number;
+}> {
   let current = url;
   let hops = 0;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i <= MAX_REDIRECT_HOPS; i++) {
+    if (!(await isSafeUrl(current))) {
+      return { status: 0, html: null, robotsHeader: null, hops };
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), PAGE_TIMEOUT_MS);
     try {
       const res = await fetch(current, {
         redirect: "manual",
         signal: controller.signal,
-        headers: { "User-Agent": UA },
+        headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
       });
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get("location");
-        if (!loc) break;
-        current = new URL(loc, current).toString();
+        if (!loc) {
+          return { status: res.status, html: null, robotsHeader: res.headers.get("x-robots-tag"), hops };
+        }
+        try {
+          current = new URL(loc, current).toString();
+        } catch {
+          return { status: res.status, html: null, robotsHeader: null, hops };
+        }
         hops++;
         continue;
       }
-      break;
+      const robotsHeader = res.headers.get("x-robots-tag");
+      const ct = res.headers.get("content-type") ?? "";
+      if (!res.ok || !ct.includes("html")) {
+        return { status: res.status, html: null, robotsHeader, hops };
+      }
+      return { status: res.status, html: await res.text(), robotsHeader, hops };
     } catch {
-      break;
+      return { status: 0, html: null, robotsHeader: null, hops };
     } finally {
       clearTimeout(timer);
     }
   }
-  return hops;
+  // Exceeded the hop budget — treat as a redirect chain (no usable body).
+  return { status: 0, html: null, robotsHeader: null, hops };
 }
 
 /** HEAD-check a URL; returns status (0 on network error) and content-length. */
 async function headCheck(
   url: string,
 ): Promise<{ status: number; contentLength: number | null }> {
+  if (!(await isSafeUrl(url))) return { status: 0, contentLength: null };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PAGE_TIMEOUT_MS);
   try {
@@ -306,18 +368,15 @@ export async function crawlSiteReal(
       await new Promise((r) => setTimeout(r, msPerPage));
     }
 
-    const { status, html, robotsHeader } = await fetchText(url);
+    const { html, robotsHeader, hops } = await fetchPage(url);
 
-    if (status >= 300 && status < 400) {
-      const hops = await countRedirectHops(url);
-      if (hops >= 3) {
-        findings.push({
-          issueType: "redirect_chain",
-          severity: "medium",
-          pageUrl: url,
-          detail: `${url} resolves through a ${hops}-hop redirect chain.`,
-        });
-      }
+    if (hops >= 3) {
+      findings.push({
+        issueType: "redirect_chain",
+        severity: "medium",
+        pageUrl: url,
+        detail: `${url} resolves through a ${hops}-hop redirect chain.`,
+      });
     }
     if (!html) continue;
     fetched.push(url);

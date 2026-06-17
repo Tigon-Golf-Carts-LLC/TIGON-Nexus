@@ -1,16 +1,25 @@
 ---
 name: Technical SEO Health
-description: Durable decisions for the seeded technical-SEO layer (CWV, crawl findings, structured data, technical score) and how it folds into healthScore.
+description: Durable decisions for the technical-SEO layer (real CWV, crawl findings, structured data, technical score) and how it folds into healthScore.
 ---
 
 # Technical SEO Health
 
-A seeded/deterministic technical layer mirroring the SERP feature's generator patterns (hash/seeded-RNG/day-number gens, no live crawling or CrUX).
+A **real-ingestion** technical layer: Core Web Vitals come from Google PageSpeed Insights / CrUX, crawl findings + structured-data validation come from a live BFS crawler (fetch + cheerio). The DB tables, scoring, read aggregations, config helpers, and pacing/orchestration are unchanged from the earlier seeded version — only the data-generation internals were swapped to real measurements.
 
-## Determinism invariant
-The crawl/CWV/structured-data **data** generators in the service and in the seed script must produce byte-identical output for the same inputs.
-**Why:** the seed primes history and the live crawl appends to it; divergent generators would make seeded vs. crawled rows inconsistent.
-**How to apply:** if you touch any generator (page set, finding logic, scoring, CWV values), change it in both places or re-seed.
+## Real ingestion is NOT gated by the simulated-data flag
+The technical crawl (both the 6h cron and the admin manual trigger) must run regardless of `ENABLE_SIMULATED_DATA`, unlike the fabricated generators (SERP, uptime, paid, reviews, AI-visibility, attribution) which stay gated.
+**Why:** technical SEO is now live data; gating it behind the simulated flag would silently disable real collection. The featureFlags contract explicitly says real ingestion is always on.
+**How to apply:** never re-add a `simulatedDataEnabled()` guard to technical crawl paths. The seed script still has its own generator copies for priming demo history — leave those intact.
+
+## Never fabricate CWV / findings
+PageSpeed (`measureCwv`) returns `null` on missing/blocked key, 403 (`API_KEY_SERVICE_BLOCKED`), or any failure — it never invents numbers; the crawl still records findings/structured-data without CWV. The crawler (`crawlSiteReal`) never throws. Trend aggregation skips dates with no mobile sample rather than emitting zeros.
+**Why:** the whole point of the migration is honest measurements; a partial PSI failure must not surface as a fake "0ms / 0% pass" data point.
+**Requires:** the user's Google Cloud project must have the **PageSpeed Insights API enabled** for the `GOOGLE_PAGESPEED_API_KEY`, or CWV silently stays empty (crawl findings still work).
+
+## Crawler safety (SSRF) + redirect detection
+The crawler issues server-side requests to externally-supplied domains, so every outbound request (page GET per redirect hop + HEAD checks) is host-validated against private/loopback/link-local IPs (incl. 169.254.169.254 metadata). Redirect-chain detection requires manual redirect following (`redirect:"manual"`) to count hops — `redirect:"follow"` collapses to a final 200 and never detects chains.
+**Why:** SSRF defense-in-depth; and a follow-mode fetch makes the redirect_chain finding type silently dead.
 
 ## healthScore is a blend, not a placeholder
 `websites.healthScore` (previously a never-computed default) is computed as **50% technicalScore + 50% perf component** (derived from existing site metrics), kept an int 0–100.

@@ -116,19 +116,15 @@ app.listen(port, (err) => {
   );
 
   // Technical SEO crawl: run every 6 hours and let each site's weekly cadence
-  // decide whether it is actually due. Seeded/deterministic crawl — no live
-  // network calls; per-site work is tiny and yields between sites.
+  // decide whether it is actually due. Real ingestion (PageSpeed Insights + live
+  // crawler), so it is always on and NOT gated by the simulated-data flag; the
+  // crawl is rate-limited and yields between sites.
   cron.schedule("15 */6 * * *", () => {
-    if (!simulatedDataEnabled()) return;
     runTechnicalCrawl({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled technical crawl failed");
     });
   });
-  logger.info(
-    simulatedDataEnabled()
-      ? "Technical SEO crawl scheduled (every 6h, per-site weekly cadence)"
-      : "Technical SEO crawl disabled (simulated data off)",
-  );
+  logger.info("Technical SEO crawl scheduled (every 6h, per-site weekly cadence)");
 
   // Anomaly + critical alert detection: daily at 06:30 UTC (before the workday).
   // Anomaly detection uses a rolling, day-of-week-aware baseline over daily
