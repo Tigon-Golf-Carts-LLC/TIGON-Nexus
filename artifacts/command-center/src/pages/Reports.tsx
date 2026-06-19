@@ -8,12 +8,16 @@ import {
   getGetMarketingReportQueryKey,
   useGetReportPriorities,
   getGetReportPrioritiesQueryKey,
+  useGetSerpCostReport,
+  getGetSerpCostReportQueryKey,
   type CompletedWorkItem,
   type MarketingBucket,
   type NeedsAttentionItem,
   type PerformerItem,
   type FocusItem,
   type GetMarketingReportGranularity,
+  type SerpCostReportRow,
+  type SerpCostRecentRun,
 } from "@workspace/api-client-react";
 import {
   Card,
@@ -50,6 +54,7 @@ import {
   Megaphone,
   Target,
   AlertTriangle,
+  DollarSign,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -870,6 +875,175 @@ function PrioritiesTab() {
   );
 }
 
+// ─── Search (SERP) cost ──────────────────────────────────────────────────────
+
+function SearchCostTab() {
+  const { data, isLoading } = useGetSerpCostReport({
+    query: { queryKey: getGetSerpCostReportQueryKey() },
+  });
+
+  const usd = (n: number) =>
+    n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const usd4 = (n: number) =>
+    `$${n.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
+
+  const handleExportDomains = () => {
+    if (!data) return;
+    exportToCsv("serp-cost-by-domain", data.perDomain, [
+      { header: "Domain", accessor: (r: SerpCostReportRow) => r.domain },
+      {
+        header: "Schedule",
+        accessor: (r: SerpCostReportRow) => (r.enabled ? r.frequency : "off"),
+      },
+      { header: "Keywords", accessor: (r: SerpCostReportRow) => String(r.keywordCount) },
+      {
+        header: "Est. Monthly Cost (USD)",
+        accessor: (r: SerpCostReportRow) => r.estimatedMonthlyCostUsd.toFixed(2),
+      },
+      {
+        header: "Actual Spend (USD)",
+        accessor: (r: SerpCostReportRow) => r.actualCostUsd.toFixed(6),
+      },
+      { header: "Queries Run", accessor: (r: SerpCostReportRow) => String(r.actualQueries) },
+      {
+        header: "Last Run",
+        accessor: (r: SerpCostReportRow) => r.lastRunAt ?? "",
+      },
+    ]);
+  };
+
+  if (isLoading) return <Skeleton className="h-64 w-full" />;
+  if (!data) return null;
+
+  const { totals, perDomain, recentRuns, costPerQueryUsd } = data;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          SERP/Share-of-Voice spend via DataForSEO at {usd4(costPerQueryUsd)}/keyword.
+          Estimates come from each domain&apos;s schedule; actuals are recorded per scan.
+        </p>
+        <Button
+          variant="outline"
+          onClick={handleExportDomains}
+          disabled={perDomain.length === 0}
+        >
+          <Download className="mr-2 h-4 w-4" /> Export CSV
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <KpiTile label="Est. monthly (scheduled)" value={usd(totals.estimatedMonthlyCostUsd)} />
+        <KpiTile label="Actual spend (all time)" value={usd(totals.actualCostUsd)} />
+        <KpiTile label="Queries run" value={fmt(totals.actualQueries)} />
+        <KpiTile
+          label="Scheduled domains"
+          value={`${fmt(totals.scheduledDomains)} / ${fmt(totals.trackedDomains)}`}
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Cost by domain</CardTitle>
+          <CardDescription>
+            Estimated recurring monthly cost and actual spend recorded to date.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {perDomain.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No tracked domains yet.
+            </p>
+          ) : (
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Domain</TableHead>
+                    <TableHead>Schedule</TableHead>
+                    <TableHead className="text-right">Keywords</TableHead>
+                    <TableHead className="text-right">Est. Monthly</TableHead>
+                    <TableHead className="text-right">Actual Spend</TableHead>
+                    <TableHead className="text-right">Queries</TableHead>
+                    <TableHead>Last Run</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {perDomain.map((r) => (
+                    <TableRow key={r.websiteId}>
+                      <TableCell className="font-medium">{r.domain}</TableCell>
+                      <TableCell>
+                        {r.enabled ? (
+                          <Badge variant="secondary">{r.frequency}</Badge>
+                        ) : (
+                          <Badge variant="outline">off</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">{fmt(r.keywordCount)}</TableCell>
+                      <TableCell className="text-right">
+                        {r.enabled ? usd(r.estimatedMonthlyCostUsd) : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">{usd4(r.actualCostUsd)}</TableCell>
+                      <TableCell className="text-right">{fmt(r.actualQueries)}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {r.lastRunAt ? format(parseISO(r.lastRunAt), "MMM d, yyyy h:mm a") : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Recent runs</CardTitle>
+          <CardDescription>Latest executed scans and their actual cost.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {recentRuns.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No scans recorded yet.
+            </p>
+          ) : (
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>When</TableHead>
+                    <TableHead>Domain</TableHead>
+                    <TableHead>Trigger</TableHead>
+                    <TableHead className="text-right">Queries</TableHead>
+                    <TableHead className="text-right">Cost</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {recentRuns.map((r: SerpCostRecentRun, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="text-muted-foreground">
+                        {format(parseISO(r.createdAt), "MMM d, yyyy h:mm a")}
+                      </TableCell>
+                      <TableCell>{r.domain ?? "Portfolio"}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{r.triggeredBy}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">{fmt(r.queries)}</TableCell>
+                      <TableCell className="text-right">{usd4(r.costUsd)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function Reports() {
@@ -899,6 +1073,9 @@ export default function Reports() {
           <TabsTrigger value="priorities">
             <Target className="mr-1.5 h-4 w-4" /> Next Month
           </TabsTrigger>
+          <TabsTrigger value="search-cost">
+            <DollarSign className="mr-1.5 h-4 w-4" /> Search Cost
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="completed" className="mt-6">
@@ -912,6 +1089,9 @@ export default function Reports() {
         </TabsContent>
         <TabsContent value="priorities" className="mt-6">
           <PrioritiesTab />
+        </TabsContent>
+        <TabsContent value="search-cost" className="mt-6">
+          <SearchCostTab />
         </TabsContent>
       </Tabs>
     </div>

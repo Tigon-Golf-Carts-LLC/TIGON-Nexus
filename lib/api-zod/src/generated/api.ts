@@ -1462,6 +1462,40 @@ export const GetReportPrioritiesResponse = zod.object({
 
 
 /**
+ * @summary SERP/Share-of-Voice cost per domain (estimated + actual) and totals
+ */
+export const GetSerpCostReportResponse = zod.object({
+  "costPerQueryUsd": zod.number(),
+  "totals": zod.object({
+  "estimatedMonthlyCostUsd": zod.number(),
+  "actualCostUsd": zod.number(),
+  "actualQueries": zod.number(),
+  "trackedDomains": zod.number(),
+  "scheduledDomains": zod.number()
+}),
+  "perDomain": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "frequency": zod.enum(['daily', 'weekly', 'monthly']),
+  "enabled": zod.boolean(),
+  "keywordCount": zod.number(),
+  "estimatedMonthlyCostUsd": zod.number(),
+  "actualCostUsd": zod.number(),
+  "actualQueries": zod.number(),
+  "lastRunAt": zod.coerce.date().nullable()
+})),
+  "recentRuns": zod.array(zod.object({
+  "websiteId": zod.number().nullable(),
+  "domain": zod.string().nullable(),
+  "queries": zod.number(),
+  "costUsd": zod.number(),
+  "triggeredBy": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary List auto-discovered properties (notification feed)
  */
 export const ListDiscoveriesResponseItem = zod.object({

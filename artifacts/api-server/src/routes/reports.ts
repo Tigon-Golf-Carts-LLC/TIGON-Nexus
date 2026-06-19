@@ -7,8 +7,18 @@ import {
   getPrioritiesReport,
   parseGranularity,
 } from "../lib/reportsService";
+import { getSerpCostReport } from "../lib/serpService";
 
 const router = Router();
+
+router.get("/reports/serp-cost", requireAuth, async (req, res) => {
+  try {
+    res.json(await getSerpCostReport());
+  } catch (err) {
+    req.log.error({ err }, "Failed to build SERP cost report");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 router.get("/reports/completed-work", requireAuth, async (req, res) => {
   try {

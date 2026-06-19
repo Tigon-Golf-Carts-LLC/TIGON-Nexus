@@ -840,6 +840,54 @@ export interface PrioritiesReport {
   summary: PrioritiesSummary;
 }
 
+export type SerpCostReportRowFrequency = typeof SerpCostReportRowFrequency[keyof typeof SerpCostReportRowFrequency];
+
+
+export const SerpCostReportRowFrequency = {
+  daily: 'daily',
+  weekly: 'weekly',
+  monthly: 'monthly',
+} as const;
+
+export interface SerpCostReportRow {
+  websiteId: number;
+  domain: string;
+  frequency: SerpCostReportRowFrequency;
+  enabled: boolean;
+  keywordCount: number;
+  estimatedMonthlyCostUsd: number;
+  actualCostUsd: number;
+  actualQueries: number;
+  /** @nullable */
+  lastRunAt: string | null;
+}
+
+export interface SerpCostRecentRun {
+  /** @nullable */
+  websiteId: number | null;
+  /** @nullable */
+  domain: string | null;
+  queries: number;
+  costUsd: number;
+  triggeredBy: string;
+  createdAt: string;
+}
+
+export interface SerpCostReportTotals {
+  estimatedMonthlyCostUsd: number;
+  actualCostUsd: number;
+  actualQueries: number;
+  trackedDomains: number;
+  scheduledDomains: number;
+}
+
+export interface SerpCostReport {
+  costPerQueryUsd: number;
+  totals: SerpCostReportTotals;
+  perDomain: SerpCostReportRow[];
+  recentRuns: SerpCostRecentRun[];
+}
+
 export type GenerateAiInsightsInputScope = typeof GenerateAiInsightsInputScope[keyof typeof GenerateAiInsightsInputScope];
 
 

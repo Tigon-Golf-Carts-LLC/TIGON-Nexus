@@ -1266,6 +1266,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/PrioritiesReport"
 
+  /reports/serp-cost:
+    get:
+      operationId: getSerpCostReport
+      tags: [reports]
+      summary: SERP/Share-of-Voice cost per domain (estimated + actual) and totals
+      responses:
+        "200":
+          description: SERP cost report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SerpCostReport"
+
   # ─── Discoveries (Auto-Discovery Engine) ─────────────────────────────────────
 
   /discoveries:
@@ -3710,6 +3723,83 @@ components:
             $ref: "#/components/schemas/FocusItem"
         summary:
           $ref: "#/components/schemas/PrioritiesSummary"
+
+    SerpCostReportRow:
+      type: object
+      required:
+        [websiteId, domain, frequency, enabled, keywordCount, estimatedMonthlyCostUsd, actualCostUsd, actualQueries, lastRunAt]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        frequency:
+          type: string
+          enum: [daily, weekly, monthly]
+        enabled:
+          type: boolean
+        keywordCount:
+          type: integer
+        estimatedMonthlyCostUsd:
+          type: number
+        actualCostUsd:
+          type: number
+        actualQueries:
+          type: integer
+        lastRunAt:
+          type: ["string", "null"]
+          format: date-time
+
+    SerpCostRecentRun:
+      type: object
+      required: [websiteId, domain, queries, costUsd, triggeredBy, createdAt]
+      properties:
+        websiteId:
+          type: ["integer", "null"]
+        domain:
+          type: ["string", "null"]
+        queries:
+          type: integer
+        costUsd:
+          type: number
+        triggeredBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    SerpCostReportTotals:
+      type: object
+      required:
+        [estimatedMonthlyCostUsd, actualCostUsd, actualQueries, trackedDomains, scheduledDomains]
+      properties:
+        estimatedMonthlyCostUsd:
+          type: number
+        actualCostUsd:
+          type: number
+        actualQueries:
+          type: integer
+        trackedDomains:
+          type: integer
+        scheduledDomains:
+          type: integer
+
+    SerpCostReport:
+      type: object
+      required: [costPerQueryUsd, totals, perDomain, recentRuns]
+      properties:
+        costPerQueryUsd:
+          type: number
+        totals:
+          $ref: "#/components/schemas/SerpCostReportTotals"
+        perDomain:
+          type: array
+          items:
+            $ref: "#/components/schemas/SerpCostReportRow"
+        recentRuns:
+          type: array
+          items:
+            $ref: "#/components/schemas/SerpCostRecentRun"
 
     GenerateAiInsightsInput:
       type: object

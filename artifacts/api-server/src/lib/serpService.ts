@@ -6,13 +6,14 @@ import {
   websiteSerpConfigTable,
   serpRankSnapshotsTable,
   serpFeatureOwnershipTable,
+  serpRunsTable,
   syncJobsTable,
   type Website,
   type PriorityKeyword,
   type Competitor,
   type SerpConfig as SerpConfigRow,
 } from "@workspace/db";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { logger } from "./logger";
 import { dataForSeoConfigured, fetchSerp, normalizeDomain } from "./dataForSeo";
@@ -21,7 +22,10 @@ import { dataForSeoConfigured, fetchSerp, normalizeDomain } from "./dataForSeo";
 // One SERP query per keyword per tracking run returns the whole results page
 // (our + competitor positions + features), so cost scales with keywords × runs,
 // not with the competitor count.
-export const COST_PER_SERP_QUERY_USD = 0.003;
+// DataForSEO SERP "google/organic/live/advanced" is billed at $0.0020 per task
+// (one task = one keyword). This rate drives pre-run estimates; the actual cost
+// returned by the API per response is recorded separately for truthful reports.
+export const COST_PER_SERP_QUERY_USD = 0.002;
 export type SerpFrequency = "daily" | "weekly" | "monthly";
 const MONTHLY_RUNS: Record<SerpFrequency, number> = {
   daily: 30,
@@ -170,6 +174,142 @@ export async function getSerpConfigWithCost(websiteId: number): Promise<SerpConf
     costPerQueryUsd: COST_PER_SERP_QUERY_USD,
     estimatedMonthlyQueries,
     estimatedMonthlyCostUsd,
+  };
+}
+
+// ── Portfolio cost report ────────────────────────────────────────────────────
+export type SerpCostReportRow = {
+  websiteId: number;
+  domain: string;
+  frequency: SerpFrequency;
+  enabled: boolean;
+  keywordCount: number;
+  estimatedMonthlyCostUsd: number;
+  actualCostUsd: number;
+  actualQueries: number;
+  lastRunAt: string | null;
+};
+export type SerpCostRecentRun = {
+  websiteId: number | null;
+  domain: string | null;
+  queries: number;
+  costUsd: number;
+  triggeredBy: string;
+  createdAt: string;
+};
+export type SerpCostReport = {
+  costPerQueryUsd: number;
+  totals: {
+    estimatedMonthlyCostUsd: number;
+    actualCostUsd: number;
+    actualQueries: number;
+    trackedDomains: number;
+    scheduledDomains: number;
+  };
+  perDomain: SerpCostReportRow[];
+  recentRuns: SerpCostRecentRun[];
+};
+
+// Cost per domain (estimated monthly from the schedule + actual spend from the
+// run ledger) plus portfolio totals. Powers the Reports "Search cost" view.
+export async function getSerpCostReport(): Promise<SerpCostReport> {
+  const configs = await db.select().from(websiteSerpConfigTable);
+  const websites = await db.select().from(websitesTable);
+  const domainById = new Map(websites.map((w) => [w.id, w.domain]));
+
+  const kwRows = await db
+    .select({
+      websiteId: websitePriorityKeywordsTable.websiteId,
+      c: sql<number>`count(*)::int`,
+    })
+    .from(websitePriorityKeywordsTable)
+    .groupBy(websitePriorityKeywordsTable.websiteId);
+  const kwById = new Map(kwRows.map((r) => [r.websiteId, Number(r.c)]));
+
+  const runRows = await db
+    .select({
+      websiteId: serpRunsTable.websiteId,
+      cost: sql<string>`coalesce(sum(${serpRunsTable.costUsd}), 0)`,
+      queries: sql<number>`coalesce(sum(${serpRunsTable.queries}), 0)::int`,
+      lastRunAt: sql<string | null>`max(${serpRunsTable.createdAt})`,
+    })
+    .from(serpRunsTable)
+    .groupBy(serpRunsTable.websiteId);
+  const runById = new Map(runRows.map((r) => [r.websiteId, r]));
+
+  const ids = new Set<number>();
+  for (const c of configs) ids.add(c.websiteId);
+  for (const r of runRows) if (r.websiteId != null) ids.add(r.websiteId);
+
+  let totalEst = 0;
+  let totalActual = 0;
+  let totalQueries = 0;
+  let scheduledDomains = 0;
+  const perDomain: SerpCostReportRow[] = [];
+
+  for (const id of ids) {
+    const config = configs.find((c) => c.websiteId === id);
+    const frequency = (config?.frequency ?? "weekly") as SerpFrequency;
+    const enabled = config?.enabled ?? false;
+    const keywordCount = kwById.get(id) ?? 0;
+    const estimatedMonthlyCostUsd = enabled
+      ? computeConfigCost(frequency, keywordCount).estimatedMonthlyCostUsd
+      : 0;
+    const run = runById.get(id);
+    const actualCostUsd = run ? +Number(run.cost).toFixed(6) : 0;
+    const actualQueries = run ? Number(run.queries) : 0;
+    const lastRunAt = run?.lastRunAt ? new Date(run.lastRunAt).toISOString() : null;
+
+    if (enabled) scheduledDomains++;
+    totalEst += estimatedMonthlyCostUsd;
+    totalActual += actualCostUsd;
+    totalQueries += actualQueries;
+
+    perDomain.push({
+      websiteId: id,
+      domain: domainById.get(id) ?? `#${id}`,
+      frequency,
+      enabled,
+      keywordCount,
+      estimatedMonthlyCostUsd,
+      actualCostUsd,
+      actualQueries,
+      lastRunAt,
+    });
+  }
+
+  perDomain.sort(
+    (a, b) =>
+      b.actualCostUsd - a.actualCostUsd ||
+      b.estimatedMonthlyCostUsd - a.estimatedMonthlyCostUsd ||
+      a.domain.localeCompare(b.domain),
+  );
+
+  const recent = await db
+    .select()
+    .from(serpRunsTable)
+    .orderBy(desc(serpRunsTable.createdAt))
+    .limit(25);
+  const recentRuns: SerpCostRecentRun[] = recent.map((r) => ({
+    websiteId: r.websiteId,
+    domain: r.websiteId != null ? (domainById.get(r.websiteId) ?? null) : null,
+    queries: r.queries,
+    costUsd: +Number(r.costUsd).toFixed(6),
+    triggeredBy: r.triggeredBy,
+    createdAt: r.createdAt.toISOString(),
+  }));
+
+  return {
+    costPerQueryUsd: COST_PER_SERP_QUERY_USD,
+    totals: {
+      estimatedMonthlyCostUsd: +totalEst.toFixed(2),
+      actualCostUsd: +totalActual.toFixed(6),
+      actualQueries: totalQueries,
+      trackedDomains: perDomain.length,
+      scheduledDomains,
+    },
+    perDomain,
+    recentRuns,
   };
 }
 
@@ -517,8 +657,14 @@ export async function buildCompetitorContext(
 export type SerpTrackingRunResult = {
   sitesTracked: number;
   snapshotsWritten: number;
+  queries: number;
+  costUsd: number;
   message: string;
 };
+
+// Per-site tracking outcome. `costUsd`/`queries` reflect real DataForSEO spend
+// (zero for the simulated path).
+type TrackOutcome = { written: number; costUsd: number; queries: number };
 
 function isDue(config: SerpConfigRow): boolean {
   if (!config.enabled) return false;
@@ -547,7 +693,7 @@ async function trackSiteSimulated(
   keywords: PriorityKeyword[],
   competitors: Competitor[],
   date: string,
-): Promise<number> {
+): Promise<TrackOutcome> {
   const entities = [website.domain, ...competitors.map((c) => c.domain)];
   const day = dayNumber(date);
   let written = 0;
@@ -583,7 +729,8 @@ async function trackSiteSimulated(
         .onConflictDoNothing();
     }
   }
-  return written;
+  // Simulated runs make no API calls — no real spend.
+  return { written, costUsd: 0, queries: 0 };
 }
 
 /**
@@ -597,14 +744,18 @@ async function trackSiteReal(
   keywords: PriorityKeyword[],
   competitors: Competitor[],
   date: string,
-): Promise<number> {
+): Promise<TrackOutcome> {
   const usNormalized = normalizeDomain(website.domain);
   const entities = [website.domain, ...competitors.map((c) => c.domain)];
   let written = 0;
+  let costUsd = 0;
+  let queries = 0;
 
   for (const kw of keywords) {
     const serp = await fetchSerp(kw.keyword);
-    if (!serp) continue; // failed lookup — never fabricate
+    if (!serp) continue; // failed lookup — never fabricate (and not billed)
+    costUsd += serp.costUsd;
+    queries += 1;
 
     for (const entity of entities) {
       const position = serp.positions.get(normalizeDomain(entity)) ?? null;
@@ -637,7 +788,7 @@ async function trackSiteReal(
         .onConflictDoNothing();
     }
   }
-  return written;
+  return { written, costUsd: +costUsd.toFixed(6), queries };
 }
 
 async function trackSite(
@@ -645,7 +796,7 @@ async function trackSite(
   keywords: PriorityKeyword[],
   competitors: Competitor[],
   date: string,
-): Promise<number> {
+): Promise<TrackOutcome> {
   return dataForSeoConfigured()
     ? trackSiteReal(website, keywords, competitors, date)
     : trackSiteSimulated(website, keywords, competitors, date);
@@ -665,8 +816,11 @@ export async function runSerpTracking(opts?: {
 
   const dueConfigs = force ? configs : configs.filter(isDue);
   const date = todayStr();
+  const triggeredBy = opts?.triggeredBy ?? "scheduled";
   let sitesTracked = 0;
   let snapshotsWritten = 0;
+  let queries = 0;
+  let costUsd = 0;
 
   for (const config of dueConfigs) {
     const website = await db.query.websitesTable.findFirst({
@@ -685,7 +839,11 @@ export async function runSerpTracking(opts?: {
       .from(websiteCompetitorsTable)
       .where(eq(websiteCompetitorsTable.websiteId, config.websiteId));
 
-    snapshotsWritten += await trackSite(website, keywords, competitors, date);
+    const outcome = await trackSite(website, keywords, competitors, date);
+    snapshotsWritten += outcome.written;
+    queries += outcome.queries;
+    costUsd += outcome.costUsd;
+    await recordSerpRun(config.websiteId, outcome, triggeredBy);
     await db
       .update(websiteSerpConfigTable)
       .set({ lastTrackedAt: new Date() })
@@ -693,7 +851,8 @@ export async function runSerpTracking(opts?: {
     sitesTracked++;
   }
 
-  const message = `Tracked ${sitesTracked} site(s); wrote ${snapshotsWritten} new rank snapshot(s).`;
+  costUsd = +costUsd.toFixed(6);
+  const message = `Tracked ${sitesTracked} site(s); wrote ${snapshotsWritten} new rank snapshot(s). Cost: $${costUsd.toFixed(4)}.`;
   await db.insert(syncJobsTable).values({
     source: "serp_tracker",
     status: "completed",
@@ -708,11 +867,28 @@ export async function runSerpTracking(opts?: {
     entityType: "serp",
     entityId: null,
     summary: message,
-    metadata: { sitesTracked, snapshotsWritten, triggeredBy: opts?.triggeredBy ?? "manual" },
+    metadata: { sitesTracked, snapshotsWritten, queries, costUsd, triggeredBy },
   });
-  logger.info({ sitesTracked, snapshotsWritten }, "SERP tracking run complete");
+  logger.info({ sitesTracked, snapshotsWritten, queries, costUsd }, "SERP tracking run complete");
 
-  return { sitesTracked, snapshotsWritten, message };
+  return { sitesTracked, snapshotsWritten, queries, costUsd, message };
+}
+
+// Record one executed scan in the run ledger (real spend only — skip rows with
+// no queries so the simulated path doesn't pollute the cost report).
+async function recordSerpRun(
+  websiteId: number,
+  outcome: TrackOutcome,
+  triggeredBy: string,
+): Promise<void> {
+  if (outcome.queries === 0) return;
+  await db.insert(serpRunsTable).values({
+    websiteId,
+    queries: outcome.queries,
+    costUsd: outcome.costUsd.toFixed(6),
+    snapshotsWritten: outcome.written,
+    triggeredBy,
+  });
 }
 
 // On-demand scan of a single website right now, regardless of its schedule or
@@ -725,7 +901,7 @@ export async function runSerpTrackingForSite(
     where: eq(websitesTable.id, websiteId),
   });
   if (!website) {
-    return { sitesTracked: 0, snapshotsWritten: 0, message: "Website not found." };
+    return { sitesTracked: 0, snapshotsWritten: 0, queries: 0, costUsd: 0, message: "Website not found." };
   }
 
   const keywords = await db
@@ -736,6 +912,8 @@ export async function runSerpTrackingForSite(
     return {
       sitesTracked: 0,
       snapshotsWritten: 0,
+      queries: 0,
+      costUsd: 0,
       message: "No priority keywords to scan. Add at least one keyword first.",
     };
   }
@@ -745,7 +923,10 @@ export async function runSerpTrackingForSite(
     .from(websiteCompetitorsTable)
     .where(eq(websiteCompetitorsTable.websiteId, websiteId));
 
-  const snapshotsWritten = await trackSite(website, keywords, competitors, todayStr());
+  const triggeredBy = opts?.triggeredBy ?? "manual_site";
+  const outcome = await trackSite(website, keywords, competitors, todayStr());
+  const { written: snapshotsWritten, queries, costUsd } = outcome;
+  await recordSerpRun(websiteId, outcome, triggeredBy);
 
   // Make sure a config row exists, then stamp the run time.
   await ensureSerpConfig(websiteId, opts?.actorUserId ?? null);
@@ -754,7 +935,7 @@ export async function runSerpTrackingForSite(
     .set({ lastTrackedAt: new Date() })
     .where(eq(websiteSerpConfigTable.websiteId, websiteId));
 
-  const message = `Scanned ${website.domain}; wrote ${snapshotsWritten} new rank snapshot(s).`;
+  const message = `Scanned ${website.domain}; wrote ${snapshotsWritten} new rank snapshot(s). Cost: $${costUsd.toFixed(4)}.`;
   await db.insert(syncJobsTable).values({
     source: "serp_tracker",
     status: "completed",
@@ -769,11 +950,11 @@ export async function runSerpTrackingForSite(
     entityType: "website",
     entityId: websiteId,
     summary: message,
-    metadata: { snapshotsWritten, triggeredBy: opts?.triggeredBy ?? "manual_site" },
+    metadata: { snapshotsWritten, queries, costUsd, triggeredBy },
   });
-  logger.info({ websiteId, snapshotsWritten }, "Single-site SERP scan complete");
+  logger.info({ websiteId, snapshotsWritten, queries, costUsd }, "Single-site SERP scan complete");
 
-  return { sitesTracked: 1, snapshotsWritten, message };
+  return { sitesTracked: 1, snapshotsWritten, queries, costUsd, message };
 }
 
 // Used by MCP tools (look up by domain, then reuse the shared aggregators).

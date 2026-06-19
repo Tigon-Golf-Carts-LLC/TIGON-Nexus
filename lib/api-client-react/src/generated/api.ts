@@ -114,6 +114,7 @@ import type {
   SearchQuery,
   SerpConfig,
   SerpConfigInput,
+  SerpCostReport,
   SerpFeatureOwnership,
   SerpTrackingRunResult,
   ShareOfVoice,
@@ -4725,6 +4726,83 @@ export function useGetReportPriorities<TData = Awaited<ReturnType<typeof getRepo
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetReportPrioritiesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetSerpCostReportUrl = () => {
+
+
+
+
+  return `/api/reports/serp-cost`
+}
+
+/**
+ * @summary SERP/Share-of-Voice cost per domain (estimated + actual) and totals
+ */
+export const getSerpCostReport = async ( options?: RequestInit): Promise<SerpCostReport> => {
+
+  return customFetch<SerpCostReport>(getGetSerpCostReportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSerpCostReportQueryKey = () => {
+    return [
+    `/api/reports/serp-cost`
+    ] as const;
+    }
+
+
+export const getGetSerpCostReportQueryOptions = <TData = Awaited<ReturnType<typeof getSerpCostReport>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpCostReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSerpCostReportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpCostReport>>> = ({ signal }) => getSerpCostReport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpCostReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSerpCostReportQueryResult = NonNullable<Awaited<ReturnType<typeof getSerpCostReport>>>
+export type GetSerpCostReportQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary SERP/Share-of-Voice cost per domain (estimated + actual) and totals
+ */
+
+export function useGetSerpCostReport<TData = Awaited<ReturnType<typeof getSerpCostReport>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpCostReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSerpCostReportQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

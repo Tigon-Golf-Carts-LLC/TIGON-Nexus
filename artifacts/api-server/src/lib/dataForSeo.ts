@@ -34,6 +34,8 @@ export type SerpLookup = {
   positions: Map<string, number>;
   /** feature -> owning domain (null when the feature is absent from the SERP) */
   features: Record<SerpFeatureKey, string | null>;
+  /** actual USD cost DataForSEO billed for this task (authoritative for reports) */
+  costUsd: number;
 };
 
 export function dataForSeoConfigured(): boolean {
@@ -137,9 +139,11 @@ export async function fetchSerp(
     }
     const data = (await res.json()) as {
       status_code?: number;
+      cost?: number;
       tasks?: {
         status_code?: number;
         status_message?: string;
+        cost?: number;
         result?: { items?: SerpItem[] }[] | null;
       }[];
     };
@@ -153,10 +157,12 @@ export async function fetchSerp(
       );
       return null;
     }
+    // Authoritative billed cost for this task (fall back to the response total).
+    const costUsd = Number(task.cost ?? data.cost ?? 0) || 0;
     const items = task.result?.[0]?.items;
     if (!items || items.length === 0) {
-      // Valid response but no SERP items — treat as "no sample".
-      return { positions: new Map(), features: emptyFeatures() };
+      // Valid response but no SERP items — treat as "no sample" (still billed).
+      return { positions: new Map(), features: emptyFeatures(), costUsd };
     }
 
     const positions = new Map<string, number>();
@@ -178,7 +184,7 @@ export async function fetchSerp(
       }
     }
 
-    return { positions, features };
+    return { positions, features, costUsd };
   } catch (err) {
     logger.warn({ keyword, err }, "DataForSEO request errored");
     return null;

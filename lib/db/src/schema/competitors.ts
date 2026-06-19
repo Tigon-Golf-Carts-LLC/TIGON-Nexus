@@ -9,6 +9,7 @@ import {
   pgEnum,
   unique,
   index,
+  numeric,
 } from "drizzle-orm/pg-core";
 import { websitesTable } from "./websites";
 import { usersTable } from "./users";
@@ -100,6 +101,22 @@ export const insertSerpConfigSchema = createInsertSchema(
 ).omit({ id: true, updatedAt: true });
 export type InsertSerpConfig = z.infer<typeof insertSerpConfigSchema>;
 export type SerpConfig = typeof websiteSerpConfigTable.$inferSelect;
+
+// ── SERP run ledger (actual DataForSEO spend per executed scan) ───────────────
+// One row per executed scan (scheduled or manual). `costUsd` is the real cost
+// DataForSEO billed for that run, so reports show true spend, not just estimates.
+export const serpRunsTable = pgTable("serp_runs", {
+  id: serial("id").primaryKey(),
+  websiteId: integer("website_id").references(() => websitesTable.id, {
+    onDelete: "set null",
+  }),
+  queries: integer("queries").notNull().default(0),
+  costUsd: numeric("cost_usd", { precision: 10, scale: 6 }).notNull().default("0"),
+  snapshotsWritten: integer("snapshots_written").notNull().default(0),
+  triggeredBy: text("triggered_by").notNull().default("manual"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export type SerpRun = typeof serpRunsTable.$inferSelect;
 
 // ── SERP rank snapshots (our + each competitor position per keyword per date) ─
 export const serpRankSnapshotsTable = pgTable(

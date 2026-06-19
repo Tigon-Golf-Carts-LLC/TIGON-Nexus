@@ -37,6 +37,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   ArrowLeft,
   ArrowDownRight,
   Plus,
@@ -76,6 +86,10 @@ export default function ShareOfVoice() {
   const [promoteValue, setPromoteValue] = useState("");
   const [newCompetitorDomain, setNewCompetitorDomain] = useState("");
   const [newCompetitorLabel, setNewCompetitorLabel] = useState("");
+  const [confirmScanOpen, setConfirmScanOpen] = useState(false);
+  const [pendingSchedule, setPendingSchedule] = useState<
+    "daily" | "weekly" | "monthly" | null
+  >(null);
 
   const { data: detail } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) },
@@ -164,15 +178,44 @@ export default function ShareOfVoice() {
   // "Off" in the schedule dropdown means scheduling is disabled (manual-only).
   // Picking a cadence re-enables scheduling with that cadence.
   const scheduleValue = config?.enabled ? (config.frequency ?? "weekly") : "off";
+  // Turning a schedule OFF costs nothing — apply immediately. Turning it ON (or
+  // switching cadence) incurs recurring spend, so confirm the estimate first.
   const handleScheduleChange = (value: string) => {
     if (value === "off") {
       handleConfigChange({ enabled: false });
     } else {
-      handleConfigChange({ frequency: value as "daily" | "weekly" | "monthly", enabled: true });
+      setPendingSchedule(value as "daily" | "weekly" | "monthly");
     }
   };
 
+  const keywordCount = config?.keywordCount ?? 0;
+  const costPerQuery = config?.costPerQueryUsd ?? 0.002;
+  const RUNS_PER_MONTH = { daily: 30, weekly: 52 / 12, monthly: 1 } as const;
+  const scanCostEstimate = keywordCount * costPerQuery;
+  const scheduleMonthlyEstimate = pendingSchedule
+    ? keywordCount * costPerQuery * RUNS_PER_MONTH[pendingSchedule]
+    : 0;
+
+  const confirmSchedule = () => {
+    if (!pendingSchedule) return;
+    handleConfigChange({ frequency: pendingSchedule, enabled: true });
+    setPendingSchedule(null);
+  };
+
   const handleScanNow = () => {
+    if (keywordCount === 0) {
+      toast({
+        title: "No keywords to scan",
+        description: "Add at least one priority keyword first.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setConfirmScanOpen(true);
+  };
+
+  const confirmScan = () => {
+    setConfirmScanOpen(false);
     runScan.mutate(
       { websiteId: id },
       {
@@ -773,6 +816,51 @@ export default function ShareOfVoice() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={confirmScanOpen} onOpenChange={setConfirmScanOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Run a SERP scan now?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will query {keywordCount} keyword{keywordCount === 1 ? "" : "s"} via DataForSEO at
+              ${costPerQuery.toFixed(4)}/keyword, costing approximately{" "}
+              <span className="font-semibold text-foreground">
+                ${scanCostEstimate.toFixed(4)}
+              </span>{" "}
+              this run. Actual cost is recorded after the scan.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmScan}>Run scan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingSchedule !== null}
+        onOpenChange={(open) => !open && setPendingSchedule(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Enable {pendingSchedule} auto-scans?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Scanning {keywordCount} keyword{keywordCount === 1 ? "" : "s"} {pendingSchedule} at
+              ${costPerQuery.toFixed(4)}/keyword is an estimated{" "}
+              <span className="font-semibold text-foreground">
+                ${scheduleMonthlyEstimate.toFixed(2)}/month
+              </span>{" "}
+              in recurring DataForSEO spend. You can turn this off anytime.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmSchedule}>
+              Enable schedule
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
