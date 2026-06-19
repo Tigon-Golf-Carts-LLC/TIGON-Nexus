@@ -12,4 +12,5 @@ export type SerpConfigInputFrequency = typeof SerpConfigInputFrequency[keyof typ
 export const SerpConfigInputFrequency = {
   daily: 'daily',
   weekly: 'weekly',
+  monthly: 'monthly',
 } as const;

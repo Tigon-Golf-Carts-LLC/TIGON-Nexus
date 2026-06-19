@@ -2770,6 +2770,76 @@ export const useRunSerpTracking = <TError = ErrorType<unknown>,
       return useMutation(getRunSerpTrackingMutationOptions(options));
     }
 
+export const getRunSerpTrackingForSiteUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-tracking/run`
+}
+
+/**
+ * @summary Manually scan a single website's SERP rankings now, regardless of schedule (admin/analyst only)
+ */
+export const runSerpTrackingForSite = async (websiteId: number, options?: RequestInit): Promise<SerpTrackingRunResult> => {
+
+  return customFetch<SerpTrackingRunResult>(getRunSerpTrackingForSiteUrl(websiteId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunSerpTrackingForSiteMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSerpTrackingForSite>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runSerpTrackingForSite>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['runSerpTrackingForSite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSerpTrackingForSite>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  runSerpTrackingForSite(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunSerpTrackingForSiteMutationResult = NonNullable<Awaited<ReturnType<typeof runSerpTrackingForSite>>>
+
+    export type RunSerpTrackingForSiteMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Manually scan a single website's SERP rankings now, regardless of schedule (admin/analyst only)
+ */
+export const useRunSerpTrackingForSite = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSerpTrackingForSite>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runSerpTrackingForSite>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getRunSerpTrackingForSiteMutationOptions(options));
+    }
+
 export const getGetTechnicalHealthUrl = (websiteId: number,) => {
 
 

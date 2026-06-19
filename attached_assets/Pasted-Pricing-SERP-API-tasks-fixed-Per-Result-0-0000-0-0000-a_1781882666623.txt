@@ -1,0 +1,403 @@
+Pricing
+SERP API
+tasks_fixed	Per Result	0.0000	0.0000
+ai_summary	Per Result	0.0100	0.0100
+errors	Per Result	0.0000	0.0000
+id_list	Per Result	0.0000	0.0000
+jobs/task_post	Per Task	0.0006	0.0012
+languages	Per Task	0.0000	0.0000
+live/advanced	Per Task	0.0020	0.0020
+live/html	Per Task	0.0020	0.0020
+live/regular	Per Task	0.0020	0.0020
+locations	Per Task	0.0000	0.0000
+screenshot	Per Result	0.0040	0.0040
+task_get/advanced	Per Task	0.0000	0.0000
+task_get/html	Per Task	0.0000	0.0000
+task_get/regular	Per Task	0.0000	0.0000
+task_post	Per Task	0.0006	0.0012
+tasks_ready	Per Task	0.0000	0.0000
+Keywords Data API
+tasks_ready	Per Task	0.0000
+ad_traffic_by_keywords/task_get	Per Task	0.0000
+ad_traffic_by_keywords/task_post	Per Task	0.0500
+audience_estimation/task_get	Per Task	0.0000
+audience_estimation/task_post	Per Task	0.0500
+bing/audience_estimation/live	Per Task	0.0750
+bing/keyword_performance/live	Per Task	0.0750
+bing/keywords_for_keywords/live	Per Task	0.0750
+bing/keywords_for_site/live	Per Task	0.0750
+bing/keyword_suggestions_for_url/live	Per Task	0.0750
+bing/search_volume/live	Per Task	0.0750
+categories	Per Task	0.0000
+clickstream_data/bulk_search_volume/live	Per Task	0.0100
+Per Result	0.0001
+clickstream_data/dataforseo_search_volume/live	Per Task	0.1500
+clickstream_data/global_search_volume/live	Per Task	0.1500
+clickstream_data/locations_and_languages	Per Task	0.0000
+errors	Per Result	0.0000
+google_ads/ad_traffic_by_keywords/live	Per Task	0.0750
+google_ads/keywords_for_keywords/live	Per Task	0.0750
+google_ads/keywords_for_site/live	Per Task	0.0750
+google_ads/search_volume/live	Per Task	0.0750
+google_ads/status	Per Task	0.0000
+id_list	Per Result	0.0000
+keyword_performance/task_get	Per Task	0.0000
+keyword_performance/task_post	Per Task	0.0500
+keywords_for_keywords/task_get	Per Task	0.0000
+keywords_for_keywords/task_post	Per Task	0.0500
+keywords_for_site/task_get	Per Task	0.0000
+keywords_for_site/task_post	Per Task	0.0500
+keyword_suggestions_for_url/task_get	Per Task	0.0000
+keyword_suggestions_for_url/task_post	Per Task	0.0500
+languages	Per Task	0.0000
+locations	Per Task	0.0000
+locations_and_languages	Per Task	0.0000
+search_volume/task_get	Per Task	0.0000
+search_volume/task_post	Per Task	0.0500
+dataforseo_trends/demography/live	Per Task	0.0020
+dataforseo_trends/explore/live	Per Task	0.0010
+dataforseo_trends/merged_data/live	Per Task	0.0050
+dataforseo_trends/subregion_interests/live	Per Task	0.0020
+explore/live	Per Task	0.0090
+explore/task_get	Per Task	0.0000
+explore/task_post	Per Task	0.00225
+Domain Analytics API
+whois/overview/live	Per Task	0.1000
+Per Result	0.0010
+available_filters	Per Task	0.0000
+technologies/languages	Per Result	0.0000
+technologies/locations	Per Result	0.0000
+technologies/technologies	Per Task	0.0000
+technologies/aggregation_technologies/live	Per Task	0.0100
+Per Result	0.0010
+technologies/domains_by_html_terms/live	Per Task	0.0100
+Per Result	0.0010
+technologies/domains_by_technology/live	Per Task	0.0100
+Per Result	0.0010
+technologies/domain_technologies/live	Per Task	0.0100
+technologies/technologies_summary/live	Per Task	0.0100
+Per Result	0.0010
+technologies/technology_stats/live	Per Task	0.0100
+Per Result	0.0010
+errors	Per Result	0.0000
+tasks_ready	Per Task	0.0000
+DataForSEO Labs API
+app_competitors/live	Per Task	0.0100
+Per Result	0.0001
+app_intersection/live	Per Task	0.0100
+Per Result	0.0001
+bulk_app_metrics/live	Per Task	0.0100
+Per Result	0.0001
+bulk_keyword_difficulty/live	Per Task	0.0100
+Per Result	0.0001
+bulk_search_volume/live	Per Task	0.0100
+Per Result	0.0001
+bulk_traffic_estimation/live	Per Task	0.0100
+Per Result	0.0001
+categories	Per Task	0.0000
+categories_for_domain/live	Per Task	0.0100
+Per Result	0.0001
+categories_for_keywords/live	Per Task	0.0010
+Per Result	0.00001
+competitors_domain/live	Per Task	0.0100
+Per Result	0.0001
+available_filters	Per Task	0.0000
+domain_intersection/live	Per Task	0.0100
+Per Result	0.0001
+domain_metrics_by_categories/live	Per Task	0.1000
+Per Result	0.0010
+domain_rank_overview/live	Per Task	0.0100
+Per Result	0.0001
+domain_whois_overview/live	Per Task	0.1000
+Per Result	0.0010
+errors	Per Result	0.0000
+historical_bulk_traffic_estimation/live	Per Task	0.1000
+Per Result	0.0010
+historical_keyword_data/live	Per Task	0.0100
+Per Result	0.0001
+historical_rank_overview/live	Per Task	0.1000
+Per Result	0.0010
+historical_serps/live	Per Task	0.0000
+Per Result	0.0001
+id_list	Per Result	0.0000
+keyword_ideas/live	Per Task	0.0100
+Per Result	0.0001
+keyword_overview/live	Per Task	0.0100
+Per Result	0.0001
+keywords_for_app/live	Per Task	0.0100
+Per Result	0.0001
+keywords_for_categories/live	Per Task	0.0100
+Per Result	0.0001
+keywords_for_site/live	Per Task	0.0100
+Per Result	0.0001
+keyword_suggestions/live	Per Task	0.0100
+Per Result	0.0001
+locations_and_languages	Per Task	0.0000
+page_intersection/live	Per Task	0.0100
+Per Result	0.0001
+product_competitors/live	Per Task	0.0100
+Per Result	0.0001
+product_keyword_intersections/live	Per Task	0.0100
+Per Result	0.0001
+product_rank_overview/live	Per Task	0.0100
+Per Result	0.0001
+ranked_keywords/live	Per Task	0.0100
+Per Result	0.0001
+related_keywords/live	Per Task	0.0100
+Per Result	0.0001
+relevant_pages/live	Per Task	0.0100
+Per Result	0.0001
+search_intent/live	Per Task	0.0010
+Per Result	0.0001
+serp_competitors/live	Per Task	0.0100
+Per Result	0.0001
+subdomains/live	Per Task	0.0100
+Per Result	0.0001
+top_searches/live	Per Task	0.0100
+Per Result	0.0001
+Backlinks API
+anchors/live	Per Task	0.02000
+Per Result	0.00003
+available_filters	Per Task	0.00000
+backlinks/live	Per Task	0.02000
+Per Result	0.00003
+bulk_backlinks/live	Per Task	0.02000
+Per Result	0.00003
+bulk_new_lost_backlinks/live	Per Task	0.02000
+Per Result	0.00003
+bulk_new_lost_referring_domains/live	Per Task	0.02000
+Per Result	0.00003
+bulk_pages_summary/live	Per Task	0.02000
+Per Result	0.00003
+bulk_ranks/live	Per Task	0.02000
+Per Result	0.00003
+bulk_referring_domains/live	Per Task	0.02000
+Per Result	0.00003
+bulk_spam_score/live	Per Task	0.02000
+Per Result	0.00003
+competitors/live	Per Task	0.02000
+Per Result	0.00003
+content_duplicates/live	Per Task	0.02000
+Per Result	0.00003
+domain_intersection/live	Per Task	0.02000
+Per Result	0.00003
+domain_pages/live	Per Task	0.02000
+Per Result	0.00003
+domain_pages_summary/live	Per Task	0.02000
+Per Result	0.00003
+errors	Per Result	0.00000
+history/live	Per Task	0.02000
+Per Result	0.00003
+id_list	Per Result	0.00000
+page_intersection/live	Per Task	0.02000
+Per Result	0.00003
+referring_domains/live	Per Task	0.02000
+Per Result	0.00003
+referring_networks/live	Per Task	0.02000
+Per Result	0.00003
+summary/live	Per Task	0.02000
+Per Result	0.00003
+timeseries_new_lost_summary/live	Per Task	0.02000
+Per Result	0.00003
+timeseries_summary/live	Per Task	0.02000
+Per Result	0.00003
+On-Page API
+errors	Per Result	0.0000
+id_list	Per Result	0.0000
+lighthouse/live	Per Task	0.00425
+lighthouse/task_get	Per Task	0.0000
+lighthouse/task_post	Per Task	0.00425
+lighthouse/tasks_ready	Per Task	0.0000
+available_filters	Per Task	0.0000
+content_parsing	Per Task	0.0000
+content_parsing_live	Per Result	0.000125
+duplicate_content	Per Task	0.0000
+duplicate_tags	Per Task	0.0000
+instant_pages	Per Result	0.000125
+keyword_density	Per Task	0.0000
+links	Per Task	0.0000
+non_indexable	Per Task	0.0000
+pages	Per Task	0.0000
+pages_by_resource	Per Task	0.0000
+page_screenshot	Per Result	0.0040
+raw_html	Per Task	0.0000
+redirect_chains	Per Task	0.0000
+resources	Per Task	0.0000
+summary	Per Task	0.0000
+task_post	Per Result	0.000125
+tasks_ready	Per Task	0.0000
+uncrawlable_resources	Per Task	0.0000
+waterfall	Per Task	0.0000
+Content Analysis API
+categories	Per Result	0.00000
+category_trends/live	Per Task	0.02000
+Per Result	0.00003
+available_filters	Per Task	0.00000
+errors	Per Result	0.00000
+id_list	Per Result	0.00000
+languages	Per Result	0.00000
+locations	Per Result	0.00000
+phrase_trends/live	Per Task	0.02000
+Per Result	0.00003
+rating_distribution/live	Per Task	0.02030
+search/live	Per Task	0.02000
+Per Result	0.00003
+sentiment_analysis/live	Per Task	0.02000
+Per Result	0.00003
+summary/live	Per Task	0.02000
+Per Result	0.00003
+Merchant API
+google/product_info/task_get/advanced	Per Result	0.0000	0.0000
+google/product_info/tasks_ready	Per Result	0.0000	0.0000
+google/product_info/task_post	Per Task	0.0010	0.0020
+google/product_spec/task_get/advanced	Per Task	0.0000	0.0000
+google/product_spec/task_get/html	Per Task	0.0000	0.0000
+google/product_spec/task_post	Per Task	0.0010	0.0020
+google/product_spec/tasks_ready	Per Task	0.0000	0.0000
+google/products/task_get/advanced	Per Task	0.0000	0.0000
+google/products/task_get/html	Per Task	0.0000	0.0000
+google/products/task_post	Per Task	0.0010	0.0020
+google/products/tasks_ready	Per Task	0.0000	0.0000
+google/sellers/ad_url	Per Task	0.000001	0.000001
+google/sellers/task_get/advanced	Per Task	0.0000	0.0000
+google/sellers/task_get/html	Per Task	0.0000	0.0000
+google/sellers/task_post	Per Task	0.0010	0.0020
+google/sellers/tasks_ready	Per Task	0.0000	0.0000
+amazon/asin/live/advanced	Per Task	0.0050	0.0050
+amazon/asin/live/html	Per Task	0.0050	0.0050
+amazon/asin/task_get/advanced	Per Task	0.0000	0.0000
+amazon/asin/task_get/html	Per Task	0.0000	0.0000
+amazon/asin/task_post	Per Task	0.0015	0.0030
+amazon/asin/tasks_ready	Per Task	0.0000	0.0000
+amazon/products/live/advanced	Per Task	0.0033	0.0033
+amazon/products/live/html	Per Task	0.0033	0.0033
+amazon/products/task_get/advanced	Per Task	0.0000	0.0000
+amazon/products/task_get/html	Per Task	0.0000	0.0000
+amazon/products/task_post	Per Task	0.0010	0.0020
+amazon/products/tasks_ready	Per Task	0.0000	0.0000
+amazon/sellers/live/advanced	Per Task	0.0033	0.0033
+amazon/sellers/live/html	Per Task	0.0033	0.0033
+amazon/sellers/task_get/advanced	Per Task	0.0000	0.0000
+amazon/sellers/task_get/html	Per Task	0.0000	0.0000
+amazon/sellers/task_post	Per Task	0.0010	0.0020
+amazon/sellers/tasks_ready	Per Task	0.0000	0.0000
+errors	Per Result	0.0000	0.0000
+id_list	Per Result	0.0000	0.0000
+languages	Per Task	0.0000	0.0000
+locations	Per Task	0.0000	0.0000
+reviews/task_get/advanced	Per Task	0.0000	0.0000
+reviews/task_get/html	Per Task	0.0000	0.0000
+reviews/task_post	Per Task	0.00075	0.0015
+reviews/tasks_ready	Per Task	0.0000	0.0000
+tasks_ready	Per Task	0.0000	0.0000
+App Data API
+app_info/task_get/advanced	Per Task	0.0000
+app_info/task_get/html	Per Task	0.0000
+app_info/task_post	Per Task	0.0006
+app_info/tasks_ready	Per Task	0.0000
+app_listings/search/live	Per Task	0.1000
+Per Result	0.0010
+app_list/task_get/advanced	Per Task	0.0000
+app_list/task_get/html	Per Task	0.0000
+app_list/task_post	Per Task	0.0012
+app_list/tasks_ready	Per Task	0.0000
+app_reviews/task_get/advanced	Per Task	0.0000
+app_reviews/task_post	Per Task	0.00075
+app_reviews/tasks_ready	Per Task	0.0000
+app_searches/task_get/advanced	Per Task	0.0000
+app_searches/task_get/html	Per Task	0.0000
+app_searches/task_post	Per Task	0.0012
+app_searches/tasks_ready	Per Task	0.0000
+pp_listings/available_filters	Per Task	0.0000
+categories	Per Task	0.0000
+errors	Per Result	0.0000
+id_list	Per Result	0.0000
+languages	Per Task	0.0000
+locations	Per Task	0.0000
+tasks_ready	Per Task	0.0000
+Business Data API
+available_filters	Per Task	0.00000	0.00000
+business_listings/categories	Per Result	0.00000	0.00000
+business_listings/categories_aggregation/live	Per Task	0.01000	0.01000
+Per Result	0.00030	0.00030
+business_listings/locations	Per Result	0.00000	0.00000
+business_listings/search/live	Per Task	0.01000	0.01000
+Per Result	0.00030	0.00030
+errors	Per Result	0.00000	0.00000
+google/extended_reviews/task_get	Per Task	0.00000	0.00000
+google/extended_reviews/task_post	Per Task	0.00075	0.00150
+google/hotel_info/live/advanced	Per Task	0.00400	0.00400
+google/hotel_info/live/html	Per Task	0.00400	0.00400
+google/hotel_info/task_get/advanced	Per Task	0.00000	0.00000
+google/hotel_info/task_get/html	Per Task	0.00000	0.00000
+google/hotel_info/task_post	Per Task	0.00080	0.00160
+google/hotel_info/tasks_ready	Per Task	0.00000	0.00000
+google/hotel_searches/live	Per Task	0.00400	0.00400
+google/hotel_searches/task_get	Per Task	0.00000	0.00000
+google/hotel_searches/task_post	Per Task	0.00075	0.00150
+google/hotel_searches/tasks_ready	Per Task	0.00000	0.00000
+google/my_business_info/live	Per Task	0.00540	0.00540
+google/my_business_info/task_get	Per Task	0.00000	0.00000
+google/my_business_info/task_post	Per Task	0.00150	0.00300
+google/my_business_info/tasks_ready	Per Task	0.00000	0.00000
+google/my_business_updates/task_get	Per Task	0.00000	0.00000
+google/my_business_updates/task_post	Per Task	0.00225	0.00450
+google/my_business_updates/tasks_ready	Per Task	0.00000	0.00000
+google/questions_and_answers/live	Per Task	0.00540	0.00540
+google/questions_and_answers/task_get	Per Task	0.00000	0.00000
+google/questions_and_answers/task_post	Per Task	0.00075	0.00150
+google/questions_and_answers/tasks_ready	Per Task	0.00000	0.00000
+google/reviews/task_get	Per Task	0.00000	0.00000
+google/reviews/task_post	Per Task	0.00075	0.00150
+google/reviews/tasks_ready	Per Task	0.00000	0.00000
+id_list	Per Result	0.00000	0.00000
+languages	Per Task	0.00000	0.00000
+locations	Per Task	0.00000	0.00000
+social_media/pinterest/live	Per Result	0.00004	0.00004
+trustpilot/reviews/task_get	Per Result	0.00000	0.00000
+trustpilot/reviews/task_post	Per Task	0.00075	0.00150
+trustpilot/reviews/tasks_ready	Per Result	0.00000	0.00000
+trustpilot/search/task_get	Per Task	0.00000	0.00000
+trustpilot/search/task_post	Per Task	0.00075	0.00150
+trustpilot/search/tasks_ready	Per Task	0.00000	0.00000
+tripadvisor/reviews/task_get	Per Result	0.00000	0.00000
+tripadvisor/reviews/task_post	Per Task	0.00075	0.00150
+tripadvisor/reviews/tasks_ready	Per Result	0.00000	0.00000
+tripadvisor/search/task_get	Per Task	0.00000	0.00000
+tripadvisor/search/task_post	Per Task	0.00075	0.00150
+tripadvisor/search/tasks_ready	Per Result	0.00000	0.00000
+tasks_ready	Per Task	0.00000	0.00000
+Appendix API
+errors	Per Result	0.0000
+user_data	Per Task	0.0000
+AI Optimization API
+llm_scraper/locations	Per Task	0.0000
+llm_scraper/languages	Per Task	0.0000
+llm_scraper/live/advanced	Per Task	0.0040
+llm_scraper/live/html	Per Task	0.0040
+llm_scraper/task_post	Per Task	0.0012
+llm_scraper/task_get/advanced	Per Task	0.0000
+llm_scraper/task_get/html	Per Task	0.0000
+llm_scraper/tasks_ready	Per Task	0.0000
+llm_mentions/aggregated_metrics/live	Per Task	0.1000
+Per Result	0.0010
+llm_mentions/available_filters	Per Task	0.0000
+llm_mentions/cross_aggregated_metrics/live	Per Task	0.1000
+Per Result	0.0010
+llm_mentions/locations_and_languages	Per Task	0.0000
+llm_mentions/search/live	Per Task	0.1000
+Per Result	0.0010
+llm_mentions/top_domains/live	Per Task	0.1000
+Per Result	0.0010
+llm_mentions/top_pages/live	Per Task	0.1000
+Per Result	0.0010
+ai_keyword_data/available_filters	Per Task	0.0000
+ai_keyword_data/keywords_search_volume/live	Per Task	0.0100
+Per Result	0.0001
+ai_keyword_data/locations_and_languages	Per Task	0.0000
+errors	Per Result	0.0000
+llm_responses/live	Per Task	0.0006
+llm_responses/models	Per Task	0.0000
+llm_responses/task_get	Per Task	0.0000
+llm_responses/task_post	Per Task	0.0002
+llm_responses/tasks_ready	Per Task	0.0000

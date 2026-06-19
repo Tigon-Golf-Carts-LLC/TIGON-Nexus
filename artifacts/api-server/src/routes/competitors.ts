@@ -19,6 +19,7 @@ import {
   getCompetitorMovements,
   getSerpFeatureOwnership,
   runSerpTracking,
+  runSerpTrackingForSite,
 } from "../lib/serpService";
 import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 import { dataForSeoConfigured } from "../lib/dataForSeo";
@@ -399,5 +400,34 @@ router.post("/serp-tracking/run", requireAuth, requireAnalyst, async (req, res) 
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.post(
+  "/websites/:websiteId/serp-tracking/run",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const website = await findWebsite(websiteId);
+      if (!website) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+      if (!dataForSeoConfigured() && !simulatedDataEnabled()) {
+        res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+        return;
+      }
+      const result = await runSerpTrackingForSite(websiteId, {
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        triggeredBy: "manual_site",
+      });
+      res.status(202).json(result);
+    } catch (err) {
+      req.log.error({ err }, "Failed to run single-site SERP tracking");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 export default router;

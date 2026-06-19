@@ -22,9 +22,11 @@ import { dataForSeoConfigured, fetchSerp, normalizeDomain } from "./dataForSeo";
 // (our + competitor positions + features), so cost scales with keywords × runs,
 // not with the competitor count.
 export const COST_PER_SERP_QUERY_USD = 0.003;
-const MONTHLY_RUNS: Record<"daily" | "weekly", number> = {
+export type SerpFrequency = "daily" | "weekly" | "monthly";
+const MONTHLY_RUNS: Record<SerpFrequency, number> = {
   daily: 30,
   weekly: 52 / 12,
+  monthly: 1,
 };
 
 const TOP_N = 10; // a keyword counts toward share-of-voice if position <= TOP_N
@@ -118,7 +120,7 @@ const num = (v: number | null): number => (v == null ? 999 : v);
 // ── SERP config + cost ───────────────────────────────────────────────────────
 export type SerpConfigResponse = {
   websiteId: number;
-  frequency: "daily" | "weekly";
+  frequency: SerpFrequency;
   enabled: boolean;
   lastTrackedAt: string | null;
   keywordCount: number;
@@ -129,7 +131,7 @@ export type SerpConfigResponse = {
 };
 
 function computeConfigCost(
-  frequency: "daily" | "weekly",
+  frequency: SerpFrequency,
   keywordCount: number,
 ): { estimatedMonthlyQueries: number; estimatedMonthlyCostUsd: number } {
   const estimatedMonthlyQueries = Math.round(keywordCount * MONTHLY_RUNS[frequency]);
@@ -151,13 +153,17 @@ export async function getSerpConfigWithCost(websiteId: number): Promise<SerpConf
     await db.select().from(websiteCompetitorsTable).where(eq(websiteCompetitorsTable.websiteId, websiteId))
   ).length;
 
-  const frequency = (config?.frequency ?? "weekly") as "daily" | "weekly";
-  const { estimatedMonthlyQueries, estimatedMonthlyCostUsd } = computeConfigCost(frequency, keywordCount);
+  const frequency = (config?.frequency ?? "weekly") as SerpFrequency;
+  const enabled = config?.enabled ?? true;
+  // Scheduled cost is zero when scheduling is off — only on-demand scans occur.
+  const { estimatedMonthlyQueries, estimatedMonthlyCostUsd } = enabled
+    ? computeConfigCost(frequency, keywordCount)
+    : { estimatedMonthlyQueries: 0, estimatedMonthlyCostUsd: 0 };
 
   return {
     websiteId,
     frequency,
-    enabled: config?.enabled ?? true,
+    enabled,
     lastTrackedAt: config?.lastTrackedAt ? config.lastTrackedAt.toISOString() : null,
     keywordCount,
     competitorCount,
@@ -169,7 +175,7 @@ export async function getSerpConfigWithCost(websiteId: number): Promise<SerpConf
 
 export async function upsertSerpConfig(
   websiteId: number,
-  patch: { frequency?: "daily" | "weekly"; enabled?: boolean },
+  patch: { frequency?: SerpFrequency; enabled?: boolean },
   updatedByUserId: number | null,
 ): Promise<SerpConfigRow> {
   const existing = await db.query.websiteSerpConfigTable.findFirst({
@@ -518,7 +524,9 @@ function isDue(config: SerpConfigRow): boolean {
   if (!config.lastTrackedAt) return true;
   const ageMs = Date.now() - config.lastTrackedAt.getTime();
   const dayMs = 24 * 60 * 60 * 1000;
-  return config.frequency === "daily" ? ageMs >= dayMs : ageMs >= 7 * dayMs;
+  if (config.frequency === "daily") return ageMs >= dayMs;
+  if (config.frequency === "monthly") return ageMs >= 30 * dayMs;
+  return ageMs >= 7 * dayMs;
 }
 
 // Resolve a SERP owner domain to the matching tracked entity's raw domain (so
@@ -704,6 +712,67 @@ export async function runSerpTracking(opts?: {
   logger.info({ sitesTracked, snapshotsWritten }, "SERP tracking run complete");
 
   return { sitesTracked, snapshotsWritten, message };
+}
+
+// On-demand scan of a single website right now, regardless of its schedule or
+// enabled state. Powers the per-asset "Scan now" button.
+export async function runSerpTrackingForSite(
+  websiteId: number,
+  opts?: { actorUserId?: number | null; actorEmail?: string | null; triggeredBy?: string },
+): Promise<SerpTrackingRunResult> {
+  const website = await db.query.websitesTable.findFirst({
+    where: eq(websitesTable.id, websiteId),
+  });
+  if (!website) {
+    return { sitesTracked: 0, snapshotsWritten: 0, message: "Website not found." };
+  }
+
+  const keywords = await db
+    .select()
+    .from(websitePriorityKeywordsTable)
+    .where(eq(websitePriorityKeywordsTable.websiteId, websiteId));
+  if (keywords.length === 0) {
+    return {
+      sitesTracked: 0,
+      snapshotsWritten: 0,
+      message: "No priority keywords to scan. Add at least one keyword first.",
+    };
+  }
+
+  const competitors = await db
+    .select()
+    .from(websiteCompetitorsTable)
+    .where(eq(websiteCompetitorsTable.websiteId, websiteId));
+
+  const snapshotsWritten = await trackSite(website, keywords, competitors, todayStr());
+
+  // Make sure a config row exists, then stamp the run time.
+  await ensureSerpConfig(websiteId, opts?.actorUserId ?? null);
+  await db
+    .update(websiteSerpConfigTable)
+    .set({ lastTrackedAt: new Date() })
+    .where(eq(websiteSerpConfigTable.websiteId, websiteId));
+
+  const message = `Scanned ${website.domain}; wrote ${snapshotsWritten} new rank snapshot(s).`;
+  await db.insert(syncJobsTable).values({
+    source: "serp_tracker",
+    status: "completed",
+    progress: 100,
+    propertiesSynced: 1,
+    completedAt: new Date(),
+  });
+  await writeAuditLog({
+    actorUserId: opts?.actorUserId ?? null,
+    actorEmail: opts?.actorEmail ?? null,
+    action: "serp.tracking_run",
+    entityType: "website",
+    entityId: websiteId,
+    summary: message,
+    metadata: { snapshotsWritten, triggeredBy: opts?.triggeredBy ?? "manual_site" },
+  });
+  logger.info({ websiteId, snapshotsWritten }, "Single-site SERP scan complete");
+
+  return { sitesTracked: 1, snapshotsWritten, message };
 }
 
 // Used by MCP tools (look up by domain, then reuse the shared aggregators).

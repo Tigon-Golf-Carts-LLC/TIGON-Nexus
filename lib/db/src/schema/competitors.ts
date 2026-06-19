@@ -18,6 +18,7 @@ import { z } from "zod/v4";
 export const serpTrackingFrequencyEnum = pgEnum("serp_tracking_frequency", [
   "daily",
   "weekly",
+  "monthly",
 ]);
 
 export const keywordSourceEnum = pgEnum("keyword_source", ["manual", "promoted"]);

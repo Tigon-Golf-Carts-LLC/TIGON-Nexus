@@ -12,4 +12,5 @@ export type SerpConfigFrequency = typeof SerpConfigFrequency[keyof typeof SerpCo
 export const SerpConfigFrequency = {
   daily: 'daily',
   weekly: 'weekly',
+  monthly: 'monthly',
 } as const;

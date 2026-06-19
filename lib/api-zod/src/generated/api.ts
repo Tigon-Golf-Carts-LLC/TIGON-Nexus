@@ -687,7 +687,7 @@ export const GetSerpConfigParams = zod.object({
 
 export const GetSerpConfigResponse = zod.object({
   "websiteId": zod.number(),
-  "frequency": zod.enum(['daily', 'weekly']),
+  "frequency": zod.enum(['daily', 'weekly', 'monthly']),
   "enabled": zod.boolean(),
   "lastTrackedAt": zod.coerce.date().nullish(),
   "keywordCount": zod.number(),
@@ -706,13 +706,13 @@ export const UpdateSerpConfigParams = zod.object({
 })
 
 export const UpdateSerpConfigBody = zod.object({
-  "frequency": zod.enum(['daily', 'weekly']).optional(),
+  "frequency": zod.enum(['daily', 'weekly', 'monthly']).optional(),
   "enabled": zod.boolean().optional()
 })
 
 export const UpdateSerpConfigResponse = zod.object({
   "websiteId": zod.number(),
-  "frequency": zod.enum(['daily', 'weekly']),
+  "frequency": zod.enum(['daily', 'weekly', 'monthly']),
   "enabled": zod.boolean(),
   "lastTrackedAt": zod.coerce.date().nullish(),
   "keywordCount": zod.number(),
@@ -808,6 +808,14 @@ export const GetSerpFeaturesResponse = zod.object({
   "count": zod.number()
 }))
 })
+})
+
+
+/**
+ * @summary Manually scan a single website's SERP rankings now, regardless of schedule (admin/analyst only)
+ */
+export const RunSerpTrackingForSiteParams = zod.object({
+  "websiteId": zod.coerce.number()
 })
 
 

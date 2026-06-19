@@ -6,6 +6,7 @@ import {
   useGetSerpConfig,
   getGetSerpConfigQueryKey,
   useUpdateSerpConfig,
+  useRunSerpTrackingForSite,
   useListPriorityKeywords,
   getListPriorityKeywordsQueryKey,
   useAddPriorityKeyword,
@@ -27,7 +28,6 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Select,
@@ -46,6 +46,7 @@ import {
   TrendingUp,
   Download,
   Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, parseISO } from "date-fns";
@@ -105,6 +106,7 @@ export default function ShareOfVoice() {
   });
 
   const updateConfig = useUpdateSerpConfig();
+  const runScan = useRunSerpTrackingForSite();
   const addKeyword = useAddPriorityKeyword();
   const deleteKeyword = useDeletePriorityKeyword();
   const addCompetitor = useAddCompetitor();
@@ -142,7 +144,10 @@ export default function ShareOfVoice() {
   const existingKeywords = new Set((keywords ?? []).map((k) => k.keyword.toLowerCase()));
   const promoteOptions = trackedQueries.filter((q) => !existingKeywords.has(q.toLowerCase()));
 
-  const handleConfigChange = (patch: { frequency?: "daily" | "weekly"; enabled?: boolean }) => {
+  const handleConfigChange = (patch: {
+    frequency?: "daily" | "weekly" | "monthly";
+    enabled?: boolean;
+  }) => {
     updateConfig.mutate(
       { websiteId: id, data: patch },
       {
@@ -152,6 +157,32 @@ export default function ShareOfVoice() {
         },
         onError: (err) =>
           toast({ title: "Update failed", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  // "Off" in the schedule dropdown means scheduling is disabled (manual-only).
+  // Picking a cadence re-enables scheduling with that cadence.
+  const scheduleValue = config?.enabled ? (config.frequency ?? "weekly") : "off";
+  const handleScheduleChange = (value: string) => {
+    if (value === "off") {
+      handleConfigChange({ enabled: false });
+    } else {
+      handleConfigChange({ frequency: value as "daily" | "weekly" | "monthly", enabled: true });
+    }
+  };
+
+  const handleScanNow = () => {
+    runScan.mutate(
+      { websiteId: id },
+      {
+        onSuccess: (data) => {
+          invalidateConfig();
+          invalidateAnalytics();
+          toast({ title: "Scan complete", description: data.message });
+        },
+        onError: (err) =>
+          toast({ title: "Scan failed", description: err.message, variant: "destructive" }),
       },
     );
   };
@@ -288,37 +319,48 @@ export default function ShareOfVoice() {
             <TrendingUp className="h-5 w-5" /> Tracking Configuration
           </CardTitle>
           <CardDescription>
-            Seeded SERP tracking across your priority keywords. Costs are estimates only.
+            Tracks your priority keywords against competitors on Google. Costs are estimates.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">Frequency</div>
+              <div className="text-sm text-muted-foreground">Schedule</div>
               <Select
-                value={config?.frequency ?? "weekly"}
-                onValueChange={(v) => handleConfigChange({ frequency: v as "daily" | "weekly" })}
+                value={scheduleValue}
+                onValueChange={handleScheduleChange}
                 disabled={!canEdit}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="off">Off (manual only)</SelectItem>
                   <SelectItem value="daily">Daily</SelectItem>
                   <SelectItem value="weekly">Weekly</SelectItem>
+                  <SelectItem value="monthly">Monthly</SelectItem>
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">
+                {scheduleValue === "off"
+                  ? "Scheduled scans are off — use Scan now."
+                  : `Auto-scans ${scheduleValue}.`}
+              </p>
             </div>
             <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">Enabled</div>
-              <div className="flex items-center gap-2 h-10">
-                <Switch
-                  checked={config?.enabled ?? false}
-                  onCheckedChange={(checked) => handleConfigChange({ enabled: checked })}
-                  disabled={!canEdit}
+              <div className="text-sm text-muted-foreground">Scan now</div>
+              <Button
+                variant="outline"
+                className="h-10 w-full"
+                onClick={handleScanNow}
+                disabled={!canEdit || runScan.isPending}
+              >
+                <RefreshCw
+                  className={`h-4 w-4 mr-2 ${runScan.isPending ? "animate-spin" : ""}`}
                 />
-                <span className="text-sm">{config?.enabled ? "Active" : "Paused"}</span>
-              </div>
+                {runScan.isPending ? "Scanning…" : "Scan now"}
+              </Button>
+              <p className="text-xs text-muted-foreground">Run a one-off scan immediately.</p>
             </div>
             <div className="space-y-2">
               <div className="text-sm text-muted-foreground">Scope</div>

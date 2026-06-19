@@ -1335,6 +1335,7 @@ export type SerpConfigFrequency = typeof SerpConfigFrequency[keyof typeof SerpCo
 export const SerpConfigFrequency = {
   daily: 'daily',
   weekly: 'weekly',
+  monthly: 'monthly',
 } as const;
 
 export interface SerpConfig {
@@ -1356,6 +1357,7 @@ export type SerpConfigInputFrequency = typeof SerpConfigInputFrequency[keyof typ
 export const SerpConfigInputFrequency = {
   daily: 'daily',
   weekly: 'weekly',
+  monthly: 'monthly',
 } as const;
 
 export interface SerpConfigInput {
