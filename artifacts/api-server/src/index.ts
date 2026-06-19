@@ -10,6 +10,7 @@ import {
 import { simulatedDataEnabled } from "./lib/featureFlags";
 import { generateInsights, generateDigest } from "./lib/aiService";
 import { runSerpTracking } from "./lib/serpService";
+import { dataForSeoConfigured } from "./lib/dataForSeo";
 import { runTechnicalCrawl } from "./lib/technicalSeoService";
 import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
 import { regenerateAllAttribution } from "./lib/attributionService";
@@ -102,17 +103,23 @@ app.listen(port, (err) => {
   logger.info("Weekly AI digest scheduled (Mondays 08:00)");
 
   // SERP tracking: run hourly and let each site's config (daily/weekly cadence)
-  // decide whether it is actually due. Seeded, deterministic — no live API calls.
+  // decide whether it is actually due. Uses REAL Google rankings when DataForSEO
+  // is configured; otherwise falls back to the deterministic simulator (gated by
+  // the simulated-data flag). A site only incurs cost once it has priority
+  // keywords + an enabled config, so the team controls scope from the UI.
+  const serpLive = dataForSeoConfigured();
   cron.schedule("0 * * * *", () => {
-    if (!simulatedDataEnabled()) return;
+    if (!serpLive && !simulatedDataEnabled()) return;
     runSerpTracking({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled SERP tracking run failed");
     });
   });
   logger.info(
-    simulatedDataEnabled()
-      ? "SERP tracking scheduled (hourly, per-site cadence)"
-      : "SERP tracking disabled (simulated data off)",
+    serpLive
+      ? "SERP tracking scheduled (hourly, per-site cadence) — live DataForSEO"
+      : simulatedDataEnabled()
+        ? "SERP tracking scheduled (hourly, per-site cadence) — simulated"
+        : "SERP tracking disabled (no DataForSEO creds, simulated data off)",
   );
 
   // Technical SEO crawl: run every 6 hours and let each site's weekly cadence

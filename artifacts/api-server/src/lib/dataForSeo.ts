@@ -1,0 +1,198 @@
+import { logger } from "./logger";
+
+// ── DataForSEO SERP client ───────────────────────────────────────────────────
+// Real Google rankings for Share of Voice. We use the Google Organic "Live
+// Advanced" endpoint, which returns a full SERP (organic results + SERP
+// features) in a single synchronous request. Auth is HTTP Basic with the
+// account's API login + password.
+//
+// Credentials live in env (never logged): DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD.
+// Every function degrades gracefully — on a missing credential, HTTP error, or
+// unparseable payload it returns null and NEVER throws or fabricates data.
+
+const ENDPOINT = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
+const REQUEST_TIMEOUT_MS = 60_000;
+
+// United States, nationwide. DataForSEO location codes:
+// 2840 = United States; "en" = English. Locality can be expressed in the
+// keyword itself (e.g. "golf carts phoenix") until per-site geo is added.
+const DEFAULT_LOCATION_CODE = 2840;
+const DEFAULT_LANGUAGE_CODE = "en";
+const DEFAULT_DEPTH = 100; // how deep into the SERP to read organic positions
+
+export const SERP_FEATURE_KEYS = [
+  "ai_overview",
+  "featured_snippet",
+  "image_pack",
+  "shopping",
+  "local_pack",
+] as const;
+export type SerpFeatureKey = (typeof SERP_FEATURE_KEYS)[number];
+
+export type SerpLookup = {
+  /** normalized domain -> best (lowest) organic position found on the SERP */
+  positions: Map<string, number>;
+  /** feature -> owning domain (null when the feature is absent from the SERP) */
+  features: Record<SerpFeatureKey, string | null>;
+};
+
+export function dataForSeoConfigured(): boolean {
+  return Boolean(
+    process.env.DATAFORSEO_LOGIN?.trim() && process.env.DATAFORSEO_PASSWORD?.trim(),
+  );
+}
+
+function authHeader(): string | null {
+  const login = process.env.DATAFORSEO_LOGIN?.trim();
+  const password = process.env.DATAFORSEO_PASSWORD?.trim();
+  if (!login || !password) return null;
+  return "Basic " + Buffer.from(`${login}:${password}`).toString("base64");
+}
+
+/** Normalize a domain for comparison: lowercase, strip protocol/path/leading www. */
+export function normalizeDomain(input: string): string {
+  let s = input.trim().toLowerCase();
+  s = s.replace(/^https?:\/\//, "");
+  s = s.split("/")[0];
+  s = s.replace(/^www\./, "");
+  return s;
+}
+
+type SerpItem = {
+  type?: string;
+  rank_group?: number;
+  rank_absolute?: number;
+  domain?: string;
+  url?: string;
+  items?: SerpItem[];
+  references?: { domain?: string; url?: string }[];
+};
+
+/** Pull the first usable owner domain out of a SERP-feature block. */
+function ownerFromFeature(item: SerpItem): string | null {
+  if (item.domain) return normalizeDomain(item.domain);
+  const nested = item.items?.find((i) => i.domain)?.domain;
+  if (nested) return normalizeDomain(nested);
+  const ref = item.references?.find((r) => r.domain)?.domain;
+  if (ref) return normalizeDomain(ref);
+  return null;
+}
+
+/** Map a DataForSEO SERP item `type` to our internal feature key. */
+function featureKeyFor(type: string | undefined): SerpFeatureKey | null {
+  switch (type) {
+    case "ai_overview":
+      return "ai_overview";
+    case "featured_snippet":
+      return "featured_snippet";
+    case "images":
+    case "image_pack":
+      return "image_pack";
+    case "shopping":
+    case "google_shopping":
+    case "popular_products":
+      return "shopping";
+    case "local_pack":
+    case "map":
+      return "local_pack";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Fetch a live Google SERP for one keyword and reduce it to organic positions
+ * by domain + SERP-feature ownership. Returns null on any failure (caller must
+ * treat null as "no sample" and never fabricate).
+ */
+export async function fetchSerp(
+  keyword: string,
+  opts?: { locationCode?: number; languageCode?: string; device?: "desktop" | "mobile" },
+): Promise<SerpLookup | null> {
+  const auth = authHeader();
+  if (!auth) return null;
+
+  const body = [
+    {
+      keyword,
+      location_code: opts?.locationCode ?? DEFAULT_LOCATION_CODE,
+      language_code: opts?.languageCode ?? DEFAULT_LANGUAGE_CODE,
+      device: opts?.device ?? "desktop",
+      depth: DEFAULT_DEPTH,
+    },
+  ];
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      logger.warn({ keyword, status: res.status }, "DataForSEO request failed");
+      return null;
+    }
+    const data = (await res.json()) as {
+      status_code?: number;
+      tasks?: {
+        status_code?: number;
+        status_message?: string;
+        result?: { items?: SerpItem[] }[] | null;
+      }[];
+    };
+
+    const task = data.tasks?.[0];
+    // DataForSEO uses 20000 for a fully successful task.
+    if (!task || (task.status_code != null && task.status_code !== 20000)) {
+      logger.warn(
+        { keyword, taskStatus: task?.status_code, message: task?.status_message },
+        "DataForSEO task did not complete",
+      );
+      return null;
+    }
+    const items = task.result?.[0]?.items;
+    if (!items || items.length === 0) {
+      // Valid response but no SERP items — treat as "no sample".
+      return { positions: new Map(), features: emptyFeatures() };
+    }
+
+    const positions = new Map<string, number>();
+    const features = emptyFeatures();
+
+    for (const item of items) {
+      if (item.type === "organic" && item.domain) {
+        const dom = normalizeDomain(item.domain);
+        const pos = item.rank_group ?? item.rank_absolute;
+        if (typeof pos === "number" && Number.isFinite(pos)) {
+          const prev = positions.get(dom);
+          if (prev == null || pos < prev) positions.set(dom, pos);
+        }
+        continue;
+      }
+      const fk = featureKeyFor(item.type);
+      if (fk && features[fk] == null) {
+        features[fk] = ownerFromFeature(item);
+      }
+    }
+
+    return { positions, features };
+  } catch (err) {
+    logger.warn({ keyword, err }, "DataForSEO request errored");
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function emptyFeatures(): Record<SerpFeatureKey, string | null> {
+  return {
+    ai_overview: null,
+    featured_snippet: null,
+    image_pack: null,
+    shopping: null,
+    local_pack: null,
+  };
+}

@@ -15,6 +15,7 @@ import {
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { logger } from "./logger";
+import { dataForSeoConfigured, fetchSerp, normalizeDomain } from "./dataForSeo";
 
 // ── Cost model ───────────────────────────────────────────────────────────────
 // One SERP query per keyword per tracking run returns the whole results page
@@ -520,7 +521,19 @@ function isDue(config: SerpConfigRow): boolean {
   return config.frequency === "daily" ? ageMs >= dayMs : ageMs >= 7 * dayMs;
 }
 
-async function trackSite(
+// Resolve a SERP owner domain to the matching tracked entity's raw domain (so
+// aggregation by entityDomain stays consistent), else return the normalized owner.
+function resolveOwner(
+  ownerNormalized: string | null,
+  entities: string[],
+): string | null {
+  if (!ownerNormalized) return null;
+  const match = entities.find((e) => normalizeDomain(e) === ownerNormalized);
+  return match ?? ownerNormalized;
+}
+
+/** Simulated tracking (deterministic) — used when DataForSEO is not configured. */
+async function trackSiteSimulated(
   website: Website,
   keywords: PriorityKeyword[],
   competitors: Competitor[],
@@ -562,6 +575,71 @@ async function trackSite(
     }
   }
   return written;
+}
+
+/**
+ * Real tracking via DataForSEO. One live SERP fetch per keyword; derive each
+ * tracked entity's organic position and SERP-feature ownership from the result.
+ * On a fetch failure for a keyword we SKIP it (write nothing) rather than
+ * fabricate — honest gaps over fake data.
+ */
+async function trackSiteReal(
+  website: Website,
+  keywords: PriorityKeyword[],
+  competitors: Competitor[],
+  date: string,
+): Promise<number> {
+  const usNormalized = normalizeDomain(website.domain);
+  const entities = [website.domain, ...competitors.map((c) => c.domain)];
+  let written = 0;
+
+  for (const kw of keywords) {
+    const serp = await fetchSerp(kw.keyword);
+    if (!serp) continue; // failed lookup — never fabricate
+
+    for (const entity of entities) {
+      const position = serp.positions.get(normalizeDomain(entity)) ?? null;
+      const inserted = await db
+        .insert(serpRankSnapshotsTable)
+        .values({
+          websiteId: website.id,
+          keywordId: kw.id,
+          snapshotDate: date,
+          entityDomain: entity,
+          isUs: entity === website.domain,
+          position,
+        })
+        .onConflictDoNothing()
+        .returning();
+      written += inserted.length;
+    }
+    for (const feature of SERP_FEATURES) {
+      const owner = resolveOwner(serp.features[feature], entities);
+      await db
+        .insert(serpFeatureOwnershipTable)
+        .values({
+          websiteId: website.id,
+          keywordId: kw.id,
+          snapshotDate: date,
+          feature,
+          ownerDomain: owner,
+          isUs: owner != null && normalizeDomain(owner) === usNormalized,
+        })
+        .onConflictDoNothing();
+    }
+  }
+  return written;
+}
+
+async function trackSite(
+  website: Website,
+  keywords: PriorityKeyword[],
+  competitors: Competitor[],
+  date: string,
+): Promise<number> {
+  return dataForSeoConfigured()
+    ? trackSiteReal(website, keywords, competitors, date)
+    : trackSiteSimulated(website, keywords, competitors, date);
 }
 
 export async function runSerpTracking(opts?: {
