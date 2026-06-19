@@ -74,6 +74,7 @@ import type {
   IntegrityHistoryList,
   IntegrityScheduleResult,
   KeywordInput,
+  KeywordRankings,
   ListAiInsightsParams,
   ListAlertsParams,
   ListAnnotationsParams,
@@ -116,6 +117,9 @@ import type {
   SerpConfigInput,
   SerpCostReport,
   SerpFeatureOwnership,
+  SerpRecommendationGenerateInput,
+  SerpRecommendations,
+  SerpRecommendationsGenerateResult,
   SerpTrackingRunResult,
   ShareOfVoice,
   SlackWebhookInput,
@@ -2700,6 +2704,232 @@ export function useGetSerpFeatures<TData = Awaited<ReturnType<typeof getSerpFeat
 
 
 
+
+export const getGetKeywordRankingsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/keyword-rankings`
+}
+
+/**
+ * @summary Per-keyword rank detail (us vs each competitor, latest snapshot)
+ */
+export const getKeywordRankings = async (websiteId: number, options?: RequestInit): Promise<KeywordRankings> => {
+
+  return customFetch<KeywordRankings>(getGetKeywordRankingsUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetKeywordRankingsQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/keyword-rankings`
+    ] as const;
+    }
+
+
+export const getGetKeywordRankingsQueryOptions = <TData = Awaited<ReturnType<typeof getKeywordRankings>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKeywordRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetKeywordRankingsQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getKeywordRankings>>> = ({ signal }) => getKeywordRankings(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getKeywordRankings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetKeywordRankingsQueryResult = NonNullable<Awaited<ReturnType<typeof getKeywordRankings>>>
+export type GetKeywordRankingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Per-keyword rank detail (us vs each competitor, latest snapshot)
+ */
+
+export function useGetKeywordRankings<TData = Awaited<ReturnType<typeof getKeywordRankings>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKeywordRankings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetKeywordRankingsQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetSerpRecommendationsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-recommendations`
+}
+
+/**
+ * @summary Claude per-keyword outranking recommendations (latest generation)
+ */
+export const getSerpRecommendations = async (websiteId: number, options?: RequestInit): Promise<SerpRecommendations> => {
+
+  return customFetch<SerpRecommendations>(getGetSerpRecommendationsUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSerpRecommendationsQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/serp-recommendations`
+    ] as const;
+    }
+
+
+export const getGetSerpRecommendationsQueryOptions = <TData = Awaited<ReturnType<typeof getSerpRecommendations>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpRecommendations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSerpRecommendationsQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpRecommendations>>> = ({ signal }) => getSerpRecommendations(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpRecommendations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSerpRecommendationsQueryResult = NonNullable<Awaited<ReturnType<typeof getSerpRecommendations>>>
+export type GetSerpRecommendationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Claude per-keyword outranking recommendations (latest generation)
+ */
+
+export function useGetSerpRecommendations<TData = Awaited<ReturnType<typeof getSerpRecommendations>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpRecommendations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSerpRecommendationsQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGenerateSerpRecommendationsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-recommendations/generate`
+}
+
+/**
+ * @summary Generate Claude per-keyword outranking recommendations
+ */
+export const generateSerpRecommendations = async (websiteId: number,
+    serpRecommendationGenerateInput?: SerpRecommendationGenerateInput, options?: RequestInit): Promise<SerpRecommendationsGenerateResult> => {
+
+  return customFetch<SerpRecommendationsGenerateResult>(getGenerateSerpRecommendationsUrl(websiteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      serpRecommendationGenerateInput,)
+  }
+);}
+
+
+
+
+export const getGenerateSerpRecommendationsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateSerpRecommendations>>, TError,{websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateSerpRecommendations>>, TError,{websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>}, TContext> => {
+
+const mutationKey = ['generateSerpRecommendations'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateSerpRecommendations>>, {websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  generateSerpRecommendations(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateSerpRecommendationsMutationResult = NonNullable<Awaited<ReturnType<typeof generateSerpRecommendations>>>
+    export type GenerateSerpRecommendationsMutationBody = BodyType<SerpRecommendationGenerateInput> | undefined
+    export type GenerateSerpRecommendationsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Generate Claude per-keyword outranking recommendations
+ */
+export const useGenerateSerpRecommendations = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateSerpRecommendations>>, TError,{websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateSerpRecommendations>>,
+        TError,
+        {websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateSerpRecommendationsMutationOptions(options));
+    }
 
 export const getRunSerpTrackingUrl = () => {
 

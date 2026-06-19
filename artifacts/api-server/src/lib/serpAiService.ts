@@ -1,0 +1,312 @@
+import {
+  db,
+  websitesTable,
+  serpRecommendationsTable,
+  aiRunsTable,
+  type AiActionStep,
+  type SerpRecommendation,
+} from "@workspace/db";
+import { and, desc, eq, gte } from "drizzle-orm";
+import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { logger } from "./logger";
+import { getKeywordRankings } from "./serpService";
+import { GenerationInProgressError, estimateCostUsd } from "./aiService";
+
+const MODEL = "claude-sonnet-4-6";
+const MAX_TOKENS = 8192;
+// Don't re-call Claude for the same site within this many hours.
+const CACHE_HOURS = 6;
+// Keep token cost bounded: only send the most contested keywords to the model.
+const MAX_KEYWORDS = 40;
+
+const PRIORITIES = ["high", "medium", "low"] as const;
+type Priority = (typeof PRIORITIES)[number];
+
+// Cost control: serialize live generations per website so concurrent requests
+// don't stampede the LLM.
+const inFlight = new Set<number>();
+
+export class NoSerpDataError extends Error {
+  constructor(
+    message = "No SERP ranking data yet. Run a scan first, then generate recommendations.",
+  ) {
+    super(message);
+    this.name = "NoSerpDataError";
+  }
+}
+
+type SerpScope = "serp_site";
+
+// ── Context aggregation ──────────────────────────────────────────────────────
+type KeywordContext = {
+  keyword: string;
+  ourPosition: number | null;
+  bestCompetitor: { domain: string; position: number } | null;
+  competitors: { domain: string; position: number | null }[];
+  serpFeatures: { feature: string; owner: string | null }[];
+};
+
+async function buildSerpContext(
+  websiteId: number,
+): Promise<{ domain: string; keywords: KeywordContext[]; keywordIdByText: Map<string, number> } | null> {
+  const rankings = await getKeywordRankings(websiteId);
+  if (!rankings || rankings.rows.length === 0) return null;
+
+  const keywordIdByText = new Map<string, number>();
+
+  // Prioritize keywords where we trail or are unranked — those are where AI
+  // recommendations add the most value. Rank by gap (worst first), then by our
+  // absolute position (worst first).
+  const ranked = [...rankings.rows].sort((a, b) => {
+    const ga = a.gapToBestCompetitor ?? -Infinity;
+    const gb = b.gapToBestCompetitor ?? -Infinity;
+    if (gb !== ga) return gb - ga;
+    const pa = a.ourPosition ?? 999;
+    const pb = b.ourPosition ?? 999;
+    return pb - pa;
+  });
+
+  const keywords: KeywordContext[] = ranked.slice(0, MAX_KEYWORDS).map((r) => {
+    keywordIdByText.set(r.keyword, r.keywordId);
+    return {
+      keyword: r.keyword,
+      ourPosition: r.ourPosition,
+      bestCompetitor: r.bestCompetitor
+        ? { domain: r.bestCompetitor.domain, position: r.bestCompetitor.position }
+        : null,
+      competitors: rankings.entities
+        .filter((e) => !e.isUs)
+        .map((e) => ({ domain: e.domain, position: r.positions[e.domain] ?? null })),
+      serpFeatures: Object.entries(r.features)
+        .filter(([, owner]) => owner != null)
+        .map(([feature, owner]) => ({ feature, owner })),
+    };
+  });
+
+  return { domain: rankings.domain, keywords, keywordIdByText };
+}
+
+// ── Prompt + parsing ─────────────────────────────────────────────────────────
+type RawRecommendation = {
+  keyword: string;
+  priority?: string;
+  summary?: string;
+  actionPlan?: Array<{ step?: string; detail?: string; expectedImpact?: string }>;
+};
+
+function buildPrompt(domain: string, keywords: KeywordContext[]): string {
+  return `You are a senior SEO strategist for Tigon Golf Carts, working on the site "${domain}". Below is live Google SERP data (pulled from DataForSEO) for our priority keywords: our current organic position, each named competitor's position, the best-ranked competitor, and which SERP features (AI overview, featured snippet, etc.) are present and who owns them. A position of null means not ranking in the top 100.
+
+For each keyword, produce a concrete, keyword-specific recommendation for how to OUTRANK the competitors and move our SERP position up. Ground every recommendation in the actual positions and SERP features provided — reference where we stand versus the specific competitor ahead of us. Focus on the highest-leverage opportunities: keywords where we trail a competitor, are stuck just outside the top spots, or are missing from owned SERP features.
+
+Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, capturing a featured snippet or AI overview a competitor owns, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.
+
+For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), and "actionPlan": an ordered list of concrete steps. Each step has "step" (short imperative), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive).
+
+Respond with ONLY a JSON object, no markdown fences, of the exact shape:
+{
+  "recommendations": [
+    {
+      "keyword": "string",
+      "priority": "high|medium|low",
+      "summary": "string",
+      "actionPlan": [ { "step": "string", "detail": "string", "expectedImpact": "string" } ]
+    }
+  ]
+}
+
+Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, or features beyond what is provided.
+
+DATA:
+${JSON.stringify({ domain, keywords })}`;
+}
+
+function parseRecommendations(text: string): RawRecommendation[] {
+  let cleaned = text.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  }
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) {
+    throw new Error("No JSON object found in model response");
+  }
+  const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
+    recommendations?: RawRecommendation[];
+  };
+  if (!Array.isArray(parsed.recommendations)) {
+    throw new Error("Model response missing recommendations array");
+  }
+  return parsed.recommendations;
+}
+
+function normalizePriority(p: string | undefined): Priority {
+  const v = (p ?? "").toLowerCase();
+  return (PRIORITIES as readonly string[]).includes(v) ? (v as Priority) : "medium";
+}
+
+function normalizeActionPlan(plan: RawRecommendation["actionPlan"]): AiActionStep[] {
+  if (!Array.isArray(plan)) return [];
+  return plan
+    .filter((s) => s && (s.step || s.detail))
+    .map((s) => ({
+      step: String(s.step ?? "").slice(0, 300),
+      detail: String(s.detail ?? "").slice(0, 1000),
+      expectedImpact: String(s.expectedImpact ?? "").slice(0, 500),
+    }));
+}
+
+// ── Public API ───────────────────────────────────────────────────────────────
+export type SerpRecommendationsResult = {
+  recommendations: SerpRecommendation[];
+  run: typeof aiRunsTable.$inferSelect | null;
+  cached: boolean;
+};
+
+export async function listSerpRecommendations(
+  websiteId: number,
+): Promise<SerpRecommendation[]> {
+  const priorityRank = { high: 0, medium: 1, low: 2 } as const;
+  const rows = await db
+    .select()
+    .from(serpRecommendationsTable)
+    .where(eq(serpRecommendationsTable.websiteId, websiteId));
+  return rows.sort(
+    (a, b) => priorityRank[a.priority] - priorityRank[b.priority] || a.id - b.id,
+  );
+}
+
+export async function latestSerpRun(
+  websiteId: number,
+): Promise<typeof aiRunsTable.$inferSelect | null> {
+  const scope: SerpScope = "serp_site";
+  const run = await db.query.aiRunsTable.findFirst({
+    where: and(eq(aiRunsTable.scope, scope), eq(aiRunsTable.websiteId, websiteId)),
+    orderBy: desc(aiRunsTable.createdAt),
+  });
+  return run ?? null;
+}
+
+export async function generateSerpRecommendations(
+  websiteId: number,
+  triggeredBy: string,
+  force: boolean,
+): Promise<SerpRecommendationsResult> {
+  const website = await db.query.websitesTable.findFirst({
+    where: eq(websitesTable.id, websiteId),
+  });
+  if (!website) throw new Error("Website not found");
+
+  const scope: SerpScope = "serp_site";
+
+  // Cost control: serialize live generations per website. Checked BEFORE the
+  // cache read so concurrent callers get a clear 409 rather than a transient
+  // empty/stale result while a generation is mid-write.
+  if (inFlight.has(websiteId)) {
+    throw new GenerationInProgressError(
+      "A recommendation generation for this site is already in progress",
+    );
+  }
+
+  // Cache check — reuse a recent generation unless an admin forces a refresh.
+  const since = new Date(Date.now() - CACHE_HOURS * 60 * 60 * 1000);
+  const recentRun = await db.query.aiRunsTable.findFirst({
+    where: and(
+      eq(aiRunsTable.scope, scope),
+      eq(aiRunsTable.websiteId, websiteId),
+      gte(aiRunsTable.createdAt, since),
+    ),
+    orderBy: desc(aiRunsTable.createdAt),
+  });
+  if (recentRun && !force) {
+    const existing = await listSerpRecommendations(websiteId);
+    return { recommendations: existing, run: recentRun, cached: true };
+  }
+
+  inFlight.add(websiteId);
+
+  try {
+    const context = await buildSerpContext(websiteId);
+    if (!context) {
+      throw new NoSerpDataError();
+    }
+
+    const prompt = buildPrompt(context.domain, context.keywords);
+    const message = await anthropic.messages.create({
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    const block = message.content[0];
+    const text = block && block.type === "text" ? block.text : "";
+    const raw = parseRecommendations(text);
+
+    const inputTokens = message.usage?.input_tokens ?? 0;
+    const outputTokens = message.usage?.output_tokens ?? 0;
+    const costUsd = estimateCostUsd(inputTokens, outputTokens);
+
+    // Resolve current positions per keyword so each row carries a SERP snapshot.
+    const ctxByKeyword = new Map(context.keywords.map((k) => [k.keyword, k]));
+
+    // Atomic write: record the run, drop the prior batch, and insert the new
+    // recommendations together so a mid-sequence failure can't leave a fresh
+    // run row paired with empty/partial recommendations.
+    const { run, inserted } = await db.transaction(async (tx) => {
+      const [run] = await tx
+        .insert(aiRunsTable)
+        .values({
+          scope,
+          websiteId,
+          model: MODEL,
+          inputTokens,
+          outputTokens,
+          costUsd: costUsd.toFixed(6),
+          insightCount: raw.length,
+          triggeredBy: `${triggeredBy}:serp`,
+        })
+        .returning();
+
+      await tx
+        .delete(serpRecommendationsTable)
+        .where(eq(serpRecommendationsTable.websiteId, websiteId));
+
+      const toInsert = raw
+        .filter((r) => r.keyword && ctxByKeyword.has(r.keyword))
+        .map((r) => {
+          const ctx = ctxByKeyword.get(r.keyword)!;
+          return {
+            websiteId,
+            keywordId: context.keywordIdByText.get(r.keyword) ?? null,
+            keyword: r.keyword.slice(0, 300),
+            ourPosition: ctx.ourPosition,
+            targetCompetitorDomain: ctx.bestCompetitor?.domain ?? null,
+            targetCompetitorPosition: ctx.bestCompetitor?.position ?? null,
+            priority: normalizePriority(r.priority),
+            summary: String(r.summary ?? "").slice(0, 2000),
+            actionPlan: normalizeActionPlan(r.actionPlan),
+            runId: run.id,
+          };
+        });
+
+      let inserted: SerpRecommendation[] = [];
+      if (toInsert.length > 0) {
+        inserted = await tx.insert(serpRecommendationsTable).values(toInsert).returning();
+      }
+      return { run, inserted };
+    });
+
+    logger.info(
+      { websiteId, inputTokens, outputTokens, costUsd, count: inserted.length },
+      "SERP AI recommendations generated",
+    );
+
+    return {
+      recommendations: await listSerpRecommendations(websiteId),
+      run,
+      cached: false,
+    };
+  } finally {
+    inFlight.delete(websiteId);
+  }
+}

@@ -15,6 +15,9 @@ import { z } from "zod/v4";
 export const aiInsightScopeEnum = pgEnum("ai_insight_scope", [
   "portfolio",
   "site",
+  // SERP per-keyword outranking recommendations. Distinct from "site" so its
+  // ai_runs cache window never collides with regular site-insight generations.
+  "serp_site",
 ]);
 
 export const aiInsightCategoryEnum = pgEnum("ai_insight_category", [

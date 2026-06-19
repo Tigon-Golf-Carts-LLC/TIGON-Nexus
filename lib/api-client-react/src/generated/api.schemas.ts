@@ -1514,6 +1514,105 @@ export interface SerpFeatureOwnership {
   ownership: SerpFeatureOwnershipOwnership;
 }
 
+export interface KeywordRankingEntity {
+  domain: string;
+  /** @nullable */
+  label?: string | null;
+  isUs: boolean;
+}
+
+export type KeywordRankingRowPositions = {[key: string]: number | null};
+
+export type KeywordRankingRowBestCompetitor = null | {
+  domain: string;
+  /** @nullable */
+  label?: string | null;
+  position: number;
+};
+
+export type KeywordRankingRowFeatures = {[key: string]: string | null};
+
+export interface KeywordRankingRow {
+  keywordId: number;
+  keyword: string;
+  /** @nullable */
+  ourPosition: number | null;
+  positions: KeywordRankingRowPositions;
+  bestCompetitor: KeywordRankingRowBestCompetitor;
+  /** @nullable */
+  gapToBestCompetitor: number | null;
+  features: KeywordRankingRowFeatures;
+}
+
+export interface KeywordRankings {
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  latestDate?: string | null;
+  entities: KeywordRankingEntity[];
+  rows: KeywordRankingRow[];
+}
+
+export interface SerpRecommendationStep {
+  step: string;
+  detail: string;
+  expectedImpact: string;
+}
+
+export type SerpRecommendationPriority = typeof SerpRecommendationPriority[keyof typeof SerpRecommendationPriority];
+
+
+export const SerpRecommendationPriority = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export interface SerpRecommendation {
+  id: number;
+  websiteId: number;
+  /** @nullable */
+  keywordId?: number | null;
+  keyword: string;
+  /** @nullable */
+  ourPosition: number | null;
+  /** @nullable */
+  targetCompetitorDomain?: string | null;
+  /** @nullable */
+  targetCompetitorPosition?: number | null;
+  priority: SerpRecommendationPriority;
+  summary: string;
+  actionPlan: SerpRecommendationStep[];
+  createdAt: string;
+}
+
+export interface SerpRecommendationRun {
+  id: number;
+  /** @nullable */
+  websiteId?: number | null;
+  model?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd: number;
+  triggeredBy?: string;
+  createdAt: string;
+}
+
+export interface SerpRecommendations {
+  recommendations: SerpRecommendation[];
+  run: null | SerpRecommendationRun;
+}
+
+export interface SerpRecommendationGenerateInput {
+  force?: boolean;
+}
+
+export interface SerpRecommendationsGenerateResult {
+  recommendations: SerpRecommendation[];
+  run: null | SerpRecommendationRun;
+  cached: boolean;
+}
+
 export interface SerpTrackingRunResult {
   sitesTracked: number;
   snapshotsWritten: number;

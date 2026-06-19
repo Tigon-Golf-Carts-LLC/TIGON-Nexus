@@ -756,6 +756,69 @@ paths:
               schema:
                 $ref: "#/components/schemas/SerpFeatureOwnership"
 
+  /websites/{websiteId}/keyword-rankings:
+    get:
+      operationId: getKeywordRankings
+      tags: [competitors]
+      summary: Per-keyword rank detail (us vs each competitor, latest snapshot)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Keyword rankings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeywordRankings"
+
+  /websites/{websiteId}/serp-recommendations:
+    get:
+      operationId: getSerpRecommendations
+      tags: [competitors]
+      summary: Claude per-keyword outranking recommendations (latest generation)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: SERP recommendations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SerpRecommendations"
+
+  /websites/{websiteId}/serp-recommendations/generate:
+    post:
+      operationId: generateSerpRecommendations
+      tags: [competitors]
+      summary: Generate Claude per-keyword outranking recommendations
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SerpRecommendationGenerateInput"
+      responses:
+        "200":
+          description: SERP recommendations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SerpRecommendationsGenerateResult"
+
   /serp-tracking/run:
     post:
       operationId: runSerpTracking
@@ -4641,6 +4704,165 @@ components:
                     type: string
                   count:
                     type: integer
+
+    KeywordRankingEntity:
+      type: object
+      required: [domain, isUs]
+      properties:
+        domain:
+          type: string
+        label:
+          type: ["string", "null"]
+        isUs:
+          type: boolean
+
+    KeywordRankingRow:
+      type: object
+      required: [keywordId, keyword, ourPosition, positions, bestCompetitor, gapToBestCompetitor, features]
+      properties:
+        keywordId:
+          type: integer
+        keyword:
+          type: string
+        ourPosition:
+          type: ["integer", "null"]
+        positions:
+          type: object
+          additionalProperties:
+            type: ["integer", "null"]
+        bestCompetitor:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [domain, position]
+              properties:
+                domain:
+                  type: string
+                label:
+                  type: ["string", "null"]
+                position:
+                  type: integer
+        gapToBestCompetitor:
+          type: ["integer", "null"]
+        features:
+          type: object
+          additionalProperties:
+            type: ["string", "null"]
+
+    KeywordRankings:
+      type: object
+      required: [websiteId, domain, entities, rows]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        latestDate:
+          type: ["string", "null"]
+        entities:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeywordRankingEntity"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeywordRankingRow"
+
+    SerpRecommendationStep:
+      type: object
+      required: [step, detail, expectedImpact]
+      properties:
+        step:
+          type: string
+        detail:
+          type: string
+        expectedImpact:
+          type: string
+
+    SerpRecommendation:
+      type: object
+      required: [id, websiteId, keyword, ourPosition, priority, summary, actionPlan, createdAt]
+      properties:
+        id:
+          type: integer
+        websiteId:
+          type: integer
+        keywordId:
+          type: ["integer", "null"]
+        keyword:
+          type: string
+        ourPosition:
+          type: ["integer", "null"]
+        targetCompetitorDomain:
+          type: ["string", "null"]
+        targetCompetitorPosition:
+          type: ["integer", "null"]
+        priority:
+          type: string
+          enum: [high, medium, low]
+        summary:
+          type: string
+        actionPlan:
+          type: array
+          items:
+            $ref: "#/components/schemas/SerpRecommendationStep"
+        createdAt:
+          type: string
+
+    SerpRecommendationRun:
+      type: object
+      required: [id, costUsd, createdAt]
+      properties:
+        id:
+          type: integer
+        websiteId:
+          type: ["integer", "null"]
+        model:
+          type: string
+        inputTokens:
+          type: integer
+        outputTokens:
+          type: integer
+        costUsd:
+          type: number
+        triggeredBy:
+          type: string
+        createdAt:
+          type: string
+
+    SerpRecommendations:
+      type: object
+      required: [recommendations, run]
+      properties:
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SerpRecommendation"
+        run:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/SerpRecommendationRun"
+
+    SerpRecommendationGenerateInput:
+      type: object
+      properties:
+        force:
+          type: boolean
+
+    SerpRecommendationsGenerateResult:
+      type: object
+      required: [recommendations, run, cached]
+      properties:
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SerpRecommendation"
+        run:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/SerpRecommendationRun"
+        cached:
+          type: boolean
 
     SerpTrackingRunResult:
       type: object

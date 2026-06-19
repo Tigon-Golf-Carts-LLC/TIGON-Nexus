@@ -16,11 +16,19 @@ import {
   upsertSerpConfig,
   ensureSerpConfig,
   getShareOfVoice,
+  getKeywordRankings,
   getCompetitorMovements,
   getSerpFeatureOwnership,
   runSerpTracking,
   runSerpTrackingForSite,
 } from "../lib/serpService";
+import {
+  generateSerpRecommendations,
+  listSerpRecommendations,
+  latestSerpRun,
+  NoSerpDataError,
+} from "../lib/serpAiService";
+import { GenerationInProgressError } from "../lib/aiService";
 import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 import { dataForSeoConfigured } from "../lib/dataForSeo";
 
@@ -381,6 +389,114 @@ router.get("/websites/:websiteId/serp-features", requireAuth, async (req, res) =
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.get("/websites/:websiteId/keyword-rankings", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const rankings = await getKeywordRankings(websiteId);
+    if (!rankings) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    res.json(rankings);
+  } catch (err) {
+    req.log.error({ err }, "Failed to get keyword rankings");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+function formatSerpRun(r: NonNullable<Awaited<ReturnType<typeof latestSerpRun>>>) {
+  return {
+    id: r.id,
+    websiteId: r.websiteId,
+    model: r.model,
+    inputTokens: r.inputTokens,
+    outputTokens: r.outputTokens,
+    costUsd: Number(r.costUsd),
+    triggeredBy: r.triggeredBy,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+function formatRecommendation(
+  r: Awaited<ReturnType<typeof listSerpRecommendations>>[number],
+) {
+  return {
+    id: r.id,
+    websiteId: r.websiteId,
+    keywordId: r.keywordId,
+    keyword: r.keyword,
+    ourPosition: r.ourPosition,
+    targetCompetitorDomain: r.targetCompetitorDomain,
+    targetCompetitorPosition: r.targetCompetitorPosition,
+    priority: r.priority,
+    summary: r.summary,
+    actionPlan: r.actionPlan ?? [],
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+router.get("/websites/:websiteId/serp-recommendations", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const website = await findWebsite(websiteId);
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+    const [recommendations, run] = await Promise.all([
+      listSerpRecommendations(websiteId),
+      latestSerpRun(websiteId),
+    ]);
+    res.json({
+      recommendations: recommendations.map(formatRecommendation),
+      run: run ? formatSerpRun(run) : null,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to list SERP recommendations");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post(
+  "/websites/:websiteId/serp-recommendations/generate",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const website = await findWebsite(websiteId);
+      if (!website) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+      const force = req.body?.force === true;
+      // Cost control: forcing a fresh live Claude generation (bypassing the
+      // 6h cache) is admin-only. Cache-respecting requests are open to analysts.
+      if (force && req.userRole !== "admin") {
+        res.status(403).json({ error: "Admin access required to force a fresh generation" });
+        return;
+      }
+      const result = await generateSerpRecommendations(websiteId, "manual", force);
+      res.json({
+        recommendations: result.recommendations.map(formatRecommendation),
+        run: result.run ? formatSerpRun(result.run) : null,
+        cached: result.cached,
+      });
+    } catch (err) {
+      if (err instanceof NoSerpDataError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      if (err instanceof GenerationInProgressError) {
+        res.status(409).json({ error: err.message });
+        return;
+      }
+      req.log.error({ err }, "Failed to generate SERP recommendations");
+      res.status(500).json({ error: "Failed to generate recommendations. Please try again." });
+    }
+  },
+);
 
 router.post("/serp-tracking/run", requireAuth, requireAnalyst, async (req, res) => {
   try {

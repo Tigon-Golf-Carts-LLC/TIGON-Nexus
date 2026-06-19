@@ -10,9 +10,11 @@ import {
   unique,
   index,
   numeric,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { websitesTable } from "./websites";
 import { usersTable } from "./users";
+import { aiRunsTable, aiInsightPriorityEnum, type AiActionStep } from "./aiInsights";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -180,3 +182,41 @@ export type InsertSerpFeatureOwnership = z.infer<
   typeof insertSerpFeatureOwnershipSchema
 >;
 export type SerpFeatureOwnership = typeof serpFeatureOwnershipTable.$inferSelect;
+
+// ── Claude per-keyword outranking recommendations ────────────────────────────
+// One row per keyword per generation. Rebuilt on each fresh generation (old
+// rows for the site are replaced). `runId` ties the batch to its ai_runs cost
+// row. Positions are a snapshot of the SERP at generation time.
+export const serpRecommendationsTable = pgTable(
+  "serp_recommendations",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    // Null if the keyword was deleted after the recommendation was generated.
+    keywordId: integer("keyword_id").references(() => websitePriorityKeywordsTable.id, {
+      onDelete: "set null",
+    }),
+    keyword: text("keyword").notNull(),
+    ourPosition: integer("our_position"),
+    targetCompetitorDomain: text("target_competitor_domain"),
+    targetCompetitorPosition: integer("target_competitor_position"),
+    priority: aiInsightPriorityEnum("priority").notNull().default("medium"),
+    summary: text("summary").notNull(),
+    actionPlan: jsonb("action_plan").$type<AiActionStep[]>().notNull().default([]),
+    runId: integer("run_id").references(() => aiRunsTable.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("serp_reco_site_idx").on(t.websiteId)],
+);
+
+export const insertSerpRecommendationSchema = createInsertSchema(
+  serpRecommendationsTable,
+).omit({ id: true, createdAt: true });
+export type InsertSerpRecommendation = z.infer<
+  typeof insertSerpRecommendationSchema
+>;
+export type SerpRecommendation = typeof serpRecommendationsTable.$inferSelect;

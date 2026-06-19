@@ -425,6 +425,116 @@ export async function getShareOfVoice(websiteId: number): Promise<ShareOfVoiceRe
   return { websiteId, domain: website.domain, keywordCount, latestDate, entities, trend };
 }
 
+// ── Per-keyword rank detail (raw DataForSEO snapshot: us vs each competitor) ──
+export type KeywordRankingsResponse = {
+  websiteId: number;
+  domain: string;
+  latestDate: string | null;
+  entities: { domain: string; label: string | null; isUs: boolean }[];
+  rows: {
+    keywordId: number;
+    keyword: string;
+    ourPosition: number | null;
+    positions: Record<string, number | null>;
+    bestCompetitor: { domain: string; label: string | null; position: number } | null;
+    gapToBestCompetitor: number | null;
+    features: Record<string, string | null>;
+  }[];
+};
+
+// Latest-snapshot ranking grid for every tracked keyword: our organic position
+// alongside each named competitor, the best-ranked competitor, and which SERP
+// features are present for that keyword. This is the raw data DataForSEO pulled,
+// surfaced per keyword so the team can see exactly where they stand.
+export async function getKeywordRankings(
+  websiteId: number,
+): Promise<KeywordRankingsResponse | null> {
+  const website = await db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) });
+  if (!website) return null;
+
+  const { keywords, competitorDomains, labelByDomain, usDomain } = await loadSiteEntities(
+    websiteId,
+    website.domain,
+  );
+
+  const entities = [
+    { domain: usDomain, label: "Us" as string | null, isUs: true },
+    ...competitorDomains.map((domain) => ({
+      domain,
+      label: labelByDomain.get(domain) ?? null,
+      isUs: false,
+    })),
+  ];
+
+  const snapshots = await db
+    .select()
+    .from(serpRankSnapshotsTable)
+    .where(eq(serpRankSnapshotsTable.websiteId, websiteId))
+    .orderBy(asc(serpRankSnapshotsTable.snapshotDate));
+
+  const featureRows = await db
+    .select()
+    .from(serpFeatureOwnershipTable)
+    .where(eq(serpFeatureOwnershipTable.websiteId, websiteId))
+    .orderBy(asc(serpFeatureOwnershipTable.snapshotDate));
+
+  const allDates = [
+    ...snapshots.map((s) => s.snapshotDate),
+    ...featureRows.map((f) => f.snapshotDate),
+  ].sort();
+  const latestDate = allDates.length ? allDates[allDates.length - 1] : null;
+
+  // keywordId -> entityDomain -> position (latest snapshot only)
+  const posByKeyword = new Map<number, Map<string, number | null>>();
+  for (const s of snapshots) {
+    if (latestDate && s.snapshotDate !== latestDate) continue;
+    const m = posByKeyword.get(s.keywordId) ?? new Map<string, number | null>();
+    m.set(s.entityDomain, s.position);
+    posByKeyword.set(s.keywordId, m);
+  }
+
+  // keywordId -> feature -> ownerDomain (latest snapshot only)
+  const featByKeyword = new Map<number, Record<string, string | null>>();
+  for (const f of featureRows) {
+    if (latestDate && f.snapshotDate !== latestDate) continue;
+    const rec = featByKeyword.get(f.keywordId) ?? {};
+    rec[f.feature] = f.ownerDomain;
+    featByKeyword.set(f.keywordId, rec);
+  }
+
+  const rows = keywords.map((kw) => {
+    const m = posByKeyword.get(kw.id) ?? new Map<string, number | null>();
+    const ourPosition = m.get(usDomain) ?? null;
+    const positions: Record<string, number | null> = {};
+    for (const e of entities) positions[e.domain] = m.get(e.domain) ?? null;
+
+    let bestCompetitor: { domain: string; label: string | null; position: number } | null = null;
+    for (const domain of competitorDomains) {
+      const pos = m.get(domain);
+      if (pos == null) continue;
+      if (!bestCompetitor || pos < bestCompetitor.position) {
+        bestCompetitor = { domain, label: labelByDomain.get(domain) ?? null, position: pos };
+      }
+    }
+    const gapToBestCompetitor =
+      ourPosition != null && bestCompetitor != null
+        ? ourPosition - bestCompetitor.position
+        : null;
+
+    return {
+      keywordId: kw.id,
+      keyword: kw.keyword,
+      ourPosition,
+      positions,
+      bestCompetitor,
+      gapToBestCompetitor,
+      features: featByKeyword.get(kw.id) ?? {},
+    };
+  });
+
+  return { websiteId, domain: website.domain, latestDate, entities, rows };
+}
+
 // ── Competitor movements (position-change attribution) ───────────────────────
 export type CompetitorMovementsResponse = {
   websiteId: number;

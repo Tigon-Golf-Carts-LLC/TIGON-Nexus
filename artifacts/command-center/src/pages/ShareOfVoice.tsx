@@ -21,6 +21,11 @@ import {
   getGetCompetitorMovementsQueryKey,
   useGetSerpFeatures,
   getGetSerpFeaturesQueryKey,
+  useGetKeywordRankings,
+  getGetKeywordRankingsQueryKey,
+  useGetSerpRecommendations,
+  getGetSerpRecommendationsQueryKey,
+  useGenerateSerpRecommendations,
   useGetMe,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,6 +92,7 @@ export default function ShareOfVoice() {
   const [newCompetitorDomain, setNewCompetitorDomain] = useState("");
   const [newCompetitorLabel, setNewCompetitorLabel] = useState("");
   const [confirmScanOpen, setConfirmScanOpen] = useState(false);
+  const [confirmRecoOpen, setConfirmRecoOpen] = useState(false);
   const [pendingSchedule, setPendingSchedule] = useState<
     "daily" | "weekly" | "monthly" | null
   >(null);
@@ -119,12 +125,21 @@ export default function ShareOfVoice() {
     query: { enabled: !!id, queryKey: getGetSerpFeaturesQueryKey(id) },
   });
 
+  const { data: rankings, isLoading: isLoadingRankings } = useGetKeywordRankings(id, {
+    query: { enabled: !!id, queryKey: getGetKeywordRankingsQueryKey(id) },
+  });
+
+  const { data: recommendations } = useGetSerpRecommendations(id, {
+    query: { enabled: !!id, queryKey: getGetSerpRecommendationsQueryKey(id) },
+  });
+
   const updateConfig = useUpdateSerpConfig();
   const runScan = useRunSerpTrackingForSite();
   const addKeyword = useAddPriorityKeyword();
   const deleteKeyword = useDeletePriorityKeyword();
   const addCompetitor = useAddCompetitor();
   const deleteCompetitor = useDeleteCompetitor();
+  const generateReco = useGenerateSerpRecommendations();
 
   const invalidateConfig = () =>
     queryClient.invalidateQueries({ queryKey: getGetSerpConfigQueryKey(id) });
@@ -132,6 +147,7 @@ export default function ShareOfVoice() {
     queryClient.invalidateQueries({ queryKey: getGetShareOfVoiceQueryKey(id) });
     queryClient.invalidateQueries({ queryKey: getGetCompetitorMovementsQueryKey(id, period) });
     queryClient.invalidateQueries({ queryKey: getGetSerpFeaturesQueryKey(id) });
+    queryClient.invalidateQueries({ queryKey: getGetKeywordRankingsQueryKey(id) });
   };
   const invalidateKeywords = () => {
     queryClient.invalidateQueries({ queryKey: getListPriorityKeywordsQueryKey(id) });
@@ -226,6 +242,30 @@ export default function ShareOfVoice() {
         },
         onError: (err) =>
           toast({ title: "Scan failed", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  const confirmGenerateReco = () => {
+    setConfirmRecoOpen(false);
+    generateReco.mutate(
+      { websiteId: id, data: { force: false } },
+      {
+        onSuccess: (data) => {
+          queryClient.invalidateQueries({ queryKey: getGetSerpRecommendationsQueryKey(id) });
+          toast({
+            title: data.cached ? "Loaded recent recommendations" : "Recommendations generated",
+            description: data.cached
+              ? "Showing recommendations from the last run (within 6h)."
+              : `Claude produced ${data.recommendations.length} keyword recommendation${data.recommendations.length === 1 ? "" : "s"}.`,
+          });
+        },
+        onError: (err) =>
+          toast({
+            title: "Generation failed",
+            description: err.message,
+            variant: "destructive",
+          }),
       },
     );
   };
@@ -816,6 +856,268 @@ export default function ShareOfVoice() {
           )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Target className="h-5 w-5" />
+            Keyword Rankings
+          </CardTitle>
+          <CardDescription>
+            Where we rank vs each competitor on every priority keyword (raw DataForSEO data)
+            {rankings?.latestDate
+              ? ` · ${format(parseISO(rankings.latestDate), "MMM d, yyyy")}`
+              : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoadingRankings ? (
+            <Skeleton className="h-[300px] w-full" />
+          ) : rankings?.rows?.length ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Keyword</TableHead>
+                    {rankings.entities.map((e) => (
+                      <TableHead
+                        key={e.domain}
+                        className={e.isUs ? "text-primary" : ""}
+                      >
+                        {e.isUs ? "Us" : e.label || e.domain}
+                      </TableHead>
+                    ))}
+                    <TableHead>Gap to best</TableHead>
+                    <TableHead>SERP features</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rankings.rows.map((row) => {
+                    const featureNames = Object.keys(row.features).filter(
+                      (f) => row.features[f],
+                    );
+                    return (
+                      <TableRow key={row.keywordId}>
+                        <TableCell className="font-medium max-w-[220px] truncate">
+                          {row.keyword}
+                        </TableCell>
+                        {rankings.entities.map((e) => {
+                          const pos = row.positions[e.domain];
+                          const isBest =
+                            !e.isUs &&
+                            row.bestCompetitor?.domain === e.domain;
+                          return (
+                            <TableCell key={e.domain}>
+                              {pos != null ? (
+                                <span
+                                  className={
+                                    e.isUs
+                                      ? "font-semibold text-primary"
+                                      : isBest
+                                        ? "font-medium"
+                                        : "text-muted-foreground"
+                                  }
+                                >
+                                  #{pos}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground/40">—</span>
+                              )}
+                            </TableCell>
+                          );
+                        })}
+                        <TableCell>
+                          {row.gapToBestCompetitor == null ? (
+                            <span className="text-muted-foreground/40">—</span>
+                          ) : row.gapToBestCompetitor <= 0 ? (
+                            <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15">
+                              Leading
+                            </Badge>
+                          ) : (
+                            <span className="flex items-center gap-1 text-destructive text-sm font-medium">
+                              <ArrowDownRight className="h-3.5 w-3.5" />+
+                              {row.gapToBestCompetitor}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {featureNames.length ? (
+                            <div className="flex flex-wrap gap-1">
+                              {featureNames.map((f) => {
+                                const owner = row.features[f];
+                                const isUs =
+                                  owner === rankings.domain ||
+                                  owner === website?.domain;
+                                return (
+                                  <Badge
+                                    key={f}
+                                    variant={isUs ? "default" : "outline"}
+                                    className="text-[10px] capitalize"
+                                  >
+                                    {f.replace(/_/g, " ")}
+                                    {isUs ? " ✓" : ""}
+                                  </Badge>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground/40">—</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground py-8 text-center">
+              No ranking data yet. Run a SERP scan to pull keyword positions.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="border-primary/20 bg-primary/5">
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
+          <div className="space-y-1">
+            <CardTitle className="text-xl flex items-center gap-2">
+              <Sparkles className="h-6 w-6 text-primary" />
+              AI Recommendations to Outrank
+            </CardTitle>
+            <CardDescription>
+              Claude analyzes the ranking data above and proposes per-keyword plays to
+              move us up
+              {recommendations?.run?.createdAt
+                ? ` · last run ${format(parseISO(recommendations.run.createdAt), "MMM d, yyyy h:mm a")}`
+                : ""}
+            </CardDescription>
+          </div>
+          {canEdit && (
+            <Button
+              size="sm"
+              onClick={() => setConfirmRecoOpen(true)}
+              disabled={generateReco.isPending}
+            >
+              {generateReco.isPending ? (
+                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="mr-2 h-4 w-4" />
+              )}
+              {recommendations?.recommendations?.length ? "Regenerate" : "Generate"}
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent>
+          {recommendations?.recommendations?.length ? (
+            <div className="space-y-4">
+              {recommendations.recommendations.map((rec) => (
+                <Card key={rec.id} className="bg-card border-border">
+                  <CardContent className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="font-semibold text-base">{rec.keyword}</h4>
+                          <Badge
+                            variant={
+                              rec.priority === "high"
+                                ? "destructive"
+                                : rec.priority === "medium"
+                                  ? "default"
+                                  : "secondary"
+                            }
+                            className="capitalize text-[10px]"
+                          >
+                            {rec.priority} priority
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                          <span>
+                            Us:{" "}
+                            {rec.ourPosition != null ? (
+                              <span className="font-medium text-foreground">
+                                #{rec.ourPosition}
+                              </span>
+                            ) : (
+                              "unranked"
+                            )}
+                          </span>
+                          {rec.targetCompetitorDomain && (
+                            <span>
+                              Target: {rec.targetCompetitorDomain}
+                              {rec.targetCompetitorPosition != null
+                                ? ` (#${rec.targetCompetitorPosition})`
+                                : ""}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{rec.summary}</p>
+                    {rec.actionPlan.length > 0 && (
+                      <div>
+                        <h5 className="text-xs font-semibold mb-2 uppercase tracking-wider text-muted-foreground">
+                          Action plan
+                        </h5>
+                        <ol className="space-y-2">
+                          {rec.actionPlan.map((step, idx) => (
+                            <li key={idx} className="text-sm">
+                              <span className="font-medium mr-2">{idx + 1}.</span>
+                              <span className="font-medium">{step.step}</span>
+                              {step.detail && (
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  — {step.detail}
+                                </span>
+                              )}
+                              {step.expectedImpact && (
+                                <div className="ml-6 mt-1 text-xs bg-muted/50 text-muted-foreground p-1.5 rounded inline-block">
+                                  <span className="font-medium">Impact:</span>{" "}
+                                  {step.expectedImpact}
+                                </div>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              <Sparkles className="h-12 w-12 mx-auto mb-3 opacity-20" />
+              <p className="text-sm">
+                No recommendations yet.{" "}
+                {canEdit
+                  ? "Run a SERP scan first, then generate recommendations."
+                  : "Ask an analyst to generate recommendations."}
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={confirmRecoOpen} onOpenChange={setConfirmRecoOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Generate AI recommendations?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This sends the latest ranking data for this site to Claude to produce
+              per-keyword outranking plans. It incurs a small AI usage cost (recorded
+              on the AI Usage page). Results are cached for 6 hours, so repeated clicks
+              within that window won't re-run the model.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmGenerateReco}>
+              Generate
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmScanOpen} onOpenChange={setConfirmScanOpen}>
         <AlertDialogContent>

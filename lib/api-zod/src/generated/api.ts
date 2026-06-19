@@ -812,6 +812,119 @@ export const GetSerpFeaturesResponse = zod.object({
 
 
 /**
+ * @summary Per-keyword rank detail (us vs each competitor, latest snapshot)
+ */
+export const GetKeywordRankingsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetKeywordRankingsResponse = zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "latestDate": zod.string().nullish(),
+  "entities": zod.array(zod.object({
+  "domain": zod.string(),
+  "label": zod.string().nullish(),
+  "isUs": zod.boolean()
+})),
+  "rows": zod.array(zod.object({
+  "keywordId": zod.number(),
+  "keyword": zod.string(),
+  "ourPosition": zod.number().nullable(),
+  "positions": zod.record(zod.string(), zod.number().nullable()),
+  "bestCompetitor": zod.union([zod.null(),zod.object({
+  "domain": zod.string(),
+  "label": zod.string().nullish(),
+  "position": zod.number()
+})]),
+  "gapToBestCompetitor": zod.number().nullable(),
+  "features": zod.record(zod.string(), zod.string().nullable())
+}))
+})
+
+
+/**
+ * @summary Claude per-keyword outranking recommendations (latest generation)
+ */
+export const GetSerpRecommendationsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetSerpRecommendationsResponse = zod.object({
+  "recommendations": zod.array(zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "keywordId": zod.number().nullish(),
+  "keyword": zod.string(),
+  "ourPosition": zod.number().nullable(),
+  "targetCompetitorDomain": zod.string().nullish(),
+  "targetCompetitorPosition": zod.number().nullish(),
+  "priority": zod.enum(['high', 'medium', 'low']),
+  "summary": zod.string(),
+  "actionPlan": zod.array(zod.object({
+  "step": zod.string(),
+  "detail": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "createdAt": zod.string()
+})),
+  "run": zod.union([zod.null(),zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number().nullish(),
+  "model": zod.string().optional(),
+  "inputTokens": zod.number().optional(),
+  "outputTokens": zod.number().optional(),
+  "costUsd": zod.number(),
+  "triggeredBy": zod.string().optional(),
+  "createdAt": zod.string()
+})])
+})
+
+
+/**
+ * @summary Generate Claude per-keyword outranking recommendations
+ */
+export const GenerateSerpRecommendationsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GenerateSerpRecommendationsBody = zod.object({
+  "force": zod.boolean().optional()
+})
+
+export const GenerateSerpRecommendationsResponse = zod.object({
+  "recommendations": zod.array(zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "keywordId": zod.number().nullish(),
+  "keyword": zod.string(),
+  "ourPosition": zod.number().nullable(),
+  "targetCompetitorDomain": zod.string().nullish(),
+  "targetCompetitorPosition": zod.number().nullish(),
+  "priority": zod.enum(['high', 'medium', 'low']),
+  "summary": zod.string(),
+  "actionPlan": zod.array(zod.object({
+  "step": zod.string(),
+  "detail": zod.string(),
+  "expectedImpact": zod.string()
+})),
+  "createdAt": zod.string()
+})),
+  "run": zod.union([zod.null(),zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number().nullish(),
+  "model": zod.string().optional(),
+  "inputTokens": zod.number().optional(),
+  "outputTokens": zod.number().optional(),
+  "costUsd": zod.number(),
+  "triggeredBy": zod.string().optional(),
+  "createdAt": zod.string()
+})]),
+  "cached": zod.boolean()
+})
+
+
+/**
  * @summary Manually scan a single website's SERP rankings now, regardless of schedule (admin/analyst only)
  */
 export const RunSerpTrackingForSiteParams = zod.object({

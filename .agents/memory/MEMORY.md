@@ -13,3 +13,4 @@
 - [Website metrics gotchas](website-metrics-gotchas.md) — websites.healthScore defaults to flat 50 until crawl/sync (don't display raw); ctr7d is a FRACTION not a percent despite OpenAPI text; /assets Health column derives honest GSC health + CF threats client-side.
 - [Clerk sign-in UI customization](clerk-ui-customization.md) — hide dev badge via stable .cl-footerItem (not emotion classes); add footer outside <SignIn>; domain allowlist is app-side only.
 - [SERP/external-API spend controls](serp-cost-controls.md) — confirm before metered API spend; record actual per-run cost to a ledger; report estimated + actual.
+- [Orval body naming (TS2308)](orval-body-naming.md) — POST requestBody must `$ref` a component named differently from `<OperationId>Body`, else zod schema + TS type collide on re-export.
