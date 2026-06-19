@@ -7,11 +7,27 @@ import { Button } from "@/components/ui/button";
 import { format, parseISO } from "date-fns";
 import { Coins, Database, Cpu, Download } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 export default function AiUsage() {
   const { data: usage, isLoading } = useGetAiUsage({
     query: { queryKey: getGetAiUsageQueryKey() }
   });
+
+  const recentRuns = usage?.recentRuns ?? [];
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    recentRuns,
+    {
+      time: (r) => r.createdAt,
+      scope: (r) => r.scope,
+      trigger: (r) => r.triggeredBy,
+      model: (r) => r.model,
+      tokens: (r) => r.inputTokens,
+      cost: (r) => r.costUsd,
+    },
+    { initialKey: "time", initialDir: "desc" },
+  );
 
   if (isLoading) {
     return (
@@ -113,21 +129,21 @@ export default function AiUsage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Time</TableHead>
-                <TableHead>Scope</TableHead>
-                <TableHead>Trigger</TableHead>
-                <TableHead>Model</TableHead>
-                <TableHead className="text-right">Tokens (In/Out)</TableHead>
-                <TableHead className="text-right">Cost</TableHead>
+                <SortableHeader label="Time" sortKey="time" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                <SortableHeader label="Scope" sortKey="scope" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                <SortableHeader label="Trigger" sortKey="trigger" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                <SortableHeader label="Model" sortKey="model" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                <SortableHeader label="Tokens (In/Out)" sortKey="tokens" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="right" />
+                <SortableHeader label="Cost" sortKey="cost" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="right" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {usage.recentRuns.length === 0 ? (
+              {sorted.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-6 text-muted-foreground">No recent runs.</TableCell>
                 </TableRow>
               ) : (
-                usage.recentRuns.map(run => (
+                sorted.map(run => (
                   <TableRow key={run.id}>
                     <TableCell className="whitespace-nowrap">{format(parseISO(run.createdAt), "MMM d, HH:mm:ss")}</TableCell>
                     <TableCell><Badge variant="outline">{run.scope}</Badge></TableCell>

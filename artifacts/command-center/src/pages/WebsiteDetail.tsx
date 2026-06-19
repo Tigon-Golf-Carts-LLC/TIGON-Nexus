@@ -26,6 +26,8 @@ import { useListAnnotations, getListAnnotationsQueryKey } from "@workspace/api-c
 import { AnnotationsTimeline } from "@/components/AnnotationsTimeline";
 import { annotationMarkers } from "@/lib/annotationMarkers";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { AiInsights } from "@/components/AiInsights";
@@ -85,6 +87,25 @@ export default function WebsiteDetail() {
 
   const toggleStar = useToggleWebsiteStar();
 
+  const topQueriesRows = detail?.topQueries ?? [];
+  const {
+    sorted: sortedTopQueries,
+    sortKey: topQueriesSortKey,
+    sortDir: topQueriesSortDir,
+    toggleSort: topQueriesToggleSort,
+  } = useSortableTable(
+    topQueriesRows,
+    {
+      query: (q) => q.query,
+      clicks: (q) => q.clicks,
+      impressions: (q) => q.impressions,
+      ctr: (q) => q.ctr,
+      position: (q) => q.position,
+      trend: (q) => q.trend ?? null,
+    },
+    { initialKey: "clicks", initialDir: "desc" },
+  );
+
   if (isLoadingWebsite) {
     return <div className="space-y-6"><Skeleton className="h-10 w-[300px]" /><Skeleton className="h-[400px] w-full" /></div>;
   }
@@ -93,7 +114,7 @@ export default function WebsiteDetail() {
     return <div className="text-center py-12 text-muted-foreground">Website not found</div>;
   }
 
-  const { website, topQueries, topPages, opportunityFlags } = detail;
+  const { website, topPages, opportunityFlags } = detail;
 
   const handleToggleStar = () => {
     toggleStar.mutate(
@@ -265,17 +286,17 @@ export default function WebsiteDetail() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Query</TableHead>
-                    <TableHead className="text-right">Clicks</TableHead>
-                    <TableHead className="text-right">Imp</TableHead>
-                    <TableHead className="text-right">CTR</TableHead>
-                    <TableHead className="text-right">Pos</TableHead>
-                    <TableHead className="text-center">Trend</TableHead>
+                    <SortableHeader label="Query" sortKey="query" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="left" />
+                    <SortableHeader label="Clicks" sortKey="clicks" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="right" />
+                    <SortableHeader label="Imp" sortKey="impressions" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="right" />
+                    <SortableHeader label="CTR" sortKey="ctr" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="right" />
+                    <SortableHeader label="Pos" sortKey="position" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="right" />
+                    <SortableHeader label="Trend" sortKey="trend" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="center" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {topQueries?.length ? (
-                    topQueries.map((q, i) => (
+                  {sortedTopQueries.length ? (
+                    sortedTopQueries.map((q, i) => (
                       <TableRow key={i}>
                         <TableCell className="font-medium max-w-[200px] truncate">{q.query}</TableCell>
                         <TableCell className="text-right">{q.clicks.toLocaleString()}</TableCell>

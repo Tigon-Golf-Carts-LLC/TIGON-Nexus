@@ -19,6 +19,8 @@ import {
 import { format, parseISO } from "date-fns";
 import { Download, ScrollText } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 const ENTITY_TYPES = [
   "connection",
@@ -63,6 +65,18 @@ export default function AuditLog() {
         l.summary.toLowerCase().includes(needle),
     );
   }, [logs, actionFilter]);
+
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    filtered,
+    {
+      time: (l) => l.createdAt,
+      actor: (l) => l.actorEmail ?? "system",
+      action: (l) => l.action,
+      entity: (l) => l.entityType,
+      summary: (l) => l.summary,
+    },
+    { initialKey: "time", initialDir: "desc" },
+  );
 
   const handleExport = () => {
     exportToCsv("audit-log", filtered, [
@@ -129,11 +143,11 @@ export default function AuditLog() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[180px]">Time</TableHead>
-                  <TableHead>Actor</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Entity</TableHead>
-                  <TableHead>Summary</TableHead>
+                  <SortableHeader label="Time" sortKey="time" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" className="w-[180px]" />
+                  <SortableHeader label="Actor" sortKey="actor" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Action" sortKey="action" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Entity" sortKey="entity" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Summary" sortKey="summary" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -150,7 +164,7 @@ export default function AuditLog() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((log) => (
+                  sorted.map((log) => (
                     <TableRow key={log.id}>
                       <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                         {format(parseISO(log.createdAt), "MMM d, HH:mm")}

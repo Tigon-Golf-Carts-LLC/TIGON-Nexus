@@ -26,6 +26,8 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { RefreshCw, Play, AlertCircle, CheckCircle2, Download, Gauge } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 const FREQUENCY_OPTIONS = [
   { value: "manual", label: "Manual only" },
@@ -105,6 +107,22 @@ export default function SyncStatus() {
       { header: "Error", accessor: (j) => j.errorMessage ?? "" },
     ]);
   };
+
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    jobs ?? [],
+    {
+      source: (j) => j.source,
+      status: (j) => j.status,
+      started: (j) => j.startedAt,
+      duration: (j) =>
+        j.completedAt
+          ? Math.round(
+              (new Date(j.completedAt).getTime() - new Date(j.startedAt).getTime()) / 1000,
+            )
+          : null,
+    },
+    { initialKey: "started", initialDir: "desc" },
+  );
 
   const isSyncing = jobs?.some((j) => j.status === "pending" || j.status === "running");
 
@@ -222,11 +240,11 @@ export default function SyncStatus() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Status</TableHead>
+                  <SortableHeader label="Source" sortKey="source" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Status" sortKey="status" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
                   <TableHead className="w-[30%]">Progress</TableHead>
-                  <TableHead>Started</TableHead>
-                  <TableHead>Duration</TableHead>
+                  <SortableHeader label="Started" sortKey="started" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Duration" sortKey="duration" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
                   <TableHead>Details</TableHead>
                 </TableRow>
               </TableHeader>
@@ -236,7 +254,7 @@ export default function SyncStatus() {
                 ) : jobs?.length === 0 ? (
                   <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No sync history available.</TableCell></TableRow>
                 ) : (
-                  jobs?.map((job) => (
+                  sorted.map((job) => (
                     <TableRow key={job.id}>
                       <TableCell className="font-medium capitalize">{job.source.replace(/_/g, " ")}</TableCell>
                       <TableCell>

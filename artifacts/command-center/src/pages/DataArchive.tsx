@@ -62,6 +62,8 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 function fmtBytes(n: number | null | undefined): string {
   if (!n || n <= 0) return "—";
@@ -425,6 +427,52 @@ export default function DataArchive() {
 
   const sources = archive?.sources ?? [];
 
+  const {
+    sorted: sortedSources,
+    sortKey: sourcesSortKey,
+    sortDir: sourcesSortDir,
+    toggleSort: toggleSourcesSort,
+  } = useSortableTable(
+    sources,
+    {
+      source: (s) => s.label,
+      held: (s) => s.heldMonths,
+      platformLimit: (s) => s.platformRetentionMonths,
+      coverage: (s) => s.coverageStatus,
+      points: (s) => s.points,
+      yoy: (s) => s.yoyEligible,
+    },
+    { initialKey: "points", initialDir: "desc" },
+  );
+
+  const backupRuns = backups?.runs ?? [];
+
+  const {
+    sorted: sortedRuns,
+    sortKey: runsSortKey,
+    sortDir: runsSortDir,
+    toggleSort: toggleRunsSort,
+  } = useSortableTable(
+    backupRuns,
+    {
+      when: (r) => r.startedAt,
+      trigger: (r) => r.trigger,
+      status: (r) => r.status,
+      tables: (r) => r.tableCount,
+      size: (r) => r.sizeBytes,
+      verified: (r) => r.verified,
+      integrity: (r) =>
+        r.integrityCheckedAt == null
+          ? ""
+          : r.integrityOk === true
+            ? "passed"
+            : r.integrityOk === false
+              ? "failed"
+              : "inconclusive",
+    },
+    { initialKey: "when", initialDir: "desc" },
+  );
+
   const exportIntegrityHistory = async () => {
     setIsExportingHistory(true);
     try {
@@ -561,16 +609,53 @@ export default function DataArchive() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Source</TableHead>
-                  <TableHead>History held</TableHead>
-                  <TableHead>Platform limit</TableHead>
-                  <TableHead>Coverage</TableHead>
-                  <TableHead className="text-right">Data points</TableHead>
-                  <TableHead>YoY</TableHead>
+                  <SortableHeader
+                    label="Source"
+                    sortKey="source"
+                    activeKey={sourcesSortKey}
+                    dir={sourcesSortDir}
+                    onSort={toggleSourcesSort}
+                  />
+                  <SortableHeader
+                    label="History held"
+                    sortKey="held"
+                    activeKey={sourcesSortKey}
+                    dir={sourcesSortDir}
+                    onSort={toggleSourcesSort}
+                  />
+                  <SortableHeader
+                    label="Platform limit"
+                    sortKey="platformLimit"
+                    activeKey={sourcesSortKey}
+                    dir={sourcesSortDir}
+                    onSort={toggleSourcesSort}
+                  />
+                  <SortableHeader
+                    label="Coverage"
+                    sortKey="coverage"
+                    activeKey={sourcesSortKey}
+                    dir={sourcesSortDir}
+                    onSort={toggleSourcesSort}
+                  />
+                  <SortableHeader
+                    label="Data points"
+                    sortKey="points"
+                    activeKey={sourcesSortKey}
+                    dir={sourcesSortDir}
+                    onSort={toggleSourcesSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="YoY"
+                    sortKey="yoy"
+                    activeKey={sourcesSortKey}
+                    dir={sourcesSortDir}
+                    onSort={toggleSourcesSort}
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sources.map((s) => (
+                {sortedSources.map((s) => (
                   <TableRow key={s.key}>
                     <TableCell>
                       <div className="font-medium">{s.label}</div>
@@ -691,18 +776,61 @@ export default function DataArchive() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>When</TableHead>
-                    <TableHead>Trigger</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Tables</TableHead>
-                    <TableHead className="text-right">Size</TableHead>
-                    <TableHead>Verified</TableHead>
-                    <TableHead>Integrity</TableHead>
+                    <SortableHeader
+                      label="When"
+                      sortKey="when"
+                      activeKey={runsSortKey}
+                      dir={runsSortDir}
+                      onSort={toggleRunsSort}
+                    />
+                    <SortableHeader
+                      label="Trigger"
+                      sortKey="trigger"
+                      activeKey={runsSortKey}
+                      dir={runsSortDir}
+                      onSort={toggleRunsSort}
+                    />
+                    <SortableHeader
+                      label="Status"
+                      sortKey="status"
+                      activeKey={runsSortKey}
+                      dir={runsSortDir}
+                      onSort={toggleRunsSort}
+                    />
+                    <SortableHeader
+                      label="Tables"
+                      sortKey="tables"
+                      activeKey={runsSortKey}
+                      dir={runsSortDir}
+                      onSort={toggleRunsSort}
+                    />
+                    <SortableHeader
+                      label="Size"
+                      sortKey="size"
+                      activeKey={runsSortKey}
+                      dir={runsSortDir}
+                      onSort={toggleRunsSort}
+                      align="right"
+                    />
+                    <SortableHeader
+                      label="Verified"
+                      sortKey="verified"
+                      activeKey={runsSortKey}
+                      dir={runsSortDir}
+                      onSort={toggleRunsSort}
+                    />
+                    <SortableHeader
+                      label="Integrity"
+                      sortKey="integrity"
+                      activeKey={runsSortKey}
+                      dir={runsSortDir}
+                      onSort={toggleRunsSort}
+                    />
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(backups?.runs ?? []).map((r) => {
+                  {sortedRuns.map((r) => {
                     const canAct = r.status === "completed";
                     const verifyingThis = verifyBackup.isPending && verifyBackup.variables?.id === r.id;
                     const restoringThis = restoreCheck.isPending && restoreCheck.variables?.id === r.id;

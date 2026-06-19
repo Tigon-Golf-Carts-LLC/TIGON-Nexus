@@ -68,6 +68,8 @@ import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 const CHART_COLORS = [
   "hsl(var(--primary))",
@@ -159,6 +161,49 @@ export default function ShareOfVoice() {
     invalidateConfig();
     invalidateAnalytics();
   };
+
+  const movementRows = movements?.movements ?? [];
+  const {
+    sorted: sortedMovements,
+    sortKey: movementsSortKey,
+    sortDir: movementsSortDir,
+    toggleSort: movementsToggleSort,
+  } = useSortableTable(movementRows, {
+    keyword: (m) => m.keyword,
+    ourPrev: (m) => m.ourPreviousPosition,
+    ourNow: (m) => m.ourCurrentPosition,
+    delta: (m) => m.delta,
+    takenBy: (m) => m.takenByLabel ?? m.takenByDomain,
+  });
+
+  const featureRows = features?.rows ?? [];
+  const {
+    sorted: sortedFeatureRows,
+    sortKey: featuresSortKey,
+    sortDir: featuresSortDir,
+    toggleSort: featuresToggleSort,
+  } = useSortableTable(
+    featureRows,
+    {
+      keyword: (row) => row.keyword,
+    },
+    { initialKey: "keyword", initialDir: "asc" },
+  );
+
+  const rankingRows = rankings?.rows ?? [];
+  const {
+    sorted: sortedRankingRows,
+    sortKey: rankingsSortKey,
+    sortDir: rankingsSortDir,
+    toggleSort: rankingsToggleSort,
+  } = useSortableTable(
+    rankingRows,
+    {
+      keyword: (row) => row.keyword,
+      gap: (row) => row.gapToBestCompetitor,
+    },
+    { initialKey: "keyword", initialDir: "asc" },
+  );
 
   if (isLoadingConfig) {
     return (
@@ -757,16 +802,16 @@ export default function ShareOfVoice() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Keyword</TableHead>
-                <TableHead className="text-right">Our Prev</TableHead>
-                <TableHead className="text-right">Our Now</TableHead>
-                <TableHead className="text-right">Δ</TableHead>
-                <TableHead>Taken By</TableHead>
+                <SortableHeader label="Keyword" sortKey="keyword" activeKey={movementsSortKey} dir={movementsSortDir} onSort={movementsToggleSort} align="left" />
+                <SortableHeader label="Our Prev" sortKey="ourPrev" activeKey={movementsSortKey} dir={movementsSortDir} onSort={movementsToggleSort} align="right" />
+                <SortableHeader label="Our Now" sortKey="ourNow" activeKey={movementsSortKey} dir={movementsSortDir} onSort={movementsToggleSort} align="right" />
+                <SortableHeader label="Δ" sortKey="delta" activeKey={movementsSortKey} dir={movementsSortDir} onSort={movementsToggleSort} align="right" />
+                <SortableHeader label="Taken By" sortKey="takenBy" activeKey={movementsSortKey} dir={movementsSortDir} onSort={movementsToggleSort} align="left" />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {movements?.movements?.length ? (
-                movements.movements.map((m, i) => (
+              {sortedMovements.length ? (
+                sortedMovements.map((m, i) => (
                   <TableRow key={i}>
                     <TableCell className="font-medium max-w-[220px] truncate">{m.keyword}</TableCell>
                     <TableCell className="text-right">{m.ourPreviousPosition ?? "—"}</TableCell>
@@ -818,7 +863,7 @@ export default function ShareOfVoice() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Keyword</TableHead>
+                      <SortableHeader label="Keyword" sortKey="keyword" activeKey={featuresSortKey} dir={featuresSortDir} onSort={featuresToggleSort} align="left" />
                       {features.features.map((f) => (
                         <TableHead key={f} className="capitalize">
                           {f.replace(/_/g, " ")}
@@ -827,7 +872,7 @@ export default function ShareOfVoice() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {features.rows.map((row, i) => (
+                    {sortedFeatureRows.map((row, i) => (
                       <TableRow key={i}>
                         <TableCell className="font-medium max-w-[200px] truncate">{row.keyword}</TableCell>
                         {features.features.map((f) => {
@@ -878,7 +923,7 @@ export default function ShareOfVoice() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Keyword</TableHead>
+                    <SortableHeader label="Keyword" sortKey="keyword" activeKey={rankingsSortKey} dir={rankingsSortDir} onSort={rankingsToggleSort} align="left" />
                     {rankings.entities.map((e) => (
                       <TableHead
                         key={e.domain}
@@ -887,12 +932,12 @@ export default function ShareOfVoice() {
                         {e.isUs ? "Us" : e.label || e.domain}
                       </TableHead>
                     ))}
-                    <TableHead>Gap to best</TableHead>
+                    <SortableHeader label="Gap to best" sortKey="gap" activeKey={rankingsSortKey} dir={rankingsSortDir} onSort={rankingsToggleSort} align="left" />
                     <TableHead>SERP features</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rankings.rows.map((row) => {
+                  {sortedRankingRows.map((row) => {
                     const featureNames = Object.keys(row.features).filter(
                       (f) => row.features[f],
                     );

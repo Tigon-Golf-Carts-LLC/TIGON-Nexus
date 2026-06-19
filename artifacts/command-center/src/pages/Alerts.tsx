@@ -28,6 +28,8 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { Bell, Check, CheckCheck, Play, Download, ShieldAlert } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 import {
   getGetUnreadNotificationCountQueryKey,
   getListNotificationsQueryKey,
@@ -166,6 +168,19 @@ export default function Alerts() {
     );
   };
 
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    alerts ?? [],
+    {
+      severity: (a) => a.severity,
+      type: (a) => typeLabel(a.type),
+      title: (a) => a.title,
+      site: (a) => a.websiteDomain ?? "Portfolio",
+      status: (a) => a.status,
+      when: (a) => a.createdAt,
+    },
+    { initialKey: "when", initialDir: "desc" },
+  );
+
   const handleExport = () => {
     exportToCsv("alerts", alerts ?? [], [
       { header: "Type", accessor: (a) => typeLabel(a.type) },
@@ -255,12 +270,12 @@ export default function Alerts() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Severity</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Alert</TableHead>
-                  <TableHead>Site</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>When</TableHead>
+                  <SortableHeader label="Severity" sortKey="severity" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Type" sortKey="type" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Alert" sortKey="title" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Site" sortKey="site" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Status" sortKey="status" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="When" sortKey="when" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -270,7 +285,7 @@ export default function Alerts() {
                 ) : !alerts || alerts.length === 0 ? (
                   <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No alerts match these filters.</TableCell></TableRow>
                 ) : (
-                  alerts.map((a) => (
+                  sorted.map((a) => (
                     <TableRow key={a.id}>
                       <TableCell>
                         <Badge variant="outline" className={`capitalize ${SEVERITY_TONE[a.severity]}`}>{a.severity}</Badge>

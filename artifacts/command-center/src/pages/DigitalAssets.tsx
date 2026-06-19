@@ -77,7 +77,20 @@ import {
 import { exportToCsv } from "@/lib/exportCsv";
 import { useToast } from "@/hooks/use-toast";
 
-type SortKey = "domain" | "clicks" | "impressions" | "sessions" | "gscHealth" | "lastSynced";
+type SortKey =
+  | "domain"
+  | "clicks"
+  | "impressions"
+  | "sessions"
+  | "gscHealth"
+  | "lastSynced"
+  | "status"
+  | "pos"
+  | "tags";
+
+// Columns the API cannot order by — these are sorted client-side over the
+// loaded page of results (the server returns its default order for them).
+const CLIENT_SORT_KEYS = new Set<SortKey>(["gscHealth", "status", "pos", "tags"]);
 
 const BAR_COLORS = [
   "hsl(184 100% 40%)",
@@ -159,9 +172,18 @@ export default function DigitalAssets() {
   const { data: me } = useGetMe();
   const isAdmin = me?.role === "admin";
 
-  // "gscHealth" is a computed signal the server cannot order by, so it is sorted
-  // client-side; for that case we let the server return its default order.
-  const serverSortBy = sortBy === "gscHealth" ? undefined : sortBy;
+  // Some columns (computed GSC health, status, position, tags) cannot be ordered
+  // by the server, so they are sorted client-side; for those we let the server
+  // return its default order. The explicit checks keep the literal union the
+  // API expects (ListWebsitesSortBy).
+  const serverSortBy =
+    sortBy === "domain" ||
+    sortBy === "clicks" ||
+    sortBy === "impressions" ||
+    sortBy === "sessions" ||
+    sortBy === "lastSynced"
+      ? sortBy
+      : undefined;
 
   const { data: websites = [], isLoading } = useListWebsites({
     search: search || undefined,
@@ -258,15 +280,36 @@ export default function DigitalAssets() {
   // columns; the computed "GSC Health" column is sorted client-side (no-data
   // rows always sink to the bottom regardless of direction).
   const tableRows = useMemo(() => {
-    if (sortBy !== "gscHealth") return filtered;
+    if (!CLIENT_SORT_KEYS.has(sortBy)) return filtered;
     const dir = sortDir === "asc" ? 1 : -1;
+    const numeric = (a: number | null, b: number | null) => {
+      if (a == null && b == null) return 0;
+      if (a == null) return 1; // no-data rows always sink to the bottom
+      if (b == null) return -1;
+      return (a - b) * dir;
+    };
+    const text = (a: string, b: string) => {
+      if (!a && !b) return 0;
+      if (!a) return 1;
+      if (!b) return -1;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }) * dir;
+    };
     return [...filtered].sort((a, b) => {
-      const av = gscHealth(a);
-      const bv = gscHealth(b);
-      if (av == null && bv == null) return 0;
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      return (av - bv) * dir;
+      switch (sortBy) {
+        case "gscHealth":
+          return numeric(gscHealth(a), gscHealth(b));
+        case "pos": {
+          const ap = a.avgPosition7d != null ? Number(a.avgPosition7d) : null;
+          const bp = b.avgPosition7d != null ? Number(b.avgPosition7d) : null;
+          return numeric(ap && ap > 0 ? ap : null, bp && bp > 0 ? bp : null);
+        }
+        case "status":
+          return text(a.dataStatus ?? "", b.dataStatus ?? "");
+        case "tags":
+          return text((a.tags ?? []).join(", "), (b.tags ?? []).join(", "));
+        default:
+          return 0;
+      }
     });
   }, [filtered, sortBy, sortDir]);
 
@@ -335,7 +378,8 @@ export default function DigitalAssets() {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
       setSortBy(key);
-      setSortDir(key === "domain" ? "asc" : "desc");
+      const textColumns: SortKey[] = ["domain", "tags", "status"];
+      setSortDir(textColumns.includes(key) ? "asc" : "desc");
     }
   };
 
@@ -914,13 +958,13 @@ export default function DigitalAssets() {
                     />
                   </TableHead>
                   <TableHead><SortHeader label="Domain" sortKey="domain" /></TableHead>
-                  <TableHead>Tags</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead><SortHeader label="Tags" sortKey="tags" /></TableHead>
+                  <TableHead><SortHeader label="Status" sortKey="status" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Health" sortKey="gscHealth" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Clicks (7d)" sortKey="clicks" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Impressions" sortKey="impressions" /></TableHead>
                   <TableHead className="text-right"><SortHeader label="Sessions" sortKey="sessions" /></TableHead>
-                  <TableHead className="text-right">Pos</TableHead>
+                  <TableHead className="text-right"><SortHeader label="Pos" sortKey="pos" /></TableHead>
                   {isAdmin && <TableHead className="w-[48px]" />}
                 </TableRow>
               </TableHeader>

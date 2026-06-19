@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useQueryClient } from "@tanstack/react-query";
 import { Megaphone, RefreshCw, Download, ExternalLink, Phone } from "lucide-react";
 import {
@@ -33,6 +33,8 @@ import {
 } from "recharts";
 import { format, parseISO } from "date-fns";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 type Period = "7d" | "30d" | "90d" | "all";
 
@@ -66,6 +68,42 @@ export default function PaidChannels() {
   const trend = useMemo(
     () => (data?.trend ?? []).map((t) => ({ ...t, label: t.date })),
     [data?.trend],
+  );
+
+  const {
+    sorted: sortedAccounts,
+    sortKey: accountSortKey,
+    sortDir: accountSortDir,
+    toggleSort: toggleAccountSort,
+  } = useSortableTable(
+    data?.byAccount ?? [],
+    {
+      accountName: (a) => a.accountName,
+      platform: (a) => platformLabel(a.platform),
+      campaigns: (a) => a.campaigns,
+      cost: (a) => a.cost,
+      conversions: (a) => a.conversions,
+      roas: (a) => a.roas,
+    },
+    { initialKey: "cost", initialDir: "desc" },
+  );
+
+  const {
+    sorted: sortedCampaigns,
+    sortKey: campaignSortKey,
+    sortDir: campaignSortDir,
+    toggleSort: toggleCampaignSort,
+  } = useSortableTable(
+    data?.topCampaigns ?? [],
+    {
+      name: (c) => c.name,
+      website: (c) => c.domain ?? "",
+      status: (c) => c.status,
+      cost: (c) => c.cost,
+      conversions: (c) => c.conversions,
+      roas: (c) => c.roas,
+    },
+    { initialKey: "cost", initialDir: "desc" },
   );
 
   const handleExport = () => {
@@ -209,16 +247,58 @@ export default function PaidChannels() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Platform</TableHead>
-                  <TableHead className="text-right">Campaigns</TableHead>
-                  <TableHead className="text-right">Spend</TableHead>
-                  <TableHead className="text-right">Conv.</TableHead>
-                  <TableHead className="text-right">ROAS</TableHead>
+                  <SortableHeader
+                    label="Account"
+                    sortKey="accountName"
+                    activeKey={accountSortKey}
+                    dir={accountSortDir}
+                    onSort={toggleAccountSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Platform"
+                    sortKey="platform"
+                    activeKey={accountSortKey}
+                    dir={accountSortDir}
+                    onSort={toggleAccountSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Campaigns"
+                    sortKey="campaigns"
+                    activeKey={accountSortKey}
+                    dir={accountSortDir}
+                    onSort={toggleAccountSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="Spend"
+                    sortKey="cost"
+                    activeKey={accountSortKey}
+                    dir={accountSortDir}
+                    onSort={toggleAccountSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="Conv."
+                    sortKey="conversions"
+                    activeKey={accountSortKey}
+                    dir={accountSortDir}
+                    onSort={toggleAccountSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="ROAS"
+                    sortKey="roas"
+                    activeKey={accountSortKey}
+                    dir={accountSortDir}
+                    onSort={toggleAccountSort}
+                    align="right"
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.byAccount.map((a: AdAccountSummary) => (
+                {sortedAccounts.map((a: AdAccountSummary) => (
                   <TableRow key={a.accountId}>
                     <TableCell className="font-medium">{a.accountName}</TableCell>
                     <TableCell>{platformLabel(a.platform)}</TableCell>
@@ -247,16 +327,58 @@ export default function PaidChannels() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Campaign</TableHead>
-                  <TableHead>Website</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Spend</TableHead>
-                  <TableHead className="text-right">Conv.</TableHead>
-                  <TableHead className="text-right">ROAS</TableHead>
+                  <SortableHeader
+                    label="Campaign"
+                    sortKey="name"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Website"
+                    sortKey="website"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Status"
+                    sortKey="status"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Spend"
+                    sortKey="cost"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="Conv."
+                    sortKey="conversions"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="ROAS"
+                    sortKey="roas"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="right"
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.topCampaigns.map((c: AdCampaignSummary) => (
+                {sortedCampaigns.map((c: AdCampaignSummary) => (
                   <TableRow key={c.campaignId}>
                     <TableCell className="font-medium">{c.name}</TableCell>
                     <TableCell>

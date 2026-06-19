@@ -6,8 +6,10 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Megaphone, AlertTriangle, Phone } from "lucide-react";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 function money(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -21,6 +23,40 @@ function statusStyle(status: string): string {
 
 export function PaidPerformancePanel({ websiteId }: { websiteId: number }) {
   const { data, isLoading } = useGetWebsitePaidPerformance(websiteId);
+
+  const {
+    sorted: sortedCampaigns,
+    sortKey: campaignSortKey,
+    sortDir: campaignSortDir,
+    toggleSort: toggleCampaignSort,
+  } = useSortableTable(
+    data?.campaigns ?? [],
+    {
+      name: (c) => c.name,
+      status: (c) => c.status,
+      cost: (c) => c.cost,
+      conversions: (c) => c.conversions,
+      roas: (c) => c.roas,
+    },
+    { initialKey: "cost", initialDir: "desc" },
+  );
+
+  const {
+    sorted: sortedBlendedKeywords,
+    sortKey: keywordSortKey,
+    sortDir: keywordSortDir,
+    toggleSort: toggleKeywordSort,
+  } = useSortableTable(
+    data?.blendedKeywords ?? [],
+    {
+      keyword: (k) => k.keyword,
+      paidCost: (k) => k.paidCost,
+      paidConversions: (k) => k.paidConversions,
+      organicPosition: (k) => k.organicPosition ?? null,
+      wastedSpend: (k) => k.wastedSpend,
+    },
+    { initialKey: "paidCost", initialDir: "desc" },
+  );
 
   if (isLoading) {
     return <Skeleton className="h-[320px] w-full" />;
@@ -86,15 +122,50 @@ export function PaidPerformancePanel({ websiteId }: { websiteId: number }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Campaign</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Spend</TableHead>
-                  <TableHead className="text-right">Conv.</TableHead>
-                  <TableHead className="text-right">ROAS</TableHead>
+                  <SortableHeader
+                    label="Campaign"
+                    sortKey="name"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Status"
+                    sortKey="status"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Spend"
+                    sortKey="cost"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="Conv."
+                    sortKey="conversions"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="ROAS"
+                    sortKey="roas"
+                    activeKey={campaignSortKey}
+                    dir={campaignSortDir}
+                    onSort={toggleCampaignSort}
+                    align="right"
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.campaigns.map((c: AdCampaignSummary) => (
+                {sortedCampaigns.map((c: AdCampaignSummary) => (
                   <TableRow key={c.campaignId}>
                     <TableCell className="font-medium">{c.name}</TableCell>
                     <TableCell>
@@ -120,15 +191,50 @@ export function PaidPerformancePanel({ websiteId }: { websiteId: number }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Keyword</TableHead>
-                  <TableHead className="text-right">Paid Spend</TableHead>
-                  <TableHead className="text-right">Paid Conv.</TableHead>
-                  <TableHead className="text-right">Organic Pos.</TableHead>
-                  <TableHead>Flag</TableHead>
+                  <SortableHeader
+                    label="Keyword"
+                    sortKey="keyword"
+                    activeKey={keywordSortKey}
+                    dir={keywordSortDir}
+                    onSort={toggleKeywordSort}
+                    align="left"
+                  />
+                  <SortableHeader
+                    label="Paid Spend"
+                    sortKey="paidCost"
+                    activeKey={keywordSortKey}
+                    dir={keywordSortDir}
+                    onSort={toggleKeywordSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="Paid Conv."
+                    sortKey="paidConversions"
+                    activeKey={keywordSortKey}
+                    dir={keywordSortDir}
+                    onSort={toggleKeywordSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="Organic Pos."
+                    sortKey="organicPosition"
+                    activeKey={keywordSortKey}
+                    dir={keywordSortDir}
+                    onSort={toggleKeywordSort}
+                    align="right"
+                  />
+                  <SortableHeader
+                    label="Flag"
+                    sortKey="wastedSpend"
+                    activeKey={keywordSortKey}
+                    dir={keywordSortDir}
+                    onSort={toggleKeywordSort}
+                    align="left"
+                  />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.blendedKeywords.map((k: BlendedKeyword, i: number) => (
+                {sortedBlendedKeywords.map((k: BlendedKeyword, i: number) => (
                   <TableRow key={i} className={k.wastedSpend ? "bg-destructive/5" : undefined}>
                     <TableCell className="font-medium">{k.keyword}</TableCell>
                     <TableCell className="text-right">{money(k.paidCost)}</TableCell>

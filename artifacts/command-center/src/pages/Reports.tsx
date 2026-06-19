@@ -71,6 +71,8 @@ import {
   Legend,
 } from "recharts";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
@@ -152,6 +154,92 @@ function KpiTile({
 }
 
 // ─── Tab: Completed Work ─────────────────────────────────────────────────────
+
+function CompletedWorkTable({ rows }: { rows: CompletedWorkItem[] }) {
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    rows,
+    {
+      completed: (i) => i.completedAt,
+      type: (i) => i.kind,
+      title: (i) => i.title,
+      domain: (i) => i.domain ?? "",
+      by: (i) => i.reviewedBy ?? "",
+    },
+    { initialKey: "completed", initialDir: "desc" },
+  );
+
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <SortableHeader
+              className="w-[150px]"
+              label="Completed"
+              sortKey="completed"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              className="w-[110px]"
+              label="Type"
+              sortKey="type"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="Title"
+              sortKey="title"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="Domain"
+              sortKey="domain"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="By"
+              sortKey="by"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.map((i) => (
+            <TableRow key={i.id}>
+              <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                {format(parseISO(i.completedAt), "MMM d, HH:mm")}
+              </TableCell>
+              <TableCell>
+                <Badge
+                  variant={i.kind === "insight" ? "default" : "secondary"}
+                  className="text-xs"
+                >
+                  {i.kind === "insight" ? "Insight" : "Reviewed"}
+                </Badge>
+              </TableCell>
+              <TableCell className="text-sm">{i.title}</TableCell>
+              <TableCell className="text-sm text-muted-foreground">
+                {i.domain ?? <span className="italic">Portfolio</span>}
+              </TableCell>
+              <TableCell className="text-sm text-muted-foreground">
+                {i.reviewedBy ?? <span className="italic">—</span>}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
 
 function CompletedWorkTab() {
   const [period, setPeriod] = useState<Period>("this_month");
@@ -252,49 +340,7 @@ function CompletedWorkTab() {
               <CardDescription>{rows.length} item(s)</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[150px]">Completed</TableHead>
-                      <TableHead className="w-[110px]">Type</TableHead>
-                      <TableHead>Title</TableHead>
-                      <TableHead>Domain</TableHead>
-                      <TableHead>By</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((i) => (
-                      <TableRow key={i.id}>
-                        <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                          {format(parseISO(i.completedAt), "MMM d, HH:mm")}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              i.kind === "insight" ? "default" : "secondary"
-                            }
-                            className="text-xs"
-                          >
-                            {i.kind === "insight" ? "Insight" : "Reviewed"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm">{i.title}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {i.domain ?? (
-                            <span className="italic">Portfolio</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {i.reviewedBy ?? (
-                            <span className="italic">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <CompletedWorkTable rows={rows} />
             </CardContent>
           </Card>
         ))
@@ -304,6 +350,166 @@ function CompletedWorkTab() {
 }
 
 // ─── Tab: Performance ────────────────────────────────────────────────────────
+
+function PerformersTable({ items }: { items: PerformerItem[] }) {
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    items,
+    {
+      domain: (w) => w.domain,
+      clicks: (w) => w.clicks7d,
+      change: (w) => w.clicksChange,
+      health: (w) => w.healthScore,
+    },
+    { initialKey: "clicks", initialDir: "desc" },
+  );
+
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <SortableHeader
+              label="Domain"
+              sortKey="domain"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="Clicks"
+              sortKey="clicks"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Δ%"
+              sortKey="change"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Health"
+              sortKey="health"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.map((w: PerformerItem) => (
+            <TableRow key={w.websiteId}>
+              <TableCell className="text-sm">{w.domain}</TableCell>
+              <TableCell className="text-right text-sm tabular-nums">
+                {fmt(w.clicks7d)}
+              </TableCell>
+              <TableCell
+                className={`text-right text-sm tabular-nums ${
+                  w.clicksChange >= 0
+                    ? "text-emerald-500"
+                    : "text-destructive"
+                }`}
+              >
+                {w.clicksChange >= 0 ? "+" : ""}
+                {w.clicksChange}%
+              </TableCell>
+              <TableCell className="text-right text-sm tabular-nums">
+                {w.healthScore}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function NeedsAttentionTable({ items }: { items: NeedsAttentionItem[] }) {
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    items,
+    {
+      domain: (w) => w.domain,
+      reason: (w) => w.reason,
+      clicks: (w) => w.clicks7d,
+      health: (w) => w.healthScore,
+      avgPos: (w) => w.avgPosition,
+    },
+    { initialKey: "clicks", initialDir: "desc" },
+  );
+
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <SortableHeader
+              label="Domain"
+              sortKey="domain"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="Reason"
+              sortKey="reason"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="Clicks"
+              sortKey="clicks"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Health"
+              sortKey="health"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Avg pos."
+              sortKey="avgPos"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.map((w: NeedsAttentionItem) => (
+            <TableRow key={w.websiteId}>
+              <TableCell className="text-sm">{w.domain}</TableCell>
+              <TableCell className="text-sm text-muted-foreground">
+                {w.reason}
+              </TableCell>
+              <TableCell className="text-right text-sm tabular-nums">
+                {fmt(w.clicks7d)}
+              </TableCell>
+              <TableCell className="text-right text-sm tabular-nums">
+                {w.healthScore}
+              </TableCell>
+              <TableCell className="text-right text-sm tabular-nums">
+                {w.avgPosition}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
 
 function PerformanceTab() {
   const { data, isLoading } = useGetPerformanceReport({
@@ -395,41 +601,7 @@ function PerformanceTab() {
                 No data yet.
               </p>
             ) : (
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Domain</TableHead>
-                      <TableHead className="text-right">Clicks</TableHead>
-                      <TableHead className="text-right">Δ%</TableHead>
-                      <TableHead className="text-right">Health</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.topPerformers.map((w: PerformerItem) => (
-                      <TableRow key={w.websiteId}>
-                        <TableCell className="text-sm">{w.domain}</TableCell>
-                        <TableCell className="text-right text-sm tabular-nums">
-                          {fmt(w.clicks7d)}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right text-sm tabular-nums ${
-                            w.clicksChange >= 0
-                              ? "text-emerald-500"
-                              : "text-destructive"
-                          }`}
-                        >
-                          {w.clicksChange >= 0 ? "+" : ""}
-                          {w.clicksChange}%
-                        </TableCell>
-                        <TableCell className="text-right text-sm tabular-nums">
-                          {w.healthScore}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <PerformersTable items={data.topPerformers} />
             )}
           </CardContent>
         </Card>
@@ -445,41 +617,7 @@ function PerformanceTab() {
                 No data yet.
               </p>
             ) : (
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Domain</TableHead>
-                      <TableHead className="text-right">Clicks</TableHead>
-                      <TableHead className="text-right">Δ%</TableHead>
-                      <TableHead className="text-right">Health</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.bottomPerformers.map((w: PerformerItem) => (
-                      <TableRow key={w.websiteId}>
-                        <TableCell className="text-sm">{w.domain}</TableCell>
-                        <TableCell className="text-right text-sm tabular-nums">
-                          {fmt(w.clicks7d)}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right text-sm tabular-nums ${
-                            w.clicksChange >= 0
-                              ? "text-emerald-500"
-                              : "text-destructive"
-                          }`}
-                        >
-                          {w.clicksChange >= 0 ? "+" : ""}
-                          {w.clicksChange}%
-                        </TableCell>
-                        <TableCell className="text-right text-sm tabular-nums">
-                          {w.healthScore}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <PerformersTable items={data.bottomPerformers} />
             )}
           </CardContent>
         </Card>
@@ -500,38 +638,7 @@ function PerformanceTab() {
               Everything looks healthy — nothing needs attention.
             </p>
           ) : (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Domain</TableHead>
-                    <TableHead>Reason</TableHead>
-                    <TableHead className="text-right">Clicks</TableHead>
-                    <TableHead className="text-right">Health</TableHead>
-                    <TableHead className="text-right">Avg pos.</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.needsAttention.map((w: NeedsAttentionItem) => (
-                    <TableRow key={w.websiteId}>
-                      <TableCell className="text-sm">{w.domain}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {w.reason}
-                      </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">
-                        {fmt(w.clicks7d)}
-                      </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">
-                        {w.healthScore}
-                      </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">
-                        {w.avgPosition}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <NeedsAttentionTable items={data.needsAttention} />
           )}
         </CardContent>
       </Card>
@@ -877,6 +984,117 @@ function PrioritiesTab() {
 
 // ─── Search (SERP) cost ──────────────────────────────────────────────────────
 
+function CostByDomainTable({
+  rows,
+  usd,
+  usd4,
+}: {
+  rows: SerpCostReportRow[];
+  usd: (n: number) => string;
+  usd4: (n: number) => string;
+}) {
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    rows,
+    {
+      domain: (r) => r.domain,
+      schedule: (r) => (r.enabled ? r.frequency : "off"),
+      keywords: (r) => r.keywordCount,
+      estMonthly: (r) => r.estimatedMonthlyCostUsd,
+      actual: (r) => r.actualCostUsd,
+      queries: (r) => r.actualQueries,
+      lastRun: (r) => r.lastRunAt,
+    },
+    { initialKey: "estMonthly", initialDir: "desc" },
+  );
+
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <SortableHeader
+              label="Domain"
+              sortKey="domain"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="Schedule"
+              sortKey="schedule"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+            <SortableHeader
+              label="Keywords"
+              sortKey="keywords"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Est. Monthly"
+              sortKey="estMonthly"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Actual Spend"
+              sortKey="actual"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Queries"
+              sortKey="queries"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+              align="right"
+            />
+            <SortableHeader
+              label="Last Run"
+              sortKey="lastRun"
+              activeKey={sortKey}
+              dir={sortDir}
+              onSort={toggleSort}
+            />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sorted.map((r) => (
+            <TableRow key={r.websiteId}>
+              <TableCell className="font-medium">{r.domain}</TableCell>
+              <TableCell>
+                {r.enabled ? (
+                  <Badge variant="secondary">{r.frequency}</Badge>
+                ) : (
+                  <Badge variant="outline">off</Badge>
+                )}
+              </TableCell>
+              <TableCell className="text-right">{fmt(r.keywordCount)}</TableCell>
+              <TableCell className="text-right">
+                {r.enabled ? usd(r.estimatedMonthlyCostUsd) : "—"}
+              </TableCell>
+              <TableCell className="text-right">{usd4(r.actualCostUsd)}</TableCell>
+              <TableCell className="text-right">{fmt(r.actualQueries)}</TableCell>
+              <TableCell className="text-muted-foreground">
+                {r.lastRunAt ? format(parseISO(r.lastRunAt), "MMM d, yyyy h:mm a") : "—"}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 function SearchCostTab() {
   const { data, isLoading } = useGetSerpCostReport({
     query: { queryKey: getGetSerpCostReportQueryKey() },
@@ -956,44 +1174,7 @@ function SearchCostTab() {
               No tracked domains yet.
             </p>
           ) : (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Domain</TableHead>
-                    <TableHead>Schedule</TableHead>
-                    <TableHead className="text-right">Keywords</TableHead>
-                    <TableHead className="text-right">Est. Monthly</TableHead>
-                    <TableHead className="text-right">Actual Spend</TableHead>
-                    <TableHead className="text-right">Queries</TableHead>
-                    <TableHead>Last Run</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {perDomain.map((r) => (
-                    <TableRow key={r.websiteId}>
-                      <TableCell className="font-medium">{r.domain}</TableCell>
-                      <TableCell>
-                        {r.enabled ? (
-                          <Badge variant="secondary">{r.frequency}</Badge>
-                        ) : (
-                          <Badge variant="outline">off</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">{fmt(r.keywordCount)}</TableCell>
-                      <TableCell className="text-right">
-                        {r.enabled ? usd(r.estimatedMonthlyCostUsd) : "—"}
-                      </TableCell>
-                      <TableCell className="text-right">{usd4(r.actualCostUsd)}</TableCell>
-                      <TableCell className="text-right">{fmt(r.actualQueries)}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {r.lastRunAt ? format(parseISO(r.lastRunAt), "MMM d, yyyy h:mm a") : "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <CostByDomainTable rows={perDomain} usd={usd} usd4={usd4} />
           )}
         </CardContent>
       </Card>

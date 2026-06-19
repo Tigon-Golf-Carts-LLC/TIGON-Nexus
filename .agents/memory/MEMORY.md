@@ -14,3 +14,4 @@
 - [Clerk sign-in UI customization](clerk-ui-customization.md) — hide dev badge via stable .cl-footerItem (not emotion classes); add footer outside <SignIn>; domain allowlist is app-side only.
 - [SERP/external-API spend controls](serp-cost-controls.md) — confirm before metered API spend; record actual per-run cost to a ledger; report estimated + actual.
 - [Orval body naming (TS2308)](orval-body-naming.md) — POST requestBody must `$ref` a component named differently from `<OperationId>Body`, else zod schema + TS type collide on re-export.
+- [Sortable table pattern](sortable-table-pattern.md) — shared useSortableTable + SortableHeader; map over `sorted`; NoInfer<K> so key type comes from accessors not initialKey; DigitalAssets is server/client hybrid.

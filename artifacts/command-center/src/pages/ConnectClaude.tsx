@@ -20,6 +20,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import { Copy, Check, Plug, Trash2, ShieldCheck } from "lucide-react";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 
 const MCP_URL = `${window.location.origin}/mcp`;
 
@@ -40,6 +42,17 @@ export default function ConnectClaude() {
     query: { queryKey: getListConnectedAppsQueryKey() },
   });
   const revoke = useRevokeConnectedApp();
+
+  const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(
+    apps,
+    {
+      app: (a) => a.clientName,
+      access: (a) => a.scope ?? "mcp:read",
+      connected: (a) => a.createdAt,
+      lastUsed: (a) => a.lastUsedAt ?? null,
+    },
+    { initialKey: "connected", initialDir: "desc" },
+  );
 
   const copyUrl = async () => {
     try {
@@ -140,15 +153,15 @@ export default function ConnectClaude() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>App</TableHead>
-                  <TableHead>Access</TableHead>
-                  <TableHead>Connected</TableHead>
-                  <TableHead>Last used</TableHead>
+                  <SortableHeader label="App" sortKey="app" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Access" sortKey="access" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Connected" sortKey="connected" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
+                  <SortableHeader label="Last used" sortKey="lastUsed" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {apps.map((app) => (
+                {sorted.map((app) => (
                   <TableRow key={app.id}>
                     <TableCell className="font-medium text-foreground">{app.clientName}</TableCell>
                     <TableCell>

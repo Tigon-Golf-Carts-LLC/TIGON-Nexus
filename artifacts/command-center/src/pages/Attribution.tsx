@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useSortableTable } from "@/hooks/useSortableTable";
+import { SortableHeader } from "@/components/SortableHeader";
 import {
   Link2,
   Download,
@@ -115,6 +117,26 @@ export default function Attribution() {
   }
 
   const totals = report?.totals;
+
+  const {
+    sorted: sortedByPlatform,
+    sortKey: platformSortKey,
+    sortDir: platformSortDir,
+    toggleSort: togglePlatformSort,
+  } = useSortableTable(
+    report?.byPlatform ?? [],
+    {
+      platform: (p) => PLATFORM_LABELS[p.platform] ?? p.platform,
+      posts: (p) => p.posts,
+      sessions: (p) => p.sessions,
+      conversions: (p) => p.conversions,
+      conversionRatePct: (p) => p.conversionRatePct,
+      revenue: (p) => p.revenue,
+      revenuePerPost: (p) => p.revenuePerPost,
+      revenuePerSession: (p) => p.revenuePerSession,
+    },
+    { initialKey: "revenue", initialDir: "desc" },
+  );
 
   return (
     <div className="p-6 space-y-6">
@@ -217,18 +239,82 @@ export default function Attribution() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                    <th className="py-2 pr-4 font-medium">Platform</th>
-                    <th className="py-2 pr-4 font-medium text-right">Posts</th>
-                    <th className="py-2 pr-4 font-medium text-right">Sessions</th>
-                    <th className="py-2 pr-4 font-medium text-right">Conversions</th>
-                    <th className="py-2 pr-4 font-medium text-right">Conv. Rate</th>
-                    <th className="py-2 pr-4 font-medium text-right">Revenue</th>
-                    <th className="py-2 pr-4 font-medium text-right">Rev / Post</th>
-                    <th className="py-2 font-medium text-right">Rev / Session</th>
+                    <SortableHeader
+                      label="Platform"
+                      sortKey="platform"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="left"
+                      className="py-2 pr-4"
+                    />
+                    <SortableHeader
+                      label="Posts"
+                      sortKey="posts"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="right"
+                      className="py-2 pr-4"
+                    />
+                    <SortableHeader
+                      label="Sessions"
+                      sortKey="sessions"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="right"
+                      className="py-2 pr-4"
+                    />
+                    <SortableHeader
+                      label="Conversions"
+                      sortKey="conversions"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="right"
+                      className="py-2 pr-4"
+                    />
+                    <SortableHeader
+                      label="Conv. Rate"
+                      sortKey="conversionRatePct"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="right"
+                      className="py-2 pr-4"
+                    />
+                    <SortableHeader
+                      label="Revenue"
+                      sortKey="revenue"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="right"
+                      className="py-2 pr-4"
+                    />
+                    <SortableHeader
+                      label="Rev / Post"
+                      sortKey="revenuePerPost"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="right"
+                      className="py-2 pr-4"
+                    />
+                    <SortableHeader
+                      label="Rev / Session"
+                      sortKey="revenuePerSession"
+                      activeKey={platformSortKey}
+                      dir={platformSortDir}
+                      onSort={togglePlatformSort}
+                      align="right"
+                      className="py-2"
+                    />
                   </tr>
                 </thead>
                 <tbody>
-                  {report.byPlatform.map((p) => (
+                  {sortedByPlatform.map((p) => (
                     <tr key={p.platform} className="border-b border-border/50">
                       <td className="py-2 pr-4 font-medium">
                         {PLATFORM_LABELS[p.platform] ?? p.platform}
