@@ -1,6 +1,7 @@
 - [Alerting & Anomaly Detection](alerting-anomaly.md) — seeded uptime/Slack/email; dedupe invariant: never move an alert out of `resolved` or future alerts get suppressed.
 - [Technical SEO Health](technical-seo-health.md) — REAL CWV (PageSpeed/CrUX) + live crawler (cheerio); NOT gated by simulated flag; never fabricate; SSRF-guarded; healthScore = 50% technical + 50% perf.
 - [AI Search Visibility](ai-search-visibility.md) — seeded AI-crawler/citation/robots layer; service & seed gens must stay byte-identical; citations reuse serpFeatureOwnership feature ai_overview.
+- [Share of Voice (real SERP)](share-of-voice.md) — real Google ranks via DataForSEO (no self-scrape); selected by creds not sim flag; cron + manual route gates in lockstep; never fabricate; cost gated by per-site keywords.
 - [UTM Attribution](utm-attribution.md) — seeded Publisher attribution; rows only for published posts with utmEnabled !== false; service & seed gens byte-identical; invalidate attribution query on post mutations.
 - [Paid Channels & Call Tracking](paid-channels.md) — seeded Google/Microsoft Ads + CallRail; service & seed gens byte-identical; wastedSpend when organic pos<=1.5 & paid cost>0; connectors are token-based oauthSupported:false.
 - [Reviewed & Fixed check-off](reviewed-fixed-checkoff.md) — auditable WHO+WHEN check-off; asset_reviews table (1/site, upsert/delete) + ai_insights.reviewedBy; reviewer always req.userEmail; safeParse→400; new route needs server restart.

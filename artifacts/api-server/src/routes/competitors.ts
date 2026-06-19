@@ -21,6 +21,7 @@ import {
   runSerpTracking,
 } from "../lib/serpService";
 import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
+import { dataForSeoConfigured } from "../lib/dataForSeo";
 
 const router = Router();
 
@@ -382,7 +383,7 @@ router.get("/websites/:websiteId/serp-features", requireAuth, async (req, res) =
 
 router.post("/serp-tracking/run", requireAuth, requireAnalyst, async (req, res) => {
   try {
-    if (!simulatedDataEnabled()) {
+    if (!dataForSeoConfigured() && !simulatedDataEnabled()) {
       res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
       return;
     }
