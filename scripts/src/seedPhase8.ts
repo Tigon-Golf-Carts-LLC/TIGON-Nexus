@@ -218,12 +218,14 @@ async function main() {
     // ── Config ───────────────────────────────────────────────────────────────
     const frequency: "daily" | "weekly" = rand() < 0.4 ? "daily" : "weekly";
     const dates = datesFor(frequency);
+    // Scheduling starts OFF — the team opts each domain in by choosing a cadence.
+    // Historical snapshots below still populate so charts render immediately.
     await db
       .insert(websiteSerpConfigTable)
       .values({
         websiteId: w.id,
         frequency,
-        enabled: true,
+        enabled: false,
         lastTrackedAt: new Date(`${dates[dates.length - 1]}T08:00:00Z`),
       })
       .onConflictDoNothing();

@@ -154,7 +154,7 @@ export async function getSerpConfigWithCost(websiteId: number): Promise<SerpConf
   ).length;
 
   const frequency = (config?.frequency ?? "weekly") as SerpFrequency;
-  const enabled = config?.enabled ?? true;
+  const enabled = config?.enabled ?? false;
   // Scheduled cost is zero when scheduling is off — only on-demand scans occur.
   const { estimatedMonthlyQueries, estimatedMonthlyCostUsd } = enabled
     ? computeConfigCost(frequency, keywordCount)
@@ -199,15 +199,16 @@ export async function upsertSerpConfig(
     .values({
       websiteId,
       frequency: patch.frequency ?? "weekly",
-      enabled: patch.enabled ?? true,
+      enabled: patch.enabled ?? false,
       updatedByUserId,
     })
     .returning();
   return created;
 }
 
-// Ensure a config row exists (default weekly/enabled) so the tracker picks up
-// the site. No-op if a row already exists — preserves existing settings.
+// Ensure a config row exists so manual scans / cost estimates have something to
+// read. Scheduling defaults to OFF — a site only auto-scans once the user picks
+// a cadence. No-op if a row already exists, preserving existing settings.
 export async function ensureSerpConfig(
   websiteId: number,
   createdByUserId: number | null,
@@ -218,7 +219,7 @@ export async function ensureSerpConfig(
   if (existing) return;
   await db
     .insert(websiteSerpConfigTable)
-    .values({ websiteId, frequency: "weekly", enabled: true, updatedByUserId: createdByUserId })
+    .values({ websiteId, frequency: "weekly", enabled: false, updatedByUserId: createdByUserId })
     .onConflictDoNothing();
 }
 

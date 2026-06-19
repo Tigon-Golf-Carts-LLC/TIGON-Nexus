@@ -87,7 +87,7 @@ export const websiteSerpConfigTable = pgTable("website_serp_config", {
     .unique()
     .references(() => websitesTable.id, { onDelete: "cascade" }),
   frequency: serpTrackingFrequencyEnum("frequency").notNull().default("weekly"),
-  enabled: boolean("enabled").notNull().default(true),
+  enabled: boolean("enabled").notNull().default(false),
   lastTrackedAt: timestamp("last_tracked_at"),
   updatedByUserId: integer("updated_by_user_id").references(() => usersTable.id, {
     onDelete: "set null",
