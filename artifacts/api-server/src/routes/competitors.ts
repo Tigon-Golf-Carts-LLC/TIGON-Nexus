@@ -28,6 +28,7 @@ import {
   latestSerpRun,
   NoSerpDataError,
 } from "../lib/serpAiService";
+import { crawlSitemap } from "../lib/sitemapService";
 import { GenerationInProgressError } from "../lib/aiService";
 import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 import { dataForSeoConfigured } from "../lib/dataForSeo";
@@ -315,7 +316,11 @@ router.put("/websites/:websiteId/serp-config", requireAuth, requireAnalyst, asyn
     }
     await upsertSerpConfig(
       websiteId,
-      { frequency: parsed.data.frequency, enabled: parsed.data.enabled },
+      {
+        frequency: parsed.data.frequency,
+        enabled: parsed.data.enabled,
+        sitemapUrl: parsed.data.sitemapUrl,
+      },
       req.userId ?? null,
     );
     await writeAuditLog({
@@ -325,7 +330,11 @@ router.put("/websites/:websiteId/serp-config", requireAuth, requireAnalyst, asyn
       entityType: "website",
       entityId: websiteId,
       summary: `Updated SERP tracking config for ${website.domain}`,
-      metadata: { frequency: parsed.data.frequency, enabled: parsed.data.enabled },
+      metadata: {
+        frequency: parsed.data.frequency,
+        enabled: parsed.data.enabled,
+        sitemapUrl: parsed.data.sitemapUrl,
+      },
     });
     const config = await getSerpConfigWithCost(websiteId);
     res.json(config);
@@ -334,6 +343,36 @@ router.put("/websites/:websiteId/serp-config", requireAuth, requireAnalyst, asyn
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.post(
+  "/websites/:websiteId/sitemap/crawl",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const website = await findWebsite(websiteId);
+      if (!website) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+      const result = await crawlSitemap(websiteId);
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.sitemap_crawl",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Crawled sitemap for ${website.domain} (${result.pageCount} pages)`,
+        metadata: { pageCount: result.pageCount },
+      });
+      res.json(result);
+    } catch (err) {
+      req.log.error({ err }, "Failed to crawl sitemap");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 // ── Share of voice + movements + features ────────────────────────────────────
 router.get("/websites/:websiteId/share-of-voice", requireAuth, async (req, res) => {
@@ -429,6 +468,8 @@ function formatRecommendation(
     ourPosition: r.ourPosition,
     targetCompetitorDomain: r.targetCompetitorDomain,
     targetCompetitorPosition: r.targetCompetitorPosition,
+    targetPageUrl: r.targetPageUrl,
+    suggestedTitle: r.suggestedTitle,
     priority: r.priority,
     summary: r.summary,
     actionPlan: r.actionPlan ?? [],

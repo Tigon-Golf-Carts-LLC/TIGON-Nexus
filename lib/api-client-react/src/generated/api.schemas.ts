@@ -1394,6 +1394,11 @@ export interface SerpConfig {
   enabled: boolean;
   /** @nullable */
   lastTrackedAt?: string | null;
+  /** @nullable */
+  sitemapUrl?: string | null;
+  /** @nullable */
+  pagesCrawledAt?: string | null;
+  pageCount: number;
   keywordCount: number;
   competitorCount: number;
   costPerQueryUsd: number;
@@ -1413,6 +1418,15 @@ export const SerpConfigInputFrequency = {
 export interface SerpConfigInput {
   frequency?: SerpConfigInputFrequency;
   enabled?: boolean;
+  /** @nullable */
+  sitemapUrl?: string | null;
+}
+
+export interface SitemapCrawlResult {
+  pageCount: number;
+  /** @nullable */
+  crawledAt?: string | null;
+  message: string;
 }
 
 export interface ShareOfVoiceEntity {
@@ -1582,6 +1596,10 @@ export interface SerpRecommendation {
   targetCompetitorDomain?: string | null;
   /** @nullable */
   targetCompetitorPosition?: number | null;
+  /** @nullable */
+  targetPageUrl?: string | null;
+  /** @nullable */
+  suggestedTitle?: string | null;
   priority: SerpRecommendationPriority;
   summary: string;
   actionPlan: SerpRecommendationStep[];

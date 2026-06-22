@@ -92,6 +92,10 @@ export const websiteSerpConfigTable = pgTable("website_serp_config", {
   frequency: serpTrackingFrequencyEnum("frequency").notNull().default("weekly"),
   enabled: boolean("enabled").notNull().default(false),
   lastTrackedAt: timestamp("last_tracked_at"),
+  // Optional sitemap.xml URL crawled to build the page inventory that grounds
+  // AI outranking recommendations in the site's actual pages.
+  sitemapUrl: text("sitemap_url"),
+  pagesCrawledAt: timestamp("pages_crawled_at"),
   updatedByUserId: integer("updated_by_user_id").references(() => usersTable.id, {
     onDelete: "set null",
   }),
@@ -103,6 +107,33 @@ export const insertSerpConfigSchema = createInsertSchema(
 ).omit({ id: true, updatedAt: true });
 export type InsertSerpConfig = z.infer<typeof insertSerpConfigSchema>;
 export type SerpConfig = typeof websiteSerpConfigTable.$inferSelect;
+
+// ── Website page inventory (crawled from the site's sitemap.xml) ──────────────
+// One row per crawled URL. Replaced on each crawl. Powers page-aware AI
+// recommendations that name the exact existing page (URL + title) to update.
+export const websitePagesTable = pgTable(
+  "website_pages",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    title: text("title"),
+    crawledAt: timestamp("crawled_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("website_page_unique").on(t.websiteId, t.url),
+    index("website_page_site_idx").on(t.websiteId),
+  ],
+);
+
+export const insertWebsitePageSchema = createInsertSchema(websitePagesTable).omit({
+  id: true,
+  crawledAt: true,
+});
+export type InsertWebsitePage = z.infer<typeof insertWebsitePageSchema>;
+export type WebsitePage = typeof websitePagesTable.$inferSelect;
 
 // ── SERP run ledger (actual DataForSEO spend per executed scan) ───────────────
 // One row per executed scan (scheduled or manual). `costUsd` is the real cost
@@ -204,6 +235,10 @@ export const serpRecommendationsTable = pgTable(
     targetCompetitorPosition: integer("target_competitor_position"),
     priority: aiInsightPriorityEnum("priority").notNull().default("medium"),
     summary: text("summary").notNull(),
+    // Exact existing page the AI recommends updating (from the crawled sitemap)
+    // and the page title it suggests using. Null when no page inventory exists.
+    targetPageUrl: text("target_page_url"),
+    suggestedTitle: text("suggested_title"),
     actionPlan: jsonb("action_plan").$type<AiActionStep[]>().notNull().default([]),
     runId: integer("run_id").references(() => aiRunsTable.id, {
       onDelete: "set null",

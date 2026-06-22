@@ -13,6 +13,11 @@ export interface SerpConfig {
   enabled: boolean;
   /** @nullable */
   lastTrackedAt?: Date | null;
+  /** @nullable */
+  sitemapUrl?: string | null;
+  /** @nullable */
+  pagesCrawledAt?: Date | null;
+  pageCount: number;
   keywordCount: number;
   competitorCount: number;
   costPerQueryUsd: number;

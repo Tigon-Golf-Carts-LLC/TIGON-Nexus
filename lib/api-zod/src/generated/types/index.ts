@@ -262,6 +262,7 @@ export * from './shareOfVoice';
 export * from './shareOfVoiceEntity';
 export * from './shareOfVoiceTrendPoint';
 export * from './shareOfVoiceTrendPointEntriesItem';
+export * from './sitemapCrawlResult';
 export * from './slackWebhookInput';
 export * from './slackWebhookStatus';
 export * from './socialPost';

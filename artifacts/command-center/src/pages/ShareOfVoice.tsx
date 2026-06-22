@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "wouter";
 import {
   useGetWebsite,
@@ -26,6 +26,7 @@ import {
   useGetSerpRecommendations,
   getGetSerpRecommendationsQueryKey,
   useGenerateSerpRecommendations,
+  useCrawlSitemap,
   useGetMe,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,6 +63,7 @@ import {
   Download,
   Sparkles,
   RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, parseISO } from "date-fns";
@@ -98,6 +100,8 @@ export default function ShareOfVoice() {
   const [pendingSchedule, setPendingSchedule] = useState<
     "daily" | "weekly" | "monthly" | null
   >(null);
+  const [sitemapUrl, setSitemapUrl] = useState("");
+  const [sitemapDirty, setSitemapDirty] = useState(false);
 
   const { data: detail } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) },
@@ -142,6 +146,7 @@ export default function ShareOfVoice() {
   const addCompetitor = useAddCompetitor();
   const deleteCompetitor = useDeleteCompetitor();
   const generateReco = useGenerateSerpRecommendations();
+  const crawlSitemap = useCrawlSitemap();
 
   const invalidateConfig = () =>
     queryClient.invalidateQueries({ queryKey: getGetSerpConfigQueryKey(id) });
@@ -232,6 +237,43 @@ export default function ShareOfVoice() {
         },
         onError: (err) =>
           toast({ title: "Update failed", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  // Mirror the persisted sitemap URL into the input until the user edits it, so
+  // refetches don't clobber an in-progress edit.
+  useEffect(() => {
+    if (!sitemapDirty) {
+      setSitemapUrl(config?.sitemapUrl ?? "");
+    }
+  }, [config?.sitemapUrl, sitemapDirty]);
+
+  const handleSaveSitemap = () => {
+    updateConfig.mutate(
+      { websiteId: id, data: { sitemapUrl: sitemapUrl.trim() || null } },
+      {
+        onSuccess: () => {
+          invalidateConfig();
+          setSitemapDirty(false);
+          toast({ title: "Sitemap URL saved" });
+        },
+        onError: (err) =>
+          toast({ title: "Save failed", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleCrawlSitemap = () => {
+    crawlSitemap.mutate(
+      { websiteId: id },
+      {
+        onSuccess: (data) => {
+          invalidateConfig();
+          toast({ title: "Sitemap crawl complete", description: data.message });
+        },
+        onError: (err) =>
+          toast({ title: "Crawl failed", description: err.message, variant: "destructive" }),
       },
     );
   };
@@ -512,6 +554,51 @@ export default function ShareOfVoice() {
               Last tracked: {format(parseISO(config.lastTrackedAt), "MMM d, yyyy h:mm a")}
             </p>
           )}
+
+          <div className="mt-6 border-t pt-4">
+            <div className="text-sm font-medium">Page inventory (sitemap)</div>
+            <p className="text-xs text-muted-foreground mb-3">
+              Add this site's sitemap.xml URL and crawl it. AI recommendations will then name the
+              exact existing page to update for each keyword.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Input
+                placeholder="https://example.com/sitemap.xml"
+                value={sitemapUrl}
+                onChange={(e) => {
+                  setSitemapUrl(e.target.value);
+                  setSitemapDirty(true);
+                }}
+                disabled={!canEdit}
+                className="sm:max-w-md"
+              />
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handleSaveSitemap}
+                  disabled={!canEdit || !sitemapDirty || updateConfig.isPending}
+                >
+                  Save
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleCrawlSitemap}
+                  disabled={!canEdit || crawlSitemap.isPending || !config?.sitemapUrl}
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 mr-2 ${crawlSitemap.isPending ? "animate-spin" : ""}`}
+                  />
+                  {crawlSitemap.isPending ? "Crawling…" : "Crawl sitemap"}
+                </Button>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              {config?.pageCount ? `${config.pageCount} pages captured` : "No pages captured yet"}
+              {config?.pagesCrawledAt
+                ? ` · last crawled ${format(parseISO(config.pagesCrawledAt), "MMM d, yyyy h:mm a")}`
+                : ""}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -1099,6 +1186,34 @@ export default function ShareOfVoice() {
                       </div>
                     </div>
                     <p className="text-sm text-muted-foreground">{rec.summary}</p>
+                    {(rec.targetPageUrl || rec.suggestedTitle) && (
+                      <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          Page to update
+                        </div>
+                        {rec.targetPageUrl ? (
+                          <a
+                            href={rec.targetPageUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-sm font-medium text-primary hover:underline break-all"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            {rec.targetPageUrl}
+                          </a>
+                        ) : (
+                          <div className="text-sm font-medium">
+                            New page recommended (no existing match)
+                          </div>
+                        )}
+                        {rec.suggestedTitle && (
+                          <div className="text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">Suggested title:</span>{" "}
+                            {rec.suggestedTitle}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {rec.actionPlan.length > 0 && (
                       <div>
                         <h5 className="text-xs font-semibold mb-2 uppercase tracking-wider text-muted-foreground">

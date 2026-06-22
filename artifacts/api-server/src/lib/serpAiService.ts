@@ -10,6 +10,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
 import { getKeywordRankings } from "./serpService";
+import { listWebsitePages } from "./sitemapService";
 import { GenerationInProgressError, estimateCostUsd } from "./aiService";
 
 const MODEL = "claude-sonnet-4-6";
@@ -20,6 +21,8 @@ const MAX_TOKENS = 16000;
 const CACHE_HOURS = 6;
 // Keep token cost bounded: only send the most contested keywords to the model.
 const MAX_KEYWORDS = 40;
+// Cap how many crawled pages we feed the model as the page inventory.
+const MAX_PAGES_IN_CONTEXT = 120;
 
 const PRIORITIES = ["high", "medium", "low"] as const;
 type Priority = (typeof PRIORITIES)[number];
@@ -48,9 +51,16 @@ type KeywordContext = {
   serpFeatures: { feature: string; owner: string | null }[];
 };
 
+type PageContext = { url: string; title: string | null };
+
 async function buildSerpContext(
   websiteId: number,
-): Promise<{ domain: string; keywords: KeywordContext[]; keywordIdByText: Map<string, number> } | null> {
+): Promise<{
+  domain: string;
+  keywords: KeywordContext[];
+  pages: PageContext[];
+  keywordIdByText: Map<string, number>;
+} | null> {
   const rankings = await getKeywordRankings(websiteId);
   if (!rankings || rankings.rows.length === 0) return null;
 
@@ -85,7 +95,12 @@ async function buildSerpContext(
     };
   });
 
-  return { domain: rankings.domain, keywords, keywordIdByText };
+  const crawledPages = await listWebsitePages(websiteId);
+  const pages: PageContext[] = crawledPages
+    .slice(0, MAX_PAGES_IN_CONTEXT)
+    .map((p) => ({ url: p.url, title: p.title }));
+
+  return { domain: rankings.domain, keywords, pages, keywordIdByText };
 }
 
 // ── Prompt + parsing ─────────────────────────────────────────────────────────
@@ -93,17 +108,27 @@ type RawRecommendation = {
   keyword: string;
   priority?: string;
   summary?: string;
+  targetPageUrl?: string;
+  suggestedTitle?: string;
   actionPlan?: Array<{ step?: string; detail?: string; expectedImpact?: string }>;
 };
 
-function buildPrompt(domain: string, keywords: KeywordContext[]): string {
+function buildPrompt(domain: string, keywords: KeywordContext[], pages: PageContext[]): string {
+  const pageInventoryBlock =
+    pages.length > 0
+      ? `\n\nPAGE INVENTORY: Below is the list of existing pages on "${domain}" (crawled from its sitemap), each with its URL and current page title. For EACH recommendation you must pick the single MOST relevant EXISTING page from this inventory as the page to update for that keyword — set "targetPageUrl" to that exact URL (copied verbatim from the inventory, never invented). Also set "suggestedTitle" to an improved, SEO-optimized <title> for that page targeting the keyword. If, and only if, no existing page is a reasonable match for a keyword, set "targetPageUrl" to null and use "suggestedTitle" to propose the title for a NEW page that should be created.
+
+PAGES:
+${JSON.stringify(pages)}`
+      : "";
+
   return `You are a senior SEO strategist for Tigon Golf Carts, working on the site "${domain}". Below is live Google SERP data (pulled from DataForSEO) for our priority keywords: our current organic position, each named competitor's position, the best-ranked competitor, and which SERP features (AI overview, featured snippet, etc.) are present and who owns them. A position of null means not ranking in the top 100.
 
 For each keyword, produce a concrete, keyword-specific recommendation for how to OUTRANK the competitors and move our SERP position up. Ground every recommendation in the actual positions and SERP features provided — reference where we stand versus the specific competitor ahead of us. Focus on the highest-leverage opportunities: keywords where we trail a competitor, are stuck just outside the top spots, or are missing from owned SERP features.
 
-Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, capturing a featured snippet or AI overview a competitor owns, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.
+Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, capturing a featured snippet or AI overview a competitor owns, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.${pageInventoryBlock}
 
-For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), and "actionPlan": an ordered list of concrete steps. Each step has "step" (short imperative), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive).
+For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), "targetPageUrl" (the exact URL of the existing page to update, copied from the PAGE INVENTORY, or null when no existing page fits), "suggestedTitle" (the SEO-optimized page title to use), and "actionPlan": an ordered list of concrete steps. Each step has "step" (short imperative), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive).
 
 Respond with ONLY a JSON object, no markdown fences, of the exact shape:
 {
@@ -112,12 +137,14 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
       "keyword": "string",
       "priority": "high|medium|low",
       "summary": "string",
+      "targetPageUrl": "string|null",
+      "suggestedTitle": "string",
       "actionPlan": [ { "step": "string", "detail": "string", "expectedImpact": "string" } ]
     }
   ]
 }
 
-Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, or features beyond what is provided.
+Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.
 
 DATA:
 ${JSON.stringify({ domain, keywords })}`;
@@ -293,7 +320,8 @@ export async function generateSerpRecommendations(
       throw new NoSerpDataError();
     }
 
-    const prompt = buildPrompt(context.domain, context.keywords);
+    const prompt = buildPrompt(context.domain, context.keywords, context.pages);
+    const knownPageUrls = new Set(context.pages.map((p) => p.url));
     const message = await anthropic.messages.create({
       model: MODEL,
       max_tokens: MAX_TOKENS,
@@ -337,6 +365,16 @@ export async function generateSerpRecommendations(
         .filter((r) => r.keyword && ctxByKeyword.has(r.keyword))
         .map((r) => {
           const ctx = ctxByKeyword.get(r.keyword)!;
+          // Only trust a target page URL the model actually saw in the inventory,
+          // guarding against hallucinated URLs.
+          const targetPageUrl =
+            typeof r.targetPageUrl === "string" && knownPageUrls.has(r.targetPageUrl)
+              ? r.targetPageUrl
+              : null;
+          const suggestedTitle =
+            typeof r.suggestedTitle === "string" && r.suggestedTitle.trim().length > 0
+              ? r.suggestedTitle.trim().slice(0, 500)
+              : null;
           return {
             websiteId,
             keywordId: context.keywordIdByText.get(r.keyword) ?? null,
@@ -344,6 +382,8 @@ export async function generateSerpRecommendations(
             ourPosition: ctx.ourPosition,
             targetCompetitorDomain: ctx.bestCompetitor?.domain ?? null,
             targetCompetitorPosition: ctx.bestCompetitor?.position ?? null,
+            targetPageUrl,
+            suggestedTitle,
             priority: normalizePriority(r.priority),
             summary: String(r.summary ?? "").slice(0, 2000),
             actionPlan: normalizeActionPlan(r.actionPlan),

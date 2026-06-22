@@ -10,4 +10,6 @@ import type { SerpConfigInputFrequency } from './serpConfigInputFrequency';
 export interface SerpConfigInput {
   frequency?: SerpConfigInputFrequency;
   enabled?: boolean;
+  /** @nullable */
+  sitemapUrl?: string | null;
 }

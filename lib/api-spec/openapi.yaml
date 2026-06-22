@@ -693,6 +693,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/SerpConfig"
 
+  /websites/{websiteId}/sitemap/crawl:
+    post:
+      operationId: crawlSitemap
+      tags: [competitors]
+      summary: Crawl the website's sitemap.xml to build the page inventory (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sitemap crawl result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitemapCrawlResult"
+
   /websites/{websiteId}/share-of-voice:
     get:
       operationId: getShareOfVoice
@@ -4546,7 +4565,7 @@ components:
     SerpConfig:
       type: object
       required:
-        [websiteId, frequency, enabled, keywordCount, competitorCount, costPerQueryUsd, estimatedMonthlyCostUsd]
+        [websiteId, frequency, enabled, keywordCount, competitorCount, costPerQueryUsd, estimatedMonthlyCostUsd, pageCount]
       properties:
         websiteId:
           type: integer
@@ -4558,6 +4577,13 @@ components:
         lastTrackedAt:
           type: ["string", "null"]
           format: date-time
+        sitemapUrl:
+          type: ["string", "null"]
+        pagesCrawledAt:
+          type: ["string", "null"]
+          format: date-time
+        pageCount:
+          type: integer
         keywordCount:
           type: integer
         competitorCount:
@@ -4577,6 +4603,20 @@ components:
           enum: [daily, weekly, monthly]
         enabled:
           type: boolean
+        sitemapUrl:
+          type: ["string", "null"]
+
+    SitemapCrawlResult:
+      type: object
+      required: [pageCount, message]
+      properties:
+        pageCount:
+          type: integer
+        crawledAt:
+          type: ["string", "null"]
+          format: date-time
+        message:
+          type: string
 
     ShareOfVoiceEntity:
       type: object
@@ -4827,6 +4867,10 @@ components:
           type: ["string", "null"]
         targetCompetitorPosition:
           type: ["integer", "null"]
+        targetPageUrl:
+          type: ["string", "null"]
+        suggestedTitle:
+          type: ["string", "null"]
         priority:
           type: string
           enum: [high, medium, low]

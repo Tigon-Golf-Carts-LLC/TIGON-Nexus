@@ -4,6 +4,7 @@ import {
   websitePriorityKeywordsTable,
   websiteCompetitorsTable,
   websiteSerpConfigTable,
+  websitePagesTable,
   serpRankSnapshotsTable,
   serpFeatureOwnershipTable,
   serpRunsTable,
@@ -127,6 +128,9 @@ export type SerpConfigResponse = {
   frequency: SerpFrequency;
   enabled: boolean;
   lastTrackedAt: string | null;
+  sitemapUrl: string | null;
+  pagesCrawledAt: string | null;
+  pageCount: number;
   keywordCount: number;
   competitorCount: number;
   costPerQueryUsd: number;
@@ -157,6 +161,10 @@ export async function getSerpConfigWithCost(websiteId: number): Promise<SerpConf
     await db.select().from(websiteCompetitorsTable).where(eq(websiteCompetitorsTable.websiteId, websiteId))
   ).length;
 
+  const pageCount = (
+    await db.select().from(websitePagesTable).where(eq(websitePagesTable.websiteId, websiteId))
+  ).length;
+
   const frequency = (config?.frequency ?? "weekly") as SerpFrequency;
   const enabled = config?.enabled ?? false;
   // Scheduled cost is zero when scheduling is off — only on-demand scans occur.
@@ -169,6 +177,9 @@ export async function getSerpConfigWithCost(websiteId: number): Promise<SerpConf
     frequency,
     enabled,
     lastTrackedAt: config?.lastTrackedAt ? config.lastTrackedAt.toISOString() : null,
+    sitemapUrl: config?.sitemapUrl ?? null,
+    pagesCrawledAt: config?.pagesCrawledAt ? config.pagesCrawledAt.toISOString() : null,
+    pageCount,
     keywordCount,
     competitorCount,
     costPerQueryUsd: COST_PER_SERP_QUERY_USD,
@@ -315,9 +326,17 @@ export async function getSerpCostReport(): Promise<SerpCostReport> {
 
 export async function upsertSerpConfig(
   websiteId: number,
-  patch: { frequency?: SerpFrequency; enabled?: boolean },
+  patch: { frequency?: SerpFrequency; enabled?: boolean; sitemapUrl?: string | null },
   updatedByUserId: number | null,
 ): Promise<SerpConfigRow> {
+  // Normalize an empty/whitespace sitemap URL to null so "clearing" the field works.
+  const normalizedSitemapUrl =
+    patch.sitemapUrl === undefined
+      ? undefined
+      : patch.sitemapUrl && patch.sitemapUrl.trim().length > 0
+        ? patch.sitemapUrl.trim()
+        : null;
+
   const existing = await db.query.websiteSerpConfigTable.findFirst({
     where: eq(websiteSerpConfigTable.websiteId, websiteId),
   });
@@ -327,6 +346,7 @@ export async function upsertSerpConfig(
       .set({
         frequency: patch.frequency ?? existing.frequency,
         enabled: patch.enabled ?? existing.enabled,
+        sitemapUrl: normalizedSitemapUrl === undefined ? existing.sitemapUrl : normalizedSitemapUrl,
         updatedByUserId,
         updatedAt: new Date(),
       })
@@ -340,6 +360,7 @@ export async function upsertSerpConfig(
       websiteId,
       frequency: patch.frequency ?? "weekly",
       enabled: patch.enabled ?? false,
+      sitemapUrl: normalizedSitemapUrl ?? null,
       updatedByUserId,
     })
     .returning();

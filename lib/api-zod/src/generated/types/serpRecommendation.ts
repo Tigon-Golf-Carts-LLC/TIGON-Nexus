@@ -20,6 +20,10 @@ export interface SerpRecommendation {
   targetCompetitorDomain?: string | null;
   /** @nullable */
   targetCompetitorPosition?: number | null;
+  /** @nullable */
+  targetPageUrl?: string | null;
+  /** @nullable */
+  suggestedTitle?: string | null;
   priority: SerpRecommendationPriority;
   summary: string;
   actionPlan: SerpRecommendationStep[];

@@ -124,6 +124,7 @@ import type {
   SerpRecommendationsGenerateResult,
   SerpTrackingRunResult,
   ShareOfVoice,
+  SitemapCrawlResult,
   SlackWebhookInput,
   SlackWebhookStatus,
   SocialPost,
@@ -2469,6 +2470,76 @@ export const useUpdateSerpConfig = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateSerpConfigMutationOptions(options));
+    }
+
+export const getCrawlSitemapUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/sitemap/crawl`
+}
+
+/**
+ * @summary Crawl the website's sitemap.xml to build the page inventory (admin/analyst only)
+ */
+export const crawlSitemap = async (websiteId: number, options?: RequestInit): Promise<SitemapCrawlResult> => {
+
+  return customFetch<SitemapCrawlResult>(getCrawlSitemapUrl(websiteId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCrawlSitemapMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crawlSitemap>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof crawlSitemap>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['crawlSitemap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof crawlSitemap>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  crawlSitemap(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CrawlSitemapMutationResult = NonNullable<Awaited<ReturnType<typeof crawlSitemap>>>
+
+    export type CrawlSitemapMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Crawl the website's sitemap.xml to build the page inventory (admin/analyst only)
+ */
+export const useCrawlSitemap = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crawlSitemap>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof crawlSitemap>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getCrawlSitemapMutationOptions(options));
     }
 
 export const getGetShareOfVoiceUrl = (websiteId: number,) => {

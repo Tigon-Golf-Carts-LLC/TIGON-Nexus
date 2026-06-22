@@ -690,6 +690,9 @@ export const GetSerpConfigResponse = zod.object({
   "frequency": zod.enum(['daily', 'weekly', 'monthly']),
   "enabled": zod.boolean(),
   "lastTrackedAt": zod.coerce.date().nullish(),
+  "sitemapUrl": zod.string().nullish(),
+  "pagesCrawledAt": zod.coerce.date().nullish(),
+  "pageCount": zod.number(),
   "keywordCount": zod.number(),
   "competitorCount": zod.number(),
   "costPerQueryUsd": zod.number(),
@@ -707,7 +710,8 @@ export const UpdateSerpConfigParams = zod.object({
 
 export const UpdateSerpConfigBody = zod.object({
   "frequency": zod.enum(['daily', 'weekly', 'monthly']).optional(),
-  "enabled": zod.boolean().optional()
+  "enabled": zod.boolean().optional(),
+  "sitemapUrl": zod.string().nullish()
 })
 
 export const UpdateSerpConfigResponse = zod.object({
@@ -715,11 +719,28 @@ export const UpdateSerpConfigResponse = zod.object({
   "frequency": zod.enum(['daily', 'weekly', 'monthly']),
   "enabled": zod.boolean(),
   "lastTrackedAt": zod.coerce.date().nullish(),
+  "sitemapUrl": zod.string().nullish(),
+  "pagesCrawledAt": zod.coerce.date().nullish(),
+  "pageCount": zod.number(),
   "keywordCount": zod.number(),
   "competitorCount": zod.number(),
   "costPerQueryUsd": zod.number(),
   "estimatedMonthlyQueries": zod.number().optional(),
   "estimatedMonthlyCostUsd": zod.number()
+})
+
+
+/**
+ * @summary Crawl the website's sitemap.xml to build the page inventory (admin/analyst only)
+ */
+export const CrawlSitemapParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const CrawlSitemapResponse = zod.object({
+  "pageCount": zod.number(),
+  "crawledAt": zod.coerce.date().nullish(),
+  "message": zod.string()
 })
 
 
@@ -859,6 +880,8 @@ export const GetSerpRecommendationsResponse = zod.object({
   "ourPosition": zod.number().nullable(),
   "targetCompetitorDomain": zod.string().nullish(),
   "targetCompetitorPosition": zod.number().nullish(),
+  "targetPageUrl": zod.string().nullish(),
+  "suggestedTitle": zod.string().nullish(),
   "priority": zod.enum(['high', 'medium', 'low']),
   "summary": zod.string(),
   "actionPlan": zod.array(zod.object({
@@ -901,6 +924,8 @@ export const GenerateSerpRecommendationsResponse = zod.object({
   "ourPosition": zod.number().nullable(),
   "targetCompetitorDomain": zod.string().nullish(),
   "targetCompetitorPosition": zod.number().nullish(),
+  "targetPageUrl": zod.string().nullish(),
+  "suggestedTitle": zod.string().nullish(),
   "priority": zod.enum(['high', 'medium', 'low']),
   "summary": zod.string(),
   "actionPlan": zod.array(zod.object({
