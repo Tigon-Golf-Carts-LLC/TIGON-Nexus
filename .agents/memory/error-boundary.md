@@ -22,3 +22,17 @@ converts a silent whole-app blank into a visible, debuggable error.
 after a reload, suspect an uncaught render error in that page; the boundary now
 surfaces the message. New protected routes inherit the boundary via
 ProtectedRoute — don't bypass it.
+
+## Confirmed root cause of the "blank Share of Voice" incident
+React error #310 ("Rendered fewer hooks than expected"). The sitemap feature
+added a `useEffect` (mirror persisted sitemapUrl into the input) placed AFTER
+the `if (isLoadingConfig) return <Skeleton/>` early return in ShareOfVoice.tsx.
+While the config query was loading the effect was skipped; once it resolved the
+effect ran — changing the hook count between renders and crashing the page.
+Fix: all hooks must run before any conditional early return; the effect was
+moved above the `isLoadingConfig` guard.
+
+**General rule for this app:** when adding a hook to an existing page component,
+place it with the other top-level hooks, never below an `if (isLoading) return`
+guard. The ErrorBoundary now surfaces such regressions as a visible error
+instead of a silent blank.

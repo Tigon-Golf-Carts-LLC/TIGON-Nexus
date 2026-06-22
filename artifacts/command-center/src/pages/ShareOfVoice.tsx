@@ -210,6 +210,15 @@ export default function ShareOfVoice() {
     { initialKey: "keyword", initialDir: "asc" },
   );
 
+  // Mirror the persisted sitemap URL into the input until the user edits it, so
+  // refetches don't clobber an in-progress edit. Must run before any early
+  // return so the hook order stays stable across renders (React #310).
+  useEffect(() => {
+    if (!sitemapDirty) {
+      setSitemapUrl(config?.sitemapUrl ?? "");
+    }
+  }, [config?.sitemapUrl, sitemapDirty]);
+
   if (isLoadingConfig) {
     return (
       <div className="space-y-6">
@@ -240,14 +249,6 @@ export default function ShareOfVoice() {
       },
     );
   };
-
-  // Mirror the persisted sitemap URL into the input until the user edits it, so
-  // refetches don't clobber an in-progress edit.
-  useEffect(() => {
-    if (!sitemapDirty) {
-      setSitemapUrl(config?.sitemapUrl ?? "");
-    }
-  }, [config?.sitemapUrl, sitemapDirty]);
 
   const handleSaveSitemap = () => {
     updateConfig.mutate(
