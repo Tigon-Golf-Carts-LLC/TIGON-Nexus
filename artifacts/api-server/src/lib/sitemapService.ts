@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import net from "node:net";
 import { lookup } from "node:dns/promises";
 import { lookup as dnsLookupCb, type LookupOptions } from "node:dns";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 import { logger } from "./logger";
 
 // ── Sitemap crawler ──────────────────────────────────────────────────────────
@@ -24,10 +24,15 @@ import { logger } from "./logger";
 // followed manually and re-validated each hop, and child sitemap/page URLs are
 // restricted to the same host as the configured sitemap.
 
-const REQUEST_TIMEOUT_MS = 20_000;
-const MAX_PAGES = 120; // cap crawl cost/time for very large sitemaps
-const MAX_NESTED_SITEMAPS = 20;
-const TITLE_FETCH_CONCURRENCY = 10;
+const REQUEST_TIMEOUT_MS = 20_000; // default fetch timeout
+const SITEMAP_FETCH_TIMEOUT_MS = 12_000; // per sitemap-document fetch during discovery
+const PAGE_TIMEOUT_MS = 8_000; // per-page <title> fetches (kept short — many pages)
+const MAX_PAGES = 500; // cap the page inventory captured from the sitemap
+const MAX_SITEMAPS = 100; // cap total sitemap docs fetched (index + nested children)
+const MAX_SITEMAP_DEPTH = 5; // how deep to recurse nested sitemap indexes
+const DISCOVERY_BUDGET_MS = 30_000; // overall wall-clock budget for sitemap discovery
+const TITLE_FETCH_CONCURRENCY = 16;
+const TITLE_FETCH_BUDGET_MS = 40_000; // overall wall-clock budget for title fetches
 const MAX_REDIRECTS = 5;
 
 export type SitemapCrawlResult = {
@@ -228,7 +233,11 @@ function hostMatches(a: string, b: string): boolean {
  * SSRF-safe fetch: manual redirect handling with per-hop validation. When
  * `restrictHost` is provided, every hop must stay on that host (apex/www aware).
  */
-async function fetchText(rawUrl: string, restrictHost?: string): Promise<string | null> {
+async function fetchText(
+  rawUrl: string,
+  restrictHost?: string,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<string | null> {
   let current = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let url: URL;
@@ -244,18 +253,19 @@ async function fetchText(rawUrl: string, restrictHost?: string): Promise<string 
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      // `dispatcher` is an undici extension to fetch init (not in the DOM lib
-      // RequestInit type); it routes the connection through ssrfSafeAgent so the
-      // socket only ever dials a validated public IP.
-      const init = {
+      // Use undici's own fetch (not Node's global fetch) so it speaks the same
+      // dispatcher interface as ssrfSafeAgent — mixing the standalone undici
+      // package's Agent with Node's bundled-undici global fetch throws
+      // "invalid onRequestStart method". The dispatcher routes every connection
+      // through ssrfSafeAgent so the socket only dials a validated public IP.
+      const res = await undiciFetch(url, {
         signal: controller.signal,
         headers: { "User-Agent": "TigonNexusBot/1.0 (+sitemap-crawler)" },
-        redirect: "manual" as const,
+        redirect: "manual",
         dispatcher: ssrfSafeAgent,
-      };
-      const res = await fetch(url, init as RequestInit);
+      });
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.get("location");
         if (!location) return null;
@@ -337,47 +347,62 @@ async function mapWithConcurrency<T, R>(
  * malicious sitemap can't pivot the crawler to other hosts.
  */
 async function collectPageUrls(sitemapUrl: string, restrictHost: string): Promise<string[]> {
-  const root = await fetchText(sitemapUrl, restrictHost);
-  if (!root) return [];
-
-  const seen = new Set<string>();
+  const seenPages = new Set<string>();
   const pages: string[] = [];
+  const seenSitemaps = new Set<string>();
+  let sitemapsFetched = 0;
+
+  const sameHost = (u: string): boolean => {
+    try {
+      return hostMatches(new URL(u).hostname, restrictHost);
+    } catch {
+      return false;
+    }
+  };
 
   const addPages = (urls: string[]) => {
     for (const u of urls) {
       if (pages.length >= MAX_PAGES) break;
-      if (!/^https?:\/\//i.test(u) || seen.has(u)) continue;
-      let host: string;
-      try {
-        host = new URL(u).hostname;
-      } catch {
-        continue;
-      }
-      if (!hostMatches(host, restrictHost)) continue;
-      seen.add(u);
+      if (!/^https?:\/\//i.test(u) || seenPages.has(u) || !sameHost(u)) continue;
+      seenPages.add(u);
       pages.push(u);
     }
   };
 
-  if (isSitemapIndex(root)) {
-    const childSitemaps = extractLocs(root)
-      .filter((u) => {
-        try {
-          return hostMatches(new URL(u).hostname, restrictHost);
-        } catch {
-          return false;
-        }
-      })
-      .slice(0, MAX_NESTED_SITEMAPS);
-    for (const child of childSitemaps) {
-      if (pages.length >= MAX_PAGES) break;
-      const childXml = await fetchText(child, restrictHost);
-      if (childXml) addPages(extractLocs(childXml));
-    }
-  } else {
-    addPages(extractLocs(root));
-  }
+  // Walk a sitemap (or sitemap index) recursively. A sitemap index lists more
+  // sitemaps (which may themselves be indexes), so we recurse until we reach
+  // <urlset> documents and collect their page <loc>s — bounded by total docs
+  // fetched, nesting depth, the page cap, and an overall wall-clock budget so a
+  // huge or deliberately slow sitemap tree can't hang the request.
+  const deadline = Date.now() + DISCOVERY_BUDGET_MS;
+  const walk = async (url: string, depth: number): Promise<void> => {
+    if (pages.length >= MAX_PAGES) return;
+    if (depth > MAX_SITEMAP_DEPTH) return;
+    if (sitemapsFetched >= MAX_SITEMAPS) return;
+    if (Date.now() > deadline) return;
+    if (seenSitemaps.has(url) || !sameHost(url)) return;
+    seenSitemaps.add(url);
+    sitemapsFetched++;
 
+    const xml = await fetchText(url, restrictHost, SITEMAP_FETCH_TIMEOUT_MS);
+    if (!xml) return;
+
+    if (isSitemapIndex(xml)) {
+      for (const child of extractLocs(xml)) {
+        if (
+          pages.length >= MAX_PAGES ||
+          sitemapsFetched >= MAX_SITEMAPS ||
+          Date.now() > deadline
+        )
+          break;
+        await walk(child, depth + 1);
+      }
+    } else {
+      addPages(extractLocs(xml));
+    }
+  };
+
+  await walk(sitemapUrl, 0);
   return pages;
 }
 
@@ -431,8 +456,13 @@ export async function crawlSitemap(websiteId: number): Promise<SitemapCrawlResul
     };
   }
 
+  // Fetch each page's <title> for richer AI context, but bound the whole phase
+  // by a wall-clock budget so a large sitemap can't make the request hang.
+  // Pages we don't reach in time are still stored (with a null title).
+  const titleDeadline = Date.now() + TITLE_FETCH_BUDGET_MS;
   const pages = await mapWithConcurrency(urls, TITLE_FETCH_CONCURRENCY, async (url) => {
-    const html = await fetchText(url, restrictHost);
+    if (Date.now() > titleDeadline) return { url, title: null };
+    const html = await fetchText(url, restrictHost, PAGE_TIMEOUT_MS);
     return { url, title: html ? extractTitle(html) : null };
   });
 

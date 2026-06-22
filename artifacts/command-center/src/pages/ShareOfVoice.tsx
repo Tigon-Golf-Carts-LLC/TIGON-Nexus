@@ -96,7 +96,6 @@ export default function ShareOfVoice() {
   const [newCompetitorDomain, setNewCompetitorDomain] = useState("");
   const [newCompetitorLabel, setNewCompetitorLabel] = useState("");
   const [confirmScanOpen, setConfirmScanOpen] = useState(false);
-  const [confirmRecoOpen, setConfirmRecoOpen] = useState(false);
   const [pendingSchedule, setPendingSchedule] = useState<
     "daily" | "weekly" | "monthly" | null
   >(null);
@@ -334,18 +333,17 @@ export default function ShareOfVoice() {
     );
   };
 
-  const confirmGenerateReco = () => {
-    setConfirmRecoOpen(false);
+  // Manual clicks always force a fresh run so the user gets a current AI review
+  // (and the latest crawled page inventory) instead of the cached 6h batch.
+  const handleGenerateReco = () => {
     generateReco.mutate(
-      { websiteId: id, data: { force: false } },
+      { websiteId: id, data: { force: true } },
       {
         onSuccess: (data) => {
           queryClient.invalidateQueries({ queryKey: getGetSerpRecommendationsQueryKey(id) });
           toast({
-            title: data.cached ? "Loaded recent recommendations" : "Recommendations generated",
-            description: data.cached
-              ? "Showing recommendations from the last run (within 6h)."
-              : `Claude produced ${data.recommendations.length} keyword recommendation${data.recommendations.length === 1 ? "" : "s"}.`,
+            title: "Recommendations generated",
+            description: `Claude produced ${data.recommendations.length} keyword recommendation${data.recommendations.length === 1 ? "" : "s"}.`,
           });
         },
         onError: (err) =>
@@ -1129,7 +1127,7 @@ export default function ShareOfVoice() {
           {canEdit && (
             <Button
               size="sm"
-              onClick={() => setConfirmRecoOpen(true)}
+              onClick={handleGenerateReco}
               disabled={generateReco.isPending}
             >
               {generateReco.isPending ? (
@@ -1259,26 +1257,6 @@ export default function ShareOfVoice() {
           )}
         </CardContent>
       </Card>
-
-      <AlertDialog open={confirmRecoOpen} onOpenChange={setConfirmRecoOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Generate AI recommendations?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This sends the latest ranking data for this site to Claude to produce
-              per-keyword outranking plans. It incurs a small AI usage cost (recorded
-              on the AI Usage page). Results are cached for 6 hours, so repeated clicks
-              within that window won't re-run the model.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmGenerateReco}>
-              Generate
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <AlertDialog open={confirmScanOpen} onOpenChange={setConfirmScanOpen}>
         <AlertDialogContent>

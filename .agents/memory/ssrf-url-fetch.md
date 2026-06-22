@@ -28,3 +28,16 @@ reject host-only pre-checks as exploitable.
 - Follow redirects manually (`redirect: "manual"`) and re-validate every hop.
 - Restrict crawl scope to the configured host (apex/www-aware) so malicious
   content can't pivot the crawler to other hosts.
+
+## undici Agent + global fetch incompatibility (crawl returned 0 pages)
+A standalone-`undici`-package `Agent` (e.g. `new Agent({connect:{lookup}})`)
+passed as `dispatcher` to Node's GLOBAL `fetch` throws
+`TypeError: fetch failed … InvalidArgumentError: invalid onRequestStart method`
+on every request — Node's bundled undici and the installed undici@8.x have
+incompatible request-handler interfaces. The throw happens before any network
+call, so an SSRF-guarded crawler silently returns zero results.
+**Fix:** import undici's own fetch (`import { Agent, fetch as undiciFetch } from "undici"`)
+and use it with the custom dispatcher so both come from the same undici instance.
+**Why it hid:** the failure looked like "could not read any page URLs from that
+sitemap" (a content problem) when it was actually a fetch-layer crash visible
+only in server logs.
