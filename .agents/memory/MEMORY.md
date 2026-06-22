@@ -16,3 +16,4 @@
 - [Orval body naming (TS2308)](orval-body-naming.md) — POST requestBody must `$ref` a component named differently from `<OperationId>Body`, else zod schema + TS type collide on re-export.
 - [Sortable table pattern](sortable-table-pattern.md) — shared useSortableTable + SortableHeader; map over `sorted`; NoInfer<K> so key type comes from accessors not initialKey; DigitalAssets is server/client hybrid.
 - [SSRF-safe URL fetching](ssrf-url-fetch.md) — server-side fetch of user/content URLs must validate at connection time (undici Agent connect.lookup), not just pre-check; canonicalize IPv6; manual redirects; same-host scope.
+- [No ErrorBoundary = silent white-screen](error-boundary.md) — a render error in any page blanks the WHOLE app (no boundary existed); standardized a route-level boundary inside AppLayout.

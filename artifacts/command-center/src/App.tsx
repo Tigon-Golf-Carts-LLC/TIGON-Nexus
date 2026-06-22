@@ -40,6 +40,7 @@ import AlertPreferences from "@/pages/AlertPreferences";
 import ConnectClaude from "@/pages/ConnectClaude";
 import OAuthConsent from "@/pages/OAuthConsent";
 import AppLayout from "@/components/layout/AppLayout";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string;
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
@@ -159,11 +160,14 @@ function HomeRedirect() {
 }
 
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const [location] = useLocation();
   return (
     <>
       <Show when="signed-in">
         <AppLayout>
-          <Component />
+          <ErrorBoundary resetKey={location}>
+            <Component />
+          </ErrorBoundary>
         </AppLayout>
       </Show>
       <Show when="signed-out">
