@@ -36,6 +36,18 @@ import { TechnicalHealthPanel } from "@/components/TechnicalHealthPanel";
 import { PaidPerformancePanel } from "@/components/PaidPerformancePanel";
 import { CallConversionsCard } from "@/components/CallConversionsCard";
 
+// Show a compact path (no protocol/host) for the page a query ranks on, while
+// the full URL stays available via the link's title/href.
+function formatRankingUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    const path = `${u.pathname}${u.search}`.replace(/\/$/, "");
+    return path === "" ? u.hostname : path;
+  } catch {
+    return raw;
+  }
+}
+
 export default function WebsiteDetail() {
   const params = useParams();
   const id = Number(params.id);
@@ -287,6 +299,7 @@ export default function WebsiteDetail() {
                 <TableHeader>
                   <TableRow>
                     <SortableHeader label="Query" sortKey="query" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="left" />
+                    <TableHead>Ranking URL</TableHead>
                     <SortableHeader label="Clicks" sortKey="clicks" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="right" />
                     <SortableHeader label="Imp" sortKey="impressions" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="right" />
                     <SortableHeader label="CTR" sortKey="ctr" activeKey={topQueriesSortKey} dir={topQueriesSortDir} onSort={topQueriesToggleSort} align="right" />
@@ -299,6 +312,21 @@ export default function WebsiteDetail() {
                     sortedTopQueries.map((q, i) => (
                       <TableRow key={i}>
                         <TableCell className="font-medium max-w-[200px] truncate">{q.query}</TableCell>
+                        <TableCell className="max-w-[260px]">
+                          {q.page ? (
+                            <a
+                              href={q.page}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline truncate block"
+                              title={q.page}
+                            >
+                              {formatRankingUrl(q.page)}
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-right">{q.clicks.toLocaleString()}</TableCell>
                         <TableCell className="text-right">{q.impressions.toLocaleString()}</TableCell>
                         <TableCell className="text-right">{q.ctr.toFixed(1)}%</TableCell>
@@ -311,7 +339,7 @@ export default function WebsiteDetail() {
                       </TableRow>
                     ))
                   ) : (
-                    <TableRow><TableCell colSpan={6} className="text-center py-4 text-muted-foreground">No query data available.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={7} className="text-center py-4 text-muted-foreground">No query data available.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>

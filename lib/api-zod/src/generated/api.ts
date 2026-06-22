@@ -327,6 +327,7 @@ export const GetWebsiteResponse = zod.object({
 }),
   "topQueries": zod.array(zod.object({
   "query": zod.string(),
+  "page": zod.string().nullish().describe('The page URL this query most often ranks on (top page by clicks), or null if unknown.'),
   "clicks": zod.number(),
   "impressions": zod.number(),
   "ctr": zod.number(),
@@ -461,6 +462,7 @@ export const GetWebsiteTopQueriesParams = zod.object({
 
 export const GetWebsiteTopQueriesResponseItem = zod.object({
   "query": zod.string(),
+  "page": zod.string().nullish().describe('The page URL this query most often ranks on (top page by clicks), or null if unknown.'),
   "clicks": zod.number(),
   "impressions": zod.number(),
   "ctr": zod.number(),

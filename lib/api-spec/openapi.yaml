@@ -2974,6 +2974,10 @@ components:
       properties:
         query:
           type: string
+        page:
+          type: string
+          nullable: true
+          description: The page URL this query most often ranks on (top page by clicks), or null if unknown.
         clicks:
           type: integer
         impressions:

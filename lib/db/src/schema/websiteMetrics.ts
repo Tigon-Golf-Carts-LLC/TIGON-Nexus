@@ -33,6 +33,7 @@ export const websiteTopQueriesTable = pgTable("website_top_queries", {
     .references(() => websitesTable.id, { onDelete: "cascade" }),
   syncedAt: timestamp("synced_at").notNull().defaultNow(),
   query: text("query").notNull(),
+  page: text("page"),
   clicks: integer("clicks").notNull().default(0),
   impressions: integer("impressions").notNull().default(0),
   ctr: numeric("ctr", { precision: 6, scale: 4 }).notNull().default("0"),

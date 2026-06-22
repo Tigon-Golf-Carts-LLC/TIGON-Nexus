@@ -187,6 +187,7 @@ router.get("/websites/:websiteId", requireAuth, async (req, res) => {
       website: formatWebsite(website),
       topQueries: topQueries.map((q) => ({
         query: q.query,
+        page: q.page ?? null,
         clicks: q.clicks,
         impressions: q.impressions,
         ctr: Number(q.ctr),

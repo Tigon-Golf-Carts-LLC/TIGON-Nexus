@@ -162,6 +162,21 @@ async function ingestSite(
     dimensions: ["page"],
     rowLimit: 10,
   });
+  // query+page breakdown lets us attribute each top query to the page it most
+  // often ranks on. Rows are per (query, page) pair, ordered by clicks, so the
+  // first pair seen for a query is its top page.
+  const queryPageRows = await gscQuery(siteUrl, token, {
+    startDate: queryStart,
+    endDate,
+    dimensions: ["query", "page"],
+    rowLimit: 1000,
+  });
+  const topPageByQuery = new Map<string, string>();
+  for (const r of queryPageRows) {
+    const q = r.keys[0];
+    const p = r.keys[1];
+    if (!topPageByQuery.has(q) && p) topPageByQuery.set(q, p);
+  }
 
   const agg = computeAggregates(dailyRows);
 
@@ -197,6 +212,7 @@ async function ingestSite(
         queryRows.map((r) => ({
           websiteId: website.id,
           query: r.keys[0],
+          page: topPageByQuery.get(r.keys[0]) ?? null,
           clicks: Math.round(r.clicks),
           impressions: Math.round(r.impressions),
           ctr: r.ctr.toFixed(4),

@@ -222,6 +222,8 @@ export const SearchQueryTrend = {
 
 export interface SearchQuery {
   query: string;
+  /** The page URL this query most often ranks on (top page by clicks), or null if unknown. */
+  page?: string | null;
   clicks: number;
   impressions: number;
   ctr: number;
