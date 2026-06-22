@@ -843,6 +843,31 @@ async function trackSiteSimulated(
   return { written, costUsd: 0, queries: 0 };
 }
 
+// Live SERP lookups dominate scan wall-clock time. Running them sequentially
+// for many keywords blows past the request timeout (the client aborts at ~5min),
+// so we fetch with bounded concurrency. DB writes stay sequential afterwards to
+// avoid transaction contention.
+const SERP_FETCH_CONCURRENCY = 8;
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  async function worker(): Promise<void> {
+    for (;;) {
+      const i = next++;
+      if (i >= items.length) return;
+      results[i] = await fn(items[i]);
+    }
+  }
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
+}
+
 /**
  * Real tracking via DataForSEO. One live SERP fetch per keyword; derive each
  * tracked entity's organic position and SERP-feature ownership from the result.
@@ -861,8 +886,14 @@ async function trackSiteReal(
   let costUsd = 0;
   let queries = 0;
 
-  for (const kw of keywords) {
-    const serp = await fetchSerp(kw.keyword);
+  // Fetch every keyword's SERP concurrently (bounded), then pair each result
+  // back to its keyword for sequential persistence.
+  const lookups = await mapWithConcurrency(keywords, SERP_FETCH_CONCURRENCY, async (kw) => ({
+    kw,
+    serp: await fetchSerp(kw.keyword),
+  }));
+
+  for (const { kw, serp } of lookups) {
     if (!serp) continue; // failed lookup — never fabricate (and not billed)
     costUsd += serp.costUsd;
     queries += 1;

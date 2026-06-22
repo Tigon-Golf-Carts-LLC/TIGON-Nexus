@@ -13,7 +13,9 @@ import { getKeywordRankings } from "./serpService";
 import { GenerationInProgressError, estimateCostUsd } from "./aiService";
 
 const MODEL = "claude-sonnet-4-6";
-const MAX_TOKENS = 8192;
+// Detailed action plans for up to MAX_KEYWORDS recommendations overflow an 8K
+// budget and truncate the JSON mid-array; give the model room to finish.
+const MAX_TOKENS = 16000;
 // Don't re-call Claude for the same site within this many hours.
 const CACHE_HOURS = 6;
 // Keep token cost bounded: only send the most contested keywords to the model.
@@ -131,13 +133,73 @@ function parseRecommendations(text: string): RawRecommendation[] {
   if (start === -1 || end === -1) {
     throw new Error("No JSON object found in model response");
   }
-  const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
-    recommendations?: RawRecommendation[];
-  };
-  if (!Array.isArray(parsed.recommendations)) {
-    throw new Error("Model response missing recommendations array");
+
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
+      recommendations?: RawRecommendation[];
+    };
+    if (Array.isArray(parsed.recommendations)) {
+      return parsed.recommendations;
+    }
+  } catch {
+    // The model likely hit the token limit and truncated the JSON mid-array.
+    // Fall through to salvage whatever complete recommendations we can.
   }
-  return parsed.recommendations;
+
+  const salvaged = salvageRecommendations(cleaned);
+  if (salvaged.length > 0) {
+    logger.warn(
+      { salvaged: salvaged.length },
+      "SERP recommendations JSON was malformed/truncated — salvaged complete entries",
+    );
+    return salvaged;
+  }
+  throw new Error("Model response missing recommendations array");
+}
+
+// Recover complete objects from a truncated/malformed `recommendations` array by
+// walking the array and JSON-parsing each balanced top-level object. Anything
+// cut off at the end is simply dropped rather than failing the whole batch.
+function salvageRecommendations(text: string): RawRecommendation[] {
+  const keyIdx = text.indexOf('"recommendations"');
+  if (keyIdx === -1) return [];
+  const arrStart = text.indexOf("[", keyIdx);
+  if (arrStart === -1) return [];
+
+  const out: RawRecommendation[] = [];
+  let depth = 0;
+  let objStart = -1;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = arrStart + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === "{") {
+      if (depth === 0) objStart = i;
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0 && objStart !== -1) {
+        try {
+          out.push(JSON.parse(text.slice(objStart, i + 1)) as RawRecommendation);
+        } catch {
+          // skip a malformed individual object
+        }
+        objStart = -1;
+      }
+    } else if (ch === "]" && depth === 0) {
+      break;
+    }
+  }
+  return out;
 }
 
 function normalizePriority(p: string | undefined): Priority {
