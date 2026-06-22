@@ -5,7 +5,9 @@ import {
   useUpdateAiInsight,
   useMarkAllAiInsightsReviewed,
   useGetMe,
+  useGetLastAiRun,
   getListAiInsightsQueryKey,
+  getGetLastAiRunQueryKey,
   AiInsight,
   AiInsightCategory,
   AiInsightPriority,
@@ -30,7 +32,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 
 interface AiInsightsProps {
   scope: AiInsightScope;
@@ -44,6 +46,10 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
 
   const { data: insights, isLoading } = useListAiInsights({ scope, websiteId, status: filter }, {
     query: { queryKey: getListAiInsightsQueryKey({ scope, websiteId, status: filter }) }
+  });
+
+  const { data: lastRun } = useGetLastAiRun({ scope, websiteId }, {
+    query: { queryKey: getGetLastAiRunQueryKey({ scope, websiteId }) }
   });
 
   const { data: me } = useGetMe();
@@ -85,6 +91,7 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
             description: data.cached ? "Loaded from cache" : `Generated ${data.insights.length} new insights.` 
           });
           queryClient.invalidateQueries({ queryKey: getListAiInsightsQueryKey({ scope, websiteId, status: filter }) });
+          queryClient.invalidateQueries({ queryKey: getGetLastAiRunQueryKey({ scope, websiteId }) });
         },
         onError: (err: any) => {
           toast({ title: "Generation Failed", description: err.message, variant: "destructive" });
@@ -129,6 +136,18 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
           <CardDescription>
             Analyzed {scope === 'portfolio' ? 'your entire portfolio' : 'this website\'s performance'}
           </CardDescription>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="h-3.5 w-3.5" />
+            {lastRun ? (
+              <span>
+                Last analyzed {formatDistanceToNow(new Date(lastRun.createdAt), { addSuffix: true })}
+                {" · "}
+                {format(new Date(lastRun.createdAt), "MMM d, yyyy 'at' h:mm a")}
+              </span>
+            ) : (
+              <span>Not analyzed yet — run an analysis to get started</span>
+            )}
+          </div>
         </div>
         <div className="flex gap-2">
           {filter === "active" && insights && insights.length > 0 && (

@@ -1756,6 +1756,28 @@ export const ListAiInsightsResponse = zod.array(ListAiInsightsResponseItem)
 
 
 /**
+ * @summary Get the most recent AI analysis run for a scope (portfolio or a single site)
+ */
+export const GetLastAiRunQueryParams = zod.object({
+  "scope": zod.enum(['portfolio', 'site']),
+  "websiteId": zod.coerce.number().optional()
+})
+
+export const GetLastAiRunResponse = zod.union([zod.object({
+  "id": zod.number(),
+  "scope": zod.string(),
+  "websiteId": zod.number().nullish(),
+  "model": zod.string(),
+  "inputTokens": zod.number(),
+  "outputTokens": zod.number(),
+  "costUsd": zod.number(),
+  "insightCount": zod.number(),
+  "triggeredBy": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()])
+
+
+/**
  * @summary Generate fresh AI insights for a scope (calls Claude)
  */
 export const GenerateAiInsightsBody = zod.object({

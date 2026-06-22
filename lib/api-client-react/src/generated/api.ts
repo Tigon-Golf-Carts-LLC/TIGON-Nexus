@@ -27,6 +27,7 @@ import type {
   AiInsight,
   AiInsightUpdateInput,
   AiResult,
+  AiRunOrNull,
   AiUsage,
   AiVisibilityDetail,
   AiVisibilityPortfolio,
@@ -67,6 +68,7 @@ import type {
   GetAttributionParams,
   GetCallConversionsParams,
   GetIntegrityHistoryParams,
+  GetLastAiRunParams,
   GetLocalReputationParams,
   GetMarketingReportParams,
   GetPaidPerformanceParams,
@@ -5644,6 +5646,90 @@ export function useListAiInsights<TData = Awaited<ReturnType<typeof listAiInsigh
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListAiInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetLastAiRunUrl = (params: GetLastAiRunParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/ai/insights/last-run?${stringifiedParams}` : `/api/ai/insights/last-run`
+}
+
+/**
+ * @summary Get the most recent AI analysis run for a scope (portfolio or a single site)
+ */
+export const getLastAiRun = async (params: GetLastAiRunParams, options?: RequestInit): Promise<AiRunOrNull> => {
+
+  return customFetch<AiRunOrNull>(getGetLastAiRunUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLastAiRunQueryKey = (params?: GetLastAiRunParams,) => {
+    return [
+    `/api/ai/insights/last-run`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetLastAiRunQueryOptions = <TData = Awaited<ReturnType<typeof getLastAiRun>>, TError = ErrorType<unknown>>(params: GetLastAiRunParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLastAiRun>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLastAiRunQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLastAiRun>>> = ({ signal }) => getLastAiRun(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLastAiRun>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLastAiRunQueryResult = NonNullable<Awaited<ReturnType<typeof getLastAiRun>>>
+export type GetLastAiRunQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the most recent AI analysis run for a scope (portfolio or a single site)
+ */
+
+export function useGetLastAiRun<TData = Awaited<ReturnType<typeof getLastAiRun>>, TError = ErrorType<unknown>>(
+ params: GetLastAiRunParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLastAiRun>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLastAiRunQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

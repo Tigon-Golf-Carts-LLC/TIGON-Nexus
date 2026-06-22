@@ -1495,6 +1495,31 @@ paths:
                 items:
                   $ref: "#/components/schemas/AiInsight"
 
+  /ai/insights/last-run:
+    get:
+      operationId: getLastAiRun
+      tags: [ai]
+      summary: Get the most recent AI analysis run for a scope (portfolio or a single site)
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [portfolio, site]
+        - name: websiteId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The latest AI run for the scope (or null if never analyzed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiRunOrNull"
+
   /ai/insights/generate:
     post:
       operationId: generateAiInsights
@@ -3990,6 +4015,11 @@ components:
     AiDigestOrNull:
       oneOf:
         - $ref: "#/components/schemas/AiDigest"
+        - type: "null"
+
+    AiRunOrNull:
+      oneOf:
+        - $ref: "#/components/schemas/AiRun"
         - type: "null"
 
     AiUsage:

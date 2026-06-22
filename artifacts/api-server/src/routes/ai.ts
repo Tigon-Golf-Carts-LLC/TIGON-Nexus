@@ -97,6 +97,39 @@ router.get("/ai/insights", requireAuth, async (req, res) => {
   }
 });
 
+router.get("/ai/insights/last-run", requireAuth, async (req, res) => {
+  try {
+    const scope = String(req.query.scope ?? "");
+    if (scope !== "portfolio" && scope !== "site") {
+      res.status(400).json({ error: "scope must be 'portfolio' or 'site'" });
+      return;
+    }
+    const websiteId =
+      req.query.websiteId != null ? Number(req.query.websiteId) : null;
+    if (scope === "site" && (websiteId == null || Number.isNaN(websiteId))) {
+      res.status(400).json({ error: "websiteId is required for site scope" });
+      return;
+    }
+
+    const conds =
+      scope === "site"
+        ? and(eq(aiRunsTable.scope, "site"), eq(aiRunsTable.websiteId, websiteId!))
+        : and(eq(aiRunsTable.scope, "portfolio"), isNull(aiRunsTable.websiteId));
+
+    const [latest] = await db
+      .select()
+      .from(aiRunsTable)
+      .where(conds)
+      .orderBy(desc(aiRunsTable.createdAt))
+      .limit(1);
+
+    res.json(latest ? formatRun(latest) : null);
+  } catch (err) {
+    req.log.error({ err }, "Failed to get last AI run");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/ai/insights/generate", requireAuth, async (req, res) => {
   try {
     const body = GenerateAiInsightsBody.parse(req.body);

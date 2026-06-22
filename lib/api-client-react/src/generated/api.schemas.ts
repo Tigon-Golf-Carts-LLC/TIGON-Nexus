@@ -973,6 +973,8 @@ export interface AiDigest {
 
 export type AiDigestOrNull = AiDigest | null;
 
+export type AiRunOrNull = AiRun | null;
+
 export interface AiUsage {
   totalRuns: number;
   totalInputTokens: number;
@@ -2791,6 +2793,19 @@ export const ListAiInsightsStatus = {
   snoozed: 'snoozed',
   active: 'active',
   all: 'all',
+} as const;
+
+export type GetLastAiRunParams = {
+scope: GetLastAiRunScope;
+websiteId?: number;
+};
+
+export type GetLastAiRunScope = typeof GetLastAiRunScope[keyof typeof GetLastAiRunScope];
+
+
+export const GetLastAiRunScope = {
+  portfolio: 'portfolio',
+  site: 'site',
 } as const;
 
 export type ListPostsParams = {
