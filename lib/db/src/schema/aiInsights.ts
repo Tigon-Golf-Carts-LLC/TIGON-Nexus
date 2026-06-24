@@ -45,6 +45,9 @@ export type AiActionStep = {
   step: string;
   detail: string;
   expectedImpact: string;
+  // Whether this step creates a brand-new asset/page or updates an existing one.
+  // Always surfaced as a CREATE/UPDATE label in the UI.
+  actionType?: "create" | "update";
 };
 
 export type AiInsightMetricSnapshot = {

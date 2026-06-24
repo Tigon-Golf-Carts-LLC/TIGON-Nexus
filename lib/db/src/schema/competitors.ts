@@ -8,6 +8,7 @@ import {
   date,
   pgEnum,
   unique,
+  uniqueIndex,
   index,
   numeric,
   jsonb,
@@ -255,3 +256,42 @@ export type InsertSerpRecommendation = z.infer<
   typeof insertSerpRecommendationSchema
 >;
 export type SerpRecommendation = typeof serpRecommendationsTable.$inferSelect;
+
+// ── Per-step check-off for recommendation action plans ───────────────────────
+// One row per completed action-plan step. Each row snapshots the keyword and
+// step text so the completion (and the Reports "Completed Work" feed) survives a
+// later regeneration that drops/replaces the source recommendation. The link to
+// the source recommendation is set to null when that batch is regenerated, while
+// the historical completion record is preserved.
+export const serpRecommendationStepCompletionsTable = pgTable(
+  "serp_recommendation_step_completions",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    recommendationId: integer("recommendation_id").references(
+      () => serpRecommendationsTable.id,
+      { onDelete: "set null" },
+    ),
+    keyword: text("keyword").notNull(),
+    stepIndex: integer("step_index").notNull(),
+    stepText: text("step_text").notNull(),
+    actionType: text("action_type"),
+    completedBy: text("completed_by"),
+    completedAt: timestamp("completed_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // While the source recommendation exists, a (recommendation, step) pair can
+    // only be checked off once. After regeneration recommendationId becomes null
+    // (NULLs are distinct in Postgres) so historical rows never collide.
+    uniqueIndex("serp_step_completion_rec_step_idx").on(
+      t.recommendationId,
+      t.stepIndex,
+    ),
+    index("serp_step_completion_site_idx").on(t.websiteId),
+  ],
+);
+
+export type SerpRecommendationStepCompletion =
+  typeof serpRecommendationStepCompletionsTable.$inferSelect;

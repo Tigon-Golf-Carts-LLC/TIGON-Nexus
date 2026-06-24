@@ -12,4 +12,5 @@ export type CompletedWorkItemKind = typeof CompletedWorkItemKind[keyof typeof Co
 export const CompletedWorkItemKind = {
   insight: 'insight',
   asset_review: 'asset_review',
+  recommendation_step: 'recommendation_step',
 } as const;

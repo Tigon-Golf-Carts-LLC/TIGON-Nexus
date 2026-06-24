@@ -223,7 +223,11 @@ function CompletedWorkTable({ rows }: { rows: CompletedWorkItem[] }) {
                   variant={i.kind === "insight" ? "default" : "secondary"}
                   className="text-xs"
                 >
-                  {i.kind === "insight" ? "Insight" : "Reviewed"}
+                  {i.kind === "insight"
+                    ? "Insight"
+                    : i.kind === "recommendation_step"
+                      ? "SEO step"
+                      : "Reviewed"}
                 </Badge>
               </TableCell>
               <TableCell className="text-sm">{i.title}</TableCell>
@@ -262,6 +266,9 @@ function CompletedWorkTab() {
 
   const insightCount = filtered.filter((i) => i.kind === "insight").length;
   const reviewCount = filtered.filter((i) => i.kind === "asset_review").length;
+  const stepCount = filtered.filter(
+    (i) => i.kind === "recommendation_step",
+  ).length;
 
   const grouped = useMemo(() => {
     const map = new Map<string, CompletedWorkItem[]>();
@@ -318,10 +325,11 @@ function CompletedWorkTab() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <KpiTile label="Total completed" value={fmt(filtered.length)} />
         <KpiTile label="Insights done" value={fmt(insightCount)} />
         <KpiTile label="Assets reviewed & fixed" value={fmt(reviewCount)} />
+        <KpiTile label="SEO steps done" value={fmt(stepCount)} />
       </div>
 
       {isLoading ? (

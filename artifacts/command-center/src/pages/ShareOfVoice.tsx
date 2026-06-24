@@ -26,11 +26,14 @@ import {
   useGetSerpRecommendations,
   getGetSerpRecommendationsQueryKey,
   useGenerateSerpRecommendations,
+  useCompleteRecommendationStep,
+  useUncompleteRecommendationStep,
   useCrawlSitemap,
   useGetMe,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +67,7 @@ import {
   Sparkles,
   RefreshCw,
   ExternalLink,
+  CheckCircle2,
 } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, parseISO } from "date-fns";
@@ -145,7 +149,27 @@ export default function ShareOfVoice() {
   const addCompetitor = useAddCompetitor();
   const deleteCompetitor = useDeleteCompetitor();
   const generateReco = useGenerateSerpRecommendations();
+  const completeStep = useCompleteRecommendationStep();
+  const uncompleteStep = useUncompleteRecommendationStep();
   const crawlSitemap = useCrawlSitemap();
+
+  const invalidateRecommendations = () =>
+    queryClient.invalidateQueries({ queryKey: getGetSerpRecommendationsQueryKey(id) });
+
+  const toggleStep = (
+    recommendationId: number,
+    stepIndex: number,
+    completed: boolean,
+  ) => {
+    if (!canEdit) return;
+    const args = { websiteId: id, recommendationId, stepIndex };
+    const onSettled = { onSettled: () => invalidateRecommendations() };
+    if (completed) {
+      uncompleteStep.mutate(args, onSettled);
+    } else {
+      completeStep.mutate(args, onSettled);
+    }
+  };
 
   const invalidateConfig = () =>
     queryClient.invalidateQueries({ queryKey: getGetSerpConfigQueryKey(id) });
@@ -1220,21 +1244,72 @@ export default function ShareOfVoice() {
                         </h5>
                         <ol className="space-y-2">
                           {rec.actionPlan.map((step, idx) => (
-                            <li key={idx} className="text-sm">
-                              <span className="font-medium mr-2">{idx + 1}.</span>
-                              <span className="font-medium">{step.step}</span>
-                              {step.detail && (
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  — {step.detail}
-                                </span>
-                              )}
-                              {step.expectedImpact && (
-                                <div className="ml-6 mt-1 text-xs bg-muted/50 text-muted-foreground p-1.5 rounded inline-block">
-                                  <span className="font-medium">Impact:</span>{" "}
-                                  {step.expectedImpact}
+                            <li
+                              key={idx}
+                              className={`flex items-start justify-between gap-3 rounded-md border p-2.5 text-sm ${
+                                step.completed
+                                  ? "border-primary/40 bg-primary/5"
+                                  : "border-border"
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-medium">{idx + 1}.</span>
+                                  <Badge
+                                    variant={
+                                      step.actionType === "create"
+                                        ? "default"
+                                        : "secondary"
+                                    }
+                                    className="text-[10px] uppercase tracking-wider"
+                                  >
+                                    {step.actionType === "create" ? "Create" : "Update"}
+                                  </Badge>
+                                  <span className="font-medium">{step.step}</span>
                                 </div>
-                              )}
+                                {step.detail && (
+                                  <p className="mt-1 text-muted-foreground">{step.detail}</p>
+                                )}
+                                {step.expectedImpact && (
+                                  <div className="mt-1 inline-block rounded bg-muted/50 p-1.5 text-xs text-muted-foreground">
+                                    <span className="font-medium">Impact:</span>{" "}
+                                    {step.expectedImpact}
+                                  </div>
+                                )}
+                                {step.completed && (
+                                  <div className="mt-1.5 flex items-center gap-1 text-xs text-primary">
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                    <span>
+                                      Completed
+                                      {step.completedBy ? ` by ${step.completedBy}` : ""}
+                                      {step.completedAt
+                                        ? ` on ${format(parseISO(step.completedAt), "MMM d, yyyy 'at' h:mm a")}`
+                                        : ""}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
+                                <Checkbox
+                                  checked={step.completed}
+                                  disabled={
+                                    !canEdit ||
+                                    completeStep.isPending ||
+                                    uncompleteStep.isPending
+                                  }
+                                  onCheckedChange={() =>
+                                    toggleStep(rec.id, idx, step.completed)
+                                  }
+                                  aria-label={
+                                    step.completed
+                                      ? "Mark step incomplete"
+                                      : "Mark step complete"
+                                  }
+                                />
+                                <span className="text-[10px] text-muted-foreground">
+                                  {step.completed ? "Done" : "Done?"}
+                                </span>
+                              </div>
                             </li>
                           ))}
                         </ol>

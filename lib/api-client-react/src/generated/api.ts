@@ -105,6 +105,7 @@ import type {
   PortfolioSummary,
   PrioritiesReport,
   PriorityKeyword,
+  RecommendationStepCompletion,
   RegenerateAttribution200,
   ResetSampleDataResult,
   RestoreCheckResult,
@@ -3002,6 +3003,154 @@ export const useGenerateSerpRecommendations = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getGenerateSerpRecommendationsMutationOptions(options));
+    }
+
+export const getCompleteRecommendationStepUrl = (websiteId: number,
+    recommendationId: number,
+    stepIndex: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/steps/${stepIndex}/complete`
+}
+
+/**
+ * @summary Mark an action-plan step complete (records who + when)
+ */
+export const completeRecommendationStep = async (websiteId: number,
+    recommendationId: number,
+    stepIndex: number, options?: RequestInit): Promise<RecommendationStepCompletion> => {
+
+  return customFetch<RecommendationStepCompletion>(getCompleteRecommendationStepUrl(websiteId,recommendationId,stepIndex),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCompleteRecommendationStepMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext> => {
+
+const mutationKey = ['completeRecommendationStep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeRecommendationStep>>, {websiteId: number;recommendationId: number;stepIndex: number}> = (props) => {
+          const {websiteId,recommendationId,stepIndex} = props ?? {};
+
+          return  completeRecommendationStep(websiteId,recommendationId,stepIndex,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteRecommendationStepMutationResult = NonNullable<Awaited<ReturnType<typeof completeRecommendationStep>>>
+
+    export type CompleteRecommendationStepMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark an action-plan step complete (records who + when)
+ */
+export const useCompleteRecommendationStep = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeRecommendationStep>>,
+        TError,
+        {websiteId: number;recommendationId: number;stepIndex: number},
+        TContext
+      > => {
+      return useMutation(getCompleteRecommendationStepMutationOptions(options));
+    }
+
+export const getUncompleteRecommendationStepUrl = (websiteId: number,
+    recommendationId: number,
+    stepIndex: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/steps/${stepIndex}/complete`
+}
+
+/**
+ * @summary Clear an action-plan step's completion check-off
+ */
+export const uncompleteRecommendationStep = async (websiteId: number,
+    recommendationId: number,
+    stepIndex: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getUncompleteRecommendationStepUrl(websiteId,recommendationId,stepIndex),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUncompleteRecommendationStepMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uncompleteRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uncompleteRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext> => {
+
+const mutationKey = ['uncompleteRecommendationStep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uncompleteRecommendationStep>>, {websiteId: number;recommendationId: number;stepIndex: number}> = (props) => {
+          const {websiteId,recommendationId,stepIndex} = props ?? {};
+
+          return  uncompleteRecommendationStep(websiteId,recommendationId,stepIndex,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UncompleteRecommendationStepMutationResult = NonNullable<Awaited<ReturnType<typeof uncompleteRecommendationStep>>>
+
+    export type UncompleteRecommendationStepMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Clear an action-plan step's completion check-off
+ */
+export const useUncompleteRecommendationStep = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uncompleteRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof uncompleteRecommendationStep>>,
+        TError,
+        {websiteId: number;recommendationId: number;stepIndex: number},
+        TContext
+      > => {
+      return useMutation(getUncompleteRecommendationStepMutationOptions(options));
     }
 
 export const getRunSerpTrackingUrl = () => {

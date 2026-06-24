@@ -3,6 +3,7 @@ import {
   websitesTable,
   aiInsightsTable,
   assetReviewsTable,
+  serpRecommendationStepCompletionsTable,
   websiteDailyMetricsTable,
   socialPostsTable,
   postAttributionTable,
@@ -99,7 +100,7 @@ async function websiteDomainMap(): Promise<Map<number, string>> {
 
 export type CompletedWorkItem = {
   id: string;
-  kind: "insight" | "asset_review";
+  kind: "insight" | "asset_review" | "recommendation_step";
   title: string;
   domain: string | null;
   websiteId: number | null;
@@ -123,6 +124,10 @@ export async function getCompletedWork(): Promise<CompletedWorkItem[]> {
     .where(eq(aiInsightsTable.status, "done"));
 
   const reviews = await db.select().from(assetReviewsTable);
+
+  const stepCompletions = await db
+    .select()
+    .from(serpRecommendationStepCompletionsTable);
 
   const items: CompletedWorkItem[] = [];
 
@@ -154,6 +159,21 @@ export async function getCompletedWork(): Promise<CompletedWorkItem[]> {
       priority: null,
       reviewedBy: r.reviewedBy ?? null,
       completedAt: r.reviewedAt.toISOString(),
+    });
+  }
+
+  for (const c of stepCompletions) {
+    const verb = c.actionType ? c.actionType.toUpperCase() : "DONE";
+    items.push({
+      id: `recstep-${c.id}`,
+      kind: "recommendation_step",
+      title: `${verb}: ${c.keyword} — ${c.stepText}`,
+      domain: domains.get(c.websiteId) ?? null,
+      websiteId: c.websiteId,
+      category: "SEO recommendation",
+      priority: null,
+      reviewedBy: c.completedBy ?? null,
+      completedAt: c.completedAt.toISOString(),
     });
   }
 

@@ -838,6 +838,58 @@ paths:
               schema:
                 $ref: "#/components/schemas/SerpRecommendationsGenerateResult"
 
+  /websites/{websiteId}/serp-recommendations/{recommendationId}/steps/{stepIndex}/complete:
+    post:
+      operationId: completeRecommendationStep
+      tags: [competitors]
+      summary: Mark an action-plan step complete (records who + when)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: recommendationId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: stepIndex
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The recorded step completion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecommendationStepCompletion"
+    delete:
+      operationId: uncompleteRecommendationStep
+      tags: [competitors]
+      summary: Clear an action-plan step's completion check-off
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: recommendationId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: stepIndex
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Completion cleared
+
   /serp-tracking/run:
     post:
       operationId: runSerpTracking
@@ -3576,7 +3628,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [insight, asset_review]
+          enum: [insight, asset_review, recommendation_step]
         title:
           type: string
         domain:
@@ -4844,7 +4896,7 @@ components:
 
     SerpRecommendationStep:
       type: object
-      required: [step, detail, expectedImpact]
+      required: [step, detail, expectedImpact, actionType, completed]
       properties:
         step:
           type: string
@@ -4852,6 +4904,43 @@ components:
           type: string
         expectedImpact:
           type: string
+        actionType:
+          type: string
+          enum: [create, update]
+        completed:
+          type: boolean
+        completedBy:
+          type: ["string", "null"]
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    RecommendationStepCompletion:
+      type: object
+      required: [id, websiteId, recommendationId, keyword, stepIndex, stepText, completed, completedAt]
+      properties:
+        id:
+          type: integer
+        websiteId:
+          type: integer
+        recommendationId:
+          type: ["integer", "null"]
+        keyword:
+          type: string
+        stepIndex:
+          type: integer
+        stepText:
+          type: string
+        actionType:
+          type: ["string", "null"]
+          enum: [create, update, null]
+        completed:
+          type: boolean
+        completedBy:
+          type: ["string", "null"]
+        completedAt:
+          type: string
+          format: date-time
 
     SerpRecommendation:
       type: object

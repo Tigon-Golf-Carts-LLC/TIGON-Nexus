@@ -696,6 +696,7 @@ export type CompletedWorkItemKind = typeof CompletedWorkItemKind[keyof typeof Co
 export const CompletedWorkItemKind = {
   insight: 'insight',
   asset_review: 'asset_review',
+  recommendation_step: 'recommendation_step',
 } as const;
 
 export interface CompletedWorkItem {
@@ -1571,10 +1572,51 @@ export interface KeywordRankings {
   rows: KeywordRankingRow[];
 }
 
+export type SerpRecommendationStepActionType = typeof SerpRecommendationStepActionType[keyof typeof SerpRecommendationStepActionType];
+
+
+export const SerpRecommendationStepActionType = {
+  create: 'create',
+  update: 'update',
+} as const;
+
 export interface SerpRecommendationStep {
   step: string;
   detail: string;
   expectedImpact: string;
+  actionType: SerpRecommendationStepActionType;
+  completed: boolean;
+  /** @nullable */
+  completedBy?: string | null;
+  /** @nullable */
+  completedAt?: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type RecommendationStepCompletionActionType = typeof RecommendationStepCompletionActionType[keyof typeof RecommendationStepCompletionActionType] | null;
+
+
+export const RecommendationStepCompletionActionType = {
+  create: 'create',
+  update: 'update',
+} as const;
+
+export interface RecommendationStepCompletion {
+  id: number;
+  websiteId: number;
+  /** @nullable */
+  recommendationId: number | null;
+  keyword: string;
+  stepIndex: number;
+  stepText: string;
+  /** @nullable */
+  actionType?: RecommendationStepCompletionActionType;
+  completed: boolean;
+  /** @nullable */
+  completedBy?: string | null;
+  completedAt: string;
 }
 
 export type SerpRecommendationPriority = typeof SerpRecommendationPriority[keyof typeof SerpRecommendationPriority];

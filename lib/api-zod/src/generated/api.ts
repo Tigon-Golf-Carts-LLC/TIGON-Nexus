@@ -889,7 +889,11 @@ export const GetSerpRecommendationsResponse = zod.object({
   "actionPlan": zod.array(zod.object({
   "step": zod.string(),
   "detail": zod.string(),
-  "expectedImpact": zod.string()
+  "expectedImpact": zod.string(),
+  "actionType": zod.enum(['create', 'update']),
+  "completed": zod.boolean(),
+  "completedBy": zod.string().nullish(),
+  "completedAt": zod.coerce.date().nullish()
 })),
   "createdAt": zod.string()
 })),
@@ -933,7 +937,11 @@ export const GenerateSerpRecommendationsResponse = zod.object({
   "actionPlan": zod.array(zod.object({
   "step": zod.string(),
   "detail": zod.string(),
-  "expectedImpact": zod.string()
+  "expectedImpact": zod.string(),
+  "actionType": zod.enum(['create', 'update']),
+  "completed": zod.boolean(),
+  "completedBy": zod.string().nullish(),
+  "completedAt": zod.coerce.date().nullish()
 })),
   "createdAt": zod.string()
 })),
@@ -948,6 +956,39 @@ export const GenerateSerpRecommendationsResponse = zod.object({
   "createdAt": zod.string()
 })]),
   "cached": zod.boolean()
+})
+
+
+/**
+ * @summary Mark an action-plan step complete (records who + when)
+ */
+export const CompleteRecommendationStepParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "recommendationId": zod.coerce.number(),
+  "stepIndex": zod.coerce.number()
+})
+
+export const CompleteRecommendationStepResponse = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "recommendationId": zod.number().nullable(),
+  "keyword": zod.string(),
+  "stepIndex": zod.number(),
+  "stepText": zod.string(),
+  "actionType": zod.union([zod.literal('create'),zod.literal('update'),zod.literal(null)]).nullish(),
+  "completed": zod.boolean(),
+  "completedBy": zod.string().nullish(),
+  "completedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Clear an action-plan step's completion check-off
+ */
+export const UncompleteRecommendationStepParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "recommendationId": zod.coerce.number(),
+  "stepIndex": zod.coerce.number()
 })
 
 
@@ -1486,7 +1527,7 @@ export const ClearAssetReviewParams = zod.object({
  */
 export const GetCompletedWorkReportResponseItem = zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['insight', 'asset_review']),
+  "kind": zod.enum(['insight', 'asset_review', 'recommendation_step']),
   "title": zod.string(),
   "domain": zod.string().nullish(),
   "websiteId": zod.number().nullish(),

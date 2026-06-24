@@ -4,10 +4,13 @@ import {
   websitesTable,
   websitePriorityKeywordsTable,
   websiteCompetitorsTable,
+  serpRecommendationsTable,
+  serpRecommendationStepCompletionsTable,
   type PriorityKeyword,
   type Competitor,
+  type SerpRecommendationStepCompletion,
 } from "@workspace/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { requireAuth, requireAnalyst } from "../middlewares/requireAuth";
 import { AddPriorityKeywordBody, AddCompetitorBody, UpdateSerpConfigBody } from "@workspace/api-zod";
 import { writeAuditLog } from "../lib/auditLog";
@@ -26,6 +29,7 @@ import {
   generateSerpRecommendations,
   listSerpRecommendations,
   latestSerpRun,
+  resolveActionType,
   NoSerpDataError,
 } from "../lib/serpAiService";
 import { crawlSitemap } from "../lib/sitemapService";
@@ -457,9 +461,37 @@ function formatSerpRun(r: NonNullable<Awaited<ReturnType<typeof latestSerpRun>>>
   };
 }
 
+function formatStepCompletion(c: SerpRecommendationStepCompletion) {
+  return {
+    id: c.id,
+    websiteId: c.websiteId,
+    recommendationId: c.recommendationId,
+    keyword: c.keyword,
+    stepIndex: c.stepIndex,
+    stepText: c.stepText,
+    actionType: (c.actionType as "create" | "update" | null) ?? null,
+    completed: true,
+    completedBy: c.completedBy ?? null,
+    completedAt: c.completedAt.toISOString(),
+  };
+}
+
 function formatRecommendation(
   r: Awaited<ReturnType<typeof listSerpRecommendations>>[number],
+  completionsByRecStep: Map<string, SerpRecommendationStepCompletion>,
 ) {
+  const actionPlan = (r.actionPlan ?? []).map((step, idx) => {
+    const completion = completionsByRecStep.get(`${r.id}:${idx}`);
+    return {
+      step: step.step,
+      detail: step.detail,
+      expectedImpact: step.expectedImpact,
+      actionType: resolveActionType(step),
+      completed: !!completion,
+      completedBy: completion?.completedBy ?? null,
+      completedAt: completion?.completedAt.toISOString() ?? null,
+    };
+  });
   return {
     id: r.id,
     websiteId: r.websiteId,
@@ -472,9 +504,32 @@ function formatRecommendation(
     suggestedTitle: r.suggestedTitle,
     priority: r.priority,
     summary: r.summary,
-    actionPlan: r.actionPlan ?? [],
+    actionPlan,
     createdAt: r.createdAt.toISOString(),
   };
+}
+
+// Load step check-offs for a batch of recommendations, keyed `${recId}:${stepIndex}`.
+async function loadCompletionsByRecStep(
+  recommendationIds: number[],
+): Promise<Map<string, SerpRecommendationStepCompletion>> {
+  const map = new Map<string, SerpRecommendationStepCompletion>();
+  if (recommendationIds.length === 0) return map;
+  const rows = await db
+    .select()
+    .from(serpRecommendationStepCompletionsTable)
+    .where(
+      inArray(
+        serpRecommendationStepCompletionsTable.recommendationId,
+        recommendationIds,
+      ),
+    );
+  for (const c of rows) {
+    if (c.recommendationId != null) {
+      map.set(`${c.recommendationId}:${c.stepIndex}`, c);
+    }
+  }
+  return map;
 }
 
 router.get("/websites/:websiteId/serp-recommendations", requireAuth, async (req, res) => {
@@ -489,8 +544,11 @@ router.get("/websites/:websiteId/serp-recommendations", requireAuth, async (req,
       listSerpRecommendations(websiteId),
       latestSerpRun(websiteId),
     ]);
+    const completions = await loadCompletionsByRecStep(
+      recommendations.map((r) => r.id),
+    );
     res.json({
-      recommendations: recommendations.map(formatRecommendation),
+      recommendations: recommendations.map((r) => formatRecommendation(r, completions)),
       run: run ? formatSerpRun(run) : null,
     });
   } catch (err) {
@@ -519,8 +577,13 @@ router.post(
         return;
       }
       const result = await generateSerpRecommendations(websiteId, "manual", force);
+      const completions = await loadCompletionsByRecStep(
+        result.recommendations.map((r) => r.id),
+      );
       res.json({
-        recommendations: result.recommendations.map(formatRecommendation),
+        recommendations: result.recommendations.map((r) =>
+          formatRecommendation(r, completions),
+        ),
         run: result.run ? formatSerpRun(result.run) : null,
         cached: result.cached,
       });
@@ -535,6 +598,133 @@ router.post(
       }
       req.log.error({ err }, "Failed to generate SERP recommendations");
       res.status(500).json({ error: "Failed to generate recommendations. Please try again." });
+    }
+  },
+);
+
+// Mark an action-plan step complete. Snapshots the keyword + step text so the
+// completion (and Reports "Completed Work") survives a later regeneration.
+router.post(
+  "/websites/:websiteId/serp-recommendations/:recommendationId/steps/:stepIndex/complete",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const recommendationId = Number(req.params.recommendationId);
+      const stepIndex = Number(req.params.stepIndex);
+      if (
+        Number.isNaN(websiteId) ||
+        Number.isNaN(recommendationId) ||
+        !Number.isInteger(stepIndex) ||
+        stepIndex < 0
+      ) {
+        res.status(400).json({ error: "Invalid parameters" });
+        return;
+      }
+
+      const rec = await db.query.serpRecommendationsTable.findFirst({
+        where: and(
+          eq(serpRecommendationsTable.id, recommendationId),
+          eq(serpRecommendationsTable.websiteId, websiteId),
+        ),
+      });
+      if (!rec) {
+        res.status(404).json({ error: "Recommendation not found" });
+        return;
+      }
+      const step = (rec.actionPlan ?? [])[stepIndex];
+      if (!step) {
+        res.status(404).json({ error: "Action step not found" });
+        return;
+      }
+
+      const actionType = resolveActionType(step);
+      const completedBy = req.userEmail ?? null;
+      const now = new Date();
+      const [row] = await db
+        .insert(serpRecommendationStepCompletionsTable)
+        .values({
+          websiteId,
+          recommendationId,
+          keyword: rec.keyword,
+          stepIndex,
+          stepText: step.step,
+          actionType,
+          completedBy,
+          completedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [
+            serpRecommendationStepCompletionsTable.recommendationId,
+            serpRecommendationStepCompletionsTable.stepIndex,
+          ],
+          set: { completedBy, completedAt: now, stepText: step.step, actionType },
+        })
+        .returning();
+
+      await writeAuditLog({
+        entityType: "data_source",
+        entityId: String(websiteId),
+        action: "recommendation_step_completed",
+        actorEmail: req.userEmail,
+        summary: `Completed "${actionType}" step for "${rec.keyword}"`,
+      }).catch(() => {});
+
+      res.json(formatStepCompletion(row));
+    } catch (err) {
+      req.log.error({ err }, "Failed to complete recommendation step");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+router.delete(
+  "/websites/:websiteId/serp-recommendations/:recommendationId/steps/:stepIndex/complete",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const recommendationId = Number(req.params.recommendationId);
+      const stepIndex = Number(req.params.stepIndex);
+      if (
+        Number.isNaN(websiteId) ||
+        Number.isNaN(recommendationId) ||
+        !Number.isInteger(stepIndex) ||
+        stepIndex < 0
+      ) {
+        res.status(400).json({ error: "Invalid parameters" });
+        return;
+      }
+
+      const rec = await db.query.serpRecommendationsTable.findFirst({
+        where: and(
+          eq(serpRecommendationsTable.id, recommendationId),
+          eq(serpRecommendationsTable.websiteId, websiteId),
+        ),
+      });
+      if (!rec) {
+        res.status(404).json({ error: "Recommendation not found" });
+        return;
+      }
+
+      await db
+        .delete(serpRecommendationStepCompletionsTable)
+        .where(
+          and(
+            eq(
+              serpRecommendationStepCompletionsTable.websiteId,
+              websiteId,
+            ),
+            eq(serpRecommendationStepCompletionsTable.recommendationId, recommendationId),
+            eq(serpRecommendationStepCompletionsTable.stepIndex, stepIndex),
+          ),
+        );
+      res.status(204).end();
+    } catch (err) {
+      req.log.error({ err }, "Failed to clear recommendation step completion");
+      res.status(500).json({ error: "Internal server error" });
     }
   },
 );

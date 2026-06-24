@@ -110,8 +110,34 @@ type RawRecommendation = {
   summary?: string;
   targetPageUrl?: string;
   suggestedTitle?: string;
-  actionPlan?: Array<{ step?: string; detail?: string; expectedImpact?: string }>;
+  actionPlan?: Array<{
+    step?: string;
+    detail?: string;
+    expectedImpact?: string;
+    actionType?: string;
+  }>;
 };
+
+// Every action-plan step must surface as either CREATE (produces a brand-new
+// page/asset) or UPDATE (modifies an existing one). The model is asked to set
+// `actionType` explicitly; this resolves it, falling back to a text heuristic so
+// legacy rows (generated before actionType existed) still render a clear label.
+export function resolveActionType(step: {
+  step?: string | null;
+  actionType?: string | null;
+}): "create" | "update" {
+  const explicit = (step.actionType ?? "").toLowerCase();
+  if (explicit === "create" || explicit === "update") return explicit;
+  const text = (step.step ?? "").toLowerCase();
+  if (/\b(create|launch|develop|produce|publish)\b/.test(text)) return "create";
+  if (
+    /\b(build|write)\b/.test(text) &&
+    /\b(page|landing page|site|website|article|post|guide|resource|blog)\b/.test(text)
+  ) {
+    return "create";
+  }
+  return "update";
+}
 
 function buildPrompt(domain: string, keywords: KeywordContext[], pages: PageContext[]): string {
   const pageInventoryBlock =
@@ -128,7 +154,7 @@ For each keyword, produce a concrete, keyword-specific recommendation for how to
 
 Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, capturing a featured snippet or AI overview a competitor owns, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.${pageInventoryBlock}
 
-For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), "targetPageUrl" (the exact URL of the existing page to update, copied from the PAGE INVENTORY, or null when no existing page fits), "suggestedTitle" (the SEO-optimized page title to use), and "actionPlan": an ordered list of concrete steps. Each step has "step" (short imperative), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive).
+For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), "targetPageUrl" (the exact URL of the existing page to update, copied from the PAGE INVENTORY, or null when no existing page fits), "suggestedTitle" (the SEO-optimized page title to use), and "actionPlan": an ordered list of concrete steps. Each step has "actionType" (EXACTLY "create" if the step produces a brand-new page or asset that does not yet exist, or "update" if it modifies/improves an existing page or asset), "step" (a short imperative that MUST begin with the word "Create" or "Update" matching the actionType), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive). Every single step must have an actionType of "create" or "update" and a "step" string starting with that exact word — never use any other leading verb.
 
 Respond with ONLY a JSON object, no markdown fences, of the exact shape:
 {
@@ -139,7 +165,7 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
       "summary": "string",
       "targetPageUrl": "string|null",
       "suggestedTitle": "string",
-      "actionPlan": [ { "step": "string", "detail": "string", "expectedImpact": "string" } ]
+      "actionPlan": [ { "actionType": "create|update", "step": "string", "detail": "string", "expectedImpact": "string" } ]
     }
   ]
 }
@@ -242,6 +268,7 @@ function normalizeActionPlan(plan: RawRecommendation["actionPlan"]): AiActionSte
       step: String(s.step ?? "").slice(0, 300),
       detail: String(s.detail ?? "").slice(0, 1000),
       expectedImpact: String(s.expectedImpact ?? "").slice(0, 500),
+      actionType: resolveActionType({ step: s.step, actionType: s.actionType }),
     }));
 }
 

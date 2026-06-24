@@ -5,9 +5,16 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { SerpRecommendationStepActionType } from './serpRecommendationStepActionType';
 
 export interface SerpRecommendationStep {
   step: string;
   detail: string;
   expectedImpact: string;
+  actionType: SerpRecommendationStepActionType;
+  completed: boolean;
+  /** @nullable */
+  completedBy?: string | null;
+  /** @nullable */
+  completedAt?: Date | null;
 }
