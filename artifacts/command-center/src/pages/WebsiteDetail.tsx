@@ -13,13 +13,19 @@ import {
   getGetWebsiteYoutubeQueryKey,
   useGetWebsiteMerchant,
   getGetWebsiteMerchantQueryKey,
-  useToggleWebsiteStar
+  useToggleWebsiteStar,
+  useSetTwilioNumber,
+  useGetMe
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target, Plus } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target, Plus, PhoneCall, Pencil, Trash2, Loader2, ShoppingCart } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { CallAnalyticsCard } from "@/components/CallAnalyticsCard";
+import { BuyNumberDialog } from "@/components/BuyNumberDialog";
 import { Link } from "wouter";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useListAnnotations, getListAnnotationsQueryKey } from "@workspace/api-client-react";
@@ -99,6 +105,15 @@ export default function WebsiteDetail() {
 
   const toggleStar = useToggleWebsiteStar();
 
+  const { toast } = useToast();
+  const { data: me } = useGetMe();
+  const isAdmin = me?.role === "admin";
+  const canEditNumber = me?.role === "admin" || me?.role === "analyst";
+  const setTwilioNumber = useSetTwilioNumber();
+  const [editingNumber, setEditingNumber] = useState(false);
+  const [numberInput, setNumberInput] = useState("");
+  const [buyOpen, setBuyOpen] = useState(false);
+
   const topQueriesRows = detail?.topQueries ?? [];
   const {
     sorted: sortedTopQueries,
@@ -136,6 +151,40 @@ export default function WebsiteDetail() {
           queryClient.invalidateQueries({ queryKey: getGetWebsiteQueryKey(id) });
         }
       }
+    );
+  };
+
+  const E164 = /^\+[1-9]\d{1,14}$/;
+  const saveNumber = (value: string | null) => {
+    if (value !== null && !E164.test(value)) {
+      toast({
+        title: "Invalid number",
+        description: "Use E.164 format, e.g. +15551234567.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setTwilioNumber.mutate(
+      { websiteId: id, data: { phoneNumber: value } },
+      {
+        onSuccess: () => {
+          toast({
+            title: value ? "Number saved" : "Number cleared",
+            description: value
+              ? `${value} is now tracked for this asset.`
+              : "Call tracking removed from this asset.",
+          });
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteQueryKey(id) });
+          setEditingNumber(false);
+        },
+        onError: (err: unknown) => {
+          toast({
+            title: "Could not save number",
+            description: err instanceof Error ? err.message : "Try again.",
+            variant: "destructive",
+          });
+        },
+      },
     );
   };
 
@@ -398,6 +447,11 @@ export default function WebsiteDetail() {
           {/* Paid Channels */}
           <PaidPerformancePanel websiteId={id} />
 
+          {/* Call Analytics (Twilio) */}
+          {website.twilioPhoneNumber && (
+            <CallAnalyticsCard websiteId={id} phoneNumber={website.twilioPhoneNumber} />
+          )}
+
           {/* Change Log */}
           <AnnotationsTimeline
             websiteId={id}
@@ -466,6 +520,92 @@ export default function WebsiteDetail() {
 
           {/* Call Conversions */}
           <CallConversionsCard websiteId={id} />
+
+          {/* Twilio Call Tracking number */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <PhoneCall className="h-5 w-5 text-primary" /> Call Tracking Number
+              </CardTitle>
+              <CardDescription>Twilio number for call analytics on this asset.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {editingNumber ? (
+                <div className="space-y-3">
+                  <Input
+                    value={numberInput}
+                    onChange={(e) => setNumberInput(e.target.value)}
+                    placeholder="+15551234567"
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => saveNumber(numberInput.trim())}
+                      disabled={setTwilioNumber.isPending}
+                    >
+                      {setTwilioNumber.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Save
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setEditingNumber(false)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : website.twilioPhoneNumber ? (
+                <div className="space-y-3">
+                  <div className="text-lg font-semibold">{website.twilioPhoneNumber}</div>
+                  {canEditNumber && (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setNumberInput(website.twilioPhoneNumber ?? "");
+                          setEditingNumber(true);
+                        }}
+                      >
+                        <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        onClick={() => saveNumber(null)}
+                        disabled={setTwilioNumber.isPending}
+                      >
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Clear
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3 text-center">
+                  <div className="text-sm text-muted-foreground">
+                    No phone number assigned to this asset.
+                  </div>
+                  {canEditNumber && (
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setNumberInput("");
+                          setEditingNumber(true);
+                        }}
+                      >
+                        <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Number
+                      </Button>
+                      {isAdmin && (
+                        <Button size="sm" variant="ghost" onClick={() => setBuyOpen(true)}>
+                          <ShoppingCart className="mr-1.5 h-3.5 w-3.5" /> Buy a Number
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Merchant Center */}
           <Card>
@@ -675,6 +815,10 @@ export default function WebsiteDetail() {
           </Card>
         </div>
       </div>
+
+      {isAdmin && (
+        <BuyNumberDialog websiteId={id} open={buyOpen} onOpenChange={setBuyOpen} />
+      )}
     </div>
   );
 }

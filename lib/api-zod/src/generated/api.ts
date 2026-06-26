@@ -268,6 +268,7 @@ export const ListWebsitesResponseItem = zod.object({
   "mcProductsActive": zod.number().nullish(),
   "mcProductsDisapproved": zod.number().nullish(),
   "mcProductsPending": zod.number().nullish(),
+  "twilioPhoneNumber": zod.string().nullish().describe('E.164 phone number assigned to this asset for Twilio call tracking'),
   "mcShoppingClicks7d": zod.number().nullish(),
   "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
@@ -321,6 +322,7 @@ export const GetWebsiteResponse = zod.object({
   "mcProductsActive": zod.number().nullish(),
   "mcProductsDisapproved": zod.number().nullish(),
   "mcProductsPending": zod.number().nullish(),
+  "twilioPhoneNumber": zod.string().nullish().describe('E.164 phone number assigned to this asset for Twilio call tracking'),
   "mcShoppingClicks7d": zod.number().nullish(),
   "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
@@ -412,6 +414,7 @@ export const ToggleWebsiteStarResponse = zod.object({
   "mcProductsActive": zod.number().nullish(),
   "mcProductsDisapproved": zod.number().nullish(),
   "mcProductsPending": zod.number().nullish(),
+  "twilioPhoneNumber": zod.string().nullish().describe('E.164 phone number assigned to this asset for Twilio call tracking'),
   "mcShoppingClicks7d": zod.number().nullish(),
   "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
@@ -3135,6 +3138,133 @@ export const ResetSampleDataResponse = zod.object({
   "deletedWebsites": zod.number(),
   "deletedSyncJobs": zod.number(),
   "deletedDiscoveries": zod.number()
+})
+
+
+/**
+ * @summary Twilio connection status and the account's purchased numbers
+ */
+export const GetTwilioStatusResponse = zod.object({
+  "configured": zod.boolean(),
+  "connected": zod.boolean(),
+  "accountFriendlyName": zod.string().nullish(),
+  "error": zod.string().nullish(),
+  "numbers": zod.array(zod.object({
+  "sid": zod.string(),
+  "phoneNumber": zod.string(),
+  "friendlyName": zod.string().nullish()
+}))
+})
+
+
+/**
+ * @summary Search purchasable Twilio numbers by country and area code
+ */
+export const SearchTwilioNumbersQueryParams = zod.object({
+  "country": zod.coerce.string(),
+  "areaCode": zod.coerce.string().optional(),
+  "contains": zod.coerce.string().optional()
+})
+
+export const SearchTwilioNumbersResponse = zod.object({
+  "numbers": zod.array(zod.object({
+  "phoneNumber": zod.string(),
+  "friendlyName": zod.string(),
+  "locality": zod.string().nullish(),
+  "region": zod.string().nullish(),
+  "isoCountry": zod.string()
+}))
+})
+
+
+/**
+ * @summary Purchase a Twilio number and assign it to an asset (admin only; bills Twilio)
+ */
+
+
+
+export const PurchaseTwilioNumberBody = zod.object({
+  "websiteId": zod.number(),
+  "phoneNumber": zod.string().min(1)
+})
+
+export const PurchaseTwilioNumberResponse = zod.object({
+  "websiteId": zod.number(),
+  "phoneNumber": zod.string()
+})
+
+
+/**
+ * @summary Set or clear an asset's Twilio phone number (admin/analyst only)
+ */
+export const SetTwilioNumberParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const SetTwilioNumberBody = zod.object({
+  "phoneNumber": zod.string().nullish()
+})
+
+export const SetTwilioNumberResponse = zod.object({
+  "websiteId": zod.number(),
+  "phoneNumber": zod.string().nullish()
+})
+
+
+/**
+ * @summary Per-asset call analytics for a date range
+ */
+export const GetCallAnalyticsQueryParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "startDate": zod.date(),
+  "endDate": zod.date()
+})
+
+export const GetCallAnalyticsResponse = zod.object({
+  "available": zod.boolean(),
+  "message": zod.string().nullish(),
+  "phoneNumber": zod.string().nullish(),
+  "inbound": zod.number(),
+  "outbound": zod.number(),
+  "total": zod.number(),
+  "recentCalls": zod.array(zod.object({
+  "sid": zod.string(),
+  "direction": zod.string(),
+  "from": zod.string(),
+  "to": zod.string(),
+  "status": zod.string(),
+  "startTime": zod.string().nullish(),
+  "duration": zod.number().nullish()
+}))
+})
+
+
+/**
+ * @summary Account-wide call report — per-asset rows plus account totals
+ */
+export const GetCallReportQueryParams = zod.object({
+  "startDate": zod.date(),
+  "endDate": zod.date()
+})
+
+export const GetCallReportResponse = zod.object({
+  "available": zod.boolean(),
+  "message": zod.string().nullish(),
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "rows": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "phoneNumber": zod.string().nullish(),
+  "inbound": zod.number().nullable(),
+  "outbound": zod.number().nullable(),
+  "total": zod.number().nullable()
+})),
+  "accountTotals": zod.object({
+  "inbound": zod.number(),
+  "outbound": zod.number(),
+  "total": zod.number()
+})
 })
 
 

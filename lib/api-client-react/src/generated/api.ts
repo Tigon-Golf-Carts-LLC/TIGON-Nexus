@@ -48,7 +48,9 @@ import type {
   AuditLog,
   BackupOverview,
   BackupVerifyResult,
+  CallAnalytics,
   CallConversionsReport,
+  CallReport,
   Competitor,
   CompetitorInput,
   CompetitorMovements,
@@ -66,7 +68,9 @@ import type {
   GenerateAiInsightsInput,
   GenerateAiInsightsResult,
   GetAttributionParams,
+  GetCallAnalyticsParams,
   GetCallConversionsParams,
+  GetCallReportParams,
   GetIntegrityHistoryParams,
   GetLastAiRunParams,
   GetLocalReputationParams,
@@ -116,6 +120,7 @@ import type {
   RunBackupResult,
   ScheduledIntegrityResult,
   SearchQuery,
+  SearchTwilioNumbersParams,
   SerpConfig,
   SerpConfigInput,
   SerpCostReport,
@@ -137,6 +142,12 @@ import type {
   TechnicalHealth,
   TechnicalIssue,
   TokenConnectInput,
+  TwilioAvailableNumbers,
+  TwilioNumberInput,
+  TwilioNumberResult,
+  TwilioPurchaseInput,
+  TwilioPurchaseResult,
+  TwilioStatus,
   UnreadCount,
   UpdateDataSourceInput,
   UpdateIntegritySchedule,
@@ -10259,4 +10270,476 @@ export const useResetSampleData = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getResetSampleDataMutationOptions(options));
     }
+
+export const getGetTwilioStatusUrl = () => {
+
+
+
+
+  return `/api/twilio/status`
+}
+
+/**
+ * @summary Twilio connection status and the account's purchased numbers
+ */
+export const getTwilioStatus = async ( options?: RequestInit): Promise<TwilioStatus> => {
+
+  return customFetch<TwilioStatus>(getGetTwilioStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTwilioStatusQueryKey = () => {
+    return [
+    `/api/twilio/status`
+    ] as const;
+    }
+
+
+export const getGetTwilioStatusQueryOptions = <TData = Awaited<ReturnType<typeof getTwilioStatus>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTwilioStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTwilioStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTwilioStatus>>> = ({ signal }) => getTwilioStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTwilioStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTwilioStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getTwilioStatus>>>
+export type GetTwilioStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Twilio connection status and the account's purchased numbers
+ */
+
+export function useGetTwilioStatus<TData = Awaited<ReturnType<typeof getTwilioStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTwilioStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTwilioStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSearchTwilioNumbersUrl = (params: SearchTwilioNumbersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/twilio/available-numbers?${stringifiedParams}` : `/api/twilio/available-numbers`
+}
+
+/**
+ * @summary Search purchasable Twilio numbers by country and area code
+ */
+export const searchTwilioNumbers = async (params: SearchTwilioNumbersParams, options?: RequestInit): Promise<TwilioAvailableNumbers> => {
+
+  return customFetch<TwilioAvailableNumbers>(getSearchTwilioNumbersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchTwilioNumbersQueryKey = (params?: SearchTwilioNumbersParams,) => {
+    return [
+    `/api/twilio/available-numbers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchTwilioNumbersQueryOptions = <TData = Awaited<ReturnType<typeof searchTwilioNumbers>>, TError = ErrorType<unknown>>(params: SearchTwilioNumbersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchTwilioNumbers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchTwilioNumbersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchTwilioNumbers>>> = ({ signal }) => searchTwilioNumbers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchTwilioNumbers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SearchTwilioNumbersQueryResult = NonNullable<Awaited<ReturnType<typeof searchTwilioNumbers>>>
+export type SearchTwilioNumbersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Search purchasable Twilio numbers by country and area code
+ */
+
+export function useSearchTwilioNumbers<TData = Awaited<ReturnType<typeof searchTwilioNumbers>>, TError = ErrorType<unknown>>(
+ params: SearchTwilioNumbersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchTwilioNumbers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSearchTwilioNumbersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getPurchaseTwilioNumberUrl = () => {
+
+
+
+
+  return `/api/twilio/purchase-number`
+}
+
+/**
+ * @summary Purchase a Twilio number and assign it to an asset (admin only; bills Twilio)
+ */
+export const purchaseTwilioNumber = async (twilioPurchaseInput: TwilioPurchaseInput, options?: RequestInit): Promise<TwilioPurchaseResult> => {
+
+  return customFetch<TwilioPurchaseResult>(getPurchaseTwilioNumberUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      twilioPurchaseInput,)
+  }
+);}
+
+
+
+
+export const getPurchaseTwilioNumberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purchaseTwilioNumber>>, TError,{data: BodyType<TwilioPurchaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof purchaseTwilioNumber>>, TError,{data: BodyType<TwilioPurchaseInput>}, TContext> => {
+
+const mutationKey = ['purchaseTwilioNumber'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof purchaseTwilioNumber>>, {data: BodyType<TwilioPurchaseInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  purchaseTwilioNumber(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PurchaseTwilioNumberMutationResult = NonNullable<Awaited<ReturnType<typeof purchaseTwilioNumber>>>
+    export type PurchaseTwilioNumberMutationBody = BodyType<TwilioPurchaseInput>
+    export type PurchaseTwilioNumberMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Purchase a Twilio number and assign it to an asset (admin only; bills Twilio)
+ */
+export const usePurchaseTwilioNumber = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purchaseTwilioNumber>>, TError,{data: BodyType<TwilioPurchaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof purchaseTwilioNumber>>,
+        TError,
+        {data: BodyType<TwilioPurchaseInput>},
+        TContext
+      > => {
+      return useMutation(getPurchaseTwilioNumberMutationOptions(options));
+    }
+
+export const getSetTwilioNumberUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/twilio/websites/${websiteId}/number`
+}
+
+/**
+ * @summary Set or clear an asset's Twilio phone number (admin/analyst only)
+ */
+export const setTwilioNumber = async (websiteId: number,
+    twilioNumberInput: TwilioNumberInput, options?: RequestInit): Promise<TwilioNumberResult> => {
+
+  return customFetch<TwilioNumberResult>(getSetTwilioNumberUrl(websiteId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      twilioNumberInput,)
+  }
+);}
+
+
+
+
+export const getSetTwilioNumberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTwilioNumber>>, TError,{websiteId: number;data: BodyType<TwilioNumberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTwilioNumber>>, TError,{websiteId: number;data: BodyType<TwilioNumberInput>}, TContext> => {
+
+const mutationKey = ['setTwilioNumber'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTwilioNumber>>, {websiteId: number;data: BodyType<TwilioNumberInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  setTwilioNumber(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTwilioNumberMutationResult = NonNullable<Awaited<ReturnType<typeof setTwilioNumber>>>
+    export type SetTwilioNumberMutationBody = BodyType<TwilioNumberInput>
+    export type SetTwilioNumberMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Set or clear an asset's Twilio phone number (admin/analyst only)
+ */
+export const useSetTwilioNumber = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTwilioNumber>>, TError,{websiteId: number;data: BodyType<TwilioNumberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setTwilioNumber>>,
+        TError,
+        {websiteId: number;data: BodyType<TwilioNumberInput>},
+        TContext
+      > => {
+      return useMutation(getSetTwilioNumberMutationOptions(options));
+    }
+
+export const getGetCallAnalyticsUrl = (params: GetCallAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/twilio/call-analytics?${stringifiedParams}` : `/api/twilio/call-analytics`
+}
+
+/**
+ * @summary Per-asset call analytics for a date range
+ */
+export const getCallAnalytics = async (params: GetCallAnalyticsParams, options?: RequestInit): Promise<CallAnalytics> => {
+
+  return customFetch<CallAnalytics>(getGetCallAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCallAnalyticsQueryKey = (params?: GetCallAnalyticsParams,) => {
+    return [
+    `/api/twilio/call-analytics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCallAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getCallAnalytics>>, TError = ErrorType<unknown>>(params: GetCallAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCallAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallAnalytics>>> = ({ signal }) => getCallAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallAnalytics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCallAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getCallAnalytics>>>
+export type GetCallAnalyticsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Per-asset call analytics for a date range
+ */
+
+export function useGetCallAnalytics<TData = Awaited<ReturnType<typeof getCallAnalytics>>, TError = ErrorType<unknown>>(
+ params: GetCallAnalyticsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCallAnalyticsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCallReportUrl = (params: GetCallReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/twilio/call-report?${stringifiedParams}` : `/api/twilio/call-report`
+}
+
+/**
+ * @summary Account-wide call report — per-asset rows plus account totals
+ */
+export const getCallReport = async (params: GetCallReportParams, options?: RequestInit): Promise<CallReport> => {
+
+  return customFetch<CallReport>(getGetCallReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCallReportQueryKey = (params?: GetCallReportParams,) => {
+    return [
+    `/api/twilio/call-report`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCallReportQueryOptions = <TData = Awaited<ReturnType<typeof getCallReport>>, TError = ErrorType<unknown>>(params: GetCallReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCallReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallReport>>> = ({ signal }) => getCallReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCallReportQueryResult = NonNullable<Awaited<ReturnType<typeof getCallReport>>>
+export type GetCallReportQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Account-wide call report — per-asset rows plus account totals
+ */
+
+export function useGetCallReport<TData = Awaited<ReturnType<typeof getCallReport>>, TError = ErrorType<unknown>>(
+ params: GetCallReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCallReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 

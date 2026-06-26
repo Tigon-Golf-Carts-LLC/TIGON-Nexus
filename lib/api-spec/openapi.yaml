@@ -42,6 +42,8 @@ tags:
     description: Manual "Reviewed & Fixed" check-offs for underperforming digital assets (records who + when)
   - name: reports
     description: Cross-portfolio reports — completed work, performance, marketing, and next-month priorities (live aggregations)
+  - name: twilio
+    description: Twilio call analytics tied to digital assets by phone number — setup status, number purchase, per-asset call metrics, and account-wide rollup
 
 paths:
   /healthz:
@@ -2723,8 +2725,324 @@ paths:
               schema:
                 $ref: "#/components/schemas/ResetSampleDataResult"
 
+  # ─── Twilio call analytics ────────────────────────────────────────────────────
+  /twilio/status:
+    get:
+      operationId: getTwilioStatus
+      tags: [twilio]
+      summary: Twilio connection status and the account's purchased numbers
+      responses:
+        "200":
+          description: Twilio status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwilioStatus"
+
+  /twilio/available-numbers:
+    get:
+      operationId: searchTwilioNumbers
+      tags: [twilio]
+      summary: Search purchasable Twilio numbers by country and area code
+      parameters:
+        - name: country
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: areaCode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: contains
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Available numbers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwilioAvailableNumbers"
+
+  /twilio/purchase-number:
+    post:
+      operationId: purchaseTwilioNumber
+      tags: [twilio]
+      summary: Purchase a Twilio number and assign it to an asset (admin only; bills Twilio)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwilioPurchaseInput"
+      responses:
+        "200":
+          description: Purchased and assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwilioPurchaseResult"
+
+  /twilio/websites/{websiteId}/number:
+    patch:
+      operationId: setTwilioNumber
+      tags: [twilio]
+      summary: Set or clear an asset's Twilio phone number (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwilioNumberInput"
+      responses:
+        "200":
+          description: Updated asset number
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwilioNumberResult"
+
+  /twilio/call-analytics:
+    get:
+      operationId: getCallAnalytics
+      tags: [twilio]
+      summary: Per-asset call analytics for a date range
+      parameters:
+        - name: websiteId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Call analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallAnalytics"
+
+  /twilio/call-report:
+    get:
+      operationId: getCallReport
+      tags: [twilio]
+      summary: Account-wide call report — per-asset rows plus account totals
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Call report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallReport"
+
 components:
   schemas:
+    TwilioNumber:
+      type: object
+      required: [sid, phoneNumber]
+      properties:
+        sid:
+          type: string
+        phoneNumber:
+          type: string
+        friendlyName:
+          type: ["string", "null"]
+
+    TwilioStatus:
+      type: object
+      required: [configured, connected, numbers]
+      properties:
+        configured:
+          type: boolean
+        connected:
+          type: boolean
+        accountFriendlyName:
+          type: ["string", "null"]
+        error:
+          type: ["string", "null"]
+        numbers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TwilioNumber"
+
+    TwilioAvailableNumber:
+      type: object
+      required: [phoneNumber, friendlyName, isoCountry]
+      properties:
+        phoneNumber:
+          type: string
+        friendlyName:
+          type: string
+        locality:
+          type: ["string", "null"]
+        region:
+          type: ["string", "null"]
+        isoCountry:
+          type: string
+
+    TwilioAvailableNumbers:
+      type: object
+      required: [numbers]
+      properties:
+        numbers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TwilioAvailableNumber"
+
+    TwilioPurchaseInput:
+      type: object
+      required: [websiteId, phoneNumber]
+      properties:
+        websiteId:
+          type: integer
+        phoneNumber:
+          type: string
+          minLength: 1
+
+    TwilioPurchaseResult:
+      type: object
+      required: [websiteId, phoneNumber]
+      properties:
+        websiteId:
+          type: integer
+        phoneNumber:
+          type: string
+
+    TwilioNumberInput:
+      type: object
+      properties:
+        phoneNumber:
+          type: ["string", "null"]
+
+    TwilioNumberResult:
+      type: object
+      required: [websiteId]
+      properties:
+        websiteId:
+          type: integer
+        phoneNumber:
+          type: ["string", "null"]
+
+    CallRecord:
+      type: object
+      required: [sid, direction, from, to, status]
+      properties:
+        sid:
+          type: string
+        direction:
+          type: string
+        from:
+          type: string
+        to:
+          type: string
+        status:
+          type: string
+        startTime:
+          type: ["string", "null"]
+        duration:
+          type: ["integer", "null"]
+
+    CallAnalytics:
+      type: object
+      required: [available, inbound, outbound, total, recentCalls]
+      properties:
+        available:
+          type: boolean
+        message:
+          type: ["string", "null"]
+        phoneNumber:
+          type: ["string", "null"]
+        inbound:
+          type: integer
+        outbound:
+          type: integer
+        total:
+          type: integer
+        recentCalls:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallRecord"
+
+    CallReportRow:
+      type: object
+      required: [websiteId, domain, inbound, outbound, total]
+      properties:
+        websiteId:
+          type: integer
+        domain:
+          type: string
+        phoneNumber:
+          type: ["string", "null"]
+        inbound:
+          type: ["integer", "null"]
+        outbound:
+          type: ["integer", "null"]
+        total:
+          type: ["integer", "null"]
+
+    CallReportTotals:
+      type: object
+      required: [inbound, outbound, total]
+      properties:
+        inbound:
+          type: integer
+        outbound:
+          type: integer
+        total:
+          type: integer
+
+    CallReport:
+      type: object
+      required: [available, rows, accountTotals, startDate, endDate]
+      properties:
+        available:
+          type: boolean
+        message:
+          type: ["string", "null"]
+        startDate:
+          type: string
+        endDate:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallReportRow"
+        accountTotals:
+          $ref: "#/components/schemas/CallReportTotals"
     ResetSampleDataResult:
       type: object
       required: [deletedWebsites, deletedSyncJobs, deletedDiscoveries]
@@ -2989,6 +3307,9 @@ components:
           type: ["integer", "null"]
         mcProductsPending:
           type: ["integer", "null"]
+        twilioPhoneNumber:
+          type: ["string", "null"]
+          description: E.164 phone number assigned to this asset for Twilio call tracking
         mcShoppingClicks7d:
           type: ["integer", "null"]
         mcShoppingImpressions7d:

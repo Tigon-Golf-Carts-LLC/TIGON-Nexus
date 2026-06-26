@@ -63,6 +63,7 @@ function formatWebsite(w: typeof websitesTable.$inferSelect) {
     mcProductsPending: w.mcProductsPending ?? null,
     mcShoppingClicks7d: w.mcShoppingClicks7d ?? null,
     mcShoppingImpressions7d: w.mcShoppingImpressions7d ?? null,
+    twilioPhoneNumber: w.twilioPhoneNumber ?? null,
     createdAt: w.createdAt.toISOString(),
   };
 }

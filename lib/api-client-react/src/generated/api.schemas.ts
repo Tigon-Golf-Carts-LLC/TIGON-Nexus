@@ -5,6 +5,112 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export interface TwilioNumber {
+  sid: string;
+  phoneNumber: string;
+  /** @nullable */
+  friendlyName?: string | null;
+}
+
+export interface TwilioStatus {
+  configured: boolean;
+  connected: boolean;
+  /** @nullable */
+  accountFriendlyName?: string | null;
+  /** @nullable */
+  error?: string | null;
+  numbers: TwilioNumber[];
+}
+
+export interface TwilioAvailableNumber {
+  phoneNumber: string;
+  friendlyName: string;
+  /** @nullable */
+  locality?: string | null;
+  /** @nullable */
+  region?: string | null;
+  isoCountry: string;
+}
+
+export interface TwilioAvailableNumbers {
+  numbers: TwilioAvailableNumber[];
+}
+
+export interface TwilioPurchaseInput {
+  websiteId: number;
+  /** @minLength 1 */
+  phoneNumber: string;
+}
+
+export interface TwilioPurchaseResult {
+  websiteId: number;
+  phoneNumber: string;
+}
+
+export interface TwilioNumberInput {
+  /** @nullable */
+  phoneNumber?: string | null;
+}
+
+export interface TwilioNumberResult {
+  websiteId: number;
+  /** @nullable */
+  phoneNumber?: string | null;
+}
+
+export interface CallRecord {
+  sid: string;
+  direction: string;
+  from: string;
+  to: string;
+  status: string;
+  /** @nullable */
+  startTime?: string | null;
+  /** @nullable */
+  duration?: number | null;
+}
+
+export interface CallAnalytics {
+  available: boolean;
+  /** @nullable */
+  message?: string | null;
+  /** @nullable */
+  phoneNumber?: string | null;
+  inbound: number;
+  outbound: number;
+  total: number;
+  recentCalls: CallRecord[];
+}
+
+export interface CallReportRow {
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  phoneNumber?: string | null;
+  /** @nullable */
+  inbound: number | null;
+  /** @nullable */
+  outbound: number | null;
+  /** @nullable */
+  total: number | null;
+}
+
+export interface CallReportTotals {
+  inbound: number;
+  outbound: number;
+  total: number;
+}
+
+export interface CallReport {
+  available: boolean;
+  /** @nullable */
+  message?: string | null;
+  startDate: string;
+  endDate: string;
+  rows: CallReportRow[];
+  accountTotals: CallReportTotals;
+}
+
 export interface ResetSampleDataResult {
   deletedWebsites: number;
   deletedSyncJobs: number;
@@ -204,6 +310,11 @@ export interface Website {
   mcProductsDisapproved?: number | null;
   /** @nullable */
   mcProductsPending?: number | null;
+  /**
+     * E.164 phone number assigned to this asset for Twilio call tracking
+     * @nullable
+     */
+  twilioPhoneNumber?: string | null;
   /** @nullable */
   mcShoppingClicks7d?: number | null;
   /** @nullable */
@@ -3021,5 +3132,22 @@ limit?: number;
  * @minimum 0
  */
 offset?: number;
+};
+
+export type SearchTwilioNumbersParams = {
+country: string;
+areaCode?: string;
+contains?: string;
+};
+
+export type GetCallAnalyticsParams = {
+websiteId: number;
+startDate: string;
+endDate: string;
+};
+
+export type GetCallReportParams = {
+startDate: string;
+endDate: string;
 };
 

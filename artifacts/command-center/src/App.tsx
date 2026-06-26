@@ -38,6 +38,7 @@ import Reports from "@/pages/Reports";
 import Alerts from "@/pages/Alerts";
 import AlertPreferences from "@/pages/AlertPreferences";
 import ConnectClaude from "@/pages/ConnectClaude";
+import TwilioSetup from "@/pages/TwilioSetup";
 import OAuthConsent from "@/pages/OAuthConsent";
 import AppLayout from "@/components/layout/AppLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -245,6 +246,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>
           <Route path="/results"><ProtectedRoute component={Results} /></Route>
           <Route path="/settings/connect-claude"><ProtectedRoute component={ConnectClaude} /></Route>
+          <Route path="/settings/twilio"><ProtectedRoute component={TwilioSetup} /></Route>
           <Route path="/settings/platform-credentials"><ProtectedRoute component={PlatformCredentials} /></Route>
           <Route path="/settings/users"><ProtectedRoute component={Users} /></Route>
           <Route path="/settings/sync"><ProtectedRoute component={SyncStatus} /></Route>

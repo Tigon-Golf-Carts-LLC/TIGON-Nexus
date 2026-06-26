@@ -19,3 +19,4 @@
 - [SSRF-safe URL fetching](ssrf-url-fetch.md) — server-side fetch of user/content URLs must validate at connection time (undici Agent connect.lookup), not just pre-check; canonicalize IPv6; manual redirects; same-host scope.
 - [Sync job failure surfacing](sync-job-failure-surfacing.md) — finalizeSyncJob marks jobs failed (never raw "completed") & preserves prior failure across the shared "all" jobId; CF zone analytics needs token zone.analytics.read.
 - [No ErrorBoundary = silent white-screen](error-boundary.md) — a render error in any page blanks the WHOLE app (no boundary existed); standardized a route-level boundary inside AppLayout.
+- [Twilio Call Analytics](twilio-call-analytics.md) — REAL calls via @replit/connectors-sdk proxy (never raw creds/official SDK); graceful unavailable, never fabricate; buy-number is admin+confirm; separate from simulated CallRail.

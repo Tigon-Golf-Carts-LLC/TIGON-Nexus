@@ -25,6 +25,7 @@ import reviewsRouter from "./reviews";
 import assetReviewsRouter from "./assetReviews";
 import archiveRouter from "./archive";
 import reportsRouter from "./reports";
+import twilioRouter from "./twilio";
 import adminRouter from "./admin";
 import { oauthApiRouter } from "./oauth";
 
@@ -56,6 +57,7 @@ router.use(reviewsRouter);
 router.use(assetReviewsRouter);
 router.use(archiveRouter);
 router.use(reportsRouter);
+router.use(twilioRouter);
 router.use(adminRouter);
 router.use(oauthApiRouter);
 

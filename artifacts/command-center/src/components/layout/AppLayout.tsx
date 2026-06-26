@@ -30,7 +30,8 @@ import {
   Archive,
   CalendarClock,
   Star,
-  FileBarChart
+  FileBarChart,
+  PhoneCall
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -237,6 +238,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/settings/connect-claude">
                         <Bot />
                         <span>Connect to Claude</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/twilio"}>
+                      <Link href="/settings/twilio">
+                        <PhoneCall />
+                        <span>Call Tracking</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

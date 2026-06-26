@@ -10,6 +10,9 @@ import {
   getGetReportPrioritiesQueryKey,
   useGetSerpCostReport,
   getGetSerpCostReportQueryKey,
+  useGetCallReport,
+  getGetCallReportQueryKey,
+  type CallReportRow,
   type CompletedWorkItem,
   type MarketingBucket,
   type NeedsAttentionItem,
@@ -55,6 +58,7 @@ import {
   Target,
   AlertTriangle,
   DollarSign,
+  PhoneCall,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -1235,6 +1239,126 @@ function SearchCostTab() {
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
+// ─── Tab: Call Tracking ──────────────────────────────────────────────────────
+
+type CallPeriod = 7 | 30 | 90;
+
+function isoDaysAgo(days: number, now: Date): string {
+  const d = new Date(now);
+  d.setDate(d.getDate() - days);
+  return format(d, "yyyy-MM-dd");
+}
+
+function CallTrackingTab() {
+  const [days, setDays] = useState<CallPeriod>(30);
+  const now = useMemo(() => new Date(), []);
+  const startDate = isoDaysAgo(days, now);
+  const endDate = format(now, "yyyy-MM-dd");
+
+  const params = { startDate, endDate };
+  const { data, isLoading } = useGetCallReport(params, {
+    query: { queryKey: getGetCallReportQueryKey(params) },
+  });
+
+  const rows = data?.rows ?? [];
+  const totals = data?.accountTotals;
+
+  const handleExport = () => {
+    exportToCsv("call-tracking", rows, [
+      { header: "Domain", accessor: (r: CallReportRow) => r.domain },
+      { header: "Phone Number", accessor: (r: CallReportRow) => r.phoneNumber ?? "" },
+      { header: "Inbound", accessor: (r: CallReportRow) => r.inbound ?? "" },
+      { header: "Outbound", accessor: (r: CallReportRow) => r.outbound ?? "" },
+      { header: "Total", accessor: (r: CallReportRow) => r.total ?? "" },
+    ]);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-2">
+          {([7, 30, 90] as CallPeriod[]).map((d) => (
+            <Button
+              key={d}
+              variant={days === d ? "default" : "outline"}
+              size="sm"
+              onClick={() => setDays(d)}
+            >
+              {d}d
+            </Button>
+          ))}
+        </div>
+        <Button variant="outline" onClick={handleExport} disabled={rows.length === 0}>
+          <Download className="mr-2 h-4 w-4" /> Export CSV
+        </Button>
+      </div>
+
+      {data && !data.available && (
+        <Card>
+          <CardContent className="py-6 text-center text-sm text-muted-foreground">
+            {data.message ?? "Call tracking is unavailable."}
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-3 gap-4">
+        <KpiTile label="Inbound (account)" value={fmt(totals?.inbound ?? 0)} />
+        <KpiTile label="Outbound (account)" value={fmt(totals?.outbound ?? 0)} />
+        <KpiTile label="Total (account)" value={fmt(totals?.total ?? 0)} />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Calls by asset</CardTitle>
+          <CardDescription>
+            Per-asset call volume for assets with a tracking number assigned.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <Skeleton className="h-48 w-full" />
+          ) : rows.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              No assets have a Twilio number assigned yet.
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Domain</TableHead>
+                  <TableHead>Number</TableHead>
+                  <TableHead className="text-right">Inbound</TableHead>
+                  <TableHead className="text-right">Outbound</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow key={r.websiteId}>
+                    <TableCell className="text-sm">{r.domain}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {r.phoneNumber ?? "-"}
+                    </TableCell>
+                    <TableCell className="text-right text-sm tabular-nums">
+                      {r.inbound === null ? "—" : fmt(r.inbound)}
+                    </TableCell>
+                    <TableCell className="text-right text-sm tabular-nums">
+                      {r.outbound === null ? "—" : fmt(r.outbound)}
+                    </TableCell>
+                    <TableCell className="text-right text-sm tabular-nums">
+                      {r.total === null ? "—" : fmt(r.total)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function Reports() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -1265,6 +1389,9 @@ export default function Reports() {
           <TabsTrigger value="search-cost">
             <DollarSign className="mr-1.5 h-4 w-4" /> Search Cost
           </TabsTrigger>
+          <TabsTrigger value="call-tracking">
+            <PhoneCall className="mr-1.5 h-4 w-4" /> Call Tracking
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="completed" className="mt-6">
@@ -1281,6 +1408,9 @@ export default function Reports() {
         </TabsContent>
         <TabsContent value="search-cost" className="mt-6">
           <SearchCostTab />
+        </TabsContent>
+        <TabsContent value="call-tracking" className="mt-6">
+          <CallTrackingTab />
         </TabsContent>
       </Tabs>
     </div>

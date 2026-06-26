@@ -73,6 +73,11 @@ export interface Website {
   mcProductsDisapproved?: number | null;
   /** @nullable */
   mcProductsPending?: number | null;
+  /**
+     * E.164 phone number assigned to this asset for Twilio call tracking
+     * @nullable
+     */
+  twilioPhoneNumber?: string | null;
   /** @nullable */
   mcShoppingClicks7d?: number | null;
   /** @nullable */
