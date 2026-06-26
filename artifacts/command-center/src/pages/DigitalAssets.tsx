@@ -643,6 +643,7 @@ export default function DigitalAssets() {
                     type="category"
                     dataKey="domain"
                     width={160}
+                    interval={0}
                     className="text-xs"
                     stroke="currentColor"
                   />
