@@ -269,7 +269,66 @@ async function ingestSite(
  *
  * When `jobId` is supplied the run updates that existing sync job (used by the
  * manual /sync/trigger flow); otherwise it creates its own job (cron path).
+ *
+ * (Helpers below — finalizeSyncJob / describeCloudflareZoneFailure — are shared
+ * by all three ingestion runs.)
  */
+
+/**
+ * Finalize a sync job, preserving any failure recorded by an earlier ingestion
+ * that shares this job id (the sequential "all" path reuses one job across GSC,
+ * GA4 and Cloudflare). A job is only "completed" when nothing failed in this run
+ * AND no earlier run on the same job recorded a failure. propertiesSynced and
+ * error messages accumulate across the shared runs.
+ */
+async function finalizeSyncJob(
+  jobId: number,
+  opts: { sitesSynced: number; failures: number; errorMessage: string | null },
+): Promise<void> {
+  const [current] = await db
+    .select()
+    .from(syncJobsTable)
+    .where(eq(syncJobsTable.id, jobId));
+
+  const priorFailed =
+    current?.status === "failed" || current?.errorMessage != null;
+  const priorSynced = current?.propertiesSynced ?? 0;
+  const priorError = current?.errorMessage ?? null;
+  const failedNow = opts.failures > 0;
+
+  const messages = [priorError, opts.errorMessage].filter(
+    (m): m is string => !!m,
+  );
+
+  await db
+    .update(syncJobsTable)
+    .set({
+      status: priorFailed || failedNow ? "failed" : "completed",
+      progress: 100,
+      propertiesSynced: priorSynced + opts.sitesSynced,
+      errorMessage: messages.length > 0 ? messages.join(" | ") : null,
+      completedAt: new Date(),
+    })
+    .where(eq(syncJobsTable.id, jobId));
+}
+
+/**
+ * Turn a raw Cloudflare zone-analytics error into an actionable message. The
+ * most common cause is an API token that can list zones but lacks the analytics
+ * read permission, which Cloudflare reports as a per-zone permission error.
+ */
+function describeCloudflareZoneFailure(
+  raw: string | null,
+  count: number,
+): string {
+  if (raw && /permission/i.test(raw) && /analytics/i.test(raw)) {
+    return `Cloudflare API token is missing the "Zone Analytics → Read" permission, so analytics for ${count} zone(s) could not be read. Update the token's permissions in Cloudflare and reconnect.`;
+  }
+  return raw
+    ? `${count} Cloudflare zone(s) failed to sync: ${raw}`
+    : `${count} Cloudflare zone(s) failed to sync.`;
+}
+
 export async function runGscIngestion(opts?: {
   jobId?: number;
 }): Promise<GscIngestionResult> {
@@ -307,6 +366,7 @@ export async function runGscIngestion(opts?: {
   let connectionsScanned = 0;
   let sitesSynced = 0;
   let failed = 0;
+  let siteFailures = 0;
 
   for (const connection of connections) {
     try {
@@ -329,6 +389,7 @@ export async function runGscIngestion(opts?: {
           processed.add(website.id);
           sitesSynced += 1;
         } catch (err) {
+          siteFailures += 1;
           logger.warn(
             { err, siteUrl, connectionId: connection.id },
             "GSC site ingestion failed",
@@ -354,15 +415,14 @@ export async function runGscIngestion(opts?: {
     }
   }
 
-  await db
-    .update(syncJobsTable)
-    .set({
-      status: "completed",
-      progress: 100,
-      propertiesSynced: sitesSynced,
-      completedAt: new Date(),
-    })
-    .where(eq(syncJobsTable.id, jobId));
+  await finalizeSyncJob(jobId, {
+    sitesSynced,
+    failures: failed + siteFailures,
+    errorMessage:
+      failed + siteFailures > 0
+        ? `Google Search Console: synced ${sitesSynced} property(ies), ${failed + siteFailures} failed.`
+        : null,
+  });
 
   const message =
     connections.length === 0
@@ -594,6 +654,7 @@ export async function runGa4Ingestion(opts?: {
   let connectionsScanned = 0;
   let sitesSynced = 0;
   let failed = 0;
+  let siteFailures = 0;
 
   for (const connection of connections) {
     try {
@@ -611,6 +672,7 @@ export async function runGa4Ingestion(opts?: {
           processed.add(website.id);
           sitesSynced += 1;
         } catch (err) {
+          siteFailures += 1;
           logger.warn(
             { err, property: prop.property, connectionId: connection.id },
             "GA4 property ingestion failed",
@@ -636,15 +698,14 @@ export async function runGa4Ingestion(opts?: {
     }
   }
 
-  await db
-    .update(syncJobsTable)
-    .set({
-      status: "completed",
-      progress: 100,
-      propertiesSynced: sitesSynced,
-      completedAt: new Date(),
-    })
-    .where(eq(syncJobsTable.id, jobId));
+  await finalizeSyncJob(jobId, {
+    sitesSynced,
+    failures: failed + siteFailures,
+    errorMessage:
+      failed + siteFailures > 0
+        ? `Google Analytics: synced ${sitesSynced} property(ies), ${failed + siteFailures} failed.`
+        : null,
+  });
 
   const message =
     connections.length === 0
@@ -779,6 +840,9 @@ async function ingestCloudflareSite(
       cfCachePercent: cachePercent,
       // Bot-management analytics require a paid Cloudflare plan; leave null
       // rather than fabricate a bot percentage.
+      // A site with real Cloudflare analytics counts as synced even if it has no
+      // Google Search Console property, so it doesn't stay stuck on "new".
+      dataStatus: "synced",
       lastSynced: new Date(),
       updatedAt: new Date(),
     })
@@ -831,6 +895,10 @@ export async function runCloudflareIngestion(opts?: {
   let connectionsScanned = 0;
   let sitesSynced = 0;
   let failed = 0;
+  let zoneFailures = 0;
+  // Most recent raw zone error seen across all connections, so the job-level
+  // error message can carry the same actionable permission detail.
+  let jobZoneError: string | null = null;
 
   for (const connection of connections) {
     try {
@@ -843,6 +911,8 @@ export async function runCloudflareIngestion(opts?: {
       const zones = await fetchCloudflareZonesWithId(apiToken);
       connectionsScanned += 1;
 
+      let connZoneFailures = 0;
+      let lastZoneError: string | null = null;
       for (const zone of zones) {
         const website = byDomain.get(zone.name);
         if (!website || processed.has(website.id)) continue;
@@ -851,6 +921,11 @@ export async function runCloudflareIngestion(opts?: {
           processed.add(website.id);
           sitesSynced += 1;
         } catch (err) {
+          connZoneFailures += 1;
+          zoneFailures += 1;
+          lastZoneError =
+            err instanceof Error ? err.message : "zone ingestion failed";
+          jobZoneError = lastZoneError;
           logger.warn(
             { err, zone: zone.name, connectionId: connection.id },
             "Cloudflare zone ingestion failed",
@@ -858,10 +933,31 @@ export async function runCloudflareIngestion(opts?: {
         }
       }
 
-      await db
-        .update(connectionsTable)
-        .set({ lastSynced: new Date(), status: "connected", errorMessage: null })
-        .where(eq(connectionsTable.id, connection.id));
+      if (connZoneFailures > 0) {
+        // Zones listed fine but their analytics could not be read (almost always
+        // a token-permission problem). Surface it on the connection so the user
+        // can see why no Cloudflare data is landing.
+        await db
+          .update(connectionsTable)
+          .set({
+            lastSynced: new Date(),
+            status: "error",
+            errorMessage: describeCloudflareZoneFailure(
+              lastZoneError,
+              connZoneFailures,
+            ),
+          })
+          .where(eq(connectionsTable.id, connection.id));
+      } else {
+        await db
+          .update(connectionsTable)
+          .set({
+            lastSynced: new Date(),
+            status: "connected",
+            errorMessage: null,
+          })
+          .where(eq(connectionsTable.id, connection.id));
+      }
     } catch (err) {
       failed += 1;
       const message =
@@ -877,15 +973,16 @@ export async function runCloudflareIngestion(opts?: {
     }
   }
 
-  await db
-    .update(syncJobsTable)
-    .set({
-      status: "completed",
-      progress: 100,
-      propertiesSynced: sitesSynced,
-      completedAt: new Date(),
-    })
-    .where(eq(syncJobsTable.id, jobId));
+  await finalizeSyncJob(jobId, {
+    sitesSynced,
+    failures: failed + zoneFailures,
+    errorMessage:
+      zoneFailures > 0
+        ? describeCloudflareZoneFailure(jobZoneError, zoneFailures)
+        : failed > 0
+          ? `Cloudflare: ${failed} connection(s) failed to sync.`
+          : null,
+  });
 
   const message =
     connections.length === 0
