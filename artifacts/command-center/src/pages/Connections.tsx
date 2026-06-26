@@ -21,7 +21,7 @@ import { Link2, AlertCircle, RefreshCw, Trash2, Plus, Search, Globe, ShoppingBag
 import { SiGoogle, SiGoogleanalytics, SiCloudflare, SiYandexcloud, SiYoutube, SiX, SiMeta, SiGoogleads, SiGooglemaps } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa6";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 const PLATFORMS = [
@@ -121,6 +121,34 @@ export default function Connections() {
     const qs = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
   }, [toast, queryClient]);
+
+  // Deep-link from a per-asset "Connect" button (e.g. /connections?platform=youtube).
+  // Auto-start that platform's connect flow: OAuth platforms redirect to the
+  // provider, token platforms open the token dialog. Runs once, then strips the
+  // param so a refresh won't re-trigger it.
+  const autoConnectHandled = useRef(false);
+  useEffect(() => {
+    if (autoConnectHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    // Skip when we're returning from an OAuth callback (handled above).
+    if (params.get("connect")) return;
+    const requested = params.get("platform");
+    if (!requested) return;
+    autoConnectHandled.current = true;
+
+    const def = PLATFORMS.find((p) => p.id === requested);
+    params.delete("platform");
+    const qs = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
+
+    if (!def) return;
+    if (def.type === "oauth") {
+      handleConnect(def.id);
+    } else {
+      openTokenDialog(def.id, def.name);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleConnect = (platform: string) => {
     initiateOAuth.mutate(

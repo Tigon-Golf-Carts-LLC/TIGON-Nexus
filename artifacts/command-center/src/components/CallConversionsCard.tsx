@@ -5,7 +5,9 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Phone, PlayCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Phone, PlayCircle, Plus } from "lucide-react";
+import { Link } from "wouter";
 
 function money(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -115,7 +117,12 @@ export function CallConversionsCard({ websiteId }: { websiteId: number }) {
         ) : (
           <div className="text-center py-6 text-muted-foreground text-sm">
             <Phone className="h-8 w-8 mx-auto mb-2 opacity-20" />
-            No tracked calls for this site.
+            <div>No tracked calls for this site.</div>
+            <Button asChild size="sm" variant="outline" className="mt-3">
+              <Link href="/connections?platform=callrail">
+                <Plus className="h-3.5 w-3.5 mr-1" /> Connect CallRail
+              </Link>
+            </Button>
           </div>
         )}
       </CardContent>

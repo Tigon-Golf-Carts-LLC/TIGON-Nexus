@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target, Plus } from "lucide-react";
 import { Link } from "wouter";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { useListAnnotations, getListAnnotationsQueryKey } from "@workspace/api-client-react";
@@ -453,7 +453,12 @@ export default function WebsiteDetail() {
               ) : (
                 <div className="text-center py-6 text-muted-foreground text-sm">
                   <Youtube className="h-8 w-8 mx-auto mb-2 opacity-20" />
-                  YouTube not connected
+                  <div>YouTube not connected</div>
+                  <Button asChild size="sm" variant="outline" className="mt-3">
+                    <Link href="/connections?platform=youtube">
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Connect
+                    </Link>
+                  </Button>
                 </div>
               )}
             </CardContent>
@@ -519,7 +524,12 @@ export default function WebsiteDetail() {
               ) : (
                 <div className="text-center py-6 text-muted-foreground text-sm">
                   <ShoppingBag className="h-8 w-8 mx-auto mb-2 opacity-20" />
-                  Merchant Center not connected
+                  <div>Merchant Center not connected</div>
+                  <Button asChild size="sm" variant="outline" className="mt-3">
+                    <Link href="/connections?platform=merchant_center">
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Connect
+                    </Link>
+                  </Button>
                 </div>
               )}
             </CardContent>
@@ -562,7 +572,12 @@ export default function WebsiteDetail() {
               ) : (
                 <div className="text-center py-6 text-muted-foreground text-sm">
                   <Zap className="h-8 w-8 mx-auto mb-2 opacity-20" />
-                  Cloudflare not connected
+                  <div>Cloudflare not connected</div>
+                  <Button asChild size="sm" variant="outline" className="mt-3">
+                    <Link href="/connections?platform=cloudflare">
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Connect
+                    </Link>
+                  </Button>
                 </div>
               )}
             </CardContent>
