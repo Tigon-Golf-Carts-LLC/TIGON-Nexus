@@ -1,0 +1,71 @@
+Yes — those two additions are clear enough for Replit to build. Adding the setup walkthrough and the buy-a-number button does introduce a few things worth flagging, since they affect how Replit should build it:
+Buying a number through Twilio is a real purchase that bills your account, and it requires searching available numbers (by area code/region) before purchasing. So the button needs a small flow, not a single click. Also, the Twilio IncomingPhoneNumbers purchase API needs your credentials already configured — which ties into the setup walkthrough you want first.
+Here's the full prompt with both additions folded in. This is the complete thing — paste it all:
+
+This is an addition to my existing app — integrate into the current codebase. Do NOT scaffold a new project, do NOT replace or overwrite existing files, and do NOT introduce a new framework, ORM, or database. Match my existing stack, code style, folder structure, routing, and data layer.
+First, before writing any code: inspect my current codebase and identify (a) my framework and database, (b) the existing DigitalAsset model/table (assets are keyed by domain name), (c) the existing asset detail page, (d) the existing reports page, and (e) how migrations are handled. Then tell me what you found and list every file you will create or modify before making changes.
+What I'm adding: Twilio call analytics tied to individual digital assets by domain. Each digital asset can have one Twilio phone number. I want a guided setup to configure the Twilio API, the ability to buy a number for an asset that doesn't have one, call analytics on each asset's page, and those analytics rolled into the reports page.
+
+1. Guided Twilio API setup / configuration wizard
+
+Add a Settings/Setup page with a step-by-step walkthrough that gets my Twilio API working from scratch:
+
+Step 1: Explain where to find my TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN in the Twilio console (with the link), and instruct me to add them as Replit Secrets. Show the exact Secret names to use.
+Step 2: A "Test Connection" button that makes a server-side call to Twilio (e.g., fetch account info) and reports success or the exact error, so I know credentials are valid before continuing.
+Step 3: Show connection status (Connected / Not connected) and, once connected, display my account's existing Twilio numbers.
+
+
+The rest of the app's Twilio features should check this configuration state and, if not configured, prompt me to complete setup instead of erroring.
+
+2. Extend the existing DigitalAsset model
+
+Add an optional twilioPhoneNumber field (E.164 format, e.g. +12155551234), one number per asset.
+Write the migration consistent with how my existing migrations/schema work. Do not switch DB or ORM. Explain the migration before running it.
+Add a field to the existing asset create/edit form to enter or update this phone number manually. Validate E.164 format before saving. Allow it to be left blank or cleared.
+
+3. Buy-a-number flow for assets without one
+
+On any asset that has no twilioPhoneNumber, show a "Buy a phone number from Twilio" button.
+Clicking it opens a flow that:
+
+Lets me search available numbers (Twilio AvailablePhoneNumbers API) by country and area code / region.
+Lists matching purchasable numbers.
+On selecting one, shows a clear confirmation that this purchases a number and bills my Twilio account, then purchases it via the IncomingPhoneNumbers API and automatically saves the purchased number to that asset's twilioPhoneNumber field.
+
+
+All purchase calls happen server-side. Handle errors (no numbers available, insufficient Twilio balance, etc.) with clear messages. Never auto-purchase without my explicit confirmation click.
+
+4. Extend the existing per-asset detail page
+
+If the asset has a twilioPhoneNumber, add a "Call Analytics" section showing, for a selectable date range (presets: last 7 / 30 / 90 days, plus custom range):
+
+Inbound call count — Twilio Calls list resource filtered by To = the asset's number
+Outbound call count — filtered by From = the asset's number
+Total calls
+A table of recent calls: date/time, direction, duration, status
+
+
+If the asset has no phone number, show "No phone number configured for this asset" alongside the Buy-a-number button. Never break the page for assets without a number.
+
+5. Extend the existing Reports page
+
+Add call-analytics columns to the existing report, one row per asset: domain, assigned phone number, inbound, outbound, total — for the selected date range.
+Assets with no phone number show — for call metrics.
+Add an account-wide totals row using the Twilio UsageRecords Daily API (Usage/Records/Daily), filtered by categories calls, calls-inbound, calls-outbound.
+One date-range filter applies to the whole report.
+If the reports page already has an export, add these columns to it; otherwise add CSV export.
+
+Twilio integration
+
+Use the official twilio SDK (or equivalent for my stack).
+Credentials come from Replit Secrets TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN. Never hardcode and never expose to the frontend — all Twilio calls are server-side only.
+Per-number counts: Calls list resource filtered by To/From plus StartTimeAfter / StartTimeBefore, paginating through all pages for accurate totals.
+Account-wide totals: UsageRecords Daily API with the categories above.
+Add a ~5-minute server-side cache keyed by number + date range so Twilio isn't hit on every load. Handle rate limits and pagination gracefully; on failure show "analytics temporarily unavailable" instead of crashing.
+
+Data freshness: pull call data live on load, served through the 5-minute cache. Don't build a scheduled background job unless I ask.
+Constraints
+
+Make minimal, additive changes. Reuse my existing helpers, components, DB layer, and styling.
+Don't modify unrelated features or files.
+After implementing, give me: the list of files created/modified, the migration command to run, the exact Replit Secret names to add, and how to reach the new setup wizard.
