@@ -116,3 +116,6 @@ and a Year-over-Year chart toggle on Website Detail.
   server-side availability check) over introducing a query-param toggle, OR give the
   query-param schema a distinct name. Here the toggle was dropped and the series is
   always included when available.
+
+## YoY availability needs coverage, not just span
+`yoyAvailabilityForWebsite` must require BOTH a >=13-month earliest→latest span AND dense daily coverage (count(distinct date) >= requiredDays * ~0.9). Span alone is a false-positive trap: sparse/gapped rows spanning 13+ months would wrongly enable YoY and produce misleading comparisons. The comment says "continuous daily history" — enforce it, don't just check endpoints.

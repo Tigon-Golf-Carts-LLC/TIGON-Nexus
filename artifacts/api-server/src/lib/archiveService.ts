@@ -16,6 +16,12 @@ export const YOY_THRESHOLD_MONTHS = 13;
 
 const DAYS_PER_MONTH = 30.44;
 
+// Minimum fraction of days within the required horizon that must actually have a
+// daily-metrics row before YoY is considered available. Guards against sparse or
+// gapped history that spans 13+ months but lacks the continuous daily coverage a
+// meaningful year-over-year comparison needs.
+const YOY_COVERAGE_THRESHOLD = 0.9;
+
 type CoverageStatus = "first_party" | "beyond" | "building";
 
 interface RetentionSourceDef {
@@ -212,6 +218,7 @@ export async function yoyAvailabilityForWebsite(
     .select({
       earliest: sql<string | null>`min(${websiteDailyMetricsTable.date})`,
       latest: sql<string | null>`max(${websiteDailyMetricsTable.date})`,
+      distinctDays: sql<number>`count(distinct ${websiteDailyMetricsTable.date})`,
     })
     .from(websiteDailyMetricsTable)
     .where(eq(websiteDailyMetricsTable.websiteId, websiteId));
@@ -223,8 +230,13 @@ export async function yoyAvailabilityForWebsite(
     (new Date(row.latest).getTime() - new Date(row.earliest).getTime()) /
       86_400_000,
   );
+  const requiredDays = YOY_THRESHOLD_MONTHS * DAYS_PER_MONTH;
+  // Require both a long-enough span AND dense daily coverage within it, so that
+  // intermittent rows spanning 13+ months don't falsely enable YoY.
+  const distinctDays = Number(row.distinctDays ?? 0);
+  const coverageOk = distinctDays >= requiredDays * YOY_COVERAGE_THRESHOLD;
   return {
-    available: spanDays >= YOY_THRESHOLD_MONTHS * DAYS_PER_MONTH,
+    available: spanDays >= requiredDays && coverageOk,
     spanDays,
   };
 }
