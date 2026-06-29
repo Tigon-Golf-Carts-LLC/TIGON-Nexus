@@ -346,7 +346,7 @@ export default function DigitalAssets() {
   const topByClicks = useMemo(() => {
     return [...scope]
       .sort((a, b) => (b.clicks7d ?? 0) - (a.clicks7d ?? 0))
-      .slice(0, 10)
+      .slice(0, 20)
       .map((w) => ({ domain: w.domain, clicks: w.clicks7d ?? 0 }));
   }, [scope]);
 
@@ -623,18 +623,18 @@ export default function DigitalAssets() {
       {/* Top assets by clicks within scope */}
       <Card>
         <CardHeader>
-          <CardTitle>Top Assets by Clicks (in scope)</CardTitle>
-          <CardDescription>Compare individual contributors within the current group.</CardDescription>
+          <CardTitle>Top 20 Assets by Clicks (in scope)</CardTitle>
+          <CardDescription>The 20 highest-traffic domains within the current group, ranked by clicks (7d).</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <Skeleton className="h-64 w-full" />
           ) : topByClicks.length === 0 || topByClicks.every((d) => d.clicks === 0) ? (
-            <div className="h-64 flex items-center justify-center text-sm text-muted-foreground">
+            <div className="h-[520px] flex items-center justify-center text-sm text-muted-foreground">
               No click data yet. Connect Google Search Console and run a sync.
             </div>
           ) : (
-            <div className="h-64">
+            <div className="h-[520px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={topByClicks} layout="vertical" margin={{ left: 24, right: 16 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-border" />
