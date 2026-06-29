@@ -13,6 +13,16 @@ import {
 import { and, asc, desc, eq, gte, lt, inArray } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { logger } from "./logger";
+import { simulatedDataEnabled } from "./featureFlags";
+import {
+  getGoogleAdsConfig,
+  googleAdsConfigured,
+  fetchAccount,
+  fetchCampaignDaily,
+  fetchCampaignDomains,
+  fetchKeywords,
+  hostnameOf,
+} from "./googleAds";
 
 // ── Deterministic generators (shared shape with scripts/seedPhase86) ─────────
 // IMPORTANT: hashString / mulberry32 / dayNumber and every generator below must
@@ -846,16 +856,274 @@ export async function getCallConversions(opts: {
 // ── Ingestion run (manual / scheduled) ───────────────────────────────────────
 export type PaidRunResult = { sitesIngested: number; message: string };
 
+export type PaidIngestionOpts = {
+  actorUserId?: number | null;
+  actorEmail?: string | null;
+  triggeredBy?: string;
+};
+
+/** True when any real paid-channel source (currently Google Ads) is configured. */
+export function paidChannelsSourceConfigured(): boolean {
+  return googleAdsConfigured();
+}
+
+/**
+ * Dispatch ingestion to the real Google Ads integration when it is configured,
+ * otherwise fall back to the seeded/simulated generator (only when that demo
+ * flag is on). Never fabricates data when a real source is connected.
+ */
+export async function runPaidIngestion(opts?: PaidIngestionOpts): Promise<PaidRunResult> {
+  if (googleAdsConfigured()) {
+    return runGoogleAdsIngestion(opts);
+  }
+  if (simulatedDataEnabled()) {
+    return runSimulatedPaidIngestion(opts);
+  }
+  return {
+    sitesIngested: 0,
+    message: "No paid-channel source is configured (connect Google Ads to ingest real data).",
+  };
+}
+
+// Days of history pulled from Google Ads on each run.
+const GOOGLE_ADS_LOOKBACK_DAYS = 90;
+
+function num2(n: number): string {
+  return (Math.round(n * 100) / 100).toFixed(2);
+}
+
+/**
+ * Pull real campaign performance + keyword footprint from the Google Ads API and
+ * upsert it into the ad_* tables. Campaigns are attributed to a tracked website
+ * by matching their landing-page hostname to websites.domain. Keywords are only
+ * stored for campaigns mapped to a known website (ad_keywords.website_id is NOT
+ * NULL). Calls are NOT synthesized here — call tracking is a separate source.
+ */
+async function runGoogleAdsIngestion(opts?: PaidIngestionOpts): Promise<PaidRunResult> {
+  const cfg = getGoogleAdsConfig();
+  if (!cfg) throw new Error("Google Ads is not configured");
+
+  const today = dayNumber(todayStr());
+  const startDay = today - (GOOGLE_ADS_LOOKBACK_DAYS - 1);
+  const startDate = new Date(startDay * 86400000).toISOString().slice(0, 10);
+  const endDate = todayStr();
+
+  // Domain → websiteId lookup across the whole portfolio.
+  const sites = await db
+    .select({ id: websitesTable.id, domain: websitesTable.domain })
+    .from(websitesTable);
+  const websiteIdByDomain = new Map<string, number>();
+  for (const s of sites) {
+    const host = hostnameOf(s.domain);
+    if (host) websiteIdByDomain.set(host, s.id);
+  }
+
+  const touchedWebsites = new Set<number>();
+  let accountsIngested = 0;
+  let campaignsIngested = 0;
+  let dailyRowsIngested = 0;
+  let keywordsIngested = 0;
+
+  for (const customerId of cfg.customerIds) {
+    const account = await fetchAccount(cfg, customerId);
+    const accRows = await db
+      .insert(adAccountsTable)
+      .values({
+        platform: "google_ads",
+        accountName: account.descriptiveName,
+        externalId: account.customerId,
+        currency: account.currencyCode,
+      })
+      .onConflictDoUpdate({
+        target: adAccountsTable.externalId,
+        set: { accountName: account.descriptiveName, currency: account.currencyCode },
+      })
+      .returning({ id: adAccountsTable.id });
+    const accountId = accRows[0]?.id;
+    if (accountId == null) continue;
+    accountsIngested++;
+
+    const dailyRows = await fetchCampaignDaily(cfg, customerId, startDate, endDate);
+    const domains = await fetchCampaignDomains(cfg, customerId, startDate, endDate);
+
+    // Build per-campaign metadata (name/status/website) from the daily rows.
+    type CampaignMeta = { name: string; status: string; websiteId: number | null };
+    const campaignMeta = new Map<string, CampaignMeta>();
+    for (const r of dailyRows) {
+      if (!r.campaignId || campaignMeta.has(r.campaignId)) continue;
+      const host = domains.get(r.campaignId);
+      const websiteId = host ? websiteIdByDomain.get(host) ?? null : null;
+      campaignMeta.set(r.campaignId, {
+        name: r.campaignName || `Campaign ${r.campaignId}`,
+        status: r.status,
+        websiteId,
+      });
+    }
+
+    // Upsert campaigns (identity = accountId + name) → map Google id → our id.
+    const ourIdByGoogle = new Map<string, number>();
+    for (const [gid, meta] of campaignMeta) {
+      if (meta.websiteId != null) touchedWebsites.add(meta.websiteId);
+      const existing = await db
+        .select({ id: adCampaignsTable.id })
+        .from(adCampaignsTable)
+        .where(
+          and(eq(adCampaignsTable.accountId, accountId), eq(adCampaignsTable.name, meta.name)),
+        )
+        .limit(1);
+      let ourId = existing[0]?.id;
+      if (ourId == null) {
+        const ins = await db
+          .insert(adCampaignsTable)
+          .values({
+            accountId,
+            websiteId: meta.websiteId,
+            name: meta.name,
+            status: meta.status,
+          })
+          .returning({ id: adCampaignsTable.id });
+        ourId = ins[0]?.id;
+      } else {
+        await db
+          .update(adCampaignsTable)
+          .set({ websiteId: meta.websiteId, status: meta.status })
+          .where(eq(adCampaignsTable.id, ourId));
+      }
+      if (ourId != null) {
+        ourIdByGoogle.set(gid, ourId);
+        campaignsIngested++;
+      }
+    }
+
+    // Upsert daily performance (idempotent on campaign + date).
+    for (const r of dailyRows) {
+      const ourId = ourIdByGoogle.get(r.campaignId);
+      if (ourId == null || !r.date) continue;
+      await db
+        .insert(adCampaignDailyTable)
+        .values({
+          campaignId: ourId,
+          date: new Date(`${r.date}T00:00:00Z`),
+          impressions: r.impressions,
+          clicks: r.clicks,
+          cost: num2(r.cost),
+          conversions: r.conversions,
+          conversionValue: num2(r.conversionValue),
+        })
+        .onConflictDoUpdate({
+          target: [adCampaignDailyTable.campaignId, adCampaignDailyTable.date],
+          set: {
+            impressions: r.impressions,
+            clicks: r.clicks,
+            cost: num2(r.cost),
+            conversions: r.conversions,
+            conversionValue: num2(r.conversionValue),
+          },
+        });
+      dailyRowsIngested++;
+    }
+
+    // Keyword footprint — aggregate over the window per (website, keyword). Only
+    // campaigns mapped to a known website contribute (schema requires websiteId).
+    const kws = await fetchKeywords(cfg, customerId, startDate, endDate);
+    type KwAgg = {
+      websiteId: number;
+      keyword: string;
+      matchType: string;
+      impressions: number;
+      clicks: number;
+      cost: number;
+      conversions: number;
+    };
+    const kwAgg = new Map<string, KwAgg>();
+    for (const kw of kws) {
+      const meta = campaignMeta.get(kw.campaignId);
+      if (!meta || meta.websiteId == null) continue;
+      const key = `${meta.websiteId}|${kw.keyword.toLowerCase()}`;
+      const cur =
+        kwAgg.get(key) ??
+        {
+          websiteId: meta.websiteId,
+          keyword: kw.keyword,
+          matchType: kw.matchType,
+          impressions: 0,
+          clicks: 0,
+          cost: 0,
+          conversions: 0,
+        };
+      cur.impressions += kw.impressions;
+      cur.clicks += kw.clicks;
+      cur.cost += kw.cost;
+      cur.conversions += kw.conversions;
+      kwAgg.set(key, cur);
+    }
+    for (const k of kwAgg.values()) {
+      await db
+        .insert(adKeywordsTable)
+        .values({
+          websiteId: k.websiteId,
+          keyword: k.keyword,
+          matchType: k.matchType,
+          impressions: k.impressions,
+          clicks: k.clicks,
+          cost: num2(k.cost),
+          conversions: k.conversions,
+        })
+        .onConflictDoUpdate({
+          target: [adKeywordsTable.websiteId, adKeywordsTable.keyword],
+          set: {
+            matchType: k.matchType,
+            impressions: k.impressions,
+            clicks: k.clicks,
+            cost: num2(k.cost),
+            conversions: k.conversions,
+          },
+        });
+      keywordsIngested++;
+    }
+  }
+
+  const message =
+    `Ingested Google Ads data: ${accountsIngested} account(s), ${campaignsIngested} campaign(s), ` +
+    `${dailyRowsIngested} daily row(s), ${keywordsIngested} keyword(s) across ${touchedWebsites.size} site(s).`;
+  await db.insert(syncJobsTable).values({
+    source: "paid_channels",
+    status: "completed",
+    progress: 100,
+    propertiesSynced: touchedWebsites.size,
+    completedAt: new Date(),
+  });
+  await writeAuditLog({
+    actorUserId: opts?.actorUserId ?? null,
+    actorEmail: opts?.actorEmail ?? null,
+    action: "paid_channels.run_ingestion",
+    entityType: "paid_channels",
+    entityId: null,
+    summary: message,
+    metadata: {
+      source: "google_ads",
+      accountsIngested,
+      campaignsIngested,
+      dailyRowsIngested,
+      keywordsIngested,
+      sites: touchedWebsites.size,
+      triggeredBy: opts?.triggeredBy ?? "manual",
+    },
+  });
+  logger.info(
+    { accountsIngested, campaignsIngested, dailyRowsIngested, keywordsIngested },
+    "Google Ads ingestion complete",
+  );
+
+  return { sitesIngested: touchedWebsites.size, message };
+}
+
 /**
  * Append today's per-campaign performance rows and today's tracked phone calls
  * for every paid site. History is primed by the seed; this run keeps the latest
  * day fresh using the same deterministic generators.
  */
-export async function runPaidIngestion(opts?: {
-  actorUserId?: number | null;
-  actorEmail?: string | null;
-  triggeredBy?: string;
-}): Promise<PaidRunResult> {
+async function runSimulatedPaidIngestion(opts?: PaidIngestionOpts): Promise<PaidRunResult> {
   const sites = await trackedPaidSites();
   const date = todayStr();
   const day = dayNumber(date);

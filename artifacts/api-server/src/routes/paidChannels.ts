@@ -5,6 +5,7 @@ import {
   getWebsitePaidPerformance,
   getCallConversions,
   runPaidIngestion,
+  paidChannelsSourceConfigured,
   type PaidPeriod,
 } from "../lib/paidChannelsService";
 import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
@@ -78,7 +79,7 @@ router.post(
   requireAdmin,
   async (req, res) => {
     try {
-      if (!simulatedDataEnabled()) {
+      if (!paidChannelsSourceConfigured() && !simulatedDataEnabled()) {
         res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
         return;
       }

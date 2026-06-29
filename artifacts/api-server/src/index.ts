@@ -14,7 +14,10 @@ import { dataForSeoConfigured } from "./lib/dataForSeo";
 import { runTechnicalCrawl } from "./lib/technicalSeoService";
 import { runAiVisibilityChecks } from "./lib/aiVisibilityService";
 import { regenerateAllAttribution } from "./lib/attributionService";
-import { runPaidIngestion } from "./lib/paidChannelsService";
+import {
+  runPaidIngestion,
+  paidChannelsSourceConfigured,
+} from "./lib/paidChannelsService";
 import { runReviewsIngestion } from "./lib/reviewsService";
 import {
   runBackup,
@@ -189,18 +192,21 @@ app.listen(port, (err) => {
       : "UTM attribution regeneration disabled (simulated data off)",
   );
 
-  // Paid channels & call tracking: daily at 07:15 UTC. Appends today's campaign
-  // daily performance + tracked phone calls for paid sites. Seeded/deterministic.
+  // Paid channels & call tracking: daily at 07:15 UTC. Pulls real Google Ads
+  // performance when configured; otherwise appends seeded/deterministic demo data
+  // only while the simulated-data flag is on.
   cron.schedule("15 7 * * *", () => {
-    if (!simulatedDataEnabled()) return;
+    if (!paidChannelsSourceConfigured() && !simulatedDataEnabled()) return;
     runPaidIngestion({ triggeredBy: "schedule" }).catch((err) => {
       logger.error({ err }, "Scheduled paid ingestion failed");
     });
   });
   logger.info(
-    simulatedDataEnabled()
-      ? "Paid channel ingestion scheduled (daily 07:15)"
-      : "Paid channel ingestion disabled (simulated data off)",
+    paidChannelsSourceConfigured()
+      ? "Paid channel ingestion scheduled (daily 07:15, Google Ads live)"
+      : simulatedDataEnabled()
+        ? "Paid channel ingestion scheduled (daily 07:15, simulated)"
+        : "Paid channel ingestion disabled (no source configured)",
   );
 
   // Reviews & local reputation: daily at 07:30 UTC. Appends today's local-search
