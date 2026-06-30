@@ -99,6 +99,8 @@ import type {
   Notification,
   OAuthInitiateInput,
   OAuthInitiateResult,
+  PageFocusKeyword,
+  PageFocusKeywordInput,
   PaidPortfolio,
   PaidRunResult,
   PerformanceReport,
@@ -124,10 +126,14 @@ import type {
   SerpConfig,
   SerpConfigInput,
   SerpCostReport,
+  SerpDecline,
   SerpFeatureOwnership,
+  SerpRecommendation,
+  SerpRecommendationDeclineInput,
   SerpRecommendationGenerateInput,
   SerpRecommendations,
   SerpRecommendationsGenerateResult,
+  SerpStrategyNotes,
   SerpTrackingRunResult,
   ShareOfVoice,
   SitemapCrawlResult,
@@ -152,6 +158,7 @@ import type {
   UpdateDataSourceInput,
   UpdateIntegritySchedule,
   UpdatePostStatusInput,
+  UpdateRecommendationUrlInput,
   UpdateSocialPostInput,
   UptimeSummary,
   User,
@@ -3163,6 +3170,457 @@ export const useUncompleteRecommendationStep = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getUncompleteRecommendationStepMutationOptions(options));
     }
+
+export const getGetPageFocusKeywordsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/focus-keywords`
+}
+
+/**
+ * @summary List focus keyword assignments for all pages on a website
+ */
+export const getPageFocusKeywords = async (websiteId: number, options?: RequestInit): Promise<PageFocusKeyword[]> => {
+
+  return customFetch<PageFocusKeyword[]>(getGetPageFocusKeywordsUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPageFocusKeywordsQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/focus-keywords`
+    ] as const;
+    }
+
+
+export const getGetPageFocusKeywordsQueryOptions = <TData = Awaited<ReturnType<typeof getPageFocusKeywords>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPageFocusKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPageFocusKeywordsQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPageFocusKeywords>>> = ({ signal }) => getPageFocusKeywords(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPageFocusKeywords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPageFocusKeywordsQueryResult = NonNullable<Awaited<ReturnType<typeof getPageFocusKeywords>>>
+export type GetPageFocusKeywordsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List focus keyword assignments for all pages on a website
+ */
+
+export function useGetPageFocusKeywords<TData = Awaited<ReturnType<typeof getPageFocusKeywords>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPageFocusKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPageFocusKeywordsQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetPageFocusKeywordUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/focus-keywords`
+}
+
+/**
+ * @summary Set (or clear) the focus keyword for a page URL (analyst/admin only)
+ */
+export const setPageFocusKeyword = async (websiteId: number,
+    pageFocusKeywordInput: PageFocusKeywordInput, options?: RequestInit): Promise<PageFocusKeyword> => {
+
+  return customFetch<PageFocusKeyword>(getSetPageFocusKeywordUrl(websiteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pageFocusKeywordInput,)
+  }
+);}
+
+
+
+
+export const getSetPageFocusKeywordMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPageFocusKeyword>>, TError,{websiteId: number;data: BodyType<PageFocusKeywordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setPageFocusKeyword>>, TError,{websiteId: number;data: BodyType<PageFocusKeywordInput>}, TContext> => {
+
+const mutationKey = ['setPageFocusKeyword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPageFocusKeyword>>, {websiteId: number;data: BodyType<PageFocusKeywordInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  setPageFocusKeyword(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPageFocusKeywordMutationResult = NonNullable<Awaited<ReturnType<typeof setPageFocusKeyword>>>
+    export type SetPageFocusKeywordMutationBody = BodyType<PageFocusKeywordInput>
+    export type SetPageFocusKeywordMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Set (or clear) the focus keyword for a page URL (analyst/admin only)
+ */
+export const useSetPageFocusKeyword = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPageFocusKeyword>>, TError,{websiteId: number;data: BodyType<PageFocusKeywordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setPageFocusKeyword>>,
+        TError,
+        {websiteId: number;data: BodyType<PageFocusKeywordInput>},
+        TContext
+      > => {
+      return useMutation(getSetPageFocusKeywordMutationOptions(options));
+    }
+
+export const getDeclineSerpRecommendationUrl = (websiteId: number,
+    recommendationId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/decline`
+}
+
+/**
+ * @summary Decline a recommendation with a reason (persists to strategy notes and feeds next AI generation)
+ */
+export const declineSerpRecommendation = async (websiteId: number,
+    recommendationId: number,
+    serpRecommendationDeclineInput: SerpRecommendationDeclineInput, options?: RequestInit): Promise<SerpDecline> => {
+
+  return customFetch<SerpDecline>(getDeclineSerpRecommendationUrl(websiteId,recommendationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      serpRecommendationDeclineInput,)
+  }
+);}
+
+
+
+
+export const getDeclineSerpRecommendationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declineSerpRecommendation>>, TError,{websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof declineSerpRecommendation>>, TError,{websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>}, TContext> => {
+
+const mutationKey = ['declineSerpRecommendation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof declineSerpRecommendation>>, {websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>}> = (props) => {
+          const {websiteId,recommendationId,data} = props ?? {};
+
+          return  declineSerpRecommendation(websiteId,recommendationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeclineSerpRecommendationMutationResult = NonNullable<Awaited<ReturnType<typeof declineSerpRecommendation>>>
+    export type DeclineSerpRecommendationMutationBody = BodyType<SerpRecommendationDeclineInput>
+    export type DeclineSerpRecommendationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Decline a recommendation with a reason (persists to strategy notes and feeds next AI generation)
+ */
+export const useDeclineSerpRecommendation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declineSerpRecommendation>>, TError,{websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof declineSerpRecommendation>>,
+        TError,
+        {websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>},
+        TContext
+      > => {
+      return useMutation(getDeclineSerpRecommendationMutationOptions(options));
+    }
+
+export const getUpdateRecommendationUrlUrl = (websiteId: number,
+    recommendationId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/update-url`
+}
+
+/**
+ * @summary Update the target page URL on a recommendation (analyst/admin only)
+ */
+export const updateRecommendationUrl = async (websiteId: number,
+    recommendationId: number,
+    updateRecommendationUrlInput: UpdateRecommendationUrlInput, options?: RequestInit): Promise<SerpRecommendation> => {
+
+  return customFetch<SerpRecommendation>(getUpdateRecommendationUrlUrl(websiteId,recommendationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateRecommendationUrlInput,)
+  }
+);}
+
+
+
+
+export const getUpdateRecommendationUrlMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRecommendationUrl>>, TError,{websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRecommendationUrl>>, TError,{websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>}, TContext> => {
+
+const mutationKey = ['updateRecommendationUrl'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRecommendationUrl>>, {websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>}> = (props) => {
+          const {websiteId,recommendationId,data} = props ?? {};
+
+          return  updateRecommendationUrl(websiteId,recommendationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRecommendationUrlMutationResult = NonNullable<Awaited<ReturnType<typeof updateRecommendationUrl>>>
+    export type UpdateRecommendationUrlMutationBody = BodyType<UpdateRecommendationUrlInput>
+    export type UpdateRecommendationUrlMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update the target page URL on a recommendation (analyst/admin only)
+ */
+export const useUpdateRecommendationUrl = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRecommendationUrl>>, TError,{websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRecommendationUrl>>,
+        TError,
+        {websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateRecommendationUrlMutationOptions(options));
+    }
+
+export const getGetSerpDeclinesUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-declines`
+}
+
+/**
+ * @summary List all declined recommendations for a website
+ */
+export const getSerpDeclines = async (websiteId: number, options?: RequestInit): Promise<SerpDecline[]> => {
+
+  return customFetch<SerpDecline[]>(getGetSerpDeclinesUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSerpDeclinesQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/serp-declines`
+    ] as const;
+    }
+
+
+export const getGetSerpDeclinesQueryOptions = <TData = Awaited<ReturnType<typeof getSerpDeclines>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpDeclines>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSerpDeclinesQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpDeclines>>> = ({ signal }) => getSerpDeclines(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpDeclines>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSerpDeclinesQueryResult = NonNullable<Awaited<ReturnType<typeof getSerpDeclines>>>
+export type GetSerpDeclinesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all declined recommendations for a website
+ */
+
+export function useGetSerpDeclines<TData = Awaited<ReturnType<typeof getSerpDeclines>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpDeclines>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSerpDeclinesQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetSerpStrategyNotesUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/serp-strategy-notes`
+}
+
+/**
+ * @summary Get the strategy notes Markdown (focus keywords + decline log + SEO analysis plan)
+ */
+export const getSerpStrategyNotes = async (websiteId: number, options?: RequestInit): Promise<SerpStrategyNotes> => {
+
+  return customFetch<SerpStrategyNotes>(getGetSerpStrategyNotesUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSerpStrategyNotesQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/serp-strategy-notes`
+    ] as const;
+    }
+
+
+export const getGetSerpStrategyNotesQueryOptions = <TData = Awaited<ReturnType<typeof getSerpStrategyNotes>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpStrategyNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSerpStrategyNotesQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpStrategyNotes>>> = ({ signal }) => getSerpStrategyNotes(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpStrategyNotes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSerpStrategyNotesQueryResult = NonNullable<Awaited<ReturnType<typeof getSerpStrategyNotes>>>
+export type GetSerpStrategyNotesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the strategy notes Markdown (focus keywords + decline log + SEO analysis plan)
+ */
+
+export function useGetSerpStrategyNotes<TData = Awaited<ReturnType<typeof getSerpStrategyNotes>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSerpStrategyNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSerpStrategyNotesQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getRunSerpTrackingUrl = () => {
 

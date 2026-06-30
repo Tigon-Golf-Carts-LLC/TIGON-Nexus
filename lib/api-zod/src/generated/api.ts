@@ -996,6 +996,140 @@ export const UncompleteRecommendationStepParams = zod.object({
 
 
 /**
+ * @summary List focus keyword assignments for all pages on a website
+ */
+export const GetPageFocusKeywordsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetPageFocusKeywordsResponseItem = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "url": zod.string(),
+  "focusKeyword": zod.string(),
+  "note": zod.string().nullish(),
+  "source": zod.enum(['manual', 'promoted']),
+  "updatedAt": zod.coerce.date()
+})
+export const GetPageFocusKeywordsResponse = zod.array(GetPageFocusKeywordsResponseItem)
+
+
+/**
+ * @summary Set (or clear) the focus keyword for a page URL (analyst/admin only)
+ */
+export const SetPageFocusKeywordParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+
+
+export const SetPageFocusKeywordBody = zod.object({
+  "url": zod.string().min(1),
+  "focusKeyword": zod.string(),
+  "note": zod.string().nullish(),
+  "source": zod.enum(['manual', 'promoted']).optional()
+})
+
+export const SetPageFocusKeywordResponse = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "url": zod.string(),
+  "focusKeyword": zod.string(),
+  "note": zod.string().nullish(),
+  "source": zod.enum(['manual', 'promoted']),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Decline a recommendation with a reason (persists to strategy notes and feeds next AI generation)
+ */
+export const DeclineSerpRecommendationParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "recommendationId": zod.coerce.number()
+})
+
+
+
+
+export const DeclineSerpRecommendationBody = zod.object({
+  "reason": zod.string().min(1)
+})
+
+
+/**
+ * @summary Update the target page URL on a recommendation (analyst/admin only)
+ */
+export const UpdateRecommendationUrlParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "recommendationId": zod.coerce.number()
+})
+
+export const UpdateRecommendationUrlBody = zod.object({
+  "targetPageUrl": zod.string().nullable(),
+  "suggestedTitle": zod.string().nullish()
+})
+
+export const UpdateRecommendationUrlResponse = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "keywordId": zod.number().nullish(),
+  "keyword": zod.string(),
+  "ourPosition": zod.number().nullable(),
+  "targetCompetitorDomain": zod.string().nullish(),
+  "targetCompetitorPosition": zod.number().nullish(),
+  "targetPageUrl": zod.string().nullish(),
+  "suggestedTitle": zod.string().nullish(),
+  "priority": zod.enum(['high', 'medium', 'low']),
+  "summary": zod.string(),
+  "actionPlan": zod.array(zod.object({
+  "step": zod.string(),
+  "detail": zod.string(),
+  "expectedImpact": zod.string(),
+  "actionType": zod.enum(['create', 'update']),
+  "completed": zod.boolean(),
+  "completedBy": zod.string().nullish(),
+  "completedAt": zod.coerce.date().nullish()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary List all declined recommendations for a website
+ */
+export const GetSerpDeclinesParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetSerpDeclinesResponseItem = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "keyword": zod.string(),
+  "targetPageUrl": zod.string().nullish(),
+  "suggestedTitle": zod.string().nullish(),
+  "summary": zod.string().nullish(),
+  "reason": zod.string(),
+  "declinedBy": zod.string().nullish(),
+  "declinedAt": zod.coerce.date()
+})
+export const GetSerpDeclinesResponse = zod.array(GetSerpDeclinesResponseItem)
+
+
+/**
+ * @summary Get the strategy notes Markdown (focus keywords + decline log + SEO analysis plan)
+ */
+export const GetSerpStrategyNotesParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const GetSerpStrategyNotesResponse = zod.object({
+  "markdown": zod.string()
+})
+
+
+/**
  * @summary Manually scan a single website's SERP rankings now, regardless of schedule (admin/analyst only)
  */
 export const RunSerpTrackingForSiteParams = zod.object({

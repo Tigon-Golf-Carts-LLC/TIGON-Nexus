@@ -1788,6 +1788,74 @@ export interface SerpRecommendationsGenerateResult {
   cached: boolean;
 }
 
+export type PageFocusKeywordSource = typeof PageFocusKeywordSource[keyof typeof PageFocusKeywordSource];
+
+
+export const PageFocusKeywordSource = {
+  manual: 'manual',
+  promoted: 'promoted',
+} as const;
+
+export interface PageFocusKeyword {
+  id: number;
+  websiteId: number;
+  url: string;
+  focusKeyword: string;
+  /** @nullable */
+  note?: string | null;
+  source: PageFocusKeywordSource;
+  updatedAt: string;
+}
+
+export type PageFocusKeywordInputSource = typeof PageFocusKeywordInputSource[keyof typeof PageFocusKeywordInputSource];
+
+
+export const PageFocusKeywordInputSource = {
+  manual: 'manual',
+  promoted: 'promoted',
+} as const;
+
+export interface PageFocusKeywordInput {
+  /** @minLength 1 */
+  url: string;
+  focusKeyword: string;
+  /** @nullable */
+  note?: string | null;
+  source?: PageFocusKeywordInputSource;
+}
+
+export interface SerpDecline {
+  id: number;
+  websiteId: number;
+  keyword: string;
+  /** @nullable */
+  targetPageUrl?: string | null;
+  /** @nullable */
+  suggestedTitle?: string | null;
+  /** @nullable */
+  summary?: string | null;
+  reason: string;
+  /** @nullable */
+  declinedBy?: string | null;
+  declinedAt: string;
+}
+
+export interface SerpRecommendationDeclineInput {
+  /** @minLength 1 */
+  reason: string;
+}
+
+export interface UpdateRecommendationUrlInput {
+  /** @nullable */
+  targetPageUrl: string | null;
+  /** @nullable */
+  suggestedTitle?: string | null;
+}
+
+export interface SerpStrategyNotes {
+  markdown: string;
+}
+
 export interface SerpTrackingRunResult {
   sitesTracked: number;
   snapshotsWritten: number;

@@ -30,6 +30,13 @@ import {
   useUncompleteRecommendationStep,
   useCrawlSitemap,
   useGetMe,
+  useDeclineSerpRecommendation,
+  useUpdateRecommendationUrl,
+  useSetPageFocusKeyword,
+  useGetSerpStrategyNotes,
+  getGetSerpStrategyNotesQueryKey,
+  useGetPageFocusKeywords,
+  getGetPageFocusKeywordsQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +75,19 @@ import {
   RefreshCw,
   ExternalLink,
   CheckCircle2,
+  X,
+  Link2,
+  FileText,
+  Copy,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
@@ -105,6 +124,12 @@ export default function ShareOfVoice() {
   >(null);
   const [sitemapUrl, setSitemapUrl] = useState("");
   const [sitemapDirty, setSitemapDirty] = useState(false);
+  const [dismissingRecId, setDismissingRecId] = useState<number | null>(null);
+  const [dismissReason, setDismissReason] = useState("");
+  const [changeUrlRecId, setChangeUrlRecId] = useState<number | null>(null);
+  const [changeUrlValue, setChangeUrlValue] = useState("");
+  const [changeUrlFocusKeyword, setChangeUrlFocusKeyword] = useState("");
+  const [dismissedSteps, setDismissedSteps] = useState<Set<string>>(new Set());
 
   const { data: detail } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) },
@@ -152,6 +177,17 @@ export default function ShareOfVoice() {
   const completeStep = useCompleteRecommendationStep();
   const uncompleteStep = useUncompleteRecommendationStep();
   const crawlSitemap = useCrawlSitemap();
+  const declineRec = useDeclineSerpRecommendation();
+  const updateUrl = useUpdateRecommendationUrl();
+  const setFocusKeywordMutation = useSetPageFocusKeyword();
+
+  const { data: strategyNotes } = useGetSerpStrategyNotes(id, {
+    query: { enabled: !!id, queryKey: getGetSerpStrategyNotesQueryKey(id) },
+  });
+
+  const { data: focusKeywords } = useGetPageFocusKeywords(id, {
+    query: { enabled: !!id, queryKey: getGetPageFocusKeywordsQueryKey(id) },
+  });
 
   const invalidateRecommendations = () =>
     queryClient.invalidateQueries({ queryKey: getGetSerpRecommendationsQueryKey(id) });
@@ -188,6 +224,69 @@ export default function ShareOfVoice() {
     queryClient.invalidateQueries({ queryKey: getListCompetitorsQueryKey(id) });
     invalidateConfig();
     invalidateAnalytics();
+  };
+
+  const handleDismissRec = (recId: number) => {
+    setDismissingRecId(recId);
+    setDismissReason("");
+  };
+
+  const handleDismissConfirm = () => {
+    if (dismissingRecId == null || !dismissReason.trim()) return;
+    declineRec.mutate(
+      { websiteId: id, recommendationId: dismissingRecId, data: { reason: dismissReason } },
+      {
+        onSuccess: () => {
+          setDismissingRecId(null);
+          setDismissReason("");
+          invalidateRecommendations();
+          queryClient.invalidateQueries({ queryKey: getGetSerpStrategyNotesQueryKey(id) });
+          toast({ title: "Dismissed", description: "Logged and excluded from future AI generations." });
+        },
+        onError: () => toast({ title: "Failed to dismiss", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleChangeUrl = (recId: number, currentUrl: string | null) => {
+    setChangeUrlRecId(recId);
+    setChangeUrlValue(currentUrl ?? "");
+    setChangeUrlFocusKeyword("");
+  };
+
+  const handleChangeUrlConfirm = async () => {
+    if (changeUrlRecId == null) return;
+    const url = changeUrlValue.trim();
+    try {
+      await updateUrl.mutateAsync({
+        websiteId: id,
+        recommendationId: changeUrlRecId,
+        data: { targetPageUrl: url || null },
+      });
+      if (url && changeUrlFocusKeyword.trim()) {
+        await setFocusKeywordMutation.mutateAsync({
+          websiteId: id,
+          data: { url, focusKeyword: changeUrlFocusKeyword.trim(), source: "manual" },
+        });
+        queryClient.invalidateQueries({ queryKey: getGetPageFocusKeywordsQueryKey(id) });
+        queryClient.invalidateQueries({ queryKey: getGetSerpStrategyNotesQueryKey(id) });
+      }
+      setChangeUrlRecId(null);
+      setChangeUrlValue("");
+      setChangeUrlFocusKeyword("");
+      invalidateRecommendations();
+      toast({ title: "URL updated" });
+    } catch {
+      toast({ title: "Failed to update", variant: "destructive" });
+    }
+  };
+
+  const handleDismissStep = (recId: number, stepIdx: number) => {
+    setDismissedSteps((prev) => {
+      const next = new Set(prev);
+      next.add(`${recId}:${stepIdx}`);
+      return next;
+    });
   };
 
   const movementRows = movements?.movements ?? [];
@@ -1207,12 +1306,36 @@ export default function ShareOfVoice() {
                           )}
                         </div>
                       </div>
+                      {canEdit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="shrink-0 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDismissRec(rec.id)}
+                        >
+                          <X className="h-3.5 w-3.5 mr-1" />
+                          Dismiss
+                        </Button>
+                      )}
                     </div>
                     <p className="text-sm text-muted-foreground">{rec.summary}</p>
                     {(rec.targetPageUrl || rec.suggestedTitle) && (
                       <div className="rounded-md border border-border bg-muted/40 p-3 space-y-1.5">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          Page to update
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Page to update
+                          </div>
+                          {canEdit && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-5 text-[10px] px-1.5 text-muted-foreground hover:text-primary"
+                              onClick={() => handleChangeUrl(rec.id, rec.targetPageUrl ?? null)}
+                            >
+                              <Link2 className="h-3 w-3 mr-1" />
+                              Change URL
+                            </Button>
+                          )}
                         </div>
                         {rec.targetPageUrl ? (
                           <a
@@ -1243,75 +1366,87 @@ export default function ShareOfVoice() {
                           Action plan
                         </h5>
                         <ol className="space-y-2">
-                          {rec.actionPlan.map((step, idx) => (
-                            <li
-                              key={idx}
-                              className={`flex items-start justify-between gap-3 rounded-md border p-2.5 text-sm ${
-                                step.completed
-                                  ? "border-primary/40 bg-primary/5"
-                                  : "border-border"
-                              }`}
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="font-medium">{idx + 1}.</span>
-                                  <Badge
-                                    variant={
-                                      step.actionType === "create"
-                                        ? "default"
-                                        : "secondary"
-                                    }
-                                    className="text-[10px] uppercase tracking-wider"
-                                  >
-                                    {step.actionType === "create" ? "Create" : "Update"}
-                                  </Badge>
-                                  <span className="font-medium">{step.step}</span>
+                          {rec.actionPlan.map((step, idx) => {
+                            if (dismissedSteps.has(`${rec.id}:${idx}`)) return null;
+                            return (
+                              <li
+                                key={idx}
+                                className={`flex items-start justify-between gap-3 rounded-md border p-2.5 text-sm ${
+                                  step.completed
+                                    ? "border-primary/40 bg-primary/5"
+                                    : "border-border"
+                                }`}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-medium">{idx + 1}.</span>
+                                    <Badge
+                                      variant={
+                                        step.actionType === "create"
+                                          ? "default"
+                                          : "secondary"
+                                      }
+                                      className="text-[10px] uppercase tracking-wider"
+                                    >
+                                      {step.actionType === "create" ? "Create" : "Update"}
+                                    </Badge>
+                                    <span className="font-medium">{step.step}</span>
+                                  </div>
+                                  {step.detail && (
+                                    <p className="mt-1 text-muted-foreground">{step.detail}</p>
+                                  )}
+                                  {step.expectedImpact && (
+                                    <div className="mt-1 inline-block rounded bg-muted/50 p-1.5 text-xs text-muted-foreground">
+                                      <span className="font-medium">Impact:</span>{" "}
+                                      {step.expectedImpact}
+                                    </div>
+                                  )}
+                                  {step.completed && (
+                                    <div className="mt-1.5 flex items-center gap-1 text-xs text-primary">
+                                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                      <span>
+                                        Completed
+                                        {step.completedBy ? ` by ${step.completedBy}` : ""}
+                                        {step.completedAt
+                                          ? ` on ${format(parseISO(step.completedAt), "MMM d, yyyy 'at' h:mm a")}`
+                                          : ""}
+                                      </span>
+                                    </div>
+                                  )}
                                 </div>
-                                {step.detail && (
-                                  <p className="mt-1 text-muted-foreground">{step.detail}</p>
-                                )}
-                                {step.expectedImpact && (
-                                  <div className="mt-1 inline-block rounded bg-muted/50 p-1.5 text-xs text-muted-foreground">
-                                    <span className="font-medium">Impact:</span>{" "}
-                                    {step.expectedImpact}
-                                  </div>
-                                )}
-                                {step.completed && (
-                                  <div className="mt-1.5 flex items-center gap-1 text-xs text-primary">
-                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                                    <span>
-                                      Completed
-                                      {step.completedBy ? ` by ${step.completedBy}` : ""}
-                                      {step.completedAt
-                                        ? ` on ${format(parseISO(step.completedAt), "MMM d, yyyy 'at' h:mm a")}`
-                                        : ""}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                              <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
-                                <Checkbox
-                                  checked={step.completed}
-                                  disabled={
-                                    !canEdit ||
-                                    completeStep.isPending ||
-                                    uncompleteStep.isPending
-                                  }
-                                  onCheckedChange={() =>
-                                    toggleStep(rec.id, idx, step.completed)
-                                  }
-                                  aria-label={
-                                    step.completed
-                                      ? "Mark step incomplete"
-                                      : "Mark step complete"
-                                  }
-                                />
-                                <span className="text-[10px] text-muted-foreground">
-                                  {step.completed ? "Done" : "Done?"}
-                                </span>
-                              </div>
-                            </li>
-                          ))}
+                                <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
+                                  <Checkbox
+                                    checked={step.completed}
+                                    disabled={
+                                      !canEdit ||
+                                      completeStep.isPending ||
+                                      uncompleteStep.isPending
+                                    }
+                                    onCheckedChange={() =>
+                                      toggleStep(rec.id, idx, step.completed)
+                                    }
+                                    aria-label={
+                                      step.completed
+                                        ? "Mark step incomplete"
+                                        : "Mark step complete"
+                                    }
+                                  />
+                                  <span className="text-[10px] text-muted-foreground">
+                                    {step.completed ? "Done" : "Done?"}
+                                  </span>
+                                  {canEdit && !step.completed && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDismissStep(rec.id, idx)}
+                                      className="text-[10px] text-muted-foreground/50 hover:text-muted-foreground mt-0.5 leading-none"
+                                    >
+                                      Dismiss
+                                    </button>
+                                  )}
+                                </div>
+                              </li>
+                            );
+                          })}
                         </ol>
                       </div>
                     )}
@@ -1332,6 +1467,178 @@ export default function ShareOfVoice() {
           )}
         </CardContent>
       </Card>
+
+      {strategyNotes?.markdown && (
+        <Card className="border-muted">
+          <CardHeader className="pb-3">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <FileText className="h-5 w-5 text-muted-foreground" />
+                  Strategy Notes
+                </CardTitle>
+                <CardDescription>
+                  Focus keywords, declined recommendations, and analysis context — fed into every AI generation for this site
+                </CardDescription>
+              </div>
+              <div className="flex gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard.writeText(strategyNotes.markdown);
+                    toast({ title: "Copied to clipboard" });
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5 mr-1.5" />
+                  Copy
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const blob = new Blob([strategyNotes.markdown], { type: "text/markdown" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `seo-strategy-${id}.md`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5 mr-1.5" />
+                  Download .md
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <pre className="whitespace-pre-wrap font-mono text-xs text-muted-foreground bg-muted/40 rounded-md p-4 overflow-auto max-h-96 leading-relaxed">
+              {strategyNotes.markdown}
+            </pre>
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog
+        open={dismissingRecId != null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDismissingRecId(null);
+            setDismissReason("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Dismiss recommendation</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <p className="text-sm text-muted-foreground">
+              Tell the AI why this approach doesn&apos;t work. The keyword will still be targeted — Claude will propose a different strategy that respects your reason.
+            </p>
+            <Textarea
+              placeholder="e.g. We don't want a product page for this keyword — it needs long-form content…"
+              value={dismissReason}
+              onChange={(e) => setDismissReason(e.target.value)}
+              rows={3}
+              className="resize-none"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDismissingRecId(null);
+                setDismissReason("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={!dismissReason.trim() || declineRec.isPending}
+              onClick={handleDismissConfirm}
+            >
+              {declineRec.isPending ? "Dismissing…" : "Dismiss & log"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={changeUrlRecId != null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setChangeUrlRecId(null);
+            setChangeUrlValue("");
+            setChangeUrlFocusKeyword("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change target URL</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-1">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Target URL</label>
+              <Input
+                placeholder="https://example.com/page-to-optimize"
+                value={changeUrlValue}
+                onChange={(e) => setChangeUrlValue(e.target.value)}
+                list="pages-datalist"
+              />
+              <datalist id="pages-datalist">
+                {focusKeywords?.map((fk) => (
+                  <option key={fk.url} value={fk.url} />
+                ))}
+              </datalist>
+              <p className="text-xs text-muted-foreground">
+                Paste the page on this site the AI should target for this recommendation.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">
+                Lock focus keyword for this URL{" "}
+                <span className="text-muted-foreground font-normal">(optional)</span>
+              </label>
+              <Input
+                placeholder="e.g. golf cart accessories"
+                value={changeUrlFocusKeyword}
+                onChange={(e) => setChangeUrlFocusKeyword(e.target.value)}
+                list="priority-kw-datalist"
+              />
+              <datalist id="priority-kw-datalist">
+                {keywords?.map((kw) => (
+                  <option key={kw.id} value={kw.keyword} />
+                ))}
+              </datalist>
+              <p className="text-xs text-muted-foreground">
+                Locks this keyword to the URL so future AI generations always use this page for that term.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setChangeUrlRecId(null);
+                setChangeUrlValue("");
+                setChangeUrlFocusKeyword("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={updateUrl.isPending || setFocusKeywordMutation.isPending}
+              onClick={handleChangeUrlConfirm}
+            >
+              {updateUrl.isPending || setFocusKeywordMutation.isPending ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirmScanOpen} onOpenChange={setConfirmScanOpen}>
         <AlertDialogContent>

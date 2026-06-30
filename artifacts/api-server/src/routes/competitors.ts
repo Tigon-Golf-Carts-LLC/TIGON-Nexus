@@ -36,6 +36,15 @@ import { crawlSitemap } from "../lib/sitemapService";
 import { GenerationInProgressError } from "../lib/aiService";
 import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 import { dataForSeoConfigured } from "../lib/dataForSeo";
+import { z } from "zod/v4";
+import {
+  listPageFocusKeywords,
+  setPageFocusKeyword,
+  listDeclines,
+  createDecline,
+  updateRecommendationUrl,
+  buildStrategyNotesMarkdown,
+} from "../lib/serpStrategyService";
 
 const router = Router();
 
@@ -776,5 +785,240 @@ router.post(
     }
   },
 );
+
+// ── Focus Keywords ────────────────────────────────────────────────────────────
+
+router.get("/websites/:websiteId/focus-keywords", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const rows = await listPageFocusKeywords(websiteId);
+    res.json(
+      rows.map((fk) => ({
+        id: fk.id,
+        websiteId: fk.websiteId,
+        url: fk.url,
+        focusKeyword: fk.focusKeyword,
+        note: fk.note ?? null,
+        source: fk.source,
+        updatedAt: fk.updatedAt.toISOString(),
+      })),
+    );
+  } catch (err) {
+    req.log.error({ err }, "Failed to list page focus keywords");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.put(
+  "/websites/:websiteId/focus-keywords",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const website = await findWebsite(websiteId);
+      if (!website) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+      const parsed = z
+        .object({
+          url: z.string().min(1),
+          focusKeyword: z.string(),
+          note: z.string().nullable().optional(),
+          source: z.enum(["manual", "promoted"]).optional(),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+        return;
+      }
+      const { url, focusKeyword, source = "manual" } = parsed.data;
+      const row = await setPageFocusKeyword(websiteId, url, focusKeyword, source, req.userId ?? null);
+      if (!row) {
+        res.status(204).end();
+        return;
+      }
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.focus_keyword_set",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Set focus keyword "${focusKeyword}" for ${url} on ${website.domain}`,
+        metadata: { url, focusKeyword, source },
+      });
+      res.json({
+        id: row.id,
+        websiteId: row.websiteId,
+        url: row.url,
+        focusKeyword: row.focusKeyword,
+        note: row.note ?? null,
+        source: row.source,
+        updatedAt: row.updatedAt.toISOString(),
+      });
+    } catch (err) {
+      req.log.error({ err }, "Failed to set page focus keyword");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// ── Recommendation decline ────────────────────────────────────────────────────
+
+router.post(
+  "/websites/:websiteId/serp-recommendations/:recommendationId/decline",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const recommendationId = Number(req.params.recommendationId);
+      if (Number.isNaN(websiteId) || Number.isNaN(recommendationId)) {
+        res.status(400).json({ error: "Invalid parameters" });
+        return;
+      }
+      const parsed = z.object({ reason: z.string().min(1) }).safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Reason is required" });
+        return;
+      }
+      const rec = await db.query.serpRecommendationsTable.findFirst({
+        where: and(
+          eq(serpRecommendationsTable.id, recommendationId),
+          eq(serpRecommendationsTable.websiteId, websiteId),
+        ),
+      });
+      if (!rec) {
+        res.status(404).json({ error: "Recommendation not found" });
+        return;
+      }
+      const decline = await createDecline(
+        websiteId,
+        {
+          keyword: rec.keyword,
+          targetPageUrl: rec.targetPageUrl,
+          suggestedTitle: rec.suggestedTitle,
+          summary: rec.summary,
+        },
+        parsed.data.reason,
+        req.userEmail ?? null,
+        recommendationId,
+      );
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.recommendation_declined",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Declined recommendation for "${rec.keyword}": ${parsed.data.reason}`,
+        metadata: { keyword: rec.keyword, reason: parsed.data.reason },
+      });
+      res.status(201).json({
+        id: decline.id,
+        websiteId: decline.websiteId,
+        keyword: decline.keyword,
+        targetPageUrl: decline.targetPageUrl ?? null,
+        suggestedTitle: decline.suggestedTitle ?? null,
+        summary: decline.summary ?? null,
+        reason: decline.reason,
+        declinedBy: decline.declinedBy ?? null,
+        declinedAt: decline.declinedAt.toISOString(),
+      });
+    } catch (err) {
+      req.log.error({ err }, "Failed to decline SERP recommendation");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// ── Update recommendation target URL ─────────────────────────────────────────
+
+router.post(
+  "/websites/:websiteId/serp-recommendations/:recommendationId/update-url",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const recommendationId = Number(req.params.recommendationId);
+      if (Number.isNaN(websiteId) || Number.isNaN(recommendationId)) {
+        res.status(400).json({ error: "Invalid parameters" });
+        return;
+      }
+      const parsed = z
+        .object({
+          targetPageUrl: z.string().nullable(),
+          suggestedTitle: z.string().nullable().optional(),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+        return;
+      }
+      const ok = await updateRecommendationUrl(
+        websiteId,
+        recommendationId,
+        parsed.data.targetPageUrl,
+        parsed.data.suggestedTitle,
+      );
+      if (!ok) {
+        res.status(404).json({ error: "Recommendation not found" });
+        return;
+      }
+      const rec = await db.query.serpRecommendationsTable.findFirst({
+        where: and(
+          eq(serpRecommendationsTable.id, recommendationId),
+          eq(serpRecommendationsTable.websiteId, websiteId),
+        ),
+      });
+      if (!rec) {
+        res.status(404).json({ error: "Recommendation not found" });
+        return;
+      }
+      const completions = await loadCompletionsByRecStep([recommendationId]);
+      res.json(formatRecommendation(rec, completions));
+    } catch (err) {
+      req.log.error({ err }, "Failed to update recommendation URL");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// ── Declines list + strategy notes ───────────────────────────────────────────
+
+router.get("/websites/:websiteId/serp-declines", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const declines = await listDeclines(websiteId);
+    res.json(
+      declines.map((d) => ({
+        id: d.id,
+        websiteId: d.websiteId,
+        keyword: d.keyword,
+        targetPageUrl: d.targetPageUrl ?? null,
+        suggestedTitle: d.suggestedTitle ?? null,
+        summary: d.summary ?? null,
+        reason: d.reason,
+        declinedBy: d.declinedBy ?? null,
+        declinedAt: d.declinedAt.toISOString(),
+      })),
+    );
+  } catch (err) {
+    req.log.error({ err }, "Failed to list SERP declines");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/websites/:websiteId/serp-strategy-notes", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const markdown = await buildStrategyNotesMarkdown(websiteId);
+    res.json({ markdown });
+  } catch (err) {
+    req.log.error({ err }, "Failed to build SERP strategy notes");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 export default router;

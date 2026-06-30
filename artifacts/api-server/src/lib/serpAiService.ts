@@ -11,6 +11,7 @@ import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
 import { getKeywordRankings } from "./serpService";
 import { listWebsitePages } from "./sitemapService";
+import { getFocusKeywordsMap, listDeclines } from "./serpStrategyService";
 import { GenerationInProgressError, estimateCostUsd } from "./aiService";
 
 const MODEL = "claude-sonnet-4-6";
@@ -60,6 +61,8 @@ async function buildSerpContext(
   keywords: KeywordContext[];
   pages: PageContext[];
   keywordIdByText: Map<string, number>;
+  focusKeywords: Map<string, string>;
+  declines: Awaited<ReturnType<typeof listDeclines>>;
 } | null> {
   const rankings = await getKeywordRankings(websiteId);
   if (!rankings || rankings.rows.length === 0) return null;
@@ -100,7 +103,12 @@ async function buildSerpContext(
     .slice(0, MAX_PAGES_IN_CONTEXT)
     .map((p) => ({ url: p.url, title: p.title }));
 
-  return { domain: rankings.domain, keywords, pages, keywordIdByText };
+  const [focusKeywords, declines] = await Promise.all([
+    getFocusKeywordsMap(websiteId),
+    listDeclines(websiteId),
+  ]);
+
+  return { domain: rankings.domain, keywords, pages, keywordIdByText, focusKeywords, declines };
 }
 
 // ── Prompt + parsing ─────────────────────────────────────────────────────────
@@ -139,13 +147,29 @@ export function resolveActionType(step: {
   return "update";
 }
 
-function buildPrompt(domain: string, keywords: KeywordContext[], pages: PageContext[]): string {
+function buildPrompt(
+  domain: string,
+  keywords: KeywordContext[],
+  pages: PageContext[],
+  focusKeywords: Map<string, string>,
+  declines: Awaited<ReturnType<typeof listDeclines>>,
+): string {
   const pageInventoryBlock =
     pages.length > 0
       ? `\n\nPAGE INVENTORY: Below is the list of existing pages on "${domain}" (crawled from its sitemap), each with its URL and current page title. For EACH recommendation you must pick the single MOST relevant EXISTING page from this inventory as the page to update for that keyword — set "targetPageUrl" to that exact URL (copied verbatim from the inventory, never invented). Also set "suggestedTitle" to an improved, SEO-optimized <title> for that page targeting the keyword. If, and only if, no existing page is a reasonable match for a keyword, set "targetPageUrl" to null and use "suggestedTitle" to propose the title for a NEW page that should be created.
 
 PAGES:
 ${JSON.stringify(pages)}`
+      : "";
+
+  const focusKeywordsBlock =
+    focusKeywords.size > 0
+      ? `\n\nFOCUS KEYWORDS — PAGE OWNERSHIP CONSTRAINTS: The following pages have a focus keyword locked by the team. You MUST NOT change the primary topic or title intent of these pages away from their locked focus keyword. For these pages, only recommend ADDING content (new sections, FAQ entries, structured data, internal links) that REINFORCES the locked focus keyword — not replacing the page's current focus:\n${[...focusKeywords.entries()].map(([url, kw]) => `  ${url} → locked focus keyword: "${kw}"`).join("\n")}`
+      : "";
+
+  const declinesBlock =
+    declines.length > 0
+      ? `\n\nPREVIOUSLY DECLINED RECOMMENDATIONS — DO NOT REPEAT THESE PLAYS: The team declined the following approaches. For each keyword listed, you MUST produce a DIFFERENT strategy that avoids the declined approach and explicitly respects the stated reason. These keywords are still priorities — take a fresh angle:\n${declines.slice(0, 30).map((d) => `  Keyword: "${d.keyword}" | Declined: ${d.suggestedTitle ?? d.targetPageUrl ?? "general recommendation"} | Reason: ${d.reason}`).join("\n")}`
       : "";
 
   return `You are a senior SEO strategist for Tigon Golf Carts, working on the site "${domain}". Below is live Google SERP data (pulled from DataForSEO) for our priority keywords: our current organic position, each named competitor's position, the best-ranked competitor, and which SERP features (AI overview, featured snippet, etc.) are present and who owns them. A position of null means not ranking in the top 100.
@@ -170,7 +194,7 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
   ]
 }
 
-Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.
+Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${focusKeywordsBlock}${declinesBlock}
 
 DATA:
 ${JSON.stringify({ domain, keywords })}`;
@@ -347,7 +371,7 @@ export async function generateSerpRecommendations(
       throw new NoSerpDataError();
     }
 
-    const prompt = buildPrompt(context.domain, context.keywords, context.pages);
+    const prompt = buildPrompt(context.domain, context.keywords, context.pages, context.focusKeywords, context.declines);
     const knownPageUrls = new Set(context.pages.map((p) => p.url));
     const message = await anthropic.messages.create({
       model: MODEL,

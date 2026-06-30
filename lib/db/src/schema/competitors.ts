@@ -295,3 +295,62 @@ export const serpRecommendationStepCompletionsTable = pgTable(
 
 export type SerpRecommendationStepCompletion =
   typeof serpRecommendationStepCompletionsTable.$inferSelect;
+
+// ── Per-page focus keyword (the durable SEO anchor for a page) ─────────────────
+// Keyed by (website, url) and intentionally SEPARATE from website_pages, which
+// is wiped and rebuilt on every sitemap crawl. Focus keywords must survive
+// re-crawls and regenerations: they are the SEO anchor the AI must respect
+// (never change a page's primary focus keyword — add content instead).
+export const websitePageFocusKeywordsTable = pgTable(
+  "website_page_focus_keywords",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    focusKeyword: text("focus_keyword").notNull(),
+    note: text("note"),
+    // "manual" = typed in; "promoted" = chosen from tracked priority keyword.
+    source: keywordSourceEnum("source").notNull().default("manual"),
+    setByUserId: integer("set_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("website_page_focus_unique").on(t.websiteId, t.url),
+    index("website_page_focus_site_idx").on(t.websiteId),
+  ],
+);
+
+export const insertPageFocusKeywordSchema = createInsertSchema(
+  websitePageFocusKeywordsTable,
+).omit({ id: true, updatedAt: true });
+export type InsertPageFocusKeyword = z.infer<typeof insertPageFocusKeywordSchema>;
+export type PageFocusKeyword = typeof websitePageFocusKeywordsTable.$inferSelect;
+
+// ── Declined recommendation log ────────────────────────────────────────────────
+// Persists across regenerations (unlike serp_recommendations, which is wiped
+// each run) so decline reasons feed back into the next prompt as constraints.
+// Snapshots the declined recommendation for the strategy notes Markdown file.
+export const serpRecommendationDeclinesTable = pgTable(
+  "serp_recommendation_declines",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    keyword: text("keyword").notNull(),
+    targetPageUrl: text("target_page_url"),
+    suggestedTitle: text("suggested_title"),
+    summary: text("summary"),
+    reason: text("reason").notNull(),
+    declinedBy: text("declined_by"),
+    declinedAt: timestamp("declined_at").notNull().defaultNow(),
+  },
+  (t) => [index("serp_decline_site_idx").on(t.websiteId)],
+);
+
+export type SerpRecommendationDecline =
+  typeof serpRecommendationDeclinesTable.$inferSelect;
