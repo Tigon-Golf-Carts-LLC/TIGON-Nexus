@@ -3,9 +3,11 @@ import {
   websitePageFocusKeywordsTable,
   serpRecommendationDeclinesTable,
   serpRecommendationsTable,
+  serpRecommendationStepCompletionsTable,
   websitesTable,
   type PageFocusKeyword,
   type SerpRecommendationDecline,
+  type SerpRecommendationStepCompletion,
 } from "@workspace/db";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { logger } from "./logger";
@@ -222,10 +224,15 @@ When a declined reason suggests the approach is fundamentally wrong for the bran
  * This is fed to the AI on next generation and shared with the SEO team.
  */
 export async function buildStrategyNotesMarkdown(websiteId: number): Promise<string> {
-  const [website, focusKeywords, declines] = await Promise.all([
+  const [website, focusKeywords, declines, completions] = await Promise.all([
     db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) }),
     listPageFocusKeywords(websiteId),
     listDeclines(websiteId),
+    db
+      .select()
+      .from(serpRecommendationStepCompletionsTable)
+      .where(eq(serpRecommendationStepCompletionsTable.websiteId, websiteId))
+      .orderBy(desc(serpRecommendationStepCompletionsTable.completedAt)),
   ]);
 
   const domain = website?.domain ?? `website #${websiteId}`;
@@ -277,6 +284,30 @@ export async function buildStrategyNotesMarkdown(websiteId: number): Promise<str
       const reason = d.reason.replace(/\|/g, "\\|").replace(/\n/g, " ");
       const keyword = d.keyword.replace(/\|/g, "\\|");
       lines.push(`| ${date} | ${keyword} | ${play} | ${reason} |`);
+    }
+  }
+  lines.push("");
+  lines.push("---");
+  lines.push("");
+
+  // ── Completed Work Log ──────────────────────────────────────────────────────
+  lines.push("## Completed Work Log");
+  lines.push("");
+  lines.push("These action steps were checked off by your team. The AI will **not re-recommend** the same tactical execution on these items — it will build on top of work that has already been done rather than repeating it.");
+  lines.push("");
+
+  if (completions.length === 0) {
+    lines.push("_No action steps completed yet. Check off steps on any recommendation card to log completed work here._");
+  } else {
+    lines.push("| Date | Keyword | Completed Step | Type | Completed By |");
+    lines.push("|------|---------|----------------|------|--------------|");
+    for (const c of completions) {
+      const date = c.completedAt.toISOString().slice(0, 10);
+      const keyword = c.keyword.replace(/\|/g, "\\|");
+      const step = c.stepText.replace(/\|/g, "\\|").replace(/\n/g, " ");
+      const actionType = c.actionType ? c.actionType.toUpperCase() : "—";
+      const by = c.completedBy ? c.completedBy.replace(/\|/g, "\\|") : "—";
+      lines.push(`| ${date} | ${keyword} | ${step} | ${actionType} | ${by} |`);
     }
   }
   lines.push("");

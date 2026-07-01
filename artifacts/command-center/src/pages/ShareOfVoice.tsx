@@ -192,6 +192,9 @@ export default function ShareOfVoice() {
   const invalidateRecommendations = () =>
     queryClient.invalidateQueries({ queryKey: getGetSerpRecommendationsQueryKey(id) });
 
+  const invalidateStrategyNotes = () =>
+    queryClient.invalidateQueries({ queryKey: getGetSerpStrategyNotesQueryKey(id) });
+
   const toggleStep = (
     recommendationId: number,
     stepIndex: number,
@@ -199,7 +202,12 @@ export default function ShareOfVoice() {
   ) => {
     if (!canEdit) return;
     const args = { websiteId: id, recommendationId, stepIndex };
-    const onSettled = { onSettled: () => invalidateRecommendations() };
+    const onSettled = {
+      onSettled: () => {
+        invalidateRecommendations();
+        invalidateStrategyNotes();
+      },
+    };
     if (completed) {
       uncompleteStep.mutate(args, onSettled);
     } else {
@@ -1478,7 +1486,7 @@ export default function ShareOfVoice() {
                   Strategy Notes
                 </CardTitle>
                 <CardDescription>
-                  Focus keywords, declined recommendations, and analysis context — fed into every AI generation for this site
+                  Completed tasks, focus keywords, declined recommendations, and analysis context — fed into every AI generation for this site
                 </CardDescription>
               </div>
               <div className="flex gap-2 shrink-0">
