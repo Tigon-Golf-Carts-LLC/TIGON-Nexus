@@ -185,7 +185,12 @@ For each keyword, produce a concrete, keyword-specific recommendation for how to
 
 Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.${pageInventoryBlock}
 
-For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), "targetPageUrl" (the exact URL of the existing page to update, copied from the PAGE INVENTORY, or null when no existing page fits), "suggestedTitle" (the SEO-optimized page title to use), and "actionPlan": an ordered list of concrete steps. Each step has "actionType" (EXACTLY "create" if the step produces a brand-new page or asset that does not yet exist, or "update" if it modifies/improves an existing page or asset), "step" (a short imperative that MUST begin with the word "Create" or "Update" matching the actionType), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive). Every single step must have an actionType of "create" or "update" and a "step" string starting with that exact word — never use any other leading verb.
+For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), "targetPageUrl" (the exact URL of the existing page to update, copied from the PAGE INVENTORY, or null when no existing page fits), "suggestedTitle" (the SEO-optimized page title to use — only set this when THIS keyword is the primary focus of that page; see ONE-URL-ONE-H1 RULE below), and "actionPlan": an ordered list of concrete steps. Each step has "actionType" (EXACTLY "create" if the step produces a brand-new page or asset that does not yet exist, or "update" if it modifies/improves an existing page or asset), "step" (a short imperative that MUST begin with the word "Create" or "Update" matching the actionType), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive). Every single step must have an actionType of "create" or "update" and a "step" string starting with that exact word — never use any other leading verb.
+
+ONE-URL-ONE-H1 RULE — THIS IS MANDATORY: Each existing page URL may only have its H1 heading and <title> tag changed for ONE keyword — the highest-priority keyword that is the best topical fit for that page. Assign URLs greedily by priority (high first). Once a URL is "claimed" by a keyword as its primary H1/title target, every other keyword that might seem to suit that same URL MUST follow one of these two paths instead:
+  PATH A — ADD A SECTION (preferred when the page is topically adjacent): Keep the existing H1 and <title> unchanged. Recommend adding a new H2 or H3 subsection to the page that targets the secondary keyword. Action steps for this path must describe: writing a new H2/H3 heading that targets the keyword, adding 2–3 supporting paragraphs beneath it, and updating internal links to point to the new section with the keyword as anchor text. Do NOT include any step that rewrites the H1 or <title> of the claimed URL.
+  PATH B — CREATE A NEW PAGE (required when the page intent does not fit the keyword): Set targetPageUrl to null. Recommend building a brand-new dedicated landing page or article for this keyword. The new page gets its own H1 and <title> optimized purely for this keyword. Action steps describe the full new-page creation.
+The suggestedTitle field must be null (or omitted) for any recommendation that follows PATH A — a new title is only set when this recommendation IS the primary H1/title owner for that URL. Never include an action step that says "Update the H1" or "Rewrite the page title" for a URL that is already claimed by another keyword in this batch.
 
 FEATURED SNIPPET OPPORTUNITIES: In addition to the main recommendations, examine the SERP data for keywords where "featured_snippet" appears in the serpFeatures list (owned by a competitor or unclaimed), AND for any keyword whose phrasing suggests snippet-worthiness ("how to", "what is", "best", "types of", comparison queries, list-style questions). For up to 5 of the highest-value such keywords, produce a dedicated featured snippet capture play and add it to the "featuredSnippetOpportunities" array. Each opportunity follows the exact same schema as a recommendation, but the summary must describe: (1) the snippet format to target — paragraph (direct answer ≤ 40 words), numbered list, bulleted list, or table, (2) who currently owns the snippet if anyone, and (3) why this keyword is a strong snippet candidate. Action steps must be snippet-specific: adding a direct-answer paragraph in the first 100 words of the page, restructuring content under question-phrasing H2/H3 headings, adding FAQ schema markup, creating a concise comparison table, or optimizing a numbered how-to list. If no keywords have clear snippet potential, return an empty "featuredSnippetOpportunities" array.
 
@@ -374,6 +379,69 @@ export async function latestSerpRun(
   return run ?? null;
 }
 
+// ── URL H1 lock enforcement ───────────────────────────────────────────────────
+// Hard backstop for the ONE-URL-ONE-H1 RULE. Mutates the raw recommendation
+// arrays in-place. Rankings are processed first (direct ranking impact is
+// highest priority), then snippets, then AI overviews. Within each group,
+// high-priority items claim URLs before medium and low.
+const H1_STEP_RE =
+  /\b(h1|title tag|page title|<title>|rewrite.{0,20}title|update.{0,20}title|change.{0,20}title|rewrite.{0,20}h1|update.{0,20}h1|change.{0,20}h1)\b/i;
+
+function enforceUrlH1Lock(
+  rankings: RawRecommendation[],
+  snippets: RawRecommendation[],
+  aiOverviews: RawRecommendation[],
+): void {
+  const priorityOrder = { high: 0, medium: 1, low: 2 };
+  const byPriority = (a: RawRecommendation, b: RawRecommendation) =>
+    (priorityOrder[normalizePriority(a.priority)] ?? 1) -
+    (priorityOrder[normalizePriority(b.priority)] ?? 1);
+
+  // Process groups in importance order: rankings first, then snippets, then overviews.
+  const groups = [rankings, snippets, aiOverviews];
+  const claimedUrls = new Set<string>();
+
+  for (const group of groups) {
+    // Sort by priority within the group so high-value items claim their URLs first.
+    const sorted = [...group].sort(byPriority);
+    for (const rec of sorted) {
+      const url = rec.targetPageUrl;
+      if (typeof url !== "string" || !url) continue;
+
+      if (!claimedUrls.has(url)) {
+        // This rec is the primary H1/title owner for the URL.
+        claimedUrls.add(url);
+      } else {
+        // URL already claimed — strip suggestedTitle and sanitize H1-related steps.
+        rec.suggestedTitle = undefined;
+        if (Array.isArray(rec.actionPlan)) {
+          rec.actionPlan = rec.actionPlan.map((step) => {
+            const stepText = step.step ?? "";
+            const detailText = step.detail ?? "";
+            if (H1_STEP_RE.test(stepText) || H1_STEP_RE.test(detailText)) {
+              // Downgrade to an H2/H3 section addition on the existing page.
+              return {
+                ...step,
+                actionType: "update",
+                step: stepText
+                  .replace(/\bH1\b/gi, "H2")
+                  .replace(/\b(title tag|page title|<title>)\b/gi, "H2 heading")
+                  .replace(/\b(rewrite|change)\b/gi, "Update"),
+                detail:
+                  `[URL already claimed by another keyword — targeting as H2/H3 section instead of H1/title] ${detailText}`.slice(
+                    0,
+                    1000,
+                  ),
+              };
+            }
+            return step;
+          });
+        }
+      }
+    }
+  }
+}
+
 export async function generateSerpRecommendations(
   websiteId: number,
   triggeredBy: string,
@@ -429,6 +497,9 @@ export async function generateSerpRecommendations(
     const block = message.content[0];
     const text = block && block.type === "text" ? block.text : "";
     const { rankings: rawRankings, snippets: rawSnippets, aiOverviews: rawAiOverviews } = parseAiResponse(text);
+
+    // Hard backstop: ensure each URL's H1/title is only changed by one keyword.
+    enforceUrlH1Lock(rawRankings, rawSnippets, rawAiOverviews);
 
     const inputTokens = message.usage?.input_tokens ?? 0;
     const outputTokens = message.usage?.output_tokens ?? 0;
