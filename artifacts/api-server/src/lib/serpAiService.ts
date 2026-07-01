@@ -130,6 +130,7 @@ type RawRecommendation = {
 type ParsedAiResponse = {
   rankings: RawRecommendation[];
   snippets: RawRecommendation[];
+  aiOverviews: RawRecommendation[];
 };
 
 // Every action-plan step must surface as either CREATE (produces a brand-new
@@ -188,6 +189,8 @@ For each keyword return: "keyword" (must exactly match one of the input keywords
 
 FEATURED SNIPPET OPPORTUNITIES: In addition to the main recommendations, examine the SERP data for keywords where "featured_snippet" appears in the serpFeatures list (owned by a competitor or unclaimed), AND for any keyword whose phrasing suggests snippet-worthiness ("how to", "what is", "best", "types of", comparison queries, list-style questions). For up to 5 of the highest-value such keywords, produce a dedicated featured snippet capture play and add it to the "featuredSnippetOpportunities" array. Each opportunity follows the exact same schema as a recommendation, but the summary must describe: (1) the snippet format to target — paragraph (direct answer ≤ 40 words), numbered list, bulleted list, or table, (2) who currently owns the snippet if anyone, and (3) why this keyword is a strong snippet candidate. Action steps must be snippet-specific: adding a direct-answer paragraph in the first 100 words of the page, restructuring content under question-phrasing H2/H3 headings, adding FAQ schema markup, creating a concise comparison table, or optimizing a numbered how-to list. If no keywords have clear snippet potential, return an empty "featuredSnippetOpportunities" array.
 
+AI OVERVIEW OPPORTUNITIES: For every keyword in the input data, examine whether appearing in Google's AI Overview is achievable and high-value. Add entries to the "aiOverviewOpportunities" array for up to 5 of the best candidates. Prioritize keywords where "ai_overview" already appears in the serpFeatures list (owned by a competitor), keywords with informational intent (how-to, what-is, comparison, best-of, FAQ-style phrasing), and high-commercial-intent keywords where AI Overview placement would intercept buyers before organic results. Each entry follows the exact same schema as a recommendation. The summary must: (1) state whether an AI Overview is already present for this keyword and who is cited, (2) explain why this keyword has strong AI Overview potential, and (3) identify the content gap between our page and what the AI Overview currently surfaces. Action steps must be AI-Overview-specific — they should include: building E-E-A-T signals (expert authorship bylines, credentials, author schema), writing a concise authoritative answer paragraph in the first 200 words that directly answers the query, adding structured FAQ or HowTo schema markup so Google can extract the answer, earning citations from high-authority sources relevant to golf carts, optimizing page headings to mirror the natural-language phrasing Google's AI uses to summarize the topic, and implementing Speakable schema for voice/AI assistant eligibility. If no keywords have meaningful AI Overview potential, return an empty "aiOverviewOpportunities" array.
+
 Respond with ONLY a JSON object, no markdown fences, of the exact shape:
 {
   "recommendations": [
@@ -201,6 +204,16 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
     }
   ],
   "featuredSnippetOpportunities": [
+    {
+      "keyword": "string",
+      "priority": "high|medium|low",
+      "summary": "string",
+      "targetPageUrl": "string|null",
+      "suggestedTitle": "string",
+      "actionPlan": [ { "actionType": "create|update", "step": "string", "detail": "string", "expectedImpact": "string" } ]
+    }
+  ],
+  "aiOverviewOpportunities": [
     {
       "keyword": "string",
       "priority": "high|medium|low",
@@ -228,20 +241,24 @@ function parseAiResponse(text: string): ParsedAiResponse {
   if (start === -1 || end === -1) {
     const salvaged = salvageRecommendations(cleaned);
     logger.warn({ salvaged: salvaged.length }, "SERP AI: no JSON object found — salvaged entries");
-    return { rankings: salvaged, snippets: [] };
+    return { rankings: salvaged, snippets: [], aiOverviews: [] };
   }
 
   try {
     const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
       recommendations?: RawRecommendation[];
       featuredSnippetOpportunities?: RawRecommendation[];
+      aiOverviewOpportunities?: RawRecommendation[];
     };
     const rankings = Array.isArray(parsed.recommendations) ? parsed.recommendations : [];
     const snippets = Array.isArray(parsed.featuredSnippetOpportunities)
       ? parsed.featuredSnippetOpportunities
       : [];
-    if (rankings.length > 0 || snippets.length > 0) {
-      return { rankings, snippets };
+    const aiOverviews = Array.isArray(parsed.aiOverviewOpportunities)
+      ? parsed.aiOverviewOpportunities
+      : [];
+    if (rankings.length > 0 || snippets.length > 0 || aiOverviews.length > 0) {
+      return { rankings, snippets, aiOverviews };
     }
   } catch {
     // The model likely hit the token limit and truncated the JSON mid-array.
@@ -254,7 +271,7 @@ function parseAiResponse(text: string): ParsedAiResponse {
       { salvaged: salvaged.length },
       "SERP recommendations JSON was malformed/truncated — salvaged complete entries",
     );
-    return { rankings: salvaged, snippets: [] };
+    return { rankings: salvaged, snippets: [], aiOverviews: [] };
   }
   throw new Error("Model response missing recommendations array");
 }
@@ -332,7 +349,8 @@ export async function listSerpRecommendations(
   websiteId: number,
 ): Promise<SerpRecommendation[]> {
   const priorityRank = { high: 0, medium: 1, low: 2 } as const;
-  const typeRank = (t: string) => (t === "featured_snippet" ? 1 : 0);
+  const typeRank = (t: string) =>
+    t === "featured_snippet" ? 1 : t === "ai_overview" ? 2 : 0;
   const rows = await db
     .select()
     .from(serpRecommendationsTable)
@@ -410,7 +428,7 @@ export async function generateSerpRecommendations(
 
     const block = message.content[0];
     const text = block && block.type === "text" ? block.text : "";
-    const { rankings: rawRankings, snippets: rawSnippets } = parseAiResponse(text);
+    const { rankings: rawRankings, snippets: rawSnippets, aiOverviews: rawAiOverviews } = parseAiResponse(text);
 
     const inputTokens = message.usage?.input_tokens ?? 0;
     const outputTokens = message.usage?.output_tokens ?? 0;
@@ -461,7 +479,7 @@ export async function generateSerpRecommendations(
           inputTokens,
           outputTokens,
           costUsd: costUsd.toFixed(6),
-          insightCount: rawRankings.length + rawSnippets.length,
+          insightCount: rawRankings.length + rawSnippets.length + rawAiOverviews.length,
           triggeredBy: `${triggeredBy}:serp`,
         })
         .returning();
@@ -477,6 +495,9 @@ export async function generateSerpRecommendations(
         ...rawSnippets
           .filter((r) => r.keyword)
           .map((r) => buildRow(r, "featured_snippet", run.id)),
+        ...rawAiOverviews
+          .filter((r) => r.keyword)
+          .map((r) => buildRow(r, "ai_overview", run.id)),
       ];
 
       let inserted: SerpRecommendation[] = [];

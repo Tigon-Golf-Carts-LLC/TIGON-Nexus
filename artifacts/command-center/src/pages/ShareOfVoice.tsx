@@ -79,6 +79,7 @@ import {
   Link2,
   FileText,
   Copy,
+  BrainCircuit,
 } from "lucide-react";
 import {
   Dialog,
@@ -1274,9 +1275,19 @@ export default function ShareOfVoice() {
           {recommendations?.recommendations?.length ? (
             <div className="space-y-4">
               {recommendations.recommendations.map((rec, idx) => {
+                const prevType = recommendations.recommendations[idx - 1]?.recommendationType;
                 const isFirstSnippet =
                   rec.recommendationType === "featured_snippet" &&
-                  recommendations.recommendations[idx - 1]?.recommendationType !== "featured_snippet";
+                  prevType !== "featured_snippet";
+                const isFirstAiOverview =
+                  rec.recommendationType === "ai_overview" &&
+                  prevType !== "ai_overview";
+                const cardClass =
+                  rec.recommendationType === "featured_snippet"
+                    ? "bg-amber-500/5 border-amber-500/20"
+                    : rec.recommendationType === "ai_overview"
+                      ? "bg-violet-500/5 border-violet-500/20"
+                      : "bg-card border-border";
                 return (
                   <div key={rec.id}>
                     {isFirstSnippet && (
@@ -1293,7 +1304,21 @@ export default function ShareOfVoice() {
                         </p>
                       </div>
                     )}
-                    <Card className={rec.recommendationType === "featured_snippet" ? "bg-amber-500/5 border-amber-500/20" : "bg-card border-border"}>
+                    {isFirstAiOverview && (
+                      <div className="space-y-2 border-t pt-5 mt-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <BrainCircuit className="h-4 w-4 text-violet-500 shrink-0" />
+                          <span className="text-sm font-semibold">AI Overview Opportunities</span>
+                          <Badge variant="outline" className="text-[10px] border-violet-500/40 text-violet-600">
+                            AI Overview
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          These strategies target Google's AI Overview — the AI-generated answer block shown above all organic results. Apply the steps below to earn citations and appear in the AI-generated summary for these keywords.
+                        </p>
+                      </div>
+                    )}
+                    <Card className={cardClass}>
                   <CardContent className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
