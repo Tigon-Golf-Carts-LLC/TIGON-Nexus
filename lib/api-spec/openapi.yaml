@@ -5409,7 +5409,7 @@ components:
 
     SerpRecommendation:
       type: object
-      required: [id, websiteId, keyword, ourPosition, priority, summary, actionPlan, createdAt]
+      required: [id, websiteId, keyword, ourPosition, priority, summary, actionPlan, recommendationType, createdAt]
       properties:
         id:
           type: integer
@@ -5438,6 +5438,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SerpRecommendationStep"
+        recommendationType:
+          type: string
+          description: '"ranking" for standard outrank plays; "featured_snippet" for snippet capture opportunities'
         createdAt:
           type: string
 

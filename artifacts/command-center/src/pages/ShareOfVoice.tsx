@@ -1273,8 +1273,27 @@ export default function ShareOfVoice() {
         <CardContent>
           {recommendations?.recommendations?.length ? (
             <div className="space-y-4">
-              {recommendations.recommendations.map((rec) => (
-                <Card key={rec.id} className="bg-card border-border">
+              {recommendations.recommendations.map((rec, idx) => {
+                const isFirstSnippet =
+                  rec.recommendationType === "featured_snippet" &&
+                  recommendations.recommendations[idx - 1]?.recommendationType !== "featured_snippet";
+                return (
+                  <div key={rec.id}>
+                    {isFirstSnippet && (
+                      <div className="space-y-2 border-t pt-5 mt-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Target className="h-4 w-4 text-amber-500 shrink-0" />
+                          <span className="text-sm font-semibold">Featured Snippet Opportunities</span>
+                          <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-600">
+                            Position 0
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          These strategies target the Google featured snippet — the highlighted answer box shown above all organic results. Apply the steps below to restructure your content and capture position 0.
+                        </p>
+                      </div>
+                    )}
+                    <Card className={rec.recommendationType === "featured_snippet" ? "bg-amber-500/5 border-amber-500/20" : "bg-card border-border"}>
                   <CardContent className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1">
@@ -1460,7 +1479,9 @@ export default function ShareOfVoice() {
                     )}
                   </CardContent>
                 </Card>
-              ))}
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <div className="text-center py-8 text-muted-foreground">

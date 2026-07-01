@@ -241,6 +241,8 @@ export const serpRecommendationsTable = pgTable(
     targetPageUrl: text("target_page_url"),
     suggestedTitle: text("suggested_title"),
     actionPlan: jsonb("action_plan").$type<AiActionStep[]>().notNull().default([]),
+    // "ranking" = standard outrank recommendation; "featured_snippet" = snippet capture play
+    recommendationType: text("recommendation_type").notNull().default("ranking"),
     runId: integer("run_id").references(() => aiRunsTable.id, {
       onDelete: "set null",
     }),

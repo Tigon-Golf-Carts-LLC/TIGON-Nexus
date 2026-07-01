@@ -118,12 +118,18 @@ type RawRecommendation = {
   summary?: string;
   targetPageUrl?: string;
   suggestedTitle?: string;
+  recommendationType?: string;
   actionPlan?: Array<{
     step?: string;
     detail?: string;
     expectedImpact?: string;
     actionType?: string;
   }>;
+};
+
+type ParsedAiResponse = {
+  rankings: RawRecommendation[];
+  snippets: RawRecommendation[];
 };
 
 // Every action-plan step must surface as either CREATE (produces a brand-new
@@ -176,13 +182,25 @@ ${JSON.stringify(pages)}`
 
 For each keyword, produce a concrete, keyword-specific recommendation for how to OUTRANK the competitors and move our SERP position up. Ground every recommendation in the actual positions and SERP features provided — reference where we stand versus the specific competitor ahead of us. Focus on the highest-leverage opportunities: keywords where we trail a competitor, are stuck just outside the top spots, or are missing from owned SERP features.
 
-Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, capturing a featured snippet or AI overview a competitor owns, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.${pageInventoryBlock}
+Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.${pageInventoryBlock}
 
 For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), "targetPageUrl" (the exact URL of the existing page to update, copied from the PAGE INVENTORY, or null when no existing page fits), "suggestedTitle" (the SEO-optimized page title to use), and "actionPlan": an ordered list of concrete steps. Each step has "actionType" (EXACTLY "create" if the step produces a brand-new page or asset that does not yet exist, or "update" if it modifies/improves an existing page or asset), "step" (a short imperative that MUST begin with the word "Create" or "Update" matching the actionType), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive). Every single step must have an actionType of "create" or "update" and a "step" string starting with that exact word — never use any other leading verb.
+
+FEATURED SNIPPET OPPORTUNITIES: In addition to the main recommendations, examine the SERP data for keywords where "featured_snippet" appears in the serpFeatures list (owned by a competitor or unclaimed), AND for any keyword whose phrasing suggests snippet-worthiness ("how to", "what is", "best", "types of", comparison queries, list-style questions). For up to 5 of the highest-value such keywords, produce a dedicated featured snippet capture play and add it to the "featuredSnippetOpportunities" array. Each opportunity follows the exact same schema as a recommendation, but the summary must describe: (1) the snippet format to target — paragraph (direct answer ≤ 40 words), numbered list, bulleted list, or table, (2) who currently owns the snippet if anyone, and (3) why this keyword is a strong snippet candidate. Action steps must be snippet-specific: adding a direct-answer paragraph in the first 100 words of the page, restructuring content under question-phrasing H2/H3 headings, adding FAQ schema markup, creating a concise comparison table, or optimizing a numbered how-to list. If no keywords have clear snippet potential, return an empty "featuredSnippetOpportunities" array.
 
 Respond with ONLY a JSON object, no markdown fences, of the exact shape:
 {
   "recommendations": [
+    {
+      "keyword": "string",
+      "priority": "high|medium|low",
+      "summary": "string",
+      "targetPageUrl": "string|null",
+      "suggestedTitle": "string",
+      "actionPlan": [ { "actionType": "create|update", "step": "string", "detail": "string", "expectedImpact": "string" } ]
+    }
+  ],
+  "featuredSnippetOpportunities": [
     {
       "keyword": "string",
       "priority": "high|medium|low",
@@ -200,7 +218,7 @@ DATA:
 ${JSON.stringify({ domain, keywords })}`;
 }
 
-function parseRecommendations(text: string): RawRecommendation[] {
+function parseAiResponse(text: string): ParsedAiResponse {
   let cleaned = text.trim();
   if (cleaned.startsWith("```")) {
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
@@ -208,15 +226,22 @@ function parseRecommendations(text: string): RawRecommendation[] {
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1) {
-    throw new Error("No JSON object found in model response");
+    const salvaged = salvageRecommendations(cleaned);
+    logger.warn({ salvaged: salvaged.length }, "SERP AI: no JSON object found — salvaged entries");
+    return { rankings: salvaged, snippets: [] };
   }
 
   try {
     const parsed = JSON.parse(cleaned.slice(start, end + 1)) as {
       recommendations?: RawRecommendation[];
+      featuredSnippetOpportunities?: RawRecommendation[];
     };
-    if (Array.isArray(parsed.recommendations)) {
-      return parsed.recommendations;
+    const rankings = Array.isArray(parsed.recommendations) ? parsed.recommendations : [];
+    const snippets = Array.isArray(parsed.featuredSnippetOpportunities)
+      ? parsed.featuredSnippetOpportunities
+      : [];
+    if (rankings.length > 0 || snippets.length > 0) {
+      return { rankings, snippets };
     }
   } catch {
     // The model likely hit the token limit and truncated the JSON mid-array.
@@ -229,7 +254,7 @@ function parseRecommendations(text: string): RawRecommendation[] {
       { salvaged: salvaged.length },
       "SERP recommendations JSON was malformed/truncated — salvaged complete entries",
     );
-    return salvaged;
+    return { rankings: salvaged, snippets: [] };
   }
   throw new Error("Model response missing recommendations array");
 }
@@ -307,12 +332,16 @@ export async function listSerpRecommendations(
   websiteId: number,
 ): Promise<SerpRecommendation[]> {
   const priorityRank = { high: 0, medium: 1, low: 2 } as const;
+  const typeRank = (t: string) => (t === "featured_snippet" ? 1 : 0);
   const rows = await db
     .select()
     .from(serpRecommendationsTable)
     .where(eq(serpRecommendationsTable.websiteId, websiteId));
   return rows.sort(
-    (a, b) => priorityRank[a.priority] - priorityRank[b.priority] || a.id - b.id,
+    (a, b) =>
+      typeRank(a.recommendationType) - typeRank(b.recommendationType) ||
+      priorityRank[a.priority] - priorityRank[b.priority] ||
+      a.id - b.id,
   );
 }
 
@@ -381,7 +410,7 @@ export async function generateSerpRecommendations(
 
     const block = message.content[0];
     const text = block && block.type === "text" ? block.text : "";
-    const raw = parseRecommendations(text);
+    const { rankings: rawRankings, snippets: rawSnippets } = parseAiResponse(text);
 
     const inputTokens = message.usage?.input_tokens ?? 0;
     const outputTokens = message.usage?.output_tokens ?? 0;
@@ -389,6 +418,35 @@ export async function generateSerpRecommendations(
 
     // Resolve current positions per keyword so each row carries a SERP snapshot.
     const ctxByKeyword = new Map(context.keywords.map((k) => [k.keyword, k]));
+
+    const buildRow = (r: RawRecommendation, recType: string, runId: number) => {
+      const ctx = ctxByKeyword.get(r.keyword);
+      // For featured snippet opportunities the keyword may not match a tracked
+      // keyword exactly — use position null in that case.
+      const targetPageUrl =
+        typeof r.targetPageUrl === "string" && knownPageUrls.has(r.targetPageUrl)
+          ? r.targetPageUrl
+          : null;
+      const suggestedTitle =
+        typeof r.suggestedTitle === "string" && r.suggestedTitle.trim().length > 0
+          ? r.suggestedTitle.trim().slice(0, 500)
+          : null;
+      return {
+        websiteId,
+        keywordId: context.keywordIdByText.get(r.keyword) ?? null,
+        keyword: r.keyword.slice(0, 300),
+        ourPosition: ctx?.ourPosition ?? null,
+        targetCompetitorDomain: ctx?.bestCompetitor?.domain ?? null,
+        targetCompetitorPosition: ctx?.bestCompetitor?.position ?? null,
+        targetPageUrl,
+        suggestedTitle,
+        priority: normalizePriority(r.priority),
+        summary: String(r.summary ?? "").slice(0, 2000),
+        actionPlan: normalizeActionPlan(r.actionPlan),
+        recommendationType: recType,
+        runId,
+      };
+    };
 
     // Atomic write: record the run, drop the prior batch, and insert the new
     // recommendations together so a mid-sequence failure can't leave a fresh
@@ -403,7 +461,7 @@ export async function generateSerpRecommendations(
           inputTokens,
           outputTokens,
           costUsd: costUsd.toFixed(6),
-          insightCount: raw.length,
+          insightCount: rawRankings.length + rawSnippets.length,
           triggeredBy: `${triggeredBy}:serp`,
         })
         .returning();
@@ -412,35 +470,14 @@ export async function generateSerpRecommendations(
         .delete(serpRecommendationsTable)
         .where(eq(serpRecommendationsTable.websiteId, websiteId));
 
-      const toInsert = raw
-        .filter((r) => r.keyword && ctxByKeyword.has(r.keyword))
-        .map((r) => {
-          const ctx = ctxByKeyword.get(r.keyword)!;
-          // Only trust a target page URL the model actually saw in the inventory,
-          // guarding against hallucinated URLs.
-          const targetPageUrl =
-            typeof r.targetPageUrl === "string" && knownPageUrls.has(r.targetPageUrl)
-              ? r.targetPageUrl
-              : null;
-          const suggestedTitle =
-            typeof r.suggestedTitle === "string" && r.suggestedTitle.trim().length > 0
-              ? r.suggestedTitle.trim().slice(0, 500)
-              : null;
-          return {
-            websiteId,
-            keywordId: context.keywordIdByText.get(r.keyword) ?? null,
-            keyword: r.keyword.slice(0, 300),
-            ourPosition: ctx.ourPosition,
-            targetCompetitorDomain: ctx.bestCompetitor?.domain ?? null,
-            targetCompetitorPosition: ctx.bestCompetitor?.position ?? null,
-            targetPageUrl,
-            suggestedTitle,
-            priority: normalizePriority(r.priority),
-            summary: String(r.summary ?? "").slice(0, 2000),
-            actionPlan: normalizeActionPlan(r.actionPlan),
-            runId: run.id,
-          };
-        });
+      const toInsert = [
+        ...rawRankings
+          .filter((r) => r.keyword && ctxByKeyword.has(r.keyword))
+          .map((r) => buildRow(r, "ranking", run.id)),
+        ...rawSnippets
+          .filter((r) => r.keyword)
+          .map((r) => buildRow(r, "featured_snippet", run.id)),
+      ];
 
       let inserted: SerpRecommendation[] = [];
       if (toInsert.length > 0) {

@@ -898,6 +898,7 @@ export const GetSerpRecommendationsResponse = zod.object({
   "completedBy": zod.string().nullish(),
   "completedAt": zod.coerce.date().nullish()
 })),
+  "recommendationType": zod.string().describe('\"ranking\" for standard outrank plays; \"featured_snippet\" for snippet capture opportunities'),
   "createdAt": zod.string()
 })),
   "run": zod.union([zod.null(),zod.object({
@@ -946,6 +947,7 @@ export const GenerateSerpRecommendationsResponse = zod.object({
   "completedBy": zod.string().nullish(),
   "completedAt": zod.coerce.date().nullish()
 })),
+  "recommendationType": zod.string().describe('\"ranking\" for standard outrank plays; \"featured_snippet\" for snippet capture opportunities'),
   "createdAt": zod.string()
 })),
   "run": zod.union([zod.null(),zod.object({
@@ -1092,6 +1094,7 @@ export const UpdateRecommendationUrlResponse = zod.object({
   "completedBy": zod.string().nullish(),
   "completedAt": zod.coerce.date().nullish()
 })),
+  "recommendationType": zod.string().describe('\"ranking\" for standard outrank plays; \"featured_snippet\" for snippet capture opportunities'),
   "createdAt": zod.string()
 })
 

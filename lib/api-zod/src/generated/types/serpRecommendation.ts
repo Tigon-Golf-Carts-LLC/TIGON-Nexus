@@ -27,5 +27,7 @@ export interface SerpRecommendation {
   priority: SerpRecommendationPriority;
   summary: string;
   actionPlan: SerpRecommendationStep[];
+  /** "ranking" for standard outrank plays; "featured_snippet" for snippet capture opportunities */
+  recommendationType: string;
   createdAt: string;
 }
