@@ -116,6 +116,7 @@ import type {
   PrioritiesReport,
   PriorityKeyword,
   RecommendationStepCompletion,
+  ReconnectConnection422,
   RegenerateAttribution200,
   ReplitFixJob,
   ReplitProject,
@@ -1072,6 +1073,76 @@ export const useDeleteConnection = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteConnectionMutationOptions(options));
+    }
+
+export const getReconnectConnectionUrl = (connectionId: number,) => {
+
+
+
+
+  return `/api/connections/${connectionId}/reconnect`
+}
+
+/**
+ * @summary Reconnect a token-based platform using the stored credentials (no re-entry needed)
+ */
+export const reconnectConnection = async (connectionId: number, options?: RequestInit): Promise<Connection> => {
+
+  return customFetch<Connection>(getReconnectConnectionUrl(connectionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getReconnectConnectionMutationOptions = <TError = ErrorType<ReconnectConnection422>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconnectConnection>>, TError,{connectionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reconnectConnection>>, TError,{connectionId: number}, TContext> => {
+
+const mutationKey = ['reconnectConnection'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reconnectConnection>>, {connectionId: number}> = (props) => {
+          const {connectionId} = props ?? {};
+
+          return  reconnectConnection(connectionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReconnectConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof reconnectConnection>>>
+
+    export type ReconnectConnectionMutationError = ErrorType<ReconnectConnection422>
+
+    /**
+ * @summary Reconnect a token-based platform using the stored credentials (no re-entry needed)
+ */
+export const useReconnectConnection = <TError = ErrorType<ReconnectConnection422>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconnectConnection>>, TError,{connectionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reconnectConnection>>,
+        TError,
+        {connectionId: number},
+        TContext
+      > => {
+      return useMutation(getReconnectConnectionMutationOptions(options));
     }
 
 export const getRefreshConnectionUrl = (connectionId: number,) => {

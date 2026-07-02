@@ -293,6 +293,35 @@ paths:
         "204":
           description: Deleted
 
+  /connections/{connectionId}/reconnect:
+    post:
+      operationId: reconnectConnection
+      tags: [connections]
+      summary: Reconnect a token-based platform using the stored credentials (no re-entry needed)
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reconnected connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Connection"
+        "422":
+          description: Stored token is no longer valid
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+
   /connections/{connectionId}/refresh:
     post:
       operationId: refreshConnection

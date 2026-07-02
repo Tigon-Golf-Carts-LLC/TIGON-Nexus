@@ -863,6 +863,100 @@ router.delete("/connections/:connectionId", requireAuth, async (req, res) => {
   }
 });
 
+// Reconnect using the stored (encrypted) token — no need to re-enter it.
+// For Cloudflare we re-validate the token live; for other token platforms we
+// simply clear the error and mark connected again. OAuth platforms are not
+// supported here — they need a fresh browser redirect.
+router.post("/connections/:connectionId/reconnect", requireAuth, async (req, res) => {
+  try {
+    const connectionId = Number(req.params.connectionId);
+
+    const connection = await db.query.connectionsTable.findFirst({
+      where: eq(connectionsTable.id, connectionId),
+    });
+
+    if (!connection) {
+      res.status(404).json({ error: "Connection not found" });
+      return;
+    }
+
+    if (!TOKEN_PLATFORMS.has(connection.platform)) {
+      res.status(400).json({
+        error: "This connection uses OAuth — please reconnect via the provider's authorization flow.",
+      });
+      return;
+    }
+
+    const token = decrypt(connection.accessTokenEncrypted);
+
+    let propertyCount = connection.propertyCount;
+    let errorMessage: string | null = null;
+
+    // Re-validate where the provider supports it.
+    if (connection.platform === "cloudflare") {
+      try {
+        const verifyResp = await fetch(
+          "https://api.cloudflare.com/client/v4/user/tokens/verify",
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        const verifyJson = (await verifyResp.json().catch(() => null)) as {
+          result?: { status?: string };
+          success?: boolean;
+        } | null;
+        if (!verifyResp.ok || verifyJson?.result?.status !== "active") {
+          res.status(422).json({
+            error:
+              "The stored Cloudflare token is no longer valid. Please disconnect and reconnect with a new token.",
+          });
+          return;
+        }
+        const zonesResp = await fetch(
+          "https://api.cloudflare.com/client/v4/zones?per_page=1",
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (zonesResp.ok) {
+          const zonesJson = (await zonesResp.json()) as {
+            result_info?: { total_count?: number };
+          };
+          propertyCount = zonesJson.result_info?.total_count ?? propertyCount;
+        }
+      } catch (err) {
+        req.log.error({ err }, "Cloudflare token re-validation failed");
+        res.status(422).json({ error: "Couldn't reach Cloudflare to verify the token." });
+        return;
+      }
+    }
+
+    const [updated] = await db
+      .update(connectionsTable)
+      .set({
+        status: "connected",
+        errorMessage,
+        propertyCount,
+        updatedAt: new Date(),
+      })
+      .where(eq(connectionsTable.id, connectionId))
+      .returning();
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "connection.reconnected",
+      entityType: "connection",
+      entityId: connectionId,
+      summary: `Reconnected ${updated.platform} account "${updated.accountName}" using stored credentials`,
+      metadata: { platform: updated.platform },
+    });
+
+    await logConnectionAnnotation("reconnected", updated.platform, updated.accountName);
+
+    res.json(formatConnection(updated));
+  } catch (err) {
+    req.log.error({ err }, "Failed to reconnect connection");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/connections/:connectionId/refresh", requireAuth, async (req, res) => {
   try {
     const connectionId = Number(req.params.connectionId);

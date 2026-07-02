@@ -237,6 +237,7 @@ export * from './priorityKeywordSource';
 export * from './ratingTrendPoint';
 export * from './recommendationStepCompletion';
 export * from './recommendationStepCompletionActionType';
+export * from './reconnectConnection422';
 export * from './regenerateAttribution200';
 export * from './replitFixJob';
 export * from './replitFixJobStatus';

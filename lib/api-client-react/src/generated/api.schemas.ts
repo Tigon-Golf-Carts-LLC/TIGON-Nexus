@@ -2959,6 +2959,10 @@ export interface ScheduledIntegrityResult {
   message: string;
 }
 
+export type ReconnectConnection422 = {
+  error: string;
+};
+
 export type ListWebsitesParams = {
 starred?: boolean;
 search?: string;

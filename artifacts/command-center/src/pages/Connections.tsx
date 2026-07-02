@@ -1,4 +1,4 @@
-import { useListConnections, getListConnectionsQueryKey, useInitiateOAuth, useRefreshConnection, useDeleteConnection, useConnectWithToken, useGetMe, useResetSampleData } from "@workspace/api-client-react";
+import { useListConnections, getListConnectionsQueryKey, useInitiateOAuth, useRefreshConnection, useReconnectConnection, useDeleteConnection, useConnectWithToken, useGetMe, useResetSampleData } from "@workspace/api-client-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,6 +46,7 @@ export default function Connections() {
   const queryClient = useQueryClient();
   const initiateOAuth = useInitiateOAuth();
   const refreshConnection = useRefreshConnection();
+  const reconnectConnection = useReconnectConnection();
   const deleteConnection = useDeleteConnection();
   const connectWithToken = useConnectWithToken();
   const { data: me } = useGetMe();
@@ -220,6 +221,32 @@ export default function Connections() {
     );
   };
 
+  // For token-based platforms: reuse the stored token — no re-entry needed.
+  const handleReconnect = (conn: { id: number; platform: string; accountName: string }) => {
+    const def = PLATFORMS.find((p) => p.id === conn.platform);
+    if (def?.type === 'token') {
+      reconnectConnection.mutate(
+        { connectionId: conn.id },
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: getListConnectionsQueryKey() });
+            toast({ title: "Reconnected", description: `${def.name} is now active again.` });
+          },
+          onError: (err: any) => {
+            const msg = err?.response?.data?.error ?? "Could not reconnect with the stored token.";
+            toast({
+              title: "Reconnect failed",
+              description: msg + " Please disconnect and add a fresh token.",
+              variant: "destructive",
+            });
+          },
+        }
+      );
+    } else {
+      handleConnect(conn.platform);
+    }
+  };
+
   const handleDelete = (id: number) => {
     if (confirm("Are you sure you want to delete this connection?")) {
       deleteConnection.mutate(
@@ -359,16 +386,11 @@ export default function Connections() {
                 {conn.status === 'expired' || conn.status === 'error' ? (
                   <Button
                     size="sm"
-                    onClick={() => {
-                      const def = PLATFORMS.find((p) => p.id === conn.platform);
-                      if (def?.type === 'token') {
-                        openTokenDialog(conn.platform, def.name);
-                      } else {
-                        handleConnect(conn.platform);
-                      }
-                    }}
+                    disabled={reconnectConnection.isPending}
+                    onClick={() => handleReconnect(conn)}
                   >
-                    <RefreshCw className="h-4 w-4 mr-2" /> Reconnect
+                    <RefreshCw className={`h-4 w-4 mr-2 ${reconnectConnection.isPending ? 'animate-spin' : ''}`} />
+                    {reconnectConnection.isPending ? 'Reconnecting…' : 'Reconnect'}
                   </Button>
                 ) : (
                   <Button variant="outline" size="sm" onClick={() => handleRefresh(conn.id)} disabled={refreshConnection.isPending}>

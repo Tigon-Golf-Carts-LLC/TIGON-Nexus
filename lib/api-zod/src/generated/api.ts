@@ -199,6 +199,28 @@ export const DeleteConnectionParams = zod.object({
 
 
 /**
+ * @summary Reconnect a token-based platform using the stored credentials (no re-entry needed)
+ */
+export const ReconnectConnectionParams = zod.object({
+  "connectionId": zod.coerce.number()
+})
+
+export const ReconnectConnectionResponse = zod.object({
+  "id": zod.number(),
+  "platform": zod.string(),
+  "accountName": zod.string(),
+  "accountEmail": zod.string().nullish(),
+  "avatarUrl": zod.string().nullish(),
+  "status": zod.enum(['connected', 'expired', 'error', 'syncing']),
+  "propertyCount": zod.number(),
+  "lastSynced": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "userId": zod.number()
+})
+
+
+/**
  * @summary Manually refresh OAuth token for a connection
  */
 export const RefreshConnectionParams = zod.object({
