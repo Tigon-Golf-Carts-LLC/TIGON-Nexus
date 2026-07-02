@@ -222,7 +222,7 @@ function ConnectDialog() {
   const [name, setName] = useState("");
   const [replId, setReplId] = useState("");
   const [apiToken, setApiToken] = useState("");
-  const [websiteId, setWebsiteId] = useState<string>("");
+  const [websiteId, setWebsiteId] = useState<string>("none");
 
   const handleSubmit = () => {
     if (!name.trim() || !replId.trim() || !apiToken.trim()) return;
@@ -232,7 +232,7 @@ function ConnectDialog() {
           name: name.trim(),
           replId: replId.trim(),
           apiToken: apiToken.trim(),
-          websiteId: websiteId ? Number(websiteId) : null,
+          websiteId: websiteId && websiteId !== "none" ? Number(websiteId) : null,
         },
       },
       {
@@ -316,7 +316,7 @@ function ConnectDialog() {
                 <SelectValue placeholder="Choose a tracked website…" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {websites?.map((site) => (
                   <SelectItem key={site.id} value={String(site.id)}>
                     {site.domain}
