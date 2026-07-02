@@ -44,6 +44,8 @@ tags:
     description: Cross-portfolio reports — completed work, performance, marketing, and next-month priorities (live aggregations)
   - name: twilio
     description: Twilio call analytics tied to digital assets by phone number — setup status, number purchase, per-asset call metrics, and account-wide rollup
+  - name: replit-projects
+    description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
   /healthz:
@@ -3013,8 +3015,235 @@ paths:
               schema:
                 $ref: "#/components/schemas/CallReport"
 
+  /replit-projects:
+    get:
+      operationId: listReplitProjects
+      tags: [replit-projects]
+      summary: List connected Replit projects
+      responses:
+        "200":
+          description: List of connected Replit projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReplitProject"
+    post:
+      operationId: createReplitProject
+      tags: [replit-projects]
+      summary: Connect a new Replit project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReplitProjectRequest"
+      responses:
+        "201":
+          description: Project connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReplitProject"
+        "422":
+          description: Could not connect to Replit
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+
+  /replit-projects/{id}:
+    delete:
+      operationId: deleteReplitProject
+      tags: [replit-projects]
+      summary: Remove a connected Replit project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+
+  /replit-projects/{id}/verify:
+    post:
+      operationId: verifyReplitProject
+      tags: [replit-projects]
+      summary: Verify the Replit API token is still valid
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReplitVerifyResult"
+
+  /replit-projects/{id}/fix-and-deploy:
+    post:
+      operationId: fixAndDeployReplitProject
+      tags: [replit-projects]
+      summary: Start an AI fix-and-deploy job for the connected project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "202":
+          description: Job started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FixAndDeployResponse"
+
+  /replit-projects/{id}/jobs:
+    get:
+      operationId: listReplitFixJobs
+      tags: [replit-projects]
+      summary: List fix jobs for a Replit project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of fix jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReplitFixJob"
+
 components:
   schemas:
+    ReplitProject:
+      type: object
+      required: [id, name, replId, status, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        replId:
+          type: string
+        replSlug:
+          type: string
+          nullable: true
+        websiteId:
+          type: integer
+          nullable: true
+        websiteDomain:
+          type: string
+          nullable: true
+        status:
+          type: string
+        lastFixAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastDeployAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateReplitProjectRequest:
+      type: object
+      required: [name, replId, apiToken]
+      properties:
+        name:
+          type: string
+        replId:
+          type: string
+        apiToken:
+          type: string
+        websiteId:
+          type: integer
+          nullable: true
+
+    ReplitVerifyResult:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        replTitle:
+          type: string
+          nullable: true
+        replUrl:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+
+    ReplitFixJob:
+      type: object
+      required: [id, projectId, status, createdAt]
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        status:
+          type: string
+          enum: [pending, running, completed, failed]
+        summary:
+          type: string
+          nullable: true
+        fixesApplied:
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    FixAndDeployResponse:
+      type: object
+      required: [jobId, message]
+      properties:
+        jobId:
+          type: integer
+        message:
+          type: string
+
     TwilioNumber:
       type: object
       required: [sid, phoneNumber]

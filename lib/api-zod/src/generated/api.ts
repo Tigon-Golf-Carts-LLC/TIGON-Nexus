@@ -3405,3 +3405,88 @@ export const GetCallReportResponse = zod.object({
 })
 
 
+/**
+ * @summary List connected Replit projects
+ */
+export const ListReplitProjectsResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "replId": zod.string(),
+  "replSlug": zod.string().nullish(),
+  "websiteId": zod.number().nullish(),
+  "websiteDomain": zod.string().nullish(),
+  "status": zod.string(),
+  "lastFixAt": zod.coerce.date().nullish(),
+  "lastDeployAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListReplitProjectsResponse = zod.array(ListReplitProjectsResponseItem)
+
+
+/**
+ * @summary Connect a new Replit project
+ */
+export const CreateReplitProjectBody = zod.object({
+  "name": zod.string(),
+  "replId": zod.string(),
+  "apiToken": zod.string(),
+  "websiteId": zod.number().nullish()
+})
+
+
+/**
+ * @summary Remove a connected Replit project
+ */
+export const DeleteReplitProjectParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteReplitProjectResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Verify the Replit API token is still valid
+ */
+export const VerifyReplitProjectParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const VerifyReplitProjectResponse = zod.object({
+  "ok": zod.boolean(),
+  "replTitle": zod.string().nullish(),
+  "replUrl": zod.string().nullish(),
+  "error": zod.string().nullish()
+})
+
+
+/**
+ * @summary Start an AI fix-and-deploy job for the connected project
+ */
+export const FixAndDeployReplitProjectParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary List fix jobs for a Replit project
+ */
+export const ListReplitFixJobsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListReplitFixJobsResponseItem = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "status": zod.enum(['pending', 'running', 'completed', 'failed']),
+  "summary": zod.string().nullish(),
+  "fixesApplied": zod.unknown().nullish(),
+  "error": zod.string().nullish(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListReplitFixJobsResponse = zod.array(ListReplitFixJobsResponseItem)
+
+

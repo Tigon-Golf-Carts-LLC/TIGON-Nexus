@@ -27,6 +27,7 @@ import archiveRouter from "./archive";
 import reportsRouter from "./reports";
 import twilioRouter from "./twilio";
 import adminRouter from "./admin";
+import replitProjectsRouter from "./replitProjects";
 import { oauthApiRouter } from "./oauth";
 
 const router: IRouter = Router();
@@ -59,6 +60,7 @@ router.use(archiveRouter);
 router.use(reportsRouter);
 router.use(twilioRouter);
 router.use(adminRouter);
+router.use(replitProjectsRouter);
 router.use(oauthApiRouter);
 
 export default router;

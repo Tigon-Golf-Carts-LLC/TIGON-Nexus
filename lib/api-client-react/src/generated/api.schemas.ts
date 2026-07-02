@@ -5,6 +5,60 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export interface ReplitProject {
+  id: number;
+  name: string;
+  replId: string;
+  replSlug?: string | null;
+  websiteId?: number | null;
+  websiteDomain?: string | null;
+  status: string;
+  lastFixAt?: string | null;
+  lastDeployAt?: string | null;
+  createdAt: string;
+}
+
+export interface CreateReplitProjectRequest {
+  name: string;
+  replId: string;
+  apiToken: string;
+  websiteId?: number | null;
+}
+
+export interface ReplitVerifyResult {
+  ok: boolean;
+  replTitle?: string | null;
+  replUrl?: string | null;
+  error?: string | null;
+}
+
+export type ReplitFixJobStatus = typeof ReplitFixJobStatus[keyof typeof ReplitFixJobStatus];
+
+
+export const ReplitFixJobStatus = {
+  pending: 'pending',
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface ReplitFixJob {
+  id: number;
+  projectId: number;
+  status: ReplitFixJobStatus;
+  summary?: string | null;
+  fixesApplied?: unknown | null;
+  error?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  createdAt: string;
+}
+
+export interface FixAndDeployResponse {
+  jobId: number;
+  message: string;
+}
+
 export interface TwilioNumber {
   sid: string;
   phoneNumber: string;
@@ -3219,5 +3273,13 @@ endDate: string;
 export type GetCallReportParams = {
 startDate: string;
 endDate: string;
+};
+
+export type CreateReplitProject422 = {
+  error: string;
+};
+
+export type DeleteReplitProject200 = {
+  ok: boolean;
 };
 

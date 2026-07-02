@@ -58,13 +58,17 @@ import type {
   ConnectedApp,
   Connection,
   CreateMediaInput,
+  CreateReplitProject422,
+  CreateReplitProjectRequest,
   CreateSocialPostInput,
   CredentialTestResult,
   DataArchive,
   DataSourceSetting,
+  DeleteReplitProject200,
   Discovery,
   DiscoveryRunResult,
   DiscoveryUpdateInput,
+  FixAndDeployResponse,
   GenerateAiInsightsInput,
   GenerateAiInsightsResult,
   GetAttributionParams,
@@ -113,6 +117,9 @@ import type {
   PriorityKeyword,
   RecommendationStepCompletion,
   RegenerateAttribution200,
+  ReplitFixJob,
+  ReplitProject,
+  ReplitVerifyResult,
   ResetSampleDataResult,
   RestoreCheckResult,
   ReviewList,
@@ -11189,6 +11196,441 @@ export function useGetCallReport<TData = Awaited<ReturnType<typeof getCallReport
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetCallReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListReplitProjectsUrl = () => {
+
+
+
+
+  return `/api/replit-projects`
+}
+
+/**
+ * @summary List connected Replit projects
+ */
+export const listReplitProjects = async ( options?: RequestInit): Promise<ReplitProject[]> => {
+
+  return customFetch<ReplitProject[]>(getListReplitProjectsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReplitProjectsQueryKey = () => {
+    return [
+    `/api/replit-projects`
+    ] as const;
+    }
+
+
+export const getListReplitProjectsQueryOptions = <TData = Awaited<ReturnType<typeof listReplitProjects>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReplitProjects>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReplitProjectsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReplitProjects>>> = ({ signal }) => listReplitProjects({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReplitProjects>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListReplitProjectsQueryResult = NonNullable<Awaited<ReturnType<typeof listReplitProjects>>>
+export type ListReplitProjectsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List connected Replit projects
+ */
+
+export function useListReplitProjects<TData = Awaited<ReturnType<typeof listReplitProjects>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReplitProjects>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListReplitProjectsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateReplitProjectUrl = () => {
+
+
+
+
+  return `/api/replit-projects`
+}
+
+/**
+ * @summary Connect a new Replit project
+ */
+export const createReplitProject = async (createReplitProjectRequest: CreateReplitProjectRequest, options?: RequestInit): Promise<ReplitProject> => {
+
+  return customFetch<ReplitProject>(getCreateReplitProjectUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createReplitProjectRequest,)
+  }
+);}
+
+
+
+
+export const getCreateReplitProjectMutationOptions = <TError = ErrorType<CreateReplitProject422>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReplitProject>>, TError,{data: BodyType<CreateReplitProjectRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createReplitProject>>, TError,{data: BodyType<CreateReplitProjectRequest>}, TContext> => {
+
+const mutationKey = ['createReplitProject'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createReplitProject>>, {data: BodyType<CreateReplitProjectRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createReplitProject(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateReplitProjectMutationResult = NonNullable<Awaited<ReturnType<typeof createReplitProject>>>
+    export type CreateReplitProjectMutationBody = BodyType<CreateReplitProjectRequest>
+    export type CreateReplitProjectMutationError = ErrorType<CreateReplitProject422>
+
+    /**
+ * @summary Connect a new Replit project
+ */
+export const useCreateReplitProject = <TError = ErrorType<CreateReplitProject422>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReplitProject>>, TError,{data: BodyType<CreateReplitProjectRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createReplitProject>>,
+        TError,
+        {data: BodyType<CreateReplitProjectRequest>},
+        TContext
+      > => {
+      return useMutation(getCreateReplitProjectMutationOptions(options));
+    }
+
+export const getDeleteReplitProjectUrl = (id: number,) => {
+
+
+
+
+  return `/api/replit-projects/${id}`
+}
+
+/**
+ * @summary Remove a connected Replit project
+ */
+export const deleteReplitProject = async (id: number, options?: RequestInit): Promise<DeleteReplitProject200> => {
+
+  return customFetch<DeleteReplitProject200>(getDeleteReplitProjectUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteReplitProjectMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteReplitProject>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteReplitProject'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteReplitProject>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteReplitProject(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteReplitProjectMutationResult = NonNullable<Awaited<ReturnType<typeof deleteReplitProject>>>
+
+    export type DeleteReplitProjectMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a connected Replit project
+ */
+export const useDeleteReplitProject = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteReplitProject>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteReplitProjectMutationOptions(options));
+    }
+
+export const getVerifyReplitProjectUrl = (id: number,) => {
+
+
+
+
+  return `/api/replit-projects/${id}/verify`
+}
+
+/**
+ * @summary Verify the Replit API token is still valid
+ */
+export const verifyReplitProject = async (id: number, options?: RequestInit): Promise<ReplitVerifyResult> => {
+
+  return customFetch<ReplitVerifyResult>(getVerifyReplitProjectUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getVerifyReplitProjectMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyReplitProject>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['verifyReplitProject'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyReplitProject>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  verifyReplitProject(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyReplitProjectMutationResult = NonNullable<Awaited<ReturnType<typeof verifyReplitProject>>>
+
+    export type VerifyReplitProjectMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Verify the Replit API token is still valid
+ */
+export const useVerifyReplitProject = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof verifyReplitProject>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getVerifyReplitProjectMutationOptions(options));
+    }
+
+export const getFixAndDeployReplitProjectUrl = (id: number,) => {
+
+
+
+
+  return `/api/replit-projects/${id}/fix-and-deploy`
+}
+
+/**
+ * @summary Start an AI fix-and-deploy job for the connected project
+ */
+export const fixAndDeployReplitProject = async (id: number, options?: RequestInit): Promise<FixAndDeployResponse> => {
+
+  return customFetch<FixAndDeployResponse>(getFixAndDeployReplitProjectUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getFixAndDeployReplitProjectMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fixAndDeployReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof fixAndDeployReplitProject>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['fixAndDeployReplitProject'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof fixAndDeployReplitProject>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  fixAndDeployReplitProject(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FixAndDeployReplitProjectMutationResult = NonNullable<Awaited<ReturnType<typeof fixAndDeployReplitProject>>>
+
+    export type FixAndDeployReplitProjectMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Start an AI fix-and-deploy job for the connected project
+ */
+export const useFixAndDeployReplitProject = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fixAndDeployReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof fixAndDeployReplitProject>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getFixAndDeployReplitProjectMutationOptions(options));
+    }
+
+export const getListReplitFixJobsUrl = (id: number,) => {
+
+
+
+
+  return `/api/replit-projects/${id}/jobs`
+}
+
+/**
+ * @summary List fix jobs for a Replit project
+ */
+export const listReplitFixJobs = async (id: number, options?: RequestInit): Promise<ReplitFixJob[]> => {
+
+  return customFetch<ReplitFixJob[]>(getListReplitFixJobsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListReplitFixJobsQueryKey = (id: number,) => {
+    return [
+    `/api/replit-projects/${id}/jobs`
+    ] as const;
+    }
+
+
+export const getListReplitFixJobsQueryOptions = <TData = Awaited<ReturnType<typeof listReplitFixJobs>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReplitFixJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReplitFixJobsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReplitFixJobs>>> = ({ signal }) => listReplitFixJobs(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReplitFixJobs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListReplitFixJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listReplitFixJobs>>>
+export type ListReplitFixJobsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List fix jobs for a Replit project
+ */
+
+export function useListReplitFixJobs<TData = Awaited<ReturnType<typeof listReplitFixJobs>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listReplitFixJobs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListReplitFixJobsQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -26,3 +26,4 @@ export * from "./annotations";
 export * from "./reviews";
 export * from "./assetReviews";
 export * from "./backups";
+export * from "./replitProjects";

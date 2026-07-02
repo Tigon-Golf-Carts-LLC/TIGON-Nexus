@@ -31,7 +31,8 @@ import {
   CalendarClock,
   Star,
   FileBarChart,
-  PhoneCall
+  PhoneCall,
+  Rocket
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -190,6 +191,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/connections">
                         <LinkIcon />
                         <span>Connections</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/replit-projects"}>
+                      <Link href="/replit-projects">
+                        <Rocket />
+                        <span>Replit Projects</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
