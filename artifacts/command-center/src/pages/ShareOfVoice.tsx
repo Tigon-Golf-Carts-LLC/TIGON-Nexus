@@ -37,6 +37,9 @@ import {
   getGetSerpStrategyNotesQueryKey,
   useGetPageFocusKeywords,
   getGetPageFocusKeywordsQueryKey,
+  useGetCompetitorRankedKeywords,
+  getGetCompetitorRankedKeywordsQueryKey,
+  useDiscoverCompetitorKeywords,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -84,6 +87,7 @@ import {
   Search,
   Trophy,
   ShieldAlert,
+  Compass,
 } from "lucide-react";
 import {
   Dialog,
@@ -138,7 +142,10 @@ export default function ShareOfVoice() {
   const [dismissedSteps, setDismissedSteps] = useState<Set<string>>(new Set());
   const [competitorTab, setCompetitorTab] = useState<string>("");
   const [competitorSearch, setCompetitorSearch] = useState("");
-  const [competitorView, setCompetitorView] = useState<"ranks_for" | "gaps">("gaps");
+  const [discoverConfirmOpen, setDiscoverConfirmOpen] = useState(false);
+  const [competitorView, setCompetitorView] = useState<"ranks_for" | "gaps" | "full_profile">(
+    "gaps",
+  );
 
   const { data: detail } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) },
@@ -396,16 +403,61 @@ export default function ShareOfVoice() {
   const activeCompetitorBreakdown = competitorBreakdown.find(
     (b) => String(b.competitor.id) === competitorTab,
   );
+  const activeCompetitorId = activeCompetitorBreakdown?.competitor.id;
+  const { data: keywordProfile, isLoading: isLoadingKeywordProfile } =
+    useGetCompetitorRankedKeywords(id, activeCompetitorId ?? 0, {
+      query: {
+        enabled: !!id && !!activeCompetitorId,
+        queryKey: getGetCompetitorRankedKeywordsQueryKey(id, activeCompetitorId ?? 0),
+      },
+    });
+  const discoverKeywords = useDiscoverCompetitorKeywords();
   const activeCompetitorRows = activeCompetitorBreakdown
     ? competitorView === "ranks_for"
       ? activeCompetitorBreakdown.ranksFor
-      : activeCompetitorBreakdown.gaps
+      : competitorView === "gaps"
+        ? activeCompetitorBreakdown.gaps
+        : []
     : [];
   const filteredCompetitorRows = competitorSearch.trim()
     ? activeCompetitorRows.filter((r) =>
         r.keyword.toLowerCase().includes(competitorSearch.trim().toLowerCase()),
       )
     : activeCompetitorRows;
+  const filteredProfileRows = competitorSearch.trim()
+    ? (keywordProfile?.rows ?? []).filter((r) =>
+        r.keyword.toLowerCase().includes(competitorSearch.trim().toLowerCase()),
+      )
+    : (keywordProfile?.rows ?? []);
+
+  const handleDiscoverKeywords = () => {
+    setDiscoverConfirmOpen(true);
+  };
+
+  const confirmDiscoverKeywords = () => {
+    if (!activeCompetitorId) return;
+    setDiscoverConfirmOpen(false);
+    discoverKeywords.mutate(
+      { websiteId: id, competitorId: activeCompetitorId, data: {} },
+      {
+        onSuccess: (data) => {
+          queryClient.invalidateQueries({
+            queryKey: getGetCompetitorRankedKeywordsQueryKey(id, activeCompetitorId),
+          });
+          toast({
+            title: "Keyword discovery complete",
+            description: `Found ${data.keywordCount} keywords for ${data.domain}.`,
+          });
+        },
+        onError: (err) =>
+          toast({
+            title: "Discovery failed",
+            description: err.message,
+            variant: "destructive",
+          }),
+      },
+    );
+  };
 
   const handleExportCompetitorKeywords = () => {
     if (!activeCompetitorBreakdown) return;
@@ -420,6 +472,23 @@ export default function ShareOfVoice() {
         { header: "Our Position", accessor: (r: CompetitorKeywordRow) => r.ourPosition ?? "Not ranking" },
         { header: "Gap", accessor: (r: CompetitorKeywordRow) => r.delta ?? "" },
         { header: "SERP Features Held", accessor: (r: CompetitorKeywordRow) => r.features.join("; ") },
+      ],
+    );
+  };
+
+  const handleExportProfileKeywords = () => {
+    if (!activeCompetitorBreakdown) return;
+    exportToCsv(
+      `${website?.domain ?? "site"}-vs-${activeCompetitorBreakdown.competitor.domain}-full-keyword-profile`,
+      filteredProfileRows,
+      [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        { header: "Position", accessor: (r) => r.position ?? "" },
+        { header: "Search Volume", accessor: (r) => r.searchVolume ?? "" },
+        { header: "CPC", accessor: (r) => r.cpc ?? "" },
+        { header: "Competition", accessor: (r) => r.competition ?? "" },
+        { header: "URL", accessor: (r) => r.url ?? "" },
+        { header: "Already Tracked", accessor: (r) => (r.isTracked ? "yes" : "no") },
       ],
     );
   };
@@ -1422,6 +1491,17 @@ export default function ShareOfVoice() {
                       >
                         All they rank for ({ranksFor.length})
                       </Button>
+                      <Button
+                        size="sm"
+                        variant={competitorView === "full_profile" ? "default" : "ghost"}
+                        className="h-7 text-xs gap-1"
+                        onClick={() => setCompetitorView("full_profile")}
+                      >
+                        <Compass className="h-3 w-3" /> Full keyword profile
+                        {keywordProfile && keywordProfile.keywordCount > 0
+                          ? ` (${keywordProfile.keywordCount})`
+                          : ""}
+                      </Button>
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="relative">
@@ -1437,8 +1517,16 @@ export default function ShareOfVoice() {
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs"
-                        onClick={handleExportCompetitorKeywords}
-                        disabled={filteredCompetitorRows.length === 0}
+                        onClick={
+                          competitorView === "full_profile"
+                            ? handleExportProfileKeywords
+                            : handleExportCompetitorKeywords
+                        }
+                        disabled={
+                          competitorView === "full_profile"
+                            ? filteredProfileRows.length === 0
+                            : filteredCompetitorRows.length === 0
+                        }
                       >
                         <Download className="h-3.5 w-3.5 mr-1.5" /> Export
                       </Button>
@@ -1454,7 +1542,103 @@ export default function ShareOfVoice() {
                     </div>
                   </div>
 
-                  {filteredCompetitorRows.length ? (
+                  {competitorView === "full_profile" ? (
+                    <div className="space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border p-3 bg-muted/30">
+                        <div className="text-sm">
+                          <p className="font-medium">
+                            Full keyword profile — every keyword {competitor.label || competitor.domain}{" "}
+                            ranks for, not just the ones we track
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {keywordProfile?.discoveredAt
+                              ? `Last discovered ${format(parseISO(keywordProfile.discoveredAt), "MMM d, yyyy h:mm a")} · ${keywordProfile.keywordCount} keywords`
+                              : keywordProfile?.dataForSeoConfigured === false
+                                ? "DataForSEO is not configured — discovery is unavailable."
+                                : "Not discovered yet — run discovery to pull their full ranked keyword list."}
+                          </p>
+                        </div>
+                        {canEdit && (
+                          <Button
+                            size="sm"
+                            className="h-8 text-xs shrink-0"
+                            onClick={handleDiscoverKeywords}
+                            disabled={
+                              discoverKeywords.isPending ||
+                              isLoadingKeywordProfile ||
+                              keywordProfile?.dataForSeoConfigured === false
+                            }
+                          >
+                            <RefreshCw
+                              className={`h-3.5 w-3.5 mr-1.5 ${discoverKeywords.isPending ? "animate-spin" : ""}`}
+                            />
+                            {discoverKeywords.isPending
+                              ? "Discovering…"
+                              : keywordProfile?.discoveredAt
+                                ? "Re-discover keywords"
+                                : "Discover keywords"}
+                          </Button>
+                        )}
+                      </div>
+
+                      {isLoadingKeywordProfile ? (
+                        <Skeleton className="h-[200px] w-full" />
+                      ) : filteredProfileRows.length ? (
+                        <div className="overflow-x-auto rounded-lg border">
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Keyword</TableHead>
+                                <TableHead>Position</TableHead>
+                                <TableHead>Search Volume</TableHead>
+                                <TableHead>CPC</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>URL</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {filteredProfileRows.map((row) => (
+                                <TableRow key={row.keyword}>
+                                  <TableCell className="font-medium max-w-[240px] truncate">
+                                    {row.keyword}
+                                  </TableCell>
+                                  <TableCell className="font-semibold">
+                                    {row.position != null ? `#${row.position}` : "—"}
+                                  </TableCell>
+                                  <TableCell>{row.searchVolume ?? "—"}</TableCell>
+                                  <TableCell>
+                                    {row.cpc != null ? `$${row.cpc.toFixed(2)}` : "—"}
+                                  </TableCell>
+                                  <TableCell>
+                                    {row.isTracked ? (
+                                      <Badge variant="outline" className="text-[10px]">
+                                        Tracked
+                                      </Badge>
+                                    ) : (
+                                      <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/15 text-[10px]">
+                                        Gap opportunity
+                                      </Badge>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
+                                    {row.url ?? "—"}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground py-8 text-center">
+                          {keywordProfile?.discoveredAt
+                            ? "No keywords matched your filter."
+                            : keywordProfile?.dataForSeoConfigured === false
+                              ? "Connect DataForSEO to enable keyword discovery."
+                              : "No discovery run yet for this competitor."}
+                        </p>
+                      )}
+                    </div>
+                  ) : filteredCompetitorRows.length ? (
                     <div className="overflow-x-auto rounded-lg border">
                       <Table>
                         <TableHeader>
@@ -2001,6 +2185,34 @@ export default function ShareOfVoice() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={confirmScan}>Run scan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={discoverConfirmOpen} onOpenChange={setDiscoverConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Discover full keyword profile for{" "}
+              {activeCompetitorBreakdown?.competitor.label ||
+                activeCompetitorBreakdown?.competitor.domain}
+              ?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This queries DataForSEO Labs for every keyword this competitor ranks for (up to{" "}
+              {keywordProfile?.defaultLimit ?? 250} results), not just the ones you track. Estimated
+              cost is{" "}
+              <span className="font-semibold text-foreground">
+                ${(keywordProfile?.estimatedCostUsd ?? 0.035).toFixed(3)}
+              </span>{" "}
+              (${(keywordProfile?.taskCostUsd ?? 0.01).toFixed(3)} base +{" "}
+              ${(keywordProfile?.perResultCostUsd ?? 0.0001).toFixed(4)}/keyword). Actual cost is
+              recorded after the run.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDiscoverKeywords}>Discover keywords</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

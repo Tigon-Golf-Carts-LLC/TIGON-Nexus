@@ -202,3 +202,121 @@ function emptyFeatures(): Record<SerpFeatureKey, string | null> {
     local_pack: null,
   };
 }
+
+// ── DataForSEO Labs "Ranked Keywords" client ─────────────────────────────────
+// Discovers EVERY keyword a domain ranks for organically, independent of any
+// keyword the user has chosen to track. This is a different, separately
+// billed endpoint from the live SERP client above ($0.01/task + $0.0001 per
+// keyword returned). Only ever called from an explicit, cost-confirmed user
+// action — never on a schedule or as a side effect of an unrelated request.
+const RANKED_KEYWORDS_ENDPOINT =
+  "https://api.dataforseo.com/v3/dataforseo_labs/google/ranked_keywords/live";
+
+export type RankedKeyword = {
+  keyword: string;
+  position: number | null;
+  searchVolume: number | null;
+  cpc: number | null;
+  competition: number | null;
+  url: string | null;
+};
+
+export type RankedKeywordsResult = {
+  keywords: RankedKeyword[];
+  costUsd: number;
+};
+
+type RankedKeywordsApiItem = {
+  keyword_data?: {
+    keyword?: string;
+    keyword_info?: { search_volume?: number | null; cpc?: number | null; competition?: number | null };
+  };
+  ranked_serp_element?: {
+    serp_item?: { rank_group?: number | null; rank_absolute?: number | null; url?: string | null };
+  };
+};
+
+/**
+ * Fetch up to `limit` organic keywords a domain ranks for, sorted by
+ * DataForSEO's default relevance ordering. Returns null on any failure
+ * (missing credentials, HTTP error, unparseable payload) — caller must treat
+ * null as "discovery failed" and never fabricate results.
+ */
+export async function fetchRankedKeywords(
+  domain: string,
+  limit: number,
+  opts?: { locationCode?: number; languageCode?: string },
+): Promise<RankedKeywordsResult | null> {
+  const auth = authHeader();
+  if (!auth) return null;
+
+  const body = [
+    {
+      target: normalizeDomain(domain),
+      location_code: opts?.locationCode ?? DEFAULT_LOCATION_CODE,
+      language_code: opts?.languageCode ?? DEFAULT_LANGUAGE_CODE,
+      limit,
+      order_by: ["keyword_data.keyword_info.search_volume,desc"],
+      filters: [["ranked_serp_element.serp_item.rank_group", "<=", 100]],
+    },
+  ];
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(RANKED_KEYWORDS_ENDPOINT, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      logger.warn({ domain, status: res.status }, "DataForSEO Labs request failed");
+      return null;
+    }
+    const data = (await res.json()) as {
+      cost?: number;
+      tasks?: {
+        status_code?: number;
+        status_message?: string;
+        cost?: number;
+        result?: { items?: RankedKeywordsApiItem[] }[] | null;
+      }[];
+    };
+
+    const task = data.tasks?.[0];
+    if (!task || (task.status_code != null && task.status_code !== 20000)) {
+      logger.warn(
+        { domain, taskStatus: task?.status_code, message: task?.status_message },
+        "DataForSEO Labs task did not complete",
+      );
+      return null;
+    }
+    const costUsd = Number(task.cost ?? data.cost ?? 0) || 0;
+    const items = task.result?.[0]?.items ?? [];
+
+    const keywords: RankedKeyword[] = items
+      .map((item) => {
+        const kw = item.keyword_data?.keyword;
+        if (!kw) return null;
+        const info = item.keyword_data?.keyword_info;
+        const serpItem = item.ranked_serp_element?.serp_item;
+        return {
+          keyword: kw,
+          position: serpItem?.rank_group ?? serpItem?.rank_absolute ?? null,
+          searchVolume: info?.search_volume ?? null,
+          cpc: info?.cpc ?? null,
+          competition: info?.competition ?? null,
+          url: serpItem?.url ?? null,
+        } satisfies RankedKeyword;
+      })
+      .filter((k): k is RankedKeyword => k !== null);
+
+    return { keywords, costUsd };
+  } catch (err) {
+    logger.warn({ domain, err }, "DataForSEO Labs request errored");
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

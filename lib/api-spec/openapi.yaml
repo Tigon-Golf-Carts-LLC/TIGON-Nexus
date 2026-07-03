@@ -827,6 +827,60 @@ paths:
               schema:
                 $ref: "#/components/schemas/KeywordRankings"
 
+  /websites/{websiteId}/competitors/{competitorId}/ranked-keywords:
+    get:
+      operationId: getCompetitorRankedKeywords
+      tags: [competitors]
+      summary: Every keyword a competitor ranks for, from the last discovery run (no API spend)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: competitorId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Competitor keyword profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompetitorKeywordProfile"
+
+  /websites/{websiteId}/competitors/{competitorId}/discover-keywords:
+    post:
+      operationId: discoverCompetitorKeywords
+      tags: [competitors]
+      summary: Run a real, metered DataForSEO Labs discovery for a competitor's full keyword profile (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: competitorId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscoverCompetitorKeywordsInput"
+      responses:
+        "200":
+          description: Discovered keyword profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompetitorKeywordProfile"
+
   /websites/{websiteId}/serp-recommendations:
     get:
       operationId: getSerpRecommendations
@@ -5616,6 +5670,63 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/KeywordRankingRow"
+
+    CompetitorRankedKeywordRow:
+      type: object
+      required: [keyword, position, searchVolume, cpc, competition, url, isTracked]
+      properties:
+        keyword:
+          type: string
+        position:
+          type: ["integer", "null"]
+        searchVolume:
+          type: ["integer", "null"]
+        cpc:
+          type: ["number", "null"]
+        competition:
+          type: ["number", "null"]
+        url:
+          type: ["string", "null"]
+        isTracked:
+          type: boolean
+          description: True when this keyword is also in the site's own tracked priority list.
+
+    CompetitorKeywordProfile:
+      type: object
+      required:
+        [competitorId, domain, discoveredAt, keywordCount, rows, defaultLimit, estimatedCostUsd, taskCostUsd, perResultCostUsd, dataForSeoConfigured]
+      properties:
+        competitorId:
+          type: integer
+        domain:
+          type: string
+        discoveredAt:
+          type: ["string", "null"]
+          format: date-time
+        keywordCount:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompetitorRankedKeywordRow"
+        defaultLimit:
+          type: integer
+        estimatedCostUsd:
+          type: number
+        taskCostUsd:
+          type: number
+        perResultCostUsd:
+          type: number
+        dataForSeoConfigured:
+          type: boolean
+
+    DiscoverCompetitorKeywordsInput:
+      type: object
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 1000
 
     SerpRecommendationStep:
       type: object

@@ -24,6 +24,14 @@ import {
   getSerpFeatureOwnership,
   runSerpTracking,
   runSerpTrackingForSite,
+  getCompetitorKeywordProfile,
+  discoverCompetitorKeywords,
+  estimateRankedKeywordsCost,
+  RANKED_KEYWORDS_DEFAULT_LIMIT,
+  RANKED_KEYWORDS_TASK_COST_USD,
+  RANKED_KEYWORDS_PER_RESULT_COST_USD,
+  DataForSeoNotConfiguredError,
+  DiscoveryFailedError,
 } from "../lib/serpService";
 import {
   generateSerpRecommendations,
@@ -456,6 +464,94 @@ router.get("/websites/:websiteId/keyword-rankings", requireAuth, async (req, res
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+// Every keyword a competitor ranks for (beyond the user's tracked list),
+// pulled from a prior discovery run. No API call / no spend here.
+router.get(
+  "/websites/:websiteId/competitors/:competitorId/ranked-keywords",
+  requireAuth,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const competitorId = Number(req.params.competitorId);
+      const profile = await getCompetitorKeywordProfile(websiteId, competitorId);
+      if (!profile) {
+        res.status(404).json({ error: "Competitor not found" });
+        return;
+      }
+      res.json({
+        ...profile,
+        defaultLimit: RANKED_KEYWORDS_DEFAULT_LIMIT,
+        estimatedCostUsd: estimateRankedKeywordsCost(RANKED_KEYWORDS_DEFAULT_LIMIT),
+        taskCostUsd: RANKED_KEYWORDS_TASK_COST_USD,
+        perResultCostUsd: RANKED_KEYWORDS_PER_RESULT_COST_USD,
+        dataForSeoConfigured: dataForSeoConfigured(),
+      });
+    } catch (err) {
+      req.log.error({ err }, "Failed to get competitor ranked keywords");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// Run (or re-run) a real, metered DataForSEO Labs "Ranked Keywords" discovery
+// for one competitor. Manual and cost-confirmed on the client before this is
+// ever called — this route trusts the caller to have shown the estimate.
+router.post(
+  "/websites/:websiteId/competitors/:competitorId/discover-keywords",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const competitorId = Number(req.params.competitorId);
+      const limit = Number.isFinite(Number(req.body?.limit))
+        ? Number(req.body.limit)
+        : RANKED_KEYWORDS_DEFAULT_LIMIT;
+      if (limit <= 0 || limit > 1000) {
+        res.status(400).json({ error: "limit must be between 1 and 1000" });
+        return;
+      }
+
+      const profile = await discoverCompetitorKeywords(websiteId, competitorId, {
+        limit,
+        triggeredByUserId: req.userId ?? null,
+      });
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.keyword_discovery",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Discovered ${profile.keywordCount} ranked keywords for ${profile.domain}`,
+        metadata: { competitorId, keywordCount: profile.keywordCount },
+      });
+      res.json({
+        ...profile,
+        defaultLimit: RANKED_KEYWORDS_DEFAULT_LIMIT,
+        estimatedCostUsd: estimateRankedKeywordsCost(RANKED_KEYWORDS_DEFAULT_LIMIT),
+        taskCostUsd: RANKED_KEYWORDS_TASK_COST_USD,
+        perResultCostUsd: RANKED_KEYWORDS_PER_RESULT_COST_USD,
+        dataForSeoConfigured: dataForSeoConfigured(),
+      });
+    } catch (err) {
+      if (err instanceof DataForSeoNotConfiguredError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      if (err instanceof DiscoveryFailedError) {
+        res.status(502).json({ error: err.message });
+        return;
+      }
+      if (err instanceof Error && err.message === "Competitor not found") {
+        res.status(404).json({ error: err.message });
+        return;
+      }
+      req.log.error({ err }, "Failed to discover competitor keywords");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 function formatSerpRun(r: NonNullable<Awaited<ReturnType<typeof latestSerpRun>>>) {
   return {

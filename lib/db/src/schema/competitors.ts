@@ -356,3 +356,62 @@ export const serpRecommendationDeclinesTable = pgTable(
 
 export type SerpRecommendationDecline =
   typeof serpRecommendationDeclinesTable.$inferSelect;
+
+// ── Competitor's full ranked-keyword profile (DataForSEO Labs discovery) ─────
+// One row per (competitor, keyword) discovered via a real, metered DataForSEO
+// Labs "Ranked Keywords" call. This is intentionally separate from
+// website_priority_keywords: it captures EVERYTHING a competitor ranks for,
+// not just the keywords the user chose to track. Re-running discovery
+// upserts (refreshes) rows for that competitor; it never fabricates data —
+// absence of a row means "not yet discovered", not "doesn't rank".
+export const competitorRankedKeywordsTable = pgTable(
+  "competitor_ranked_keywords",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    competitorId: integer("competitor_id")
+      .notNull()
+      .references(() => websiteCompetitorsTable.id, { onDelete: "cascade" }),
+    keyword: text("keyword").notNull(),
+    position: integer("position"),
+    searchVolume: integer("search_volume"),
+    cpc: numeric("cpc", { precision: 10, scale: 2 }),
+    competition: numeric("competition", { precision: 4, scale: 3 }),
+    url: text("url"),
+    // True when this keyword is also in the site's own tracked priority list —
+    // the "gap" view in the UI is everything where this is false.
+    isTracked: boolean("is_tracked").notNull().default(false),
+    discoveredAt: timestamp("discovered_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("competitor_ranked_keyword_unique").on(t.competitorId, t.keyword),
+    index("competitor_ranked_keyword_site_idx").on(t.websiteId),
+  ],
+);
+
+export type CompetitorRankedKeyword = typeof competitorRankedKeywordsTable.$inferSelect;
+
+// ── Per-competitor keyword-discovery run ledger (actual DataForSEO Labs spend) ─
+export const competitorKeywordDiscoveryRunsTable = pgTable(
+  "competitor_keyword_discovery_runs",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id").references(() => websitesTable.id, {
+      onDelete: "set null",
+    }),
+    competitorId: integer("competitor_id").references(() => websiteCompetitorsTable.id, {
+      onDelete: "set null",
+    }),
+    keywordsRequested: integer("keywords_requested").notNull().default(0),
+    keywordsReturned: integer("keywords_returned").notNull().default(0),
+    costUsd: numeric("cost_usd", { precision: 10, scale: 6 }).notNull().default("0"),
+    triggeredByUserId: integer("triggered_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+);
+export type CompetitorKeywordDiscoveryRun =
+  typeof competitorKeywordDiscoveryRunsTable.$inferSelect;

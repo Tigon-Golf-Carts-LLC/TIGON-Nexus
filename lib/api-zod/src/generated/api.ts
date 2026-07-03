@@ -892,6 +892,74 @@ export const GetKeywordRankingsResponse = zod.object({
 
 
 /**
+ * @summary Every keyword a competitor ranks for, from the last discovery run (no API spend)
+ */
+export const GetCompetitorRankedKeywordsParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "competitorId": zod.coerce.number()
+})
+
+export const GetCompetitorRankedKeywordsResponse = zod.object({
+  "competitorId": zod.number(),
+  "domain": zod.string(),
+  "discoveredAt": zod.coerce.date().nullable(),
+  "keywordCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "keyword": zod.string(),
+  "position": zod.number().nullable(),
+  "searchVolume": zod.number().nullable(),
+  "cpc": zod.number().nullable(),
+  "competition": zod.number().nullable(),
+  "url": zod.string().nullable(),
+  "isTracked": zod.boolean().describe('True when this keyword is also in the site\'s own tracked priority list.')
+})),
+  "defaultLimit": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "taskCostUsd": zod.number(),
+  "perResultCostUsd": zod.number(),
+  "dataForSeoConfigured": zod.boolean()
+})
+
+
+/**
+ * @summary Run a real, metered DataForSEO Labs discovery for a competitor's full keyword profile (admin/analyst only)
+ */
+export const DiscoverCompetitorKeywordsParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "competitorId": zod.coerce.number()
+})
+
+export const discoverCompetitorKeywordsBodyLimitMax = 1000;
+
+
+
+export const DiscoverCompetitorKeywordsBody = zod.object({
+  "limit": zod.number().min(1).max(discoverCompetitorKeywordsBodyLimitMax).optional()
+})
+
+export const DiscoverCompetitorKeywordsResponse = zod.object({
+  "competitorId": zod.number(),
+  "domain": zod.string(),
+  "discoveredAt": zod.coerce.date().nullable(),
+  "keywordCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "keyword": zod.string(),
+  "position": zod.number().nullable(),
+  "searchVolume": zod.number().nullable(),
+  "cpc": zod.number().nullable(),
+  "competition": zod.number().nullable(),
+  "url": zod.string().nullable(),
+  "isTracked": zod.boolean().describe('True when this keyword is also in the site\'s own tracked priority list.')
+})),
+  "defaultLimit": zod.number(),
+  "estimatedCostUsd": zod.number(),
+  "taskCostUsd": zod.number(),
+  "perResultCostUsd": zod.number(),
+  "dataForSeoConfigured": zod.boolean()
+})
+
+
+/**
  * @summary Claude per-keyword outranking recommendations (latest generation)
  */
 export const GetSerpRecommendationsParams = zod.object({

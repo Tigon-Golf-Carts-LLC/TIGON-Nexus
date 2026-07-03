@@ -1737,6 +1737,44 @@ export interface KeywordRankings {
   rows: KeywordRankingRow[];
 }
 
+export interface CompetitorRankedKeywordRow {
+  keyword: string;
+  /** @nullable */
+  position: number | null;
+  /** @nullable */
+  searchVolume: number | null;
+  /** @nullable */
+  cpc: number | null;
+  /** @nullable */
+  competition: number | null;
+  /** @nullable */
+  url: string | null;
+  /** True when this keyword is also in the site's own tracked priority list. */
+  isTracked: boolean;
+}
+
+export interface CompetitorKeywordProfile {
+  competitorId: number;
+  domain: string;
+  /** @nullable */
+  discoveredAt: string | null;
+  keywordCount: number;
+  rows: CompetitorRankedKeywordRow[];
+  defaultLimit: number;
+  estimatedCostUsd: number;
+  taskCostUsd: number;
+  perResultCostUsd: number;
+  dataForSeoConfigured: boolean;
+}
+
+export interface DiscoverCompetitorKeywordsInput {
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  limit?: number;
+}
+
 export type SerpRecommendationStepActionType = typeof SerpRecommendationStepActionType[keyof typeof SerpRecommendationStepActionType];
 
 

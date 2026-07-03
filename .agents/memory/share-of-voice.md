@@ -30,3 +30,8 @@ Snapshots store the RAW entity domain (website/competitor domain as entered); po
 
 ## Locality
 SERP queries default to nationwide US (location_code 2840, en). There is no per-site geo field yet — express locality in the keyword (e.g. "golf carts phoenix"). Adding per-site location is a future enhancement (schema change).
+
+## Competitor keyword-gap discovery (DataForSEO Labs Ranked Keywords)
+Separate from SoV tracking: a manual, per-competitor "Discover keywords" action fetches the competitor's FULL ranked-keyword list (not just our tracked keywords) via DataForSEO Labs Ranked Keywords, so users can find gap keywords they don't track yet.
+**Why:** the original Competitor Keyword Breakdown only showed overlap with our own tracked list — it couldn't reveal opportunities we hadn't thought to track.
+**How to apply:** manual button trigger only (never automatic/scheduled) since it's a bigger one-shot metered spend per click (task cost + per-result cost, default limit 250 keywords/competitor); always cost-confirm before calling, and write to the same kind of cost ledger pattern as `serp_runs`. Results are upserted per (competitorId, keyword) and flagged `isTracked` against the site's own priority-keyword list so the UI can badge "Tracked" vs "Gap opportunity".

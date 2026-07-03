@@ -9,15 +9,18 @@ import {
   serpFeatureOwnershipTable,
   serpRunsTable,
   syncJobsTable,
+  competitorRankedKeywordsTable,
+  competitorKeywordDiscoveryRunsTable,
   type Website,
   type PriorityKeyword,
   type Competitor,
   type SerpConfig as SerpConfigRow,
+  type CompetitorRankedKeyword,
 } from "@workspace/db";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { logger } from "./logger";
-import { dataForSeoConfigured, fetchSerp, normalizeDomain } from "./dataForSeo";
+import { dataForSeoConfigured, fetchSerp, normalizeDomain, fetchRankedKeywords } from "./dataForSeo";
 
 // ── Cost model ───────────────────────────────────────────────────────────────
 // One SERP query per keyword per tracking run returns the whole results page
@@ -27,6 +30,20 @@ import { dataForSeoConfigured, fetchSerp, normalizeDomain } from "./dataForSeo";
 // (one task = one keyword). This rate drives pre-run estimates; the actual cost
 // returned by the API per response is recorded separately for truthful reports.
 export const COST_PER_SERP_QUERY_USD = 0.002;
+
+// ── Competitor keyword discovery cost model ──────────────────────────────────
+// DataForSEO Labs "Ranked Keywords" ($0.01/task + $0.0001 per keyword
+// returned) discovers a competitor's FULL organic keyword profile, not just
+// the keywords the user tracks. Always manual and cost-confirmed — never on a
+// schedule — because it's a materially different (per-competitor) spend.
+export const RANKED_KEYWORDS_TASK_COST_USD = 0.01;
+export const RANKED_KEYWORDS_PER_RESULT_COST_USD = 0.0001;
+export const RANKED_KEYWORDS_DEFAULT_LIMIT = 250;
+
+export function estimateRankedKeywordsCost(limit: number): number {
+  return RANKED_KEYWORDS_TASK_COST_USD + limit * RANKED_KEYWORDS_PER_RESULT_COST_USD;
+}
+
 export type SerpFrequency = "daily" | "weekly" | "monthly";
 const MONTHLY_RUNS: Record<SerpFrequency, number> = {
   daily: 30,
@@ -1133,4 +1150,170 @@ export async function getCompetitorMovementsByDomain(
   const website = await getWebsiteByDomain(domain);
   if (!website) return null;
   return getCompetitorMovements(website.id, period);
+}
+
+// ── Competitor full keyword-profile discovery (DataForSEO Labs) ─────────────
+export type RankedKeywordRow = {
+  keyword: string;
+  position: number | null;
+  searchVolume: number | null;
+  cpc: number | null;
+  competition: number | null;
+  url: string | null;
+  isTracked: boolean;
+};
+
+export type CompetitorKeywordProfile = {
+  competitorId: number;
+  domain: string;
+  discoveredAt: string | null;
+  keywordCount: number;
+  rows: RankedKeywordRow[];
+};
+
+function formatRankedKeyword(r: CompetitorRankedKeyword): RankedKeywordRow {
+  return {
+    keyword: r.keyword,
+    position: r.position,
+    searchVolume: r.searchVolume,
+    cpc: r.cpc != null ? Number(r.cpc) : null,
+    competition: r.competition != null ? Number(r.competition) : null,
+    url: r.url,
+    isTracked: r.isTracked,
+  };
+}
+
+/** Previously-discovered keyword profile for a competitor, if any (no API call). */
+export async function getCompetitorKeywordProfile(
+  websiteId: number,
+  competitorId: number,
+): Promise<CompetitorKeywordProfile | null> {
+  const competitor = await db.query.websiteCompetitorsTable.findFirst({
+    where: and(
+      eq(websiteCompetitorsTable.id, competitorId),
+      eq(websiteCompetitorsTable.websiteId, websiteId),
+    ),
+  });
+  if (!competitor) return null;
+
+  const rows = await db
+    .select()
+    .from(competitorRankedKeywordsTable)
+    .where(eq(competitorRankedKeywordsTable.competitorId, competitorId))
+    .orderBy(desc(competitorRankedKeywordsTable.searchVolume));
+
+  const discoveredAt = rows[0]?.discoveredAt ?? null;
+  return {
+    competitorId,
+    domain: competitor.domain,
+    discoveredAt: discoveredAt ? discoveredAt.toISOString() : null,
+    keywordCount: rows.length,
+    rows: rows.map(formatRankedKeyword),
+  };
+}
+
+export class DataForSeoNotConfiguredError extends Error {
+  constructor() {
+    super("DataForSEO credentials are not configured");
+    this.name = "DataForSeoNotConfiguredError";
+  }
+}
+
+export class DiscoveryFailedError extends Error {
+  constructor() {
+    super("DataForSEO Labs discovery request failed");
+    this.name = "DiscoveryFailedError";
+  }
+}
+
+/**
+ * Run a real, metered DataForSEO Labs "Ranked Keywords" call for a competitor
+ * and persist the full result set (upserting on re-run). Always explicit and
+ * cost-confirmed by the caller (route layer) — never scheduled.
+ */
+export async function discoverCompetitorKeywords(
+  websiteId: number,
+  competitorId: number,
+  opts?: { limit?: number; triggeredByUserId?: number | null },
+): Promise<CompetitorKeywordProfile> {
+  if (!dataForSeoConfigured()) throw new DataForSeoNotConfiguredError();
+
+  const competitor = await db.query.websiteCompetitorsTable.findFirst({
+    where: and(
+      eq(websiteCompetitorsTable.id, competitorId),
+      eq(websiteCompetitorsTable.websiteId, websiteId),
+    ),
+  });
+  if (!competitor) throw new Error("Competitor not found");
+
+  const limit = opts?.limit ?? RANKED_KEYWORDS_DEFAULT_LIMIT;
+  const result = await fetchRankedKeywords(competitor.domain, limit);
+
+  // Record the run (and its real billed cost) even on failure-to-parse, as
+  // long as we got a task cost back; a hard failure (null) records zero spend.
+  if (!result) {
+    await db.insert(competitorKeywordDiscoveryRunsTable).values({
+      websiteId,
+      competitorId,
+      keywordsRequested: limit,
+      keywordsReturned: 0,
+      costUsd: "0",
+      triggeredByUserId: opts?.triggeredByUserId ?? null,
+    });
+    throw new DiscoveryFailedError();
+  }
+
+  const trackedKeywords = new Set(
+    (
+      await db
+        .select({ keyword: websitePriorityKeywordsTable.keyword })
+        .from(websitePriorityKeywordsTable)
+        .where(eq(websitePriorityKeywordsTable.websiteId, websiteId))
+    ).map((k) => k.keyword.trim().toLowerCase()),
+  );
+
+  await db.insert(competitorKeywordDiscoveryRunsTable).values({
+    websiteId,
+    competitorId,
+    keywordsRequested: limit,
+    keywordsReturned: result.keywords.length,
+    costUsd: String(result.costUsd),
+    triggeredByUserId: opts?.triggeredByUserId ?? null,
+  });
+
+  for (const kw of result.keywords) {
+    await db
+      .insert(competitorRankedKeywordsTable)
+      .values({
+        websiteId,
+        competitorId,
+        keyword: kw.keyword,
+        position: kw.position,
+        searchVolume: kw.searchVolume,
+        cpc: kw.cpc != null ? String(kw.cpc) : null,
+        competition: kw.competition != null ? String(kw.competition) : null,
+        url: kw.url,
+        isTracked: trackedKeywords.has(kw.keyword.trim().toLowerCase()),
+        discoveredAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [
+          competitorRankedKeywordsTable.competitorId,
+          competitorRankedKeywordsTable.keyword,
+        ],
+        set: {
+          position: kw.position,
+          searchVolume: kw.searchVolume,
+          cpc: kw.cpc != null ? String(kw.cpc) : null,
+          competition: kw.competition != null ? String(kw.competition) : null,
+          url: kw.url,
+          isTracked: trackedKeywords.has(kw.keyword.trim().toLowerCase()),
+          discoveredAt: new Date(),
+        },
+      });
+  }
+
+  const profile = await getCompetitorKeywordProfile(websiteId, competitorId);
+  if (!profile) throw new Error("Competitor not found after discovery");
+  return profile;
 }

@@ -53,6 +53,7 @@ import type {
   CallReport,
   Competitor,
   CompetitorInput,
+  CompetitorKeywordProfile,
   CompetitorMovements,
   CompletedWorkItem,
   ConnectedApp,
@@ -65,6 +66,7 @@ import type {
   DataArchive,
   DataSourceSetting,
   DeleteReplitProject200,
+  DiscoverCompetitorKeywordsInput,
   Discovery,
   DiscoveryRunResult,
   DiscoveryUpdateInput,
@@ -2951,6 +2953,162 @@ export function useGetKeywordRankings<TData = Awaited<ReturnType<typeof getKeywo
 
 
 
+
+export const getGetCompetitorRankedKeywordsUrl = (websiteId: number,
+    competitorId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors/${competitorId}/ranked-keywords`
+}
+
+/**
+ * @summary Every keyword a competitor ranks for, from the last discovery run (no API spend)
+ */
+export const getCompetitorRankedKeywords = async (websiteId: number,
+    competitorId: number, options?: RequestInit): Promise<CompetitorKeywordProfile> => {
+
+  return customFetch<CompetitorKeywordProfile>(getGetCompetitorRankedKeywordsUrl(websiteId,competitorId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCompetitorRankedKeywordsQueryKey = (websiteId: number,
+    competitorId: number,) => {
+    return [
+    `/api/websites/${websiteId}/competitors/${competitorId}/ranked-keywords`
+    ] as const;
+    }
+
+
+export const getGetCompetitorRankedKeywordsQueryOptions = <TData = Awaited<ReturnType<typeof getCompetitorRankedKeywords>>, TError = ErrorType<unknown>>(websiteId: number,
+    competitorId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompetitorRankedKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCompetitorRankedKeywordsQueryKey(websiteId,competitorId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompetitorRankedKeywords>>> = ({ signal }) => getCompetitorRankedKeywords(websiteId,competitorId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId && competitorId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompetitorRankedKeywords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCompetitorRankedKeywordsQueryResult = NonNullable<Awaited<ReturnType<typeof getCompetitorRankedKeywords>>>
+export type GetCompetitorRankedKeywordsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Every keyword a competitor ranks for, from the last discovery run (no API spend)
+ */
+
+export function useGetCompetitorRankedKeywords<TData = Awaited<ReturnType<typeof getCompetitorRankedKeywords>>, TError = ErrorType<unknown>>(
+ websiteId: number,
+    competitorId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompetitorRankedKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCompetitorRankedKeywordsQueryOptions(websiteId,competitorId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDiscoverCompetitorKeywordsUrl = (websiteId: number,
+    competitorId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors/${competitorId}/discover-keywords`
+}
+
+/**
+ * @summary Run a real, metered DataForSEO Labs discovery for a competitor's full keyword profile (admin/analyst only)
+ */
+export const discoverCompetitorKeywords = async (websiteId: number,
+    competitorId: number,
+    discoverCompetitorKeywordsInput?: DiscoverCompetitorKeywordsInput, options?: RequestInit): Promise<CompetitorKeywordProfile> => {
+
+  return customFetch<CompetitorKeywordProfile>(getDiscoverCompetitorKeywordsUrl(websiteId,competitorId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      discoverCompetitorKeywordsInput,)
+  }
+);}
+
+
+
+
+export const getDiscoverCompetitorKeywordsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof discoverCompetitorKeywords>>, TError,{websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof discoverCompetitorKeywords>>, TError,{websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>}, TContext> => {
+
+const mutationKey = ['discoverCompetitorKeywords'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof discoverCompetitorKeywords>>, {websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>}> = (props) => {
+          const {websiteId,competitorId,data} = props ?? {};
+
+          return  discoverCompetitorKeywords(websiteId,competitorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DiscoverCompetitorKeywordsMutationResult = NonNullable<Awaited<ReturnType<typeof discoverCompetitorKeywords>>>
+    export type DiscoverCompetitorKeywordsMutationBody = BodyType<DiscoverCompetitorKeywordsInput> | undefined
+    export type DiscoverCompetitorKeywordsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Run a real, metered DataForSEO Labs discovery for a competitor's full keyword profile (admin/analyst only)
+ */
+export const useDiscoverCompetitorKeywords = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof discoverCompetitorKeywords>>, TError,{websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof discoverCompetitorKeywords>>,
+        TError,
+        {websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>},
+        TContext
+      > => {
+      return useMutation(getDiscoverCompetitorKeywordsMutationOptions(options));
+    }
 
 export const getGetSerpRecommendationsUrl = (websiteId: number,) => {
 
