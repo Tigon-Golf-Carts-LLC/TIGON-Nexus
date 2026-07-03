@@ -80,6 +80,10 @@ import {
   FileText,
   Copy,
   BrainCircuit,
+  Swords,
+  Search,
+  Trophy,
+  ShieldAlert,
 } from "lucide-react";
 import {
   Dialog,
@@ -88,6 +92,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from "recharts";
 import { format, parseISO } from "date-fns";
@@ -131,6 +136,9 @@ export default function ShareOfVoice() {
   const [changeUrlValue, setChangeUrlValue] = useState("");
   const [changeUrlFocusKeyword, setChangeUrlFocusKeyword] = useState("");
   const [dismissedSteps, setDismissedSteps] = useState<Set<string>>(new Set());
+  const [competitorTab, setCompetitorTab] = useState<string>("");
+  const [competitorSearch, setCompetitorSearch] = useState("");
+  const [competitorView, setCompetitorView] = useState<"ranks_for" | "gaps">("gaps");
 
   const { data: detail } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) },
@@ -340,6 +348,81 @@ export default function ShareOfVoice() {
     },
     { initialKey: "keyword", initialDir: "asc" },
   );
+
+  // Per-competitor keyword breakdown: which keywords each competitor ranks
+  // for, and which of those we're missing or trailing on. Derived purely from
+  // the rankings grid data already loaded above — no extra API calls.
+  type CompetitorKeywordRow = {
+    keywordId: number;
+    keyword: string;
+    theirPosition: number;
+    ourPosition: number | null;
+    delta: number | null; // ourPosition - theirPosition; positive = we're behind
+    features: string[];
+  };
+  const competitorBreakdown = (competitors ?? []).map((c) => {
+    const ranksFor: CompetitorKeywordRow[] = [];
+    const gaps: CompetitorKeywordRow[] = [];
+    for (const row of rankingRows) {
+      const theirPosition = row.positions[c.domain];
+      if (theirPosition == null) continue;
+      const featureNames = Object.entries(row.features)
+        .filter(([, owner]) => owner === c.domain)
+        .map(([f]) => f);
+      const entry: CompetitorKeywordRow = {
+        keywordId: row.keywordId,
+        keyword: row.keyword,
+        theirPosition,
+        ourPosition: row.ourPosition,
+        delta: row.ourPosition != null ? row.ourPosition - theirPosition : null,
+        features: featureNames,
+      };
+      ranksFor.push(entry);
+      if (row.ourPosition == null || row.ourPosition > theirPosition) {
+        gaps.push(entry);
+      }
+    }
+    ranksFor.sort((a, b) => a.theirPosition - b.theirPosition);
+    gaps.sort((a, b) => a.theirPosition - b.theirPosition);
+    return { competitor: c, ranksFor, gaps };
+  });
+
+  useEffect(() => {
+    if (!competitorTab && competitorBreakdown.length > 0) {
+      setCompetitorTab(String(competitorBreakdown[0].competitor.id));
+    }
+  }, [competitorTab, competitorBreakdown]);
+
+  const activeCompetitorBreakdown = competitorBreakdown.find(
+    (b) => String(b.competitor.id) === competitorTab,
+  );
+  const activeCompetitorRows = activeCompetitorBreakdown
+    ? competitorView === "ranks_for"
+      ? activeCompetitorBreakdown.ranksFor
+      : activeCompetitorBreakdown.gaps
+    : [];
+  const filteredCompetitorRows = competitorSearch.trim()
+    ? activeCompetitorRows.filter((r) =>
+        r.keyword.toLowerCase().includes(competitorSearch.trim().toLowerCase()),
+      )
+    : activeCompetitorRows;
+
+  const handleExportCompetitorKeywords = () => {
+    if (!activeCompetitorBreakdown) return;
+    const label =
+      activeCompetitorBreakdown.competitor.label || activeCompetitorBreakdown.competitor.domain;
+    exportToCsv(
+      `${website?.domain ?? "site"}-vs-${activeCompetitorBreakdown.competitor.domain}-${competitorView}`,
+      filteredCompetitorRows,
+      [
+        { header: "Keyword", accessor: (r: CompetitorKeywordRow) => r.keyword },
+        { header: `${label} Position`, accessor: (r: CompetitorKeywordRow) => r.theirPosition },
+        { header: "Our Position", accessor: (r: CompetitorKeywordRow) => r.ourPosition ?? "Not ranking" },
+        { header: "Gap", accessor: (r: CompetitorKeywordRow) => r.delta ?? "" },
+        { header: "SERP Features Held", accessor: (r: CompetitorKeywordRow) => r.features.join("; ") },
+      ],
+    );
+  };
 
   // Mirror the persisted sitemap URL into the input until the user edits it, so
   // refetches don't clobber an in-progress edit. Must run before any early
@@ -1237,6 +1320,214 @@ export default function ShareOfVoice() {
             <p className="text-sm text-muted-foreground py-8 text-center">
               No ranking data yet. Run a SERP scan to pull keyword positions.
             </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Swords className="h-5 w-5" />
+            Competitor Keyword Breakdown
+          </CardTitle>
+          <CardDescription>
+            For each competitor: every keyword they rank for, and every keyword they beat us on
+            (or we're not ranking for at all)
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoadingRankings ? (
+            <Skeleton className="h-[300px] w-full" />
+          ) : competitorBreakdown.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">
+              Add a competitor above to see their keyword breakdown here.
+            </p>
+          ) : (
+            <Tabs
+              value={competitorTab}
+              onValueChange={(v) => {
+                setCompetitorTab(v);
+                setCompetitorSearch("");
+              }}
+            >
+              <TabsList className="flex-wrap h-auto justify-start gap-1">
+                {competitorBreakdown.map(({ competitor, ranksFor, gaps }) => (
+                  <TabsTrigger
+                    key={competitor.id}
+                    value={String(competitor.id)}
+                    className="gap-1.5"
+                  >
+                    {competitor.label || competitor.domain}
+                    {gaps.length > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="ml-1 h-4 px-1 text-[10px] border-destructive/40 text-destructive"
+                      >
+                        {gaps.length}
+                      </Badge>
+                    )}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+
+              {competitorBreakdown.map(({ competitor, ranksFor, gaps }) => (
+                <TabsContent
+                  key={competitor.id}
+                  value={String(competitor.id)}
+                  className="space-y-4 pt-4"
+                >
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">Ranks for</p>
+                      <p className="text-2xl font-semibold">{ranksFor.length}</p>
+                      <p className="text-xs text-muted-foreground">tracked keywords</p>
+                    </div>
+                    <div className="rounded-lg border p-3 border-destructive/30 bg-destructive/5">
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                        <ShieldAlert className="h-3 w-3" /> Keywords we're missing / behind on
+                      </p>
+                      <p className="text-2xl font-semibold text-destructive">{gaps.length}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {gaps.filter((g) => g.ourPosition == null).length} not ranking at all
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Trophy className="h-3 w-3" /> Best {competitor.label || competitor.domain} position
+                      </p>
+                      <p className="text-2xl font-semibold">
+                        {ranksFor.length ? `#${ranksFor[0].theirPosition}` : "—"}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {ranksFor.length ? ranksFor[0].keyword : "no data"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-1 rounded-lg border p-1 w-fit">
+                      <Button
+                        size="sm"
+                        variant={competitorView === "gaps" ? "default" : "ghost"}
+                        className="h-7 text-xs"
+                        onClick={() => setCompetitorView("gaps")}
+                      >
+                        Keywords we're missing ({gaps.length})
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={competitorView === "ranks_for" ? "default" : "ghost"}
+                        className="h-7 text-xs"
+                        onClick={() => setCompetitorView("ranks_for")}
+                      >
+                        All they rank for ({ranksFor.length})
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="relative">
+                        <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input
+                          value={competitorSearch}
+                          onChange={(e) => setCompetitorSearch(e.target.value)}
+                          placeholder="Filter keywords…"
+                          className="h-8 pl-7 text-xs w-[180px]"
+                        />
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        onClick={handleExportCompetitorKeywords}
+                        disabled={filteredCompetitorRows.length === 0}
+                      >
+                        <Download className="h-3.5 w-3.5 mr-1.5" /> Export
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-8 text-xs" asChild>
+                        <a
+                          href={`https://${competitor.domain}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Visit site
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {filteredCompetitorRows.length ? (
+                    <div className="overflow-x-auto rounded-lg border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Keyword</TableHead>
+                            <TableHead>{competitor.label || competitor.domain}</TableHead>
+                            <TableHead>Us</TableHead>
+                            <TableHead>Gap</TableHead>
+                            <TableHead>SERP features they hold</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredCompetitorRows.map((row) => (
+                            <TableRow key={row.keywordId}>
+                              <TableCell className="font-medium max-w-[240px] truncate">
+                                {row.keyword}
+                              </TableCell>
+                              <TableCell className="font-semibold">
+                                #{row.theirPosition}
+                              </TableCell>
+                              <TableCell>
+                                {row.ourPosition != null ? (
+                                  <span className="text-primary font-medium">#{row.ourPosition}</span>
+                                ) : (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] border-destructive/40 text-destructive"
+                                  >
+                                    Not ranking
+                                  </Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {row.delta == null ? (
+                                  <span className="text-muted-foreground/40">—</span>
+                                ) : row.delta <= 0 ? (
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15">
+                                    We lead
+                                  </Badge>
+                                ) : (
+                                  <span className="flex items-center gap-1 text-destructive text-sm font-medium">
+                                    <ArrowDownRight className="h-3.5 w-3.5" />+{row.delta}
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                {row.features.length ? (
+                                  <div className="flex flex-wrap gap-1">
+                                    {row.features.map((f) => (
+                                      <Badge key={f} variant="outline" className="text-[10px] capitalize">
+                                        {f.replace(/_/g, " ")}
+                                      </Badge>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground/40">—</span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground py-8 text-center">
+                      {competitorView === "gaps"
+                        ? "No gaps found — we match or beat this competitor on every tracked keyword."
+                        : "No ranking data for this competitor yet. Run a SERP scan to pull positions."}
+                    </p>
+                  )}
+                </TabsContent>
+              ))}
+            </Tabs>
           )}
         </CardContent>
       </Card>
