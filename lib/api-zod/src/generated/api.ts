@@ -221,6 +221,37 @@ export const ReconnectConnectionResponse = zod.object({
 
 
 /**
+ * @summary List YouTube channels accessible via a connected Google/YouTube account
+ */
+export const ListYoutubeChannelsForConnectionParams = zod.object({
+  "connectionId": zod.coerce.number()
+})
+
+export const ListYoutubeChannelsForConnectionResponseItem = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "customUrl": zod.string().nullish(),
+  "subscriberCount": zod.number(),
+  "thumbnailUrl": zod.string().nullish()
+})
+export const ListYoutubeChannelsForConnectionResponse = zod.array(ListYoutubeChannelsForConnectionResponseItem)
+
+
+/**
+ * @summary List Merchant Center accounts accessible via a connected Google account
+ */
+export const ListMerchantAccountsForConnectionParams = zod.object({
+  "connectionId": zod.coerce.number()
+})
+
+export const ListMerchantAccountsForConnectionResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+})
+export const ListMerchantAccountsForConnectionResponse = zod.array(ListMerchantAccountsForConnectionResponseItem)
+
+
+/**
  * @summary Manually refresh OAuth token for a connection
  */
 export const RefreshConnectionParams = zod.object({
@@ -595,6 +626,34 @@ export const GetWebsiteYoutubeResponse = zod.object({
 
 
 /**
+ * @summary Link a YouTube channel to a website (admin/analyst only)
+ */
+export const LinkYoutubeChannelParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+
+
+export const LinkYoutubeChannelBody = zod.object({
+  "channelId": zod.string().min(1)
+})
+
+export const LinkYoutubeChannelResponse = zod.object({
+  "websiteId": zod.number(),
+  "youtubeChannelId": zod.string()
+})
+
+
+/**
+ * @summary Unlink the YouTube channel from a website (admin/analyst only)
+ */
+export const UnlinkYoutubeChannelParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+/**
  * @summary Get Google Merchant Center product status and shopping performance for a website
  */
 export const GetWebsiteMerchantParams = zod.object({
@@ -618,6 +677,34 @@ export const GetWebsiteMerchantResponse = zod.object({
   "clicks7d": zod.number(),
   "impressions7d": zod.number()
 })).optional()
+})
+
+
+/**
+ * @summary Link a Merchant Center account to a website (admin/analyst only)
+ */
+export const LinkMerchantCenterParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+
+
+export const LinkMerchantCenterBody = zod.object({
+  "merchantId": zod.string().min(1)
+})
+
+export const LinkMerchantCenterResponse = zod.object({
+  "websiteId": zod.number(),
+  "merchantCenterId": zod.string()
+})
+
+
+/**
+ * @summary Unlink the Merchant Center account from a website (admin/analyst only)
+ */
+export const UnlinkMerchantCenterParams = zod.object({
+  "websiteId": zod.coerce.number()
 })
 
 

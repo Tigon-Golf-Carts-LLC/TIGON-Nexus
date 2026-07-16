@@ -999,4 +999,93 @@ router.post("/connections/:connectionId/refresh", requireAuth, async (req, res) 
   }
 });
 
+// ─── Per-connection channel / account discovery ───────────────────────────────
+
+router.get("/connections/:connectionId/youtube-channels", requireAuth, async (req, res) => {
+  try {
+    const connectionId = Number(req.params.connectionId);
+    const connection = await db.query.connectionsTable.findFirst({
+      where: eq(connectionsTable.id, connectionId),
+    });
+    if (!connection) {
+      res.status(404).json({ error: "Connection not found" });
+      return;
+    }
+    if (connection.platform !== "youtube") {
+      res.status(400).json({ error: "Connection is not a YouTube connection" });
+      return;
+    }
+
+    const accessToken = decrypt(connection.accessTokenEncrypted);
+    const resp = await fetch(
+      "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true&maxResults=50",
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!resp.ok) {
+      req.log.warn({ status: resp.status }, "YouTube channels API call failed");
+      res.status(502).json({ error: "Failed to fetch YouTube channels — token may be expired" });
+      return;
+    }
+    const data = (await resp.json()) as {
+      items?: {
+        id?: string;
+        snippet?: { title?: string; customUrl?: string; thumbnails?: { default?: { url?: string } } };
+        statistics?: { subscriberCount?: string };
+      }[];
+    };
+    const channels = (data.items ?? []).map((item) => ({
+      id: item.id ?? "",
+      title: item.snippet?.title ?? "",
+      customUrl: item.snippet?.customUrl ?? null,
+      subscriberCount: Number(item.statistics?.subscriberCount ?? 0),
+      thumbnailUrl: item.snippet?.thumbnails?.default?.url ?? null,
+    }));
+    res.json(channels);
+  } catch (err) {
+    req.log.error({ err }, "Failed to list YouTube channels for connection");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/connections/:connectionId/merchant-accounts", requireAuth, async (req, res) => {
+  try {
+    const connectionId = Number(req.params.connectionId);
+    const connection = await db.query.connectionsTable.findFirst({
+      where: eq(connectionsTable.id, connectionId),
+    });
+    if (!connection) {
+      res.status(404).json({ error: "Connection not found" });
+      return;
+    }
+    if (connection.platform !== "merchant_center") {
+      res.status(400).json({ error: "Connection is not a Merchant Center connection" });
+      return;
+    }
+
+    const accessToken = decrypt(connection.accessTokenEncrypted);
+    const resp = await fetch(
+      "https://www.googleapis.com/content/v2.1/accounts/authinfo",
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!resp.ok) {
+      req.log.warn({ status: resp.status }, "Merchant Center authinfo API call failed");
+      res.status(502).json({ error: "Failed to fetch Merchant accounts — token may be expired" });
+      return;
+    }
+    const data = (await resp.json()) as {
+      accountIdentifiers?: { merchantId?: string; aggregatorId?: string }[];
+    };
+    const accounts = (data.accountIdentifiers ?? [])
+      .map((item) => ({
+        id: item.merchantId ?? item.aggregatorId ?? "",
+        name: `Merchant Account ${item.merchantId ?? item.aggregatorId ?? ""}`,
+      }))
+      .filter((a) => a.id !== "");
+    res.json(accounts);
+  } catch (err) {
+    req.log.error({ err }, "Failed to list Merchant accounts for connection");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 export default router;

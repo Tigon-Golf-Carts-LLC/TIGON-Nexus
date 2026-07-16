@@ -15,8 +15,19 @@ import {
   getGetWebsiteMerchantQueryKey,
   useToggleWebsiteStar,
   useSetTwilioNumber,
-  useGetMe
+  useGetMe,
+  useListConnections,
+  getListConnectionsQueryKey,
+  useListYoutubeChannelsForConnection,
+  getListYoutubeChannelsForConnectionQueryKey,
+  useListMerchantAccountsForConnection,
+  getListMerchantAccountsForConnectionQueryKey,
+  useLinkYoutubeChannel,
+  useUnlinkYoutubeChannel,
+  useLinkMerchantCenter,
+  useUnlinkMerchantCenter,
 } from "@workspace/api-client-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -109,10 +120,94 @@ export default function WebsiteDetail() {
   const { data: me } = useGetMe();
   const isAdmin = me?.role === "admin";
   const canEditNumber = me?.role === "admin" || me?.role === "analyst";
+  const canLink = me?.role === "admin" || me?.role === "analyst";
   const setTwilioNumber = useSetTwilioNumber();
   const [editingNumber, setEditingNumber] = useState(false);
   const [numberInput, setNumberInput] = useState("");
   const [buyOpen, setBuyOpen] = useState(false);
+
+  const { data: connections } = useListConnections({
+    query: { queryKey: getListConnectionsQueryKey() }
+  });
+  const ytConnections = (connections ?? []).filter((c) => c.platform === "youtube" && c.status === "connected");
+  const mcConnections = (connections ?? []).filter((c) => c.platform === "merchant_center" && c.status === "connected");
+
+  const [ytSelectedConnectionId, setYtSelectedConnectionId] = useState<number | null>(null);
+  const [ytSelectedChannelId, setYtSelectedChannelId] = useState<string>("");
+  const [mcSelectedConnectionId, setMcSelectedConnectionId] = useState<number | null>(null);
+  const [mcSelectedAccountId, setMcSelectedAccountId] = useState<string>("");
+
+  const { data: ytChannels, isFetching: ytChannelsFetching } = useListYoutubeChannelsForConnection(
+    ytSelectedConnectionId ?? 0,
+    { query: { enabled: !!ytSelectedConnectionId, queryKey: getListYoutubeChannelsForConnectionQueryKey(ytSelectedConnectionId ?? 0) } }
+  );
+  const { data: mcAccounts, isFetching: mcAccountsFetching } = useListMerchantAccountsForConnection(
+    mcSelectedConnectionId ?? 0,
+    { query: { enabled: !!mcSelectedConnectionId, queryKey: getListMerchantAccountsForConnectionQueryKey(mcSelectedConnectionId ?? 0) } }
+  );
+
+  const linkYoutube = useLinkYoutubeChannel();
+  const unlinkYoutube = useUnlinkYoutubeChannel();
+  const linkMerchant = useLinkMerchantCenter();
+  const unlinkMerchant = useUnlinkMerchantCenter();
+
+  const handleLinkYoutube = () => {
+    if (!ytSelectedChannelId) return;
+    linkYoutube.mutate(
+      { websiteId: id, data: { channelId: ytSelectedChannelId } },
+      {
+        onSuccess: () => {
+          toast({ title: "YouTube channel linked" });
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteYoutubeQueryKey(id) });
+          setYtSelectedConnectionId(null);
+          setYtSelectedChannelId("");
+        },
+        onError: () => toast({ title: "Failed to link channel", variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleUnlinkYoutube = () => {
+    unlinkYoutube.mutate(
+      { websiteId: id },
+      {
+        onSuccess: () => {
+          toast({ title: "YouTube channel unlinked" });
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteYoutubeQueryKey(id) });
+        },
+        onError: () => toast({ title: "Failed to unlink channel", variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleLinkMerchant = () => {
+    if (!mcSelectedAccountId) return;
+    linkMerchant.mutate(
+      { websiteId: id, data: { merchantId: mcSelectedAccountId } },
+      {
+        onSuccess: () => {
+          toast({ title: "Merchant Center account linked" });
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteMerchantQueryKey(id) });
+          setMcSelectedConnectionId(null);
+          setMcSelectedAccountId("");
+        },
+        onError: () => toast({ title: "Failed to link account", variant: "destructive" }),
+      }
+    );
+  };
+
+  const handleUnlinkMerchant = () => {
+    unlinkMerchant.mutate(
+      { websiteId: id },
+      {
+        onSuccess: () => {
+          toast({ title: "Merchant Center account unlinked" });
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteMerchantQueryKey(id) });
+        },
+        onError: () => toast({ title: "Failed to unlink account", variant: "destructive" }),
+      }
+    );
+  };
 
   const topQueriesRows = detail?.topQueries ?? [];
   const {
@@ -503,16 +598,84 @@ export default function WebsiteDetail() {
                       </div>
                     </div>
                   )}
+                  {canLink && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive w-full"
+                      onClick={handleUnlinkYoutube}
+                      disabled={unlinkYoutube.isPending}
+                    >
+                      {unlinkYoutube.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
+                      Unlink channel
+                    </Button>
+                  )}
                 </div>
-              ) : (
+              ) : ytConnections.length === 0 ? (
                 <div className="text-center py-6 text-muted-foreground text-sm">
                   <Youtube className="h-8 w-8 mx-auto mb-2 opacity-20" />
-                  <div>YouTube not connected</div>
+                  <div>No YouTube account connected</div>
                   <Button asChild size="sm" variant="outline" className="mt-3">
                     <Link href="/connections?platform=youtube">
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Connect
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Connect account
                     </Link>
                   </Button>
+                </div>
+              ) : (
+                <div className="space-y-3 py-2">
+                  <p className="text-sm text-muted-foreground">
+                    Select a connected account, then pick the channel to link to this asset.
+                  </p>
+                  <div className="space-y-2">
+                    <Select
+                      value={ytSelectedConnectionId ? String(ytSelectedConnectionId) : ""}
+                      onValueChange={(v) => {
+                        setYtSelectedConnectionId(Number(v));
+                        setYtSelectedChannelId("");
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-sm">
+                        <SelectValue placeholder="Select Google account…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ytConnections.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.accountName || c.accountEmail || `Account ${c.id}`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {ytSelectedConnectionId && (
+                      <Select
+                        value={ytSelectedChannelId}
+                        onValueChange={setYtSelectedChannelId}
+                        disabled={ytChannelsFetching || !ytChannels}
+                      >
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder={ytChannelsFetching ? "Loading channels…" : "Select channel…"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(ytChannels ?? []).map((ch) => (
+                            <SelectItem key={ch.id} value={ch.id}>
+                              {ch.title}{ch.subscriberCount ? ` (${ch.subscriberCount.toLocaleString()} subs)` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    onClick={handleLinkYoutube}
+                    disabled={!ytSelectedChannelId || linkYoutube.isPending}
+                  >
+                    {linkYoutube.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
+                    Link channel
+                  </Button>
+                  {!canLink && (
+                    <p className="text-xs text-muted-foreground text-center">Admin or analyst role required to link.</p>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -661,14 +824,84 @@ export default function WebsiteDetail() {
                     </div>
                   )}
                 </div>
-              ) : (
+              ) : mcConnections.length === 0 ? (
                 <div className="text-center py-6 text-muted-foreground text-sm">
                   <ShoppingBag className="h-8 w-8 mx-auto mb-2 opacity-20" />
-                  <div>Merchant Center not connected</div>
+                  <div>No Merchant Center account connected</div>
                   <Button asChild size="sm" variant="outline" className="mt-3">
                     <Link href="/connections?platform=merchant_center">
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Connect
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Connect account
                     </Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3 py-2">
+                  <p className="text-sm text-muted-foreground">
+                    Select a connected account, then pick the Merchant Center ID to link to this asset.
+                  </p>
+                  <div className="space-y-2">
+                    <Select
+                      value={mcSelectedConnectionId ? String(mcSelectedConnectionId) : ""}
+                      onValueChange={(v) => {
+                        setMcSelectedConnectionId(Number(v));
+                        setMcSelectedAccountId("");
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-sm">
+                        <SelectValue placeholder="Select Google account…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {mcConnections.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.accountName || c.accountEmail || `Account ${c.id}`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {mcSelectedConnectionId && (
+                      <Select
+                        value={mcSelectedAccountId}
+                        onValueChange={setMcSelectedAccountId}
+                        disabled={mcAccountsFetching || !mcAccounts}
+                      >
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder={mcAccountsFetching ? "Loading accounts…" : "Select Merchant Center ID…"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(mcAccounts ?? []).map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.id}{a.name ? ` — ${a.name}` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    onClick={handleLinkMerchant}
+                    disabled={!mcSelectedAccountId || linkMerchant.isPending}
+                  >
+                    {linkMerchant.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
+                    Link account
+                  </Button>
+                  {!canLink && (
+                    <p className="text-xs text-muted-foreground text-center">Admin or analyst role required to link.</p>
+                  )}
+                </div>
+              )}
+              {merchant?.connected && canLink && (
+                <div className="pt-2 border-t mt-4">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive w-full"
+                    onClick={handleUnlinkMerchant}
+                    disabled={unlinkMerchant.isPending}
+                  >
+                    {unlinkMerchant.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
+                    Unlink account
                   </Button>
                 </div>
               )}

@@ -88,6 +88,8 @@ import type {
   IntegrityScheduleResult,
   KeywordInput,
   KeywordRankings,
+  LinkMerchantCenter200,
+  LinkYoutubeChannel200,
   ListAiInsightsParams,
   ListAlertsParams,
   ListAnnotationsParams,
@@ -102,6 +104,8 @@ import type {
   MarkAllReviewedResult,
   MarketingReport,
   MediaAsset,
+  MerchantAccount,
+  MerchantCenterLinkRequest,
   MerchantOverview,
   Notification,
   OAuthInitiateInput,
@@ -183,6 +187,8 @@ import type {
   WebsiteMetrics,
   WebsitePaidPerformance,
   WebsiteSearchSurfaces,
+  YoutubeChannel,
+  YoutubeChannelLinkRequest,
   YoutubeOverview
 } from './api.schemas';
 
@@ -1149,6 +1155,160 @@ export const useReconnectConnection = <TError = ErrorType<ReconnectConnection422
       return useMutation(getReconnectConnectionMutationOptions(options));
     }
 
+export const getListYoutubeChannelsForConnectionUrl = (connectionId: number,) => {
+
+
+
+
+  return `/api/connections/${connectionId}/youtube-channels`
+}
+
+/**
+ * @summary List YouTube channels accessible via a connected Google/YouTube account
+ */
+export const listYoutubeChannelsForConnection = async (connectionId: number, options?: RequestInit): Promise<YoutubeChannel[]> => {
+
+  return customFetch<YoutubeChannel[]>(getListYoutubeChannelsForConnectionUrl(connectionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListYoutubeChannelsForConnectionQueryKey = (connectionId: number,) => {
+    return [
+    `/api/connections/${connectionId}/youtube-channels`
+    ] as const;
+    }
+
+
+export const getListYoutubeChannelsForConnectionQueryOptions = <TData = Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>, TError = ErrorType<unknown>>(connectionId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListYoutubeChannelsForConnectionQueryKey(connectionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>> = ({ signal }) => listYoutubeChannelsForConnection(connectionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(connectionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListYoutubeChannelsForConnectionQueryResult = NonNullable<Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>>
+export type ListYoutubeChannelsForConnectionQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List YouTube channels accessible via a connected Google/YouTube account
+ */
+
+export function useListYoutubeChannelsForConnection<TData = Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>, TError = ErrorType<unknown>>(
+ connectionId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListYoutubeChannelsForConnectionQueryOptions(connectionId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListMerchantAccountsForConnectionUrl = (connectionId: number,) => {
+
+
+
+
+  return `/api/connections/${connectionId}/merchant-accounts`
+}
+
+/**
+ * @summary List Merchant Center accounts accessible via a connected Google account
+ */
+export const listMerchantAccountsForConnection = async (connectionId: number, options?: RequestInit): Promise<MerchantAccount[]> => {
+
+  return customFetch<MerchantAccount[]>(getListMerchantAccountsForConnectionUrl(connectionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMerchantAccountsForConnectionQueryKey = (connectionId: number,) => {
+    return [
+    `/api/connections/${connectionId}/merchant-accounts`
+    ] as const;
+    }
+
+
+export const getListMerchantAccountsForConnectionQueryOptions = <TData = Awaited<ReturnType<typeof listMerchantAccountsForConnection>>, TError = ErrorType<unknown>>(connectionId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantAccountsForConnection>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMerchantAccountsForConnectionQueryKey(connectionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantAccountsForConnection>>> = ({ signal }) => listMerchantAccountsForConnection(connectionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(connectionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantAccountsForConnection>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMerchantAccountsForConnectionQueryResult = NonNullable<Awaited<ReturnType<typeof listMerchantAccountsForConnection>>>
+export type ListMerchantAccountsForConnectionQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List Merchant Center accounts accessible via a connected Google account
+ */
+
+export function useListMerchantAccountsForConnection<TData = Awaited<ReturnType<typeof listMerchantAccountsForConnection>>, TError = ErrorType<unknown>>(
+ connectionId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMerchantAccountsForConnection>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMerchantAccountsForConnectionQueryOptions(connectionId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getRefreshConnectionUrl = (connectionId: number,) => {
 
 
@@ -1905,6 +2065,148 @@ export function useGetWebsiteYoutube<TData = Awaited<ReturnType<typeof getWebsit
 
 
 
+export const getLinkYoutubeChannelUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/youtube-channel`
+}
+
+/**
+ * @summary Link a YouTube channel to a website (admin/analyst only)
+ */
+export const linkYoutubeChannel = async (websiteId: number,
+    youtubeChannelLinkRequest: YoutubeChannelLinkRequest, options?: RequestInit): Promise<LinkYoutubeChannel200> => {
+
+  return customFetch<LinkYoutubeChannel200>(getLinkYoutubeChannelUrl(websiteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      youtubeChannelLinkRequest,)
+  }
+);}
+
+
+
+
+export const getLinkYoutubeChannelMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkYoutubeChannel>>, TError,{websiteId: number;data: BodyType<YoutubeChannelLinkRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkYoutubeChannel>>, TError,{websiteId: number;data: BodyType<YoutubeChannelLinkRequest>}, TContext> => {
+
+const mutationKey = ['linkYoutubeChannel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkYoutubeChannel>>, {websiteId: number;data: BodyType<YoutubeChannelLinkRequest>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  linkYoutubeChannel(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkYoutubeChannelMutationResult = NonNullable<Awaited<ReturnType<typeof linkYoutubeChannel>>>
+    export type LinkYoutubeChannelMutationBody = BodyType<YoutubeChannelLinkRequest>
+    export type LinkYoutubeChannelMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Link a YouTube channel to a website (admin/analyst only)
+ */
+export const useLinkYoutubeChannel = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkYoutubeChannel>>, TError,{websiteId: number;data: BodyType<YoutubeChannelLinkRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof linkYoutubeChannel>>,
+        TError,
+        {websiteId: number;data: BodyType<YoutubeChannelLinkRequest>},
+        TContext
+      > => {
+      return useMutation(getLinkYoutubeChannelMutationOptions(options));
+    }
+
+export const getUnlinkYoutubeChannelUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/youtube-channel`
+}
+
+/**
+ * @summary Unlink the YouTube channel from a website (admin/analyst only)
+ */
+export const unlinkYoutubeChannel = async (websiteId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getUnlinkYoutubeChannelUrl(websiteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnlinkYoutubeChannelMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkYoutubeChannel>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlinkYoutubeChannel>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['unlinkYoutubeChannel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkYoutubeChannel>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  unlinkYoutubeChannel(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlinkYoutubeChannelMutationResult = NonNullable<Awaited<ReturnType<typeof unlinkYoutubeChannel>>>
+
+    export type UnlinkYoutubeChannelMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Unlink the YouTube channel from a website (admin/analyst only)
+ */
+export const useUnlinkYoutubeChannel = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkYoutubeChannel>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unlinkYoutubeChannel>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getUnlinkYoutubeChannelMutationOptions(options));
+    }
+
 export const getGetWebsiteMerchantUrl = (websiteId: number,) => {
 
 
@@ -1981,6 +2283,148 @@ export function useGetWebsiteMerchant<TData = Awaited<ReturnType<typeof getWebsi
 
 
 
+
+export const getLinkMerchantCenterUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/merchant-center`
+}
+
+/**
+ * @summary Link a Merchant Center account to a website (admin/analyst only)
+ */
+export const linkMerchantCenter = async (websiteId: number,
+    merchantCenterLinkRequest: MerchantCenterLinkRequest, options?: RequestInit): Promise<LinkMerchantCenter200> => {
+
+  return customFetch<LinkMerchantCenter200>(getLinkMerchantCenterUrl(websiteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      merchantCenterLinkRequest,)
+  }
+);}
+
+
+
+
+export const getLinkMerchantCenterMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMerchantCenter>>, TError,{websiteId: number;data: BodyType<MerchantCenterLinkRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof linkMerchantCenter>>, TError,{websiteId: number;data: BodyType<MerchantCenterLinkRequest>}, TContext> => {
+
+const mutationKey = ['linkMerchantCenter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkMerchantCenter>>, {websiteId: number;data: BodyType<MerchantCenterLinkRequest>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  linkMerchantCenter(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LinkMerchantCenterMutationResult = NonNullable<Awaited<ReturnType<typeof linkMerchantCenter>>>
+    export type LinkMerchantCenterMutationBody = BodyType<MerchantCenterLinkRequest>
+    export type LinkMerchantCenterMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Link a Merchant Center account to a website (admin/analyst only)
+ */
+export const useLinkMerchantCenter = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMerchantCenter>>, TError,{websiteId: number;data: BodyType<MerchantCenterLinkRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof linkMerchantCenter>>,
+        TError,
+        {websiteId: number;data: BodyType<MerchantCenterLinkRequest>},
+        TContext
+      > => {
+      return useMutation(getLinkMerchantCenterMutationOptions(options));
+    }
+
+export const getUnlinkMerchantCenterUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/merchant-center`
+}
+
+/**
+ * @summary Unlink the Merchant Center account from a website (admin/analyst only)
+ */
+export const unlinkMerchantCenter = async (websiteId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getUnlinkMerchantCenterUrl(websiteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnlinkMerchantCenterMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkMerchantCenter>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unlinkMerchantCenter>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['unlinkMerchantCenter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkMerchantCenter>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  unlinkMerchantCenter(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnlinkMerchantCenterMutationResult = NonNullable<Awaited<ReturnType<typeof unlinkMerchantCenter>>>
+
+    export type UnlinkMerchantCenterMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Unlink the Merchant Center account from a website (admin/analyst only)
+ */
+export const useUnlinkMerchantCenter = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkMerchantCenter>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unlinkMerchantCenter>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getUnlinkMerchantCenterMutationOptions(options));
+    }
 
 export const getListPriorityKeywordsUrl = (websiteId: number,) => {
 

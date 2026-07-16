@@ -553,4 +553,168 @@ router.get("/websites/:websiteId/merchant", requireAuth, async (req, res) => {
   }
 });
 
+// ─── YouTube channel / Merchant Center linking ────────────────────────────────
+
+router.put("/websites/:websiteId/youtube-channel", requireAuth, async (req, res) => {
+  try {
+    if (!["admin", "analyst"].includes(req.userRole ?? "")) {
+      res.status(403).json({ error: "Admin or analyst role required" });
+      return;
+    }
+    const websiteId = Number(req.params.websiteId);
+    const body = req.body as { channelId?: unknown };
+    if (typeof body.channelId !== "string" || !body.channelId.trim()) {
+      res.status(400).json({ error: "channelId required" });
+      return;
+    }
+    const channelId = body.channelId.trim();
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    await db
+      .update(websitesTable)
+      .set({ youtubeChannelId: channelId })
+      .where(eq(websitesTable.id, websiteId));
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "website.youtube_linked",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Linked YouTube channel ${channelId} to "${website.domain}"`,
+      metadata: { channelId },
+    });
+
+    res.json({ websiteId, youtubeChannelId: channelId });
+  } catch (err) {
+    req.log.error({ err }, "Failed to link YouTube channel");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/websites/:websiteId/youtube-channel", requireAuth, async (req, res) => {
+  try {
+    if (!["admin", "analyst"].includes(req.userRole ?? "")) {
+      res.status(403).json({ error: "Admin or analyst role required" });
+      return;
+    }
+    const websiteId = Number(req.params.websiteId);
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    await db
+      .update(websitesTable)
+      .set({ youtubeChannelId: null })
+      .where(eq(websitesTable.id, websiteId));
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "website.youtube_unlinked",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Unlinked YouTube channel from "${website.domain}"`,
+      metadata: {},
+    });
+
+    res.status(204).send();
+  } catch (err) {
+    req.log.error({ err }, "Failed to unlink YouTube channel");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.put("/websites/:websiteId/merchant-center", requireAuth, async (req, res) => {
+  try {
+    if (!["admin", "analyst"].includes(req.userRole ?? "")) {
+      res.status(403).json({ error: "Admin or analyst role required" });
+      return;
+    }
+    const websiteId = Number(req.params.websiteId);
+    const body = req.body as { merchantId?: unknown };
+    if (typeof body.merchantId !== "string" || !body.merchantId.trim()) {
+      res.status(400).json({ error: "merchantId required" });
+      return;
+    }
+    const merchantId = body.merchantId.trim();
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    await db
+      .update(websitesTable)
+      .set({ merchantCenterId: merchantId })
+      .where(eq(websitesTable.id, websiteId));
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "website.merchant_linked",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Linked Merchant Center account ${merchantId} to "${website.domain}"`,
+      metadata: { merchantId },
+    });
+
+    res.json({ websiteId, merchantCenterId: merchantId });
+  } catch (err) {
+    req.log.error({ err }, "Failed to link Merchant Center account");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/websites/:websiteId/merchant-center", requireAuth, async (req, res) => {
+  try {
+    if (!["admin", "analyst"].includes(req.userRole ?? "")) {
+      res.status(403).json({ error: "Admin or analyst role required" });
+      return;
+    }
+    const websiteId = Number(req.params.websiteId);
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    await db
+      .update(websitesTable)
+      .set({ merchantCenterId: null })
+      .where(eq(websitesTable.id, websiteId));
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "website.merchant_unlinked",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Unlinked Merchant Center from "${website.domain}"`,
+      metadata: {},
+    });
+
+    res.status(204).send();
+  } catch (err) {
+    req.log.error({ err }, "Failed to unlink Merchant Center account");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 export default router;

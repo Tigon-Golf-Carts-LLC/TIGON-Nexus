@@ -322,6 +322,48 @@ paths:
                   error:
                     type: string
 
+  /connections/{connectionId}/youtube-channels:
+    get:
+      operationId: listYoutubeChannelsForConnection
+      tags: [connections]
+      summary: List YouTube channels accessible via a connected Google/YouTube account
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of YouTube channels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/YoutubeChannel"
+
+  /connections/{connectionId}/merchant-accounts:
+    get:
+      operationId: listMerchantAccountsForConnection
+      tags: [connections]
+      summary: List Merchant Center accounts accessible via a connected Google account
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of Merchant Center accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MerchantAccount"
+
   /connections/{connectionId}/refresh:
     post:
       operationId: refreshConnection
@@ -535,6 +577,50 @@ paths:
               schema:
                 $ref: "#/components/schemas/YoutubeOverview"
 
+  /websites/{websiteId}/youtube-channel:
+    put:
+      operationId: linkYoutubeChannel
+      tags: [websites]
+      summary: Link a YouTube channel to a website (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/YoutubeChannelLinkRequest"
+      responses:
+        "200":
+          description: Channel linked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [websiteId, youtubeChannelId]
+                properties:
+                  websiteId:
+                    type: integer
+                  youtubeChannelId:
+                    type: string
+    delete:
+      operationId: unlinkYoutubeChannel
+      tags: [websites]
+      summary: Unlink the YouTube channel from a website (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Unlinked
+
   /websites/{websiteId}/merchant:
     get:
       operationId: getWebsiteMerchant
@@ -553,6 +639,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MerchantOverview"
+
+  /websites/{websiteId}/merchant-center:
+    put:
+      operationId: linkMerchantCenter
+      tags: [websites]
+      summary: Link a Merchant Center account to a website (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MerchantCenterLinkRequest"
+      responses:
+        "200":
+          description: Merchant account linked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [websiteId, merchantCenterId]
+                properties:
+                  websiteId:
+                    type: integer
+                  merchantCenterId:
+                    type: string
+    delete:
+      operationId: unlinkMerchantCenter
+      tags: [websites]
+      summary: Unlink the Merchant Center account from a website (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Unlinked
 
   # ─── Competitors & Share of Voice ────────────────────────────────────────────
 
@@ -4194,6 +4324,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SearchSurfaceMetric"
+
+    YoutubeChannel:
+      type: object
+      required: [id, title, subscriberCount]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        customUrl:
+          type: ["string", "null"]
+        subscriberCount:
+          type: integer
+        thumbnailUrl:
+          type: ["string", "null"]
+
+    MerchantAccount:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+
+    YoutubeChannelLinkRequest:
+      type: object
+      required: [channelId]
+      properties:
+        channelId:
+          type: string
+          minLength: 1
+
+    MerchantCenterLinkRequest:
+      type: object
+      required: [merchantId]
+      properties:
+        merchantId:
+          type: string
+          minLength: 1
 
     YoutubeVideo:
       type: object

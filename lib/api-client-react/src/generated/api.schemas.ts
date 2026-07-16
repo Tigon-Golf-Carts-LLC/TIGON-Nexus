@@ -633,6 +633,31 @@ export interface PortfolioSearchSurfaces {
   surfaces: SearchSurfaceMetric[];
 }
 
+export interface YoutubeChannel {
+  id: string;
+  title: string;
+  /** @nullable */
+  customUrl?: string | null;
+  subscriberCount: number;
+  /** @nullable */
+  thumbnailUrl?: string | null;
+}
+
+export interface MerchantAccount {
+  id: string;
+  name: string;
+}
+
+export interface YoutubeChannelLinkRequest {
+  /** @minLength 1 */
+  channelId: string;
+}
+
+export interface MerchantCenterLinkRequest {
+  /** @minLength 1 */
+  merchantId: string;
+}
+
 export interface YoutubeVideo {
   title: string;
   views: number;
@@ -3053,6 +3078,16 @@ export const ListWebsitesSortDir = {
   asc: 'asc',
   desc: 'desc',
 } as const;
+
+export type LinkYoutubeChannel200 = {
+  websiteId: number;
+  youtubeChannelId: string;
+};
+
+export type LinkMerchantCenter200 = {
+  websiteId: number;
+  merchantCenterId: string;
+};
 
 export type ListTechnicalIssuesParams = {
 severity?: ListTechnicalIssuesSeverity;
