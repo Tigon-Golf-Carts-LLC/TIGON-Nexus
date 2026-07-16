@@ -8,6 +8,7 @@
 
 export * from './adAccountSummary';
 export * from './adCampaignSummary';
+export * from './addSitemapRequest';
 export * from './aiActionStep';
 export * from './aiAssistInput';
 export * from './aiAssistResult';
@@ -298,6 +299,8 @@ export * from './shareOfVoiceEntity';
 export * from './shareOfVoiceTrendPoint';
 export * from './shareOfVoiceTrendPointEntriesItem';
 export * from './sitemapCrawlResult';
+export * from './sitemapEntry';
+export * from './sitemapEntryStatus';
 export * from './slackWebhookInput';
 export * from './slackWebhookStatus';
 export * from './socialPost';

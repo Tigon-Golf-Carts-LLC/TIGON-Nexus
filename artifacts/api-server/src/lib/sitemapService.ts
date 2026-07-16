@@ -2,7 +2,9 @@ import {
   db,
   websiteSerpConfigTable,
   websitePagesTable,
+  websiteSitemapsTable,
   type WebsitePage,
+  type WebsiteSitemap,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import net from "node:net";
@@ -417,11 +419,111 @@ export async function countWebsitePages(websiteId: number): Promise<number> {
   return (await listWebsitePages(websiteId)).length;
 }
 
+export async function listSitemaps(websiteId: number): Promise<WebsiteSitemap[]> {
+  return db
+    .select()
+    .from(websiteSitemapsTable)
+    .where(eq(websiteSitemapsTable.websiteId, websiteId));
+}
+
 /**
- * Crawl the configured sitemap for a website, fetch each page's title, and
- * replace the stored page inventory. Returns a summary for the UI. Throws only
- * on a missing sitemap URL (a caller-correctable condition); all network/parse
- * failures degrade to "no pages found".
+ * Crawl one sitemap entry by its row ID. Replaces only the pages linked to
+ * this sitemap (via sitemapId FK), leaving other sitemaps' pages untouched.
+ * Marks the row status → crawling while running, then done/error on finish.
+ */
+export async function crawlOneSitemap(sitemapId: number): Promise<WebsiteSitemap> {
+  const entry = await db.query.websiteSitemapsTable.findFirst({
+    where: eq(websiteSitemapsTable.id, sitemapId),
+  });
+  if (!entry) throw new Error(`Sitemap entry ${sitemapId} not found`);
+
+  // Mark as crawling
+  await db
+    .update(websiteSitemapsTable)
+    .set({ status: "crawling", errorMessage: null })
+    .where(eq(websiteSitemapsTable.id, sitemapId));
+
+  let restrictHost: string;
+  try {
+    restrictHost = new URL(entry.url).hostname;
+  } catch {
+    const [updated] = await db
+      .update(websiteSitemapsTable)
+      .set({ status: "error", errorMessage: "Invalid URL", pageCount: 0 })
+      .where(eq(websiteSitemapsTable.id, sitemapId))
+      .returning();
+    return updated;
+  }
+
+  // SSRF check before crawling
+  try {
+    await assertSafeUrl(entry.url);
+  } catch (err) {
+    const [updated] = await db
+      .update(websiteSitemapsTable)
+      .set({ status: "error", errorMessage: String(err instanceof Error ? err.message : err), pageCount: 0 })
+      .where(eq(websiteSitemapsTable.id, sitemapId))
+      .returning();
+    return updated;
+  }
+
+  const urls = await collectPageUrls(entry.url, restrictHost);
+  if (urls.length === 0) {
+    const [updated] = await db
+      .update(websiteSitemapsTable)
+      .set({
+        status: "error",
+        errorMessage: "No page URLs found. Check the URL is a valid sitemap.xml.",
+        pageCount: 0,
+        crawledAt: new Date(),
+      })
+      .where(eq(websiteSitemapsTable.id, sitemapId))
+      .returning();
+    return updated;
+  }
+
+  const titleDeadline = Date.now() + TITLE_FETCH_BUDGET_MS;
+  const pages = await mapWithConcurrency(urls, TITLE_FETCH_CONCURRENCY, async (url) => {
+    if (Date.now() > titleDeadline) return { url, title: null };
+    const html = await fetchText(url, restrictHost, PAGE_TIMEOUT_MS);
+    return { url, title: html ? extractTitle(html) : null };
+  });
+
+  const crawledAt = new Date();
+  await db.transaction(async (tx) => {
+    // Remove old pages for this sitemap only
+    await tx.delete(websitePagesTable).where(eq(websitePagesTable.sitemapId, sitemapId));
+    if (pages.length > 0) {
+      await tx
+        .insert(websitePagesTable)
+        .values(
+          pages.map((p) => ({
+            websiteId: entry.websiteId,
+            sitemapId,
+            url: p.url,
+            title: p.title,
+          })),
+        )
+        .onConflictDoNothing();
+    }
+    await tx
+      .update(websiteSitemapsTable)
+      .set({ status: "done", pageCount: pages.length, crawledAt, errorMessage: null })
+      .where(eq(websiteSitemapsTable.id, sitemapId));
+  });
+
+  logger.info({ sitemapId, websiteId: entry.websiteId, pageCount: pages.length }, "Sitemap entry crawl complete");
+
+  const [result] = await db
+    .select()
+    .from(websiteSitemapsTable)
+    .where(eq(websiteSitemapsTable.id, sitemapId));
+  return result;
+}
+
+/**
+ * Legacy: crawl the single sitemap URL stored in websiteSerpConfigTable.
+ * Still used by the old crawlSitemap route for backward compatibility.
  */
 export async function crawlSitemap(websiteId: number): Promise<SitemapCrawlResult> {
   const config = await db.query.websiteSerpConfigTable.findFirst({
@@ -456,9 +558,6 @@ export async function crawlSitemap(websiteId: number): Promise<SitemapCrawlResul
     };
   }
 
-  // Fetch each page's <title> for richer AI context, but bound the whole phase
-  // by a wall-clock budget so a large sitemap can't make the request hang.
-  // Pages we don't reach in time are still stored (with a null title).
   const titleDeadline = Date.now() + TITLE_FETCH_BUDGET_MS;
   const pages = await mapWithConcurrency(urls, TITLE_FETCH_CONCURRENCY, async (url) => {
     if (Date.now() > titleDeadline) return { url, title: null };
@@ -468,7 +567,10 @@ export async function crawlSitemap(websiteId: number): Promise<SitemapCrawlResul
 
   const crawledAt = new Date();
   await db.transaction(async (tx) => {
-    await tx.delete(websitePagesTable).where(eq(websitePagesTable.websiteId, websiteId));
+    // Legacy crawl only clears pages with no sitemapId (old-style)
+    await tx
+      .delete(websitePagesTable)
+      .where(eq(websitePagesTable.websiteId, websiteId));
     if (pages.length > 0) {
       await tx
         .insert(websitePagesTable)

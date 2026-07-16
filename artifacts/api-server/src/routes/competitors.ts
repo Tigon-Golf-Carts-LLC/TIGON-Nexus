@@ -42,7 +42,8 @@ import {
   resolveActionType,
   NoSerpDataError,
 } from "../lib/serpAiService";
-import { crawlSitemap } from "../lib/sitemapService";
+import { crawlSitemap, crawlOneSitemap, listSitemaps } from "../lib/sitemapService";
+import { websiteSitemapsTable } from "@workspace/db";
 import { GenerationInProgressError } from "../lib/aiService";
 import { simulatedDataEnabled, SIMULATED_DISABLED_MESSAGE } from "../lib/featureFlags";
 import { dataForSeoConfigured } from "../lib/dataForSeo";
@@ -392,6 +393,146 @@ router.post(
       res.json(result);
     } catch (err) {
       req.log.error({ err }, "Failed to crawl sitemap");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// ── Multi-sitemap management ──────────────────────────────────────────────────
+
+router.get("/websites/:websiteId/sitemaps", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const sitemaps = await listSitemaps(websiteId);
+    res.json(sitemaps);
+  } catch (err) {
+    req.log.error({ err }, "Failed to list sitemaps");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post(
+  "/websites/:websiteId/sitemaps",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const website = await findWebsite(websiteId);
+      if (!website) { res.status(404).json({ error: "Website not found" }); return; }
+
+      const parsed = z.object({
+        url: z.string().url().max(2000),
+        label: z.string().max(200).optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid body", details: parsed.error.flatten() });
+        return;
+      }
+
+      const [entry] = await db
+        .insert(websiteSitemapsTable)
+        .values({ websiteId, url: parsed.data.url, label: parsed.data.label ?? null })
+        .onConflictDoNothing()
+        .returning();
+
+      if (!entry) {
+        // URL already exists for this website
+        res.status(409).json({ error: "That sitemap URL is already added for this asset." });
+        return;
+      }
+
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.sitemap_added",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Added sitemap ${parsed.data.url} to "${website.domain}"`,
+        metadata: { url: parsed.data.url },
+      });
+
+      res.status(201).json(entry);
+    } catch (err) {
+      req.log.error({ err }, "Failed to add sitemap");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+router.delete(
+  "/websites/:websiteId/sitemaps/:sitemapId",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const sitemapId = Number(req.params.sitemapId);
+      const website = await findWebsite(websiteId);
+      if (!website) { res.status(404).json({ error: "Website not found" }); return; }
+
+      const existing = await db.query.websiteSitemapsTable.findFirst({
+        where: eq(websiteSitemapsTable.id, sitemapId),
+      });
+      if (!existing || existing.websiteId !== websiteId) {
+        res.status(404).json({ error: "Sitemap not found" });
+        return;
+      }
+
+      await db.delete(websiteSitemapsTable).where(eq(websiteSitemapsTable.id, sitemapId));
+
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.sitemap_deleted",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Deleted sitemap ${existing.url} from "${website.domain}"`,
+        metadata: { url: existing.url },
+      });
+
+      res.status(204).send();
+    } catch (err) {
+      req.log.error({ err }, "Failed to delete sitemap");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+router.post(
+  "/websites/:websiteId/sitemaps/:sitemapId/crawl",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const sitemapId = Number(req.params.sitemapId);
+      const website = await findWebsite(websiteId);
+      if (!website) { res.status(404).json({ error: "Website not found" }); return; }
+
+      const existing = await db.query.websiteSitemapsTable.findFirst({
+        where: eq(websiteSitemapsTable.id, sitemapId),
+      });
+      if (!existing || existing.websiteId !== websiteId) {
+        res.status(404).json({ error: "Sitemap not found" });
+        return;
+      }
+
+      const result = await crawlOneSitemap(sitemapId);
+
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.sitemap_crawl",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Crawled sitemap ${existing.url} for "${website.domain}" (${result.pageCount} pages)`,
+        metadata: { url: existing.url, pageCount: result.pageCount },
+      });
+
+      res.json(result);
+    } catch (err) {
+      req.log.error({ err }, "Failed to crawl sitemap entry");
       res.status(500).json({ error: "Internal server error" });
     }
   },

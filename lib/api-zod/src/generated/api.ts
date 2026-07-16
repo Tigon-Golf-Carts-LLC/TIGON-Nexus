@@ -891,6 +891,70 @@ export const CrawlSitemapResponse = zod.object({
 
 
 /**
+ * @summary List all sitemap entries for a website
+ */
+export const ListSitemapsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const ListSitemapsResponseItem = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "url": zod.string(),
+  "label": zod.string().nullish(),
+  "status": zod.enum(['pending', 'crawling', 'done', 'error']),
+  "pageCount": zod.number(),
+  "crawledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListSitemapsResponse = zod.array(ListSitemapsResponseItem)
+
+
+/**
+ * @summary Add a sitemap URL for a website (admin/analyst only)
+ */
+export const AddSitemapParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const AddSitemapBody = zod.object({
+  "url": zod.string(),
+  "label": zod.string().optional()
+})
+
+
+/**
+ * @summary Delete a sitemap and all its crawled pages (admin/analyst only)
+ */
+export const DeleteSitemapParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "sitemapId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Crawl a specific sitemap entry (admin/analyst only)
+ */
+export const CrawlSitemapEntryParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "sitemapId": zod.coerce.number()
+})
+
+export const CrawlSitemapEntryResponse = zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "url": zod.string(),
+  "label": zod.string().nullish(),
+  "status": zod.enum(['pending', 'crawling', 'done', 'error']),
+  "pageCount": zod.number(),
+  "crawledAt": zod.coerce.date().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Share-of-voice trend (us vs each competitor, % of top-10 positions)
  */
 export const GetShareOfVoiceParams = zod.object({

@@ -109,9 +109,37 @@ export const insertSerpConfigSchema = createInsertSchema(
 export type InsertSerpConfig = z.infer<typeof insertSerpConfigSchema>;
 export type SerpConfig = typeof websiteSerpConfigTable.$inferSelect;
 
-// ── Website page inventory (crawled from the site's sitemap.xml) ──────────────
-// One row per crawled URL. Replaced on each crawl. Powers page-aware AI
-// recommendations that name the exact existing page (URL + title) to update.
+// ── Website sitemaps (multiple sitemap URLs per asset) ────────────────────────
+// Each row is one sitemap.xml URL added by the team. Pages crawled from a
+// sitemap are linked back via websitePagesTable.sitemapId so that deleting a
+// sitemap automatically purges its pages (ON DELETE CASCADE).
+export const websiteSitemapsTable = pgTable(
+  "website_sitemaps",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    label: text("label"),
+    // pending | crawling | done | error
+    status: text("status").notNull().default("pending"),
+    pageCount: integer("page_count").notNull().default(0),
+    crawledAt: timestamp("crawled_at"),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    unique("website_sitemap_unique").on(t.websiteId, t.url),
+    index("website_sitemap_site_idx").on(t.websiteId),
+  ],
+);
+
+export type WebsiteSitemap = typeof websiteSitemapsTable.$inferSelect;
+
+// ── Website page inventory (crawled from sitemaps) ────────────────────────────
+// One row per crawled URL. Each page is linked to the sitemap that produced it
+// via sitemapId (ON DELETE CASCADE). Powers page-aware AI recommendations.
 export const websitePagesTable = pgTable(
   "website_pages",
   {
@@ -119,6 +147,9 @@ export const websitePagesTable = pgTable(
     websiteId: integer("website_id")
       .notNull()
       .references(() => websitesTable.id, { onDelete: "cascade" }),
+    sitemapId: integer("sitemap_id").references(() => websiteSitemapsTable.id, {
+      onDelete: "cascade",
+    }),
     url: text("url").notNull(),
     title: text("title"),
     crawledAt: timestamp("crawled_at").notNull().defaultNow(),
@@ -126,6 +157,7 @@ export const websitePagesTable = pgTable(
   (t) => [
     unique("website_page_unique").on(t.websiteId, t.url),
     index("website_page_site_idx").on(t.websiteId),
+    index("website_pages_sitemap_idx").on(t.sitemapId),
   ],
 );
 

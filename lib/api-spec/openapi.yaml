@@ -913,6 +913,94 @@ paths:
               schema:
                 $ref: "#/components/schemas/SitemapCrawlResult"
 
+  /websites/{websiteId}/sitemaps:
+    get:
+      operationId: listSitemaps
+      tags: [competitors]
+      summary: List all sitemap entries for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of sitemaps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SitemapEntry"
+    post:
+      operationId: addSitemap
+      tags: [competitors]
+      summary: Add a sitemap URL for a website (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddSitemapRequest"
+      responses:
+        "201":
+          description: Sitemap added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitemapEntry"
+
+  /websites/{websiteId}/sitemaps/{sitemapId}:
+    delete:
+      operationId: deleteSitemap
+      tags: [competitors]
+      summary: Delete a sitemap and all its crawled pages (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: sitemapId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /websites/{websiteId}/sitemaps/{sitemapId}/crawl:
+    post:
+      operationId: crawlSitemapEntry
+      tags: [competitors]
+      summary: Crawl a specific sitemap entry (admin/analyst only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: sitemapId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Crawl result for this sitemap
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitemapEntry"
+
   /websites/{websiteId}/share-of-voice:
     get:
       operationId: getShareOfVoice
@@ -5732,6 +5820,41 @@ components:
           type: ["string", "null"]
           format: date-time
         message:
+          type: string
+
+    SitemapEntry:
+      type: object
+      required: [id, websiteId, url, status, pageCount, createdAt]
+      properties:
+        id:
+          type: integer
+        websiteId:
+          type: integer
+        url:
+          type: string
+        label:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, crawling, done, error]
+        pageCount:
+          type: integer
+        crawledAt:
+          type: ["string", "null"]
+          format: date-time
+        errorMessage:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    AddSitemapRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+        label:
           type: string
 
     ShareOfVoiceEntity:

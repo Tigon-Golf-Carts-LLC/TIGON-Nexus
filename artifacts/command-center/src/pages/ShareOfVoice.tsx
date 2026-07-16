@@ -29,6 +29,11 @@ import {
   useCompleteRecommendationStep,
   useUncompleteRecommendationStep,
   useCrawlSitemap,
+  useListSitemaps,
+  getListSitemapsQueryKey,
+  useAddSitemap,
+  useDeleteSitemap,
+  useCrawlSitemapEntry,
   useGetMe,
   useDeclineSerpRecommendation,
   useUpdateRecommendationUrl,
@@ -141,6 +146,9 @@ export default function ShareOfVoice() {
   >(null);
   const [sitemapUrl, setSitemapUrl] = useState("");
   const [sitemapDirty, setSitemapDirty] = useState(false);
+  const [newSitemapUrl, setNewSitemapUrl] = useState("");
+  const [newSitemapLabel, setNewSitemapLabel] = useState("");
+  const [crawlingSitemapId, setCrawlingSitemapId] = useState<number | null>(null);
   const [dismissingRecId, setDismissingRecId] = useState<number | null>(null);
   const [dismissReason, setDismissReason] = useState("");
   const [changeUrlRecId, setChangeUrlRecId] = useState<number | null>(null);
@@ -203,9 +211,16 @@ export default function ShareOfVoice() {
   const completeStep = useCompleteRecommendationStep();
   const uncompleteStep = useUncompleteRecommendationStep();
   const crawlSitemap = useCrawlSitemap();
+  const addSitemapMutation = useAddSitemap();
+  const deleteSitemapMutation = useDeleteSitemap();
+  const crawlSitemapEntryMutation = useCrawlSitemapEntry();
   const declineRec = useDeclineSerpRecommendation();
   const updateUrl = useUpdateRecommendationUrl();
   const setFocusKeywordMutation = useSetPageFocusKeyword();
+
+  const { data: sitemaps, queryKey: sitemapsQueryKey } = useListSitemaps(id, {
+    query: { enabled: !!id, queryKey: getListSitemapsQueryKey(id) },
+  });
 
   const { data: strategyNotes } = useGetSerpStrategyNotes(id, {
     query: { enabled: !!id, queryKey: getGetSerpStrategyNotesQueryKey(id) },
@@ -626,6 +641,57 @@ export default function ShareOfVoice() {
     );
   };
 
+  const invalidateSitemaps = () =>
+    queryClient.invalidateQueries({ queryKey: getListSitemapsQueryKey(id) });
+
+  const handleAddSitemap = () => {
+    const url = newSitemapUrl.trim();
+    if (!url) return;
+    addSitemapMutation.mutate(
+      { websiteId: id, data: { url, label: newSitemapLabel.trim() || undefined } },
+      {
+        onSuccess: () => {
+          invalidateSitemaps();
+          setNewSitemapUrl("");
+          setNewSitemapLabel("");
+          toast({ title: "Sitemap added" });
+        },
+        onError: (err) =>
+          toast({ title: "Failed to add sitemap", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleDeleteSitemap = (sitemapId: number) => {
+    deleteSitemapMutation.mutate(
+      { websiteId: id, sitemapId },
+      {
+        onSuccess: () => {
+          invalidateSitemaps();
+          toast({ title: "Sitemap removed" });
+        },
+        onError: (err) =>
+          toast({ title: "Failed to remove sitemap", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleCrawlSitemapEntry = (sitemapId: number) => {
+    setCrawlingSitemapId(sitemapId);
+    crawlSitemapEntryMutation.mutate(
+      { websiteId: id, sitemapId },
+      {
+        onSuccess: (data) => {
+          invalidateSitemaps();
+          toast({ title: "Crawl complete", description: `${data.pageCount} pages captured` });
+        },
+        onError: (err) =>
+          toast({ title: "Crawl failed", description: err.message, variant: "destructive" }),
+        onSettled: () => setCrawlingSitemapId(null),
+      },
+    );
+  };
+
   // "Off" in the schedule dropdown means scheduling is disabled (manual-only).
   // Picking a cadence re-enables scheduling with that cadence.
   const scheduleValue = config?.enabled ? (config.frequency ?? "weekly") : "off";
@@ -903,48 +969,117 @@ export default function ShareOfVoice() {
           )}
 
           <div className="mt-6 border-t pt-4">
-            <div className="text-sm font-medium">Page inventory (sitemap)</div>
+            <div className="text-sm font-medium mb-1">Page inventory (sitemaps)</div>
             <p className="text-xs text-muted-foreground mb-3">
-              Add this site's sitemap.xml URL and crawl it. AI recommendations will then name the
-              exact existing page to update for each keyword.
+              Add one or more sitemap.xml URLs and crawl them. AI recommendations will then
+              reference the exact existing pages for each keyword.
             </p>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Input
-                placeholder="https://example.com/sitemap.xml"
-                value={sitemapUrl}
-                onChange={(e) => {
-                  setSitemapUrl(e.target.value);
-                  setSitemapDirty(true);
-                }}
-                disabled={!canEdit}
-                className="sm:max-w-md"
-              />
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={handleSaveSitemap}
-                  disabled={!canEdit || !sitemapDirty || updateConfig.isPending}
-                >
-                  Save
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleCrawlSitemap}
-                  disabled={!canEdit || crawlSitemap.isPending || !config?.sitemapUrl}
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 mr-2 ${crawlSitemap.isPending ? "animate-spin" : ""}`}
-                  />
-                  {crawlSitemap.isPending ? "Crawling…" : "Crawl sitemap"}
-                </Button>
+
+            {/* Existing sitemap entries */}
+            {sitemaps && sitemaps.length > 0 && (
+              <div className="space-y-2 mb-3">
+                {sitemaps.map((sm) => {
+                  const isCrawlingThis = crawlingSitemapId === sm.id && crawlSitemapEntryMutation.isPending;
+                  return (
+                    <div
+                      key={sm.id}
+                      className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="truncate font-mono text-xs text-foreground">{sm.url}</div>
+                        {sm.label && (
+                          <div className="text-xs text-muted-foreground">{sm.label}</div>
+                        )}
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <Badge
+                            variant={
+                              sm.status === "done"
+                                ? "default"
+                                : sm.status === "error"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                            className="text-[10px] px-1.5 py-0"
+                          >
+                            {sm.status}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {sm.pageCount} pages
+                            {sm.crawledAt
+                              ? ` · crawled ${format(parseISO(sm.crawledAt), "MMM d, yyyy")}`
+                              : ""}
+                          </span>
+                          {sm.status === "error" && sm.errorMessage && (
+                            <span className="text-xs text-destructive truncate max-w-[200px]">
+                              {sm.errorMessage}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {canEdit && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => handleCrawlSitemapEntry(sm.id)}
+                            disabled={isCrawlingThis}
+                            title="Crawl this sitemap"
+                          >
+                            <RefreshCw
+                              className={`h-3.5 w-3.5 ${isCrawlingThis ? "animate-spin" : ""}`}
+                            />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive hover:text-destructive"
+                            onClick={() => handleDeleteSitemap(sm.id)}
+                            disabled={deleteSitemapMutation.isPending}
+                            title="Remove sitemap"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              {config?.pageCount ? `${config.pageCount} pages captured` : "No pages captured yet"}
-              {config?.pagesCrawledAt
-                ? ` · last crawled ${format(parseISO(config.pagesCrawledAt), "MMM d, yyyy h:mm a")}`
-                : ""}
-            </p>
+            )}
+
+            {/* Add new sitemap form */}
+            {canEdit && (
+              <div className="space-y-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Input
+                    placeholder="https://example.com/sitemap.xml"
+                    value={newSitemapUrl}
+                    onChange={(e) => setNewSitemapUrl(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddSitemap()}
+                    className="sm:max-w-md"
+                  />
+                  <Input
+                    placeholder="Label (optional)"
+                    value={newSitemapLabel}
+                    onChange={(e) => setNewSitemapLabel(e.target.value)}
+                    className="sm:max-w-[160px]"
+                  />
+                  <Button
+                    variant="outline"
+                    onClick={handleAddSitemap}
+                    disabled={!newSitemapUrl.trim() || addSitemapMutation.isPending}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add sitemap
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {(!sitemaps || sitemaps.length === 0) && !canEdit && (
+              <p className="text-xs text-muted-foreground">No sitemaps added yet.</p>
+            )}
           </div>
         </CardContent>
       </Card>

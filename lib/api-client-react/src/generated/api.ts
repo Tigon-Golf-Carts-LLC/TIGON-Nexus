@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddSitemapRequest,
   AiAssistInput,
   AiAssistResult,
   AiDigest,
@@ -152,6 +153,7 @@ import type {
   SerpTrackingRunResult,
   ShareOfVoice,
   SitemapCrawlResult,
+  SitemapEntry,
   SlackWebhookInput,
   SlackWebhookStatus,
   SocialPost,
@@ -3229,6 +3231,299 @@ export const useCrawlSitemap = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCrawlSitemapMutationOptions(options));
+    }
+
+export const getListSitemapsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/sitemaps`
+}
+
+/**
+ * @summary List all sitemap entries for a website
+ */
+export const listSitemaps = async (websiteId: number, options?: RequestInit): Promise<SitemapEntry[]> => {
+
+  return customFetch<SitemapEntry[]>(getListSitemapsUrl(websiteId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSitemapsQueryKey = (websiteId: number,) => {
+    return [
+    `/api/websites/${websiteId}/sitemaps`
+    ] as const;
+    }
+
+
+export const getListSitemapsQueryOptions = <TData = Awaited<ReturnType<typeof listSitemaps>>, TError = ErrorType<unknown>>(websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSitemaps>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSitemapsQueryKey(websiteId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSitemaps>>> = ({ signal }) => listSitemaps(websiteId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSitemaps>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSitemapsQueryResult = NonNullable<Awaited<ReturnType<typeof listSitemaps>>>
+export type ListSitemapsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all sitemap entries for a website
+ */
+
+export function useListSitemaps<TData = Awaited<ReturnType<typeof listSitemaps>>, TError = ErrorType<unknown>>(
+ websiteId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSitemaps>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSitemapsQueryOptions(websiteId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAddSitemapUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/sitemaps`
+}
+
+/**
+ * @summary Add a sitemap URL for a website (admin/analyst only)
+ */
+export const addSitemap = async (websiteId: number,
+    addSitemapRequest: AddSitemapRequest, options?: RequestInit): Promise<SitemapEntry> => {
+
+  return customFetch<SitemapEntry>(getAddSitemapUrl(websiteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      addSitemapRequest,)
+  }
+);}
+
+
+
+
+export const getAddSitemapMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSitemap>>, TError,{websiteId: number;data: BodyType<AddSitemapRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSitemap>>, TError,{websiteId: number;data: BodyType<AddSitemapRequest>}, TContext> => {
+
+const mutationKey = ['addSitemap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSitemap>>, {websiteId: number;data: BodyType<AddSitemapRequest>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  addSitemap(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSitemapMutationResult = NonNullable<Awaited<ReturnType<typeof addSitemap>>>
+    export type AddSitemapMutationBody = BodyType<AddSitemapRequest>
+    export type AddSitemapMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a sitemap URL for a website (admin/analyst only)
+ */
+export const useAddSitemap = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSitemap>>, TError,{websiteId: number;data: BodyType<AddSitemapRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addSitemap>>,
+        TError,
+        {websiteId: number;data: BodyType<AddSitemapRequest>},
+        TContext
+      > => {
+      return useMutation(getAddSitemapMutationOptions(options));
+    }
+
+export const getDeleteSitemapUrl = (websiteId: number,
+    sitemapId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/sitemaps/${sitemapId}`
+}
+
+/**
+ * @summary Delete a sitemap and all its crawled pages (admin/analyst only)
+ */
+export const deleteSitemap = async (websiteId: number,
+    sitemapId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteSitemapUrl(websiteId,sitemapId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteSitemapMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSitemap>>, TError,{websiteId: number;sitemapId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSitemap>>, TError,{websiteId: number;sitemapId: number}, TContext> => {
+
+const mutationKey = ['deleteSitemap'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSitemap>>, {websiteId: number;sitemapId: number}> = (props) => {
+          const {websiteId,sitemapId} = props ?? {};
+
+          return  deleteSitemap(websiteId,sitemapId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSitemapMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSitemap>>>
+
+    export type DeleteSitemapMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a sitemap and all its crawled pages (admin/analyst only)
+ */
+export const useDeleteSitemap = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSitemap>>, TError,{websiteId: number;sitemapId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSitemap>>,
+        TError,
+        {websiteId: number;sitemapId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteSitemapMutationOptions(options));
+    }
+
+export const getCrawlSitemapEntryUrl = (websiteId: number,
+    sitemapId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/sitemaps/${sitemapId}/crawl`
+}
+
+/**
+ * @summary Crawl a specific sitemap entry (admin/analyst only)
+ */
+export const crawlSitemapEntry = async (websiteId: number,
+    sitemapId: number, options?: RequestInit): Promise<SitemapEntry> => {
+
+  return customFetch<SitemapEntry>(getCrawlSitemapEntryUrl(websiteId,sitemapId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCrawlSitemapEntryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crawlSitemapEntry>>, TError,{websiteId: number;sitemapId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof crawlSitemapEntry>>, TError,{websiteId: number;sitemapId: number}, TContext> => {
+
+const mutationKey = ['crawlSitemapEntry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof crawlSitemapEntry>>, {websiteId: number;sitemapId: number}> = (props) => {
+          const {websiteId,sitemapId} = props ?? {};
+
+          return  crawlSitemapEntry(websiteId,sitemapId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CrawlSitemapEntryMutationResult = NonNullable<Awaited<ReturnType<typeof crawlSitemapEntry>>>
+
+    export type CrawlSitemapEntryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Crawl a specific sitemap entry (admin/analyst only)
+ */
+export const useCrawlSitemapEntry = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crawlSitemapEntry>>, TError,{websiteId: number;sitemapId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof crawlSitemapEntry>>,
+        TError,
+        {websiteId: number;sitemapId: number},
+        TContext
+      > => {
+      return useMutation(getCrawlSitemapEntryMutationOptions(options));
     }
 
 export const getGetShareOfVoiceUrl = (websiteId: number,) => {

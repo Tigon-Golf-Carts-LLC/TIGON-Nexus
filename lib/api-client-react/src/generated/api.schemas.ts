@@ -1646,6 +1646,36 @@ export interface SitemapCrawlResult {
   message: string;
 }
 
+export type SitemapEntryStatus = typeof SitemapEntryStatus[keyof typeof SitemapEntryStatus];
+
+
+export const SitemapEntryStatus = {
+  pending: 'pending',
+  crawling: 'crawling',
+  done: 'done',
+  error: 'error',
+} as const;
+
+export interface SitemapEntry {
+  id: number;
+  websiteId: number;
+  url: string;
+  /** @nullable */
+  label?: string | null;
+  status: SitemapEntryStatus;
+  pageCount: number;
+  /** @nullable */
+  crawledAt?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+export interface AddSitemapRequest {
+  url: string;
+  label?: string;
+}
+
 export interface ShareOfVoiceEntity {
   domain: string;
   /** @nullable */
