@@ -40,6 +40,10 @@ import {
   useGetCompetitorRankedKeywords,
   getGetCompetitorRankedKeywordsQueryKey,
   useDiscoverCompetitorKeywords,
+  useGetCompetitorStrategyNotes,
+  getGetCompetitorStrategyNotesQueryKey,
+  useUpsertCompetitorStrategyNotes,
+  useListUsers,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +92,9 @@ import {
   Trophy,
   ShieldAlert,
   Compass,
+  NotebookPen,
+  Save,
+  UserCheck,
 } from "lucide-react";
 import {
   Dialog,
@@ -146,6 +153,9 @@ export default function ShareOfVoice() {
   const [competitorView, setCompetitorView] = useState<"ranks_for" | "gaps" | "full_profile">(
     "gaps",
   );
+  const [strategyDraftNotes, setStrategyDraftNotes] = useState<string>("");
+  const [strategyDraftInstructions, setStrategyDraftInstructions] = useState<string>("");
+  const [strategyDraftAssigneeId, setStrategyDraftAssigneeId] = useState<string>("none");
 
   const { data: detail } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) },
@@ -204,6 +214,60 @@ export default function ShareOfVoice() {
   const { data: focusKeywords } = useGetPageFocusKeywords(id, {
     query: { enabled: !!id, queryKey: getGetPageFocusKeywordsQueryKey(id) },
   });
+
+  const selectedCompetitorId = Number(competitorTab) || 0;
+
+  const { data: competitorStrategyNotes } = useGetCompetitorStrategyNotes(
+    id,
+    selectedCompetitorId,
+    {
+      query: {
+        enabled: !!id && !!selectedCompetitorId,
+        queryKey: getGetCompetitorStrategyNotesQueryKey(id, selectedCompetitorId),
+      },
+    },
+  );
+
+  const upsertStrategyNotes = useUpsertCompetitorStrategyNotes();
+
+  const { data: allUsers } = useListUsers({ query: { enabled: canEdit, queryKey: ["users"] } });
+
+  useEffect(() => {
+    setStrategyDraftNotes(competitorStrategyNotes?.notes ?? "");
+    setStrategyDraftInstructions(competitorStrategyNotes?.instructions ?? "");
+    setStrategyDraftAssigneeId(
+      competitorStrategyNotes?.assignedToUserId
+        ? String(competitorStrategyNotes.assignedToUserId)
+        : "none",
+    );
+  }, [competitorStrategyNotes, competitorTab]);
+
+  const handleSaveStrategyNotes = () => {
+    if (!selectedCompetitorId) return;
+    upsertStrategyNotes.mutate(
+      {
+        websiteId: id,
+        competitorId: selectedCompetitorId,
+        data: {
+          notes: strategyDraftNotes.trim() || null,
+          instructions: strategyDraftInstructions.trim() || null,
+          assignedToUserId:
+            strategyDraftAssigneeId !== "none" ? Number(strategyDraftAssigneeId) : null,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({
+            queryKey: getGetCompetitorStrategyNotesQueryKey(id, selectedCompetitorId),
+          });
+          toast({ title: "Strategy notes saved" });
+        },
+        onError: () => {
+          toast({ title: "Failed to save", variant: "destructive" });
+        },
+      },
+    );
+  };
 
   const invalidateRecommendations = () =>
     queryClient.invalidateQueries({ queryKey: getGetSerpRecommendationsQueryKey(id) });
@@ -1709,6 +1773,91 @@ export default function ShareOfVoice() {
                         : "No ranking data for this competitor yet. Run a SERP scan to pull positions."}
                     </p>
                   )}
+
+                  {/* ── Strategy Notes & Instructions ───────────────────── */}
+                  <div className="mt-6 rounded-lg border border-dashed border-muted-foreground/30 bg-muted/20 p-4 space-y-4">
+                    <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                      <NotebookPen className="h-4 w-4 text-muted-foreground" />
+                      Strategy Notes &amp; Instructions
+                      {competitorStrategyNotes?.updatedAt && (
+                        <span className="ml-auto text-[11px] text-muted-foreground font-normal">
+                          Saved {format(parseISO(competitorStrategyNotes.updatedAt), "MMM d, yyyy")}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                          Strategy Notes
+                        </label>
+                        <Textarea
+                          placeholder="What's the plan for this competitor? Key observations, tactics, priority areas…"
+                          value={strategyDraftNotes}
+                          onChange={(e) => setStrategyDraftNotes(e.target.value)}
+                          rows={4}
+                          className="resize-none text-sm bg-background"
+                          disabled={!canEdit}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                          Instructions &amp; Who to Send To
+                        </label>
+                        <Textarea
+                          placeholder="Who should act on this strategy? What do you want them to do? e.g. 'Send to the SEO team — focus on closing the featured-snippet gap for golf cart keywords'…"
+                          value={strategyDraftInstructions}
+                          onChange={(e) => setStrategyDraftInstructions(e.target.value)}
+                          rows={4}
+                          className="resize-none text-sm bg-background"
+                          disabled={!canEdit}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex items-center gap-2 flex-1">
+                        <UserCheck className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <Select
+                          value={strategyDraftAssigneeId}
+                          onValueChange={setStrategyDraftAssigneeId}
+                          disabled={!canEdit}
+                        >
+                          <SelectTrigger className="h-8 text-sm w-full max-w-xs">
+                            <SelectValue placeholder="Assign to team member…" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Unassigned</SelectItem>
+                            {allUsers?.map((u) => (
+                              <SelectItem key={u.id} value={String(u.id)}>
+                                {u.name ?? u.email}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {competitorStrategyNotes?.assignedToName && (
+                          <span className="text-xs text-muted-foreground">
+                            Currently: <span className="font-medium text-foreground">{competitorStrategyNotes.assignedToName}</span>
+                          </span>
+                        )}
+                      </div>
+                      {canEdit && (
+                        <Button
+                          size="sm"
+                          onClick={handleSaveStrategyNotes}
+                          disabled={upsertStrategyNotes.isPending}
+                          className="shrink-0"
+                        >
+                          {upsertStrategyNotes.isPending ? (
+                            <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                          ) : (
+                            <Save className="h-3.5 w-3.5 mr-1.5" />
+                          )}
+                          Save notes
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </TabsContent>
               ))}
             </Tabs>

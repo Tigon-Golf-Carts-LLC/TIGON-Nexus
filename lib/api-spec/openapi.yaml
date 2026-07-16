@@ -881,6 +881,58 @@ paths:
               schema:
                 $ref: "#/components/schemas/CompetitorKeywordProfile"
 
+  /websites/{websiteId}/competitors/{competitorId}/strategy-notes:
+    get:
+      operationId: getCompetitorStrategyNotes
+      tags: [competitors]
+      summary: Get strategy notes and instructions for a competitor
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: competitorId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Competitor strategy notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompetitorStrategyNote"
+    put:
+      operationId: upsertCompetitorStrategyNotes
+      tags: [competitors]
+      summary: Save strategy notes and instructions for a competitor (analyst/admin only)
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: competitorId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertCompetitorStrategyNoteBody"
+      responses:
+        "200":
+          description: Saved strategy notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompetitorStrategyNote"
+
   /websites/{websiteId}/serp-recommendations:
     get:
       operationId: getSerpRecommendations
@@ -5719,6 +5771,38 @@ components:
           type: number
         dataForSeoConfigured:
           type: boolean
+
+    CompetitorStrategyNote:
+      type: object
+      required: [competitorId, websiteId]
+      properties:
+        competitorId:
+          type: integer
+        websiteId:
+          type: integer
+        notes:
+          type: ["string", "null"]
+        instructions:
+          type: ["string", "null"]
+        assignedToUserId:
+          type: ["integer", "null"]
+        assignedToName:
+          type: ["string", "null"]
+        assignedToEmail:
+          type: ["string", "null"]
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    UpsertCompetitorStrategyNoteBody:
+      type: object
+      properties:
+        notes:
+          type: ["string", "null"]
+        instructions:
+          type: ["string", "null"]
+        assignedToUserId:
+          type: ["integer", "null"]
 
     DiscoverCompetitorKeywordsInput:
       type: object

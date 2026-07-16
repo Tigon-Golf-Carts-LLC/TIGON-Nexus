@@ -1767,6 +1767,32 @@ export interface CompetitorKeywordProfile {
   dataForSeoConfigured: boolean;
 }
 
+export interface CompetitorStrategyNote {
+  competitorId: number;
+  websiteId: number;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  instructions?: string | null;
+  /** @nullable */
+  assignedToUserId?: number | null;
+  /** @nullable */
+  assignedToName?: string | null;
+  /** @nullable */
+  assignedToEmail?: string | null;
+  /** @nullable */
+  updatedAt?: string | null;
+}
+
+export interface UpsertCompetitorStrategyNoteBody {
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  instructions?: string | null;
+  /** @nullable */
+  assignedToUserId?: number | null;
+}
+
 export interface DiscoverCompetitorKeywordsInput {
   /**
      * @minimum 1

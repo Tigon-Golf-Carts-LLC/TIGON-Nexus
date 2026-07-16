@@ -415,3 +415,39 @@ export const competitorKeywordDiscoveryRunsTable = pgTable(
 );
 export type CompetitorKeywordDiscoveryRun =
   typeof competitorKeywordDiscoveryRunsTable.$inferSelect;
+
+// ── Per-competitor strategy notes & instructions ──────────────────────────────
+// One row per competitor (upserted). Stores freeform strategy notes,
+// targeted instructions (who to send the strategy to), and an optional
+// assignee from the users table.
+export const competitorStrategyNotesTable = pgTable(
+  "competitor_strategy_notes",
+  {
+    id: serial("id").primaryKey(),
+    websiteId: integer("website_id")
+      .notNull()
+      .references(() => websitesTable.id, { onDelete: "cascade" }),
+    competitorId: integer("competitor_id")
+      .notNull()
+      .unique()
+      .references(() => websiteCompetitorsTable.id, { onDelete: "cascade" }),
+    notes: text("notes"),
+    instructions: text("instructions"),
+    assignedToUserId: integer("assigned_to_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    updatedByUserId: integer("updated_by_user_id").references(() => usersTable.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("competitor_strategy_notes_site_idx").on(t.websiteId)],
+);
+
+export const insertCompetitorStrategyNoteSchema = createInsertSchema(
+  competitorStrategyNotesTable,
+).omit({ id: true, updatedAt: true });
+export type InsertCompetitorStrategyNote = z.infer<
+  typeof insertCompetitorStrategyNoteSchema
+>;
+export type CompetitorStrategyNote = typeof competitorStrategyNotesTable.$inferSelect;

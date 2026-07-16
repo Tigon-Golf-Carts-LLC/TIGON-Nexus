@@ -960,6 +960,52 @@ export const DiscoverCompetitorKeywordsResponse = zod.object({
 
 
 /**
+ * @summary Get strategy notes and instructions for a competitor
+ */
+export const GetCompetitorStrategyNotesParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "competitorId": zod.coerce.number()
+})
+
+export const GetCompetitorStrategyNotesResponse = zod.object({
+  "competitorId": zod.number(),
+  "websiteId": zod.number(),
+  "notes": zod.string().nullish(),
+  "instructions": zod.string().nullish(),
+  "assignedToUserId": zod.number().nullish(),
+  "assignedToName": zod.string().nullish(),
+  "assignedToEmail": zod.string().nullish(),
+  "updatedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Save strategy notes and instructions for a competitor (analyst/admin only)
+ */
+export const UpsertCompetitorStrategyNotesParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "competitorId": zod.coerce.number()
+})
+
+export const UpsertCompetitorStrategyNotesBody = zod.object({
+  "notes": zod.string().nullish(),
+  "instructions": zod.string().nullish(),
+  "assignedToUserId": zod.number().nullish()
+})
+
+export const UpsertCompetitorStrategyNotesResponse = zod.object({
+  "competitorId": zod.number(),
+  "websiteId": zod.number(),
+  "notes": zod.string().nullish(),
+  "instructions": zod.string().nullish(),
+  "assignedToUserId": zod.number().nullish(),
+  "assignedToName": zod.string().nullish(),
+  "assignedToEmail": zod.string().nullish(),
+  "updatedAt": zod.coerce.date().nullish()
+})
+
+
+/**
  * @summary Claude per-keyword outranking recommendations (latest generation)
  */
 export const GetSerpRecommendationsParams = zod.object({

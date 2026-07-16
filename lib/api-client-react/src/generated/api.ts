@@ -55,6 +55,7 @@ import type {
   CompetitorInput,
   CompetitorKeywordProfile,
   CompetitorMovements,
+  CompetitorStrategyNote,
   CompletedWorkItem,
   ConnectedApp,
   Connection,
@@ -170,6 +171,7 @@ import type {
   UpdatePostStatusInput,
   UpdateRecommendationUrlInput,
   UpdateSocialPostInput,
+  UpsertCompetitorStrategyNoteBody,
   UptimeSummary,
   User,
   UserRoleUpdate,
@@ -3108,6 +3110,162 @@ export const useDiscoverCompetitorKeywords = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDiscoverCompetitorKeywordsMutationOptions(options));
+    }
+
+export const getGetCompetitorStrategyNotesUrl = (websiteId: number,
+    competitorId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors/${competitorId}/strategy-notes`
+}
+
+/**
+ * @summary Get strategy notes and instructions for a competitor
+ */
+export const getCompetitorStrategyNotes = async (websiteId: number,
+    competitorId: number, options?: RequestInit): Promise<CompetitorStrategyNote> => {
+
+  return customFetch<CompetitorStrategyNote>(getGetCompetitorStrategyNotesUrl(websiteId,competitorId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCompetitorStrategyNotesQueryKey = (websiteId: number,
+    competitorId: number,) => {
+    return [
+    `/api/websites/${websiteId}/competitors/${competitorId}/strategy-notes`
+    ] as const;
+    }
+
+
+export const getGetCompetitorStrategyNotesQueryOptions = <TData = Awaited<ReturnType<typeof getCompetitorStrategyNotes>>, TError = ErrorType<unknown>>(websiteId: number,
+    competitorId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompetitorStrategyNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCompetitorStrategyNotesQueryKey(websiteId,competitorId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompetitorStrategyNotes>>> = ({ signal }) => getCompetitorStrategyNotes(websiteId,competitorId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(websiteId && competitorId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompetitorStrategyNotes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCompetitorStrategyNotesQueryResult = NonNullable<Awaited<ReturnType<typeof getCompetitorStrategyNotes>>>
+export type GetCompetitorStrategyNotesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get strategy notes and instructions for a competitor
+ */
+
+export function useGetCompetitorStrategyNotes<TData = Awaited<ReturnType<typeof getCompetitorStrategyNotes>>, TError = ErrorType<unknown>>(
+ websiteId: number,
+    competitorId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCompetitorStrategyNotes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCompetitorStrategyNotesQueryOptions(websiteId,competitorId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpsertCompetitorStrategyNotesUrl = (websiteId: number,
+    competitorId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors/${competitorId}/strategy-notes`
+}
+
+/**
+ * @summary Save strategy notes and instructions for a competitor (analyst/admin only)
+ */
+export const upsertCompetitorStrategyNotes = async (websiteId: number,
+    competitorId: number,
+    upsertCompetitorStrategyNoteBody: UpsertCompetitorStrategyNoteBody, options?: RequestInit): Promise<CompetitorStrategyNote> => {
+
+  return customFetch<CompetitorStrategyNote>(getUpsertCompetitorStrategyNotesUrl(websiteId,competitorId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertCompetitorStrategyNoteBody,)
+  }
+);}
+
+
+
+
+export const getUpsertCompetitorStrategyNotesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>, TError,{websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>, TError,{websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>}, TContext> => {
+
+const mutationKey = ['upsertCompetitorStrategyNotes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>, {websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>}> = (props) => {
+          const {websiteId,competitorId,data} = props ?? {};
+
+          return  upsertCompetitorStrategyNotes(websiteId,competitorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpsertCompetitorStrategyNotesMutationResult = NonNullable<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>>
+    export type UpsertCompetitorStrategyNotesMutationBody = BodyType<UpsertCompetitorStrategyNoteBody>
+    export type UpsertCompetitorStrategyNotesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Save strategy notes and instructions for a competitor (analyst/admin only)
+ */
+export const useUpsertCompetitorStrategyNotes = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>, TError,{websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>,
+        TError,
+        {websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>},
+        TContext
+      > => {
+      return useMutation(getUpsertCompetitorStrategyNotesMutationOptions(options));
     }
 
 export const getGetSerpRecommendationsUrl = (websiteId: number,) => {

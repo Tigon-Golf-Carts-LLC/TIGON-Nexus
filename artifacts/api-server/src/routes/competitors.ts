@@ -4,6 +4,8 @@ import {
   websitesTable,
   websitePriorityKeywordsTable,
   websiteCompetitorsTable,
+  competitorStrategyNotesTable,
+  usersTable,
   serpRecommendationsTable,
   serpRecommendationStepCompletionsTable,
   type PriorityKeyword,
@@ -548,6 +550,142 @@ router.post(
         return;
       }
       req.log.error({ err }, "Failed to discover competitor keywords");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+// ── Competitor strategy notes & instructions ──────────────────────────────────
+
+router.get(
+  "/websites/:websiteId/competitors/:competitorId/strategy-notes",
+  requireAuth,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const competitorId = Number(req.params.competitorId);
+
+      const row = await db.query.competitorStrategyNotesTable.findFirst({
+        where: and(
+          eq(competitorStrategyNotesTable.websiteId, websiteId),
+          eq(competitorStrategyNotesTable.competitorId, competitorId),
+        ),
+      });
+
+      // Resolve assignee name if present
+      let assignedToName: string | null = null;
+      let assignedToEmail: string | null = null;
+      if (row?.assignedToUserId) {
+        const user = await db.query.usersTable.findFirst({
+          where: eq(usersTable.id, row.assignedToUserId),
+        });
+        assignedToName = user?.name ?? null;
+        assignedToEmail = user?.email ?? null;
+      }
+
+      res.json({
+        competitorId,
+        websiteId,
+        notes: row?.notes ?? null,
+        instructions: row?.instructions ?? null,
+        assignedToUserId: row?.assignedToUserId ?? null,
+        assignedToName,
+        assignedToEmail,
+        updatedAt: row?.updatedAt.toISOString() ?? null,
+      });
+    } catch (err) {
+      req.log.error({ err }, "Failed to get competitor strategy notes");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
+
+const UpsertCompetitorStrategyNoteBody = z.object({
+  notes: z.string().nullable().optional(),
+  instructions: z.string().nullable().optional(),
+  assignedToUserId: z.number().int().nullable().optional(),
+});
+
+router.put(
+  "/websites/:websiteId/competitors/:competitorId/strategy-notes",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const competitorId = Number(req.params.competitorId);
+
+      const competitor = await db.query.websiteCompetitorsTable.findFirst({
+        where: and(
+          eq(websiteCompetitorsTable.id, competitorId),
+          eq(websiteCompetitorsTable.websiteId, websiteId),
+        ),
+      });
+      if (!competitor) {
+        res.status(404).json({ error: "Competitor not found" });
+        return;
+      }
+
+      const parsed = UpsertCompetitorStrategyNoteBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+        return;
+      }
+
+      await db
+        .insert(competitorStrategyNotesTable)
+        .values({
+          websiteId,
+          competitorId,
+          notes: parsed.data.notes ?? null,
+          instructions: parsed.data.instructions ?? null,
+          assignedToUserId: parsed.data.assignedToUserId ?? null,
+          updatedByUserId: req.userId ?? null,
+        })
+        .onConflictDoUpdate({
+          target: competitorStrategyNotesTable.competitorId,
+          set: {
+            notes: parsed.data.notes ?? null,
+            instructions: parsed.data.instructions ?? null,
+            assignedToUserId: parsed.data.assignedToUserId ?? null,
+            updatedByUserId: req.userId ?? null,
+            updatedAt: new Date(),
+          },
+        });
+
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.strategy_notes_update",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Updated strategy notes for competitor ${competitor.domain}`,
+        metadata: { competitorId, domain: competitor.domain },
+      });
+
+      // Return the saved row with resolved assignee
+      let assignedToName: string | null = null;
+      let assignedToEmail: string | null = null;
+      if (parsed.data.assignedToUserId) {
+        const user = await db.query.usersTable.findFirst({
+          where: eq(usersTable.id, parsed.data.assignedToUserId),
+        });
+        assignedToName = user?.name ?? null;
+        assignedToEmail = user?.email ?? null;
+      }
+
+      res.json({
+        competitorId,
+        websiteId,
+        notes: parsed.data.notes ?? null,
+        instructions: parsed.data.instructions ?? null,
+        assignedToUserId: parsed.data.assignedToUserId ?? null,
+        assignedToName,
+        assignedToEmail,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      req.log.error({ err }, "Failed to update competitor strategy notes");
       res.status(500).json({ error: "Internal server error" });
     }
   },
