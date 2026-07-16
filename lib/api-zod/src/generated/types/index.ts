@@ -305,6 +305,8 @@ export * from './socialPostStatus';
 export * from './socialPostTarget';
 export * from './socialPostTargetStatus';
 export * from './statusBreakdownItem';
+export * from './strategyNotesResponse';
+export * from './strategyNotesUpdateRequest';
 export * from './structuredDataResult';
 export * from './structuredDataResultSchemaType';
 export * from './structuredDataResultStatus';

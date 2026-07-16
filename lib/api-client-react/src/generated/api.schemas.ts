@@ -369,6 +369,16 @@ export interface Website {
      * @nullable
      */
   twilioPhoneNumber?: string | null;
+  /**
+     * Free-form strategy notes written by the team for this asset
+     * @nullable
+     */
+  strategyNotes?: string | null;
+  /**
+     * Specific instructions for the team to follow for this asset
+     * @nullable
+     */
+  instructions?: string | null;
   /** @nullable */
   mcShoppingClicks7d?: number | null;
   /** @nullable */
@@ -646,6 +656,20 @@ export interface YoutubeChannel {
 export interface MerchantAccount {
   id: string;
   name: string;
+}
+
+export interface StrategyNotesUpdateRequest {
+  /** @nullable */
+  strategyNotes?: string | null;
+  /** @nullable */
+  instructions?: string | null;
+}
+
+export interface StrategyNotesResponse {
+  /** @nullable */
+  strategyNotes?: string | null;
+  /** @nullable */
+  instructions?: string | null;
 }
 
 export interface YoutubeChannelLinkRequest {

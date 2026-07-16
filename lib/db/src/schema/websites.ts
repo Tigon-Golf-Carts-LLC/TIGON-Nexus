@@ -61,6 +61,9 @@ export const websitesTable = pgTable("websites", {
   mcShoppingImpressions7d: integer("mc_shopping_impressions_7d"),
   // Optional Twilio phone number for call analytics, E.164 format (e.g. +12155551234). One number per asset.
   twilioPhoneNumber: text("twilio_phone_number"),
+  // Per-asset strategy notes and instructions set by the team.
+  strategyNotes: text("strategy_notes"),
+  instructions: text("instructions"),
   lastSynced: timestamp("last_synced"),
   // Per-site AI Search Visibility sub-score (0-100), recomputed by AI-visibility checks.
   aiVisibilityScore: integer("ai_visibility_score"),

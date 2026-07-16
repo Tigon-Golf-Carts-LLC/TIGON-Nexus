@@ -26,14 +26,17 @@ import {
   useUnlinkYoutubeChannel,
   useLinkMerchantCenter,
   useUnlinkMerchantCenter,
+  useUpdateStrategyNotes,
+  useDeleteStrategyNotes,
 } from "@workspace/api-client-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target, Plus, PhoneCall, Pencil, Trash2, Loader2, ShoppingCart } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target, Plus, PhoneCall, Pencil, Trash2, Loader2, ShoppingCart, NotebookPen, Save, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { CallAnalyticsCard } from "@/components/CallAnalyticsCard";
 import { BuyNumberDialog } from "@/components/BuyNumberDialog";
@@ -209,6 +212,53 @@ export default function WebsiteDetail() {
     );
   };
 
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [draftNotes, setDraftNotes] = useState("");
+  const [draftInstructions, setDraftInstructions] = useState("");
+  const [confirmDeleteNotes, setConfirmDeleteNotes] = useState(false);
+  const updateNotes = useUpdateStrategyNotes();
+  const deleteNotes = useDeleteStrategyNotes();
+
+  const startEditNotes = () => {
+    setDraftNotes(website?.strategyNotes ?? "");
+    setDraftInstructions(website?.instructions ?? "");
+    setEditingNotes(true);
+  };
+
+  const cancelEditNotes = () => {
+    setEditingNotes(false);
+    setConfirmDeleteNotes(false);
+  };
+
+  const saveNotes = () => {
+    updateNotes.mutate(
+      { websiteId: id, data: { strategyNotes: draftNotes || null, instructions: draftInstructions || null } },
+      {
+        onSuccess: () => {
+          toast({ title: "Strategy notes saved" });
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteQueryKey(id) });
+          setEditingNotes(false);
+        },
+        onError: () => toast({ title: "Failed to save notes", variant: "destructive" }),
+      }
+    );
+  };
+
+  const clearNotes = () => {
+    deleteNotes.mutate(
+      { websiteId: id },
+      {
+        onSuccess: () => {
+          toast({ title: "Strategy notes cleared" });
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteQueryKey(id) });
+          setEditingNotes(false);
+          setConfirmDeleteNotes(false);
+        },
+        onError: () => toast({ title: "Failed to clear notes", variant: "destructive" }),
+      }
+    );
+  };
+
   const topQueriesRows = detail?.topQueries ?? [];
   const {
     sorted: sortedTopQueries,
@@ -363,6 +413,98 @@ export default function WebsiteDetail() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Strategy Notes */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <NotebookPen className="h-4 w-4" /> Strategy Notes & Instructions
+          </CardTitle>
+          {!editingNotes && (
+            <Button variant="outline" size="sm" onClick={startEditNotes}>
+              <Pencil className="h-3.5 w-3.5 mr-1" />
+              {website.strategyNotes || website.instructions ? "Edit" : "Add notes"}
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent>
+          {editingNotes ? (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-muted-foreground">Strategy Notes</label>
+                <Textarea
+                  value={draftNotes}
+                  onChange={(e) => setDraftNotes(e.target.value)}
+                  placeholder="High-level strategy for this asset — goals, positioning, key initiatives…"
+                  className="min-h-[100px] resize-y text-sm"
+                  maxLength={20000}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-muted-foreground">Instructions</label>
+                <Textarea
+                  value={draftInstructions}
+                  onChange={(e) => setDraftInstructions(e.target.value)}
+                  placeholder="Specific team instructions — tone, content rules, things to avoid…"
+                  className="min-h-[100px] resize-y text-sm"
+                  maxLength={20000}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  {(website.strategyNotes || website.instructions) && !confirmDeleteNotes && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive"
+                      onClick={() => setConfirmDeleteNotes(true)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-1" /> Clear all
+                    </Button>
+                  )}
+                  {confirmDeleteNotes && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-destructive">Clear all notes?</span>
+                      <Button size="sm" variant="destructive" onClick={clearNotes} disabled={deleteNotes.isPending}>
+                        {deleteNotes.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />} Yes, clear
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteNotes(false)}>Cancel</Button>
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="ghost" size="sm" onClick={cancelEditNotes}>
+                    <X className="h-3.5 w-3.5 mr-1" /> Cancel
+                  </Button>
+                  <Button size="sm" onClick={saveNotes} disabled={updateNotes.isPending}>
+                    {updateNotes.isPending && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
+                    <Save className="h-3.5 w-3.5 mr-1" /> Save
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : website.strategyNotes || website.instructions ? (
+            <div className="space-y-4">
+              {website.strategyNotes && (
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Strategy Notes</div>
+                  <p className="text-sm whitespace-pre-wrap leading-relaxed">{website.strategyNotes}</p>
+                </div>
+              )}
+              {website.instructions && (
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Instructions</div>
+                  <p className="text-sm whitespace-pre-wrap leading-relaxed">{website.instructions}</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground py-1">
+              No strategy notes yet. Add notes to guide the team's work on this asset.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Main Content Grid */}
       <div className="grid gap-6 lg:grid-cols-3">

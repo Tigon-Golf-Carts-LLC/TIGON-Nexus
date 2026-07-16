@@ -155,6 +155,8 @@ import type {
   SlackWebhookInput,
   SlackWebhookStatus,
   SocialPost,
+  StrategyNotesResponse,
+  StrategyNotesUpdateRequest,
   SyncJobStatus,
   SyncTriggerInput,
   TechnicalConfig,
@@ -2424,6 +2426,148 @@ export const useUnlinkMerchantCenter = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUnlinkMerchantCenterMutationOptions(options));
+    }
+
+export const getUpdateStrategyNotesUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/strategy-notes`
+}
+
+/**
+ * @summary Update strategy notes and instructions for a website
+ */
+export const updateStrategyNotes = async (websiteId: number,
+    strategyNotesUpdateRequest: StrategyNotesUpdateRequest, options?: RequestInit): Promise<StrategyNotesResponse> => {
+
+  return customFetch<StrategyNotesResponse>(getUpdateStrategyNotesUrl(websiteId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      strategyNotesUpdateRequest,)
+  }
+);}
+
+
+
+
+export const getUpdateStrategyNotesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStrategyNotes>>, TError,{websiteId: number;data: BodyType<StrategyNotesUpdateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStrategyNotes>>, TError,{websiteId: number;data: BodyType<StrategyNotesUpdateRequest>}, TContext> => {
+
+const mutationKey = ['updateStrategyNotes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStrategyNotes>>, {websiteId: number;data: BodyType<StrategyNotesUpdateRequest>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  updateStrategyNotes(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStrategyNotesMutationResult = NonNullable<Awaited<ReturnType<typeof updateStrategyNotes>>>
+    export type UpdateStrategyNotesMutationBody = BodyType<StrategyNotesUpdateRequest>
+    export type UpdateStrategyNotesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update strategy notes and instructions for a website
+ */
+export const useUpdateStrategyNotes = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStrategyNotes>>, TError,{websiteId: number;data: BodyType<StrategyNotesUpdateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateStrategyNotes>>,
+        TError,
+        {websiteId: number;data: BodyType<StrategyNotesUpdateRequest>},
+        TContext
+      > => {
+      return useMutation(getUpdateStrategyNotesMutationOptions(options));
+    }
+
+export const getDeleteStrategyNotesUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/strategy-notes`
+}
+
+/**
+ * @summary Clear (delete) all strategy notes and instructions for a website
+ */
+export const deleteStrategyNotes = async (websiteId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteStrategyNotesUrl(websiteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteStrategyNotesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStrategyNotes>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteStrategyNotes>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['deleteStrategyNotes'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStrategyNotes>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  deleteStrategyNotes(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteStrategyNotesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStrategyNotes>>>
+
+    export type DeleteStrategyNotesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Clear (delete) all strategy notes and instructions for a website
+ */
+export const useDeleteStrategyNotes = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStrategyNotes>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteStrategyNotes>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteStrategyNotesMutationOptions(options));
     }
 
 export const getListPriorityKeywordsUrl = (websiteId: number,) => {

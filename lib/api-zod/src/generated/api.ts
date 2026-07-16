@@ -322,6 +322,8 @@ export const ListWebsitesResponseItem = zod.object({
   "mcProductsDisapproved": zod.number().nullish(),
   "mcProductsPending": zod.number().nullish(),
   "twilioPhoneNumber": zod.string().nullish().describe('E.164 phone number assigned to this asset for Twilio call tracking'),
+  "strategyNotes": zod.string().nullish().describe('Free-form strategy notes written by the team for this asset'),
+  "instructions": zod.string().nullish().describe('Specific instructions for the team to follow for this asset'),
   "mcShoppingClicks7d": zod.number().nullish(),
   "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
@@ -376,6 +378,8 @@ export const GetWebsiteResponse = zod.object({
   "mcProductsDisapproved": zod.number().nullish(),
   "mcProductsPending": zod.number().nullish(),
   "twilioPhoneNumber": zod.string().nullish().describe('E.164 phone number assigned to this asset for Twilio call tracking'),
+  "strategyNotes": zod.string().nullish().describe('Free-form strategy notes written by the team for this asset'),
+  "instructions": zod.string().nullish().describe('Specific instructions for the team to follow for this asset'),
   "mcShoppingClicks7d": zod.number().nullish(),
   "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
@@ -468,6 +472,8 @@ export const ToggleWebsiteStarResponse = zod.object({
   "mcProductsDisapproved": zod.number().nullish(),
   "mcProductsPending": zod.number().nullish(),
   "twilioPhoneNumber": zod.string().nullish().describe('E.164 phone number assigned to this asset for Twilio call tracking'),
+  "strategyNotes": zod.string().nullish().describe('Free-form strategy notes written by the team for this asset'),
+  "instructions": zod.string().nullish().describe('Specific instructions for the team to follow for this asset'),
   "mcShoppingClicks7d": zod.number().nullish(),
   "mcShoppingImpressions7d": zod.number().nullish(),
   "createdAt": zod.coerce.date()
@@ -704,6 +710,32 @@ export const LinkMerchantCenterResponse = zod.object({
  * @summary Unlink the Merchant Center account from a website (admin/analyst only)
  */
 export const UnlinkMerchantCenterParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Update strategy notes and instructions for a website
+ */
+export const UpdateStrategyNotesParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const UpdateStrategyNotesBody = zod.object({
+  "strategyNotes": zod.string().nullish(),
+  "instructions": zod.string().nullish()
+})
+
+export const UpdateStrategyNotesResponse = zod.object({
+  "strategyNotes": zod.string().nullish(),
+  "instructions": zod.string().nullish()
+})
+
+
+/**
+ * @summary Clear (delete) all strategy notes and instructions for a website
+ */
+export const DeleteStrategyNotesParams = zod.object({
   "websiteId": zod.coerce.number()
 })
 

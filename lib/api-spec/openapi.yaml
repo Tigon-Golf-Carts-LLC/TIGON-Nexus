@@ -684,6 +684,44 @@ paths:
         "204":
           description: Unlinked
 
+  /websites/{websiteId}/strategy-notes:
+    put:
+      operationId: updateStrategyNotes
+      tags: [websites]
+      summary: Update strategy notes and instructions for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StrategyNotesUpdateRequest"
+      responses:
+        "200":
+          description: Updated strategy notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StrategyNotesResponse"
+    delete:
+      operationId: deleteStrategyNotes
+      tags: [websites]
+      summary: Clear (delete) all strategy notes and instructions for a website
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Cleared
+
   # ─── Competitors & Share of Voice ────────────────────────────────────────────
 
   /websites/{websiteId}/keywords:
@@ -3948,6 +3986,12 @@ components:
         twilioPhoneNumber:
           type: ["string", "null"]
           description: E.164 phone number assigned to this asset for Twilio call tracking
+        strategyNotes:
+          type: ["string", "null"]
+          description: Free-form strategy notes written by the team for this asset
+        instructions:
+          type: ["string", "null"]
+          description: Specific instructions for the team to follow for this asset
         mcShoppingClicks7d:
           type: ["integer", "null"]
         mcShoppingImpressions7d:
@@ -4348,6 +4392,23 @@ components:
           type: string
         name:
           type: string
+
+    StrategyNotesUpdateRequest:
+      type: object
+      properties:
+        strategyNotes:
+          type: ["string", "null"]
+        instructions:
+          type: ["string", "null"]
+
+    StrategyNotesResponse:
+      type: object
+      required: []
+      properties:
+        strategyNotes:
+          type: ["string", "null"]
+        instructions:
+          type: ["string", "null"]
 
     YoutubeChannelLinkRequest:
       type: object

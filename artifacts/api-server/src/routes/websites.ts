@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod/v4";
 import {
   db,
   websitesTable,
@@ -713,6 +714,91 @@ router.delete("/websites/:websiteId/merchant-center", requireAuth, async (req, r
     res.status(204).send();
   } catch (err) {
     req.log.error({ err }, "Failed to unlink Merchant Center account");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Strategy notes ────────────────────────────────────────────────────────────
+
+router.put("/websites/:websiteId/strategy-notes", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const bodySchema = z.object({
+      strategyNotes: z.string().max(20000).nullable().optional(),
+      instructions: z.string().max(20000).nullable().optional(),
+    });
+    const parsed = bodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid body", details: parsed.error.flatten() });
+      return;
+    }
+    const { strategyNotes, instructions } = parsed.data;
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const update: Partial<{ strategyNotes: string | null; instructions: string | null }> = {};
+    if (strategyNotes !== undefined) update.strategyNotes = strategyNotes;
+    if (instructions !== undefined) update.instructions = instructions;
+
+    const [updated] = await db
+      .update(websitesTable)
+      .set(update)
+      .where(eq(websitesTable.id, websiteId))
+      .returning({ strategyNotes: websitesTable.strategyNotes, instructions: websitesTable.instructions });
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "website.strategy_notes_updated",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Updated strategy notes for "${website.domain}"`,
+      metadata: {},
+    });
+
+    res.json(updated);
+  } catch (err) {
+    req.log.error({ err }, "Failed to update strategy notes");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/websites/:websiteId/strategy-notes", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    await db
+      .update(websitesTable)
+      .set({ strategyNotes: null, instructions: null })
+      .where(eq(websitesTable.id, websiteId));
+
+    await writeAuditLog({
+      actorUserId: req.userId,
+      actorEmail: req.userEmail,
+      action: "website.strategy_notes_deleted",
+      entityType: "website",
+      entityId: websiteId,
+      summary: `Cleared strategy notes for "${website.domain}"`,
+      metadata: {},
+    });
+
+    res.status(204).send();
+  } catch (err) {
+    req.log.error({ err }, "Failed to clear strategy notes");
     res.status(500).json({ error: "Internal server error" });
   }
 });
