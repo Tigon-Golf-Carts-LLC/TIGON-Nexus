@@ -1114,22 +1114,26 @@ router.delete(
 );
 
 router.post("/serp-tracking/run", requireAuth, requireAnalyst, async (req, res) => {
-  try {
-    if (!dataForSeoConfigured() && !simulatedDataEnabled()) {
-      res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
-      return;
-    }
-    const result = await runSerpTracking({
-      force: true,
-      actorUserId: req.userId ?? null,
-      actorEmail: req.userEmail ?? null,
-      triggeredBy: "manual",
-    });
-    res.status(202).json(result);
-  } catch (err) {
-    req.log.error({ err }, "Failed to run SERP tracking");
-    res.status(500).json({ error: "Internal server error" });
+  if (!dataForSeoConfigured() && !simulatedDataEnabled()) {
+    res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+    return;
   }
+  const actorUserId = req.userId ?? null;
+  const actorEmail = req.userEmail ?? null;
+  // Respond immediately — the scan can take minutes with many keywords.
+  res.status(202).json({
+    sitesTracked: 0,
+    snapshotsWritten: 0,
+    queries: 0,
+    costUsd: 0,
+    message: "Scan started in background. Results will appear shortly.",
+  });
+  // Fire-and-forget in the background.
+  setImmediate(() => {
+    runSerpTracking({ force: true, actorUserId, actorEmail, triggeredBy: "manual" }).catch(
+      (err) => req.log.error({ err }, "Background SERP tracking run failed"),
+    );
+  });
 });
 
 router.post(
@@ -1137,27 +1141,32 @@ router.post(
   requireAuth,
   requireAnalyst,
   async (req, res) => {
-    try {
-      const websiteId = Number(req.params.websiteId);
-      const website = await findWebsite(websiteId);
-      if (!website) {
-        res.status(404).json({ error: "Website not found" });
-        return;
-      }
-      if (!dataForSeoConfigured() && !simulatedDataEnabled()) {
-        res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
-        return;
-      }
-      const result = await runSerpTrackingForSite(websiteId, {
-        actorUserId: req.userId ?? null,
-        actorEmail: req.userEmail ?? null,
-        triggeredBy: "manual_site",
-      });
-      res.status(202).json(result);
-    } catch (err) {
-      req.log.error({ err }, "Failed to run single-site SERP tracking");
-      res.status(500).json({ error: "Internal server error" });
+    const websiteId = Number(req.params.websiteId);
+    const website = await findWebsite(websiteId);
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
     }
+    if (!dataForSeoConfigured() && !simulatedDataEnabled()) {
+      res.status(400).json({ error: SIMULATED_DISABLED_MESSAGE });
+      return;
+    }
+    const actorUserId = req.userId ?? null;
+    const actorEmail = req.userEmail ?? null;
+    // Respond immediately — the scan can take minutes with many keywords.
+    res.status(202).json({
+      sitesTracked: 0,
+      snapshotsWritten: 0,
+      queries: 0,
+      costUsd: 0,
+      message: "Scan started in background. Results will appear shortly.",
+    });
+    // Fire-and-forget in the background.
+    setImmediate(() => {
+      runSerpTrackingForSite(websiteId, { actorUserId, actorEmail, triggeredBy: "manual_site" }).catch(
+        (err) => req.log.error({ err }, "Background single-site SERP scan failed"),
+      );
+    });
   },
 );
 

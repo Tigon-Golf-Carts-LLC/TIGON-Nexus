@@ -736,10 +736,16 @@ export default function ShareOfVoice() {
     runScan.mutate(
       { websiteId: id },
       {
-        onSuccess: (data) => {
-          invalidateConfig();
-          invalidateAnalytics();
-          toast({ title: "Scan complete", description: data.message });
+        onSuccess: () => {
+          toast({
+            title: "Scan started",
+            description: "Ranking data is being pulled in the background. Refresh in a minute to see results.",
+          });
+          // Delay the refetch so background work has time to complete
+          setTimeout(() => {
+            invalidateConfig();
+            invalidateAnalytics();
+          }, 60_000);
         },
         onError: (err) =>
           toast({ title: "Scan failed", description: err.message, variant: "destructive" }),
