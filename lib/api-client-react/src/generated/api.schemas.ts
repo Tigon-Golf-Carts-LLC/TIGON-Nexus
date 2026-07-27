@@ -1271,6 +1271,8 @@ export interface SocialPost {
   websiteId?: number | null;
   /** @nullable */
   websiteDomain?: string | null;
+  /** @nullable */
+  websiteDisplayName?: string | null;
   authorUserId: number;
   /** @nullable */
   authorName?: string | null;

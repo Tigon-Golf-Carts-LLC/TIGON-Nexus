@@ -5347,6 +5347,8 @@ components:
           type: ["integer", "null"]
         websiteDomain:
           type: ["string", "null"]
+        websiteDisplayName:
+          type: ["string", "null"]
         authorUserId:
           type: integer
         authorName:

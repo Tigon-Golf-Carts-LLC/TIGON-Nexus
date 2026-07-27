@@ -5,6 +5,7 @@ import {
   useRunDiscovery,
   useUpdateDiscovery,
   useGetMe,
+  type Discovery,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,10 +75,6 @@ function HealthDot({ score }: { score: number | null | undefined }) {
     </span>
   );
 }
-
-type Discovery = ReturnType<typeof useListDiscoveries>["data"] extends (infer T)[] | undefined
-  ? T
-  : never;
 
 function DiscoveryCard({
   discovery,

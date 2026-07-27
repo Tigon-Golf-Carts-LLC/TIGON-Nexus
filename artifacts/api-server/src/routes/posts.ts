@@ -85,6 +85,7 @@ function formatPost(
   p: SocialPost,
   targets: SocialPostTarget[],
   websiteDomain: string | null,
+  websiteDisplayName: string | null,
   authorName: string | null,
 ) {
   return {
@@ -94,6 +95,7 @@ function formatPost(
     status: p.status,
     websiteId: p.websiteId ?? null,
     websiteDomain,
+    websiteDisplayName,
     authorUserId: p.authorUserId,
     authorName,
     mediaUrls: p.mediaUrls ?? [],
@@ -126,7 +128,13 @@ async function loadPostResponse(post: SocialPost) {
     where: eq(usersTable.id, post.authorUserId),
   });
 
-  return formatPost(post, targets, website?.domain ?? null, author?.name ?? author?.email ?? null);
+  return formatPost(
+    post,
+    targets,
+    website?.domain ?? null,
+    website?.displayName ?? website?.domain ?? null,
+    author?.name ?? author?.email ?? null,
+  );
 }
 
 router.get("/posts", requireAuth, async (req, res) => {
