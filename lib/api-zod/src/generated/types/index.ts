@@ -128,6 +128,7 @@ export * from './dataSourceSettingSyncFrequency';
 export * from './deleteReplitProject200';
 export * from './discoverCompetitorKeywordsInput';
 export * from './discovery';
+export * from './discoveryAsset';
 export * from './discoveryRunResult';
 export * from './discoveryStatus';
 export * from './discoveryUpdateInput';

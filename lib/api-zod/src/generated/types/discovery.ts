@@ -5,6 +5,7 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { DiscoveryAsset } from './discoveryAsset';
 import type { DiscoveryStatus } from './discoveryStatus';
 
 export interface Discovery {
@@ -17,4 +18,5 @@ export interface Discovery {
   /** @nullable */
   message?: string | null;
   discoveredAt: Date;
+  asset?: DiscoveryAsset | null;
 }

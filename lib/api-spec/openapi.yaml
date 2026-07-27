@@ -4604,6 +4604,32 @@ components:
 
     # ── Discoveries ────────────────────────────────────────────────────────
 
+    DiscoveryAsset:
+      type: object
+      required: [id, domain, displayName, dataStatus, healthScore]
+      properties:
+        id:
+          type: integer
+        domain:
+          type: string
+        displayName:
+          type: string
+        dataStatus:
+          type: string
+        healthScore:
+          type: ["integer", "null"]
+        clicks7d:
+          type: integer
+        impressions7d:
+          type: integer
+        lastSynced:
+          type: ["string", "null"]
+          format: date-time
+        tags:
+          type: array
+          items:
+            type: string
+
     Discovery:
       type: object
       required: [id, domain, source, status, discoveredAt]
@@ -4624,6 +4650,9 @@ components:
         discoveredAt:
           type: string
           format: date-time
+        asset:
+          $ref: "#/components/schemas/DiscoveryAsset"
+          nullable: true
 
     DiscoveryUpdateInput:
       type: object

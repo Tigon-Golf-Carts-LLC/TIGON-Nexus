@@ -2145,7 +2145,18 @@ export const ListDiscoveriesResponseItem = zod.object({
   "websiteId": zod.number().nullish(),
   "status": zod.enum(['new', 'reviewed', 'dismissed', 'merged']),
   "message": zod.string().nullish(),
-  "discoveredAt": zod.coerce.date()
+  "discoveredAt": zod.coerce.date(),
+  "asset": zod.object({
+  "id": zod.number(),
+  "domain": zod.string(),
+  "displayName": zod.string(),
+  "dataStatus": zod.string(),
+  "healthScore": zod.number().nullable(),
+  "clicks7d": zod.number().optional(),
+  "impressions7d": zod.number().optional(),
+  "lastSynced": zod.coerce.date().nullish(),
+  "tags": zod.array(zod.string()).optional()
+}).nullish()
 })
 export const ListDiscoveriesResponse = zod.array(ListDiscoveriesResponseItem)
 
@@ -2168,7 +2179,18 @@ export const UpdateDiscoveryResponse = zod.object({
   "websiteId": zod.number().nullish(),
   "status": zod.enum(['new', 'reviewed', 'dismissed', 'merged']),
   "message": zod.string().nullish(),
-  "discoveredAt": zod.coerce.date()
+  "discoveredAt": zod.coerce.date(),
+  "asset": zod.object({
+  "id": zod.number(),
+  "domain": zod.string(),
+  "displayName": zod.string(),
+  "dataStatus": zod.string(),
+  "healthScore": zod.number().nullable(),
+  "clicks7d": zod.number().optional(),
+  "impressions7d": zod.number().optional(),
+  "lastSynced": zod.coerce.date().nullish(),
+  "tags": zod.array(zod.string()).optional()
+}).nullish()
 })
 
 

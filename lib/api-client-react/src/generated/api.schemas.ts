@@ -748,6 +748,20 @@ export interface MerchantOverview {
   products?: MerchantProduct[];
 }
 
+export interface DiscoveryAsset {
+  id: number;
+  domain: string;
+  displayName: string;
+  dataStatus: string;
+  /** @nullable */
+  healthScore: number | null;
+  clicks7d?: number;
+  impressions7d?: number;
+  /** @nullable */
+  lastSynced?: string | null;
+  tags?: string[];
+}
+
 export type DiscoveryStatus = typeof DiscoveryStatus[keyof typeof DiscoveryStatus];
 
 
@@ -768,6 +782,7 @@ export interface Discovery {
   /** @nullable */
   message?: string | null;
   discoveredAt: string;
+  asset?: DiscoveryAsset | null;
 }
 
 export type DiscoveryUpdateInputStatus = typeof DiscoveryUpdateInputStatus[keyof typeof DiscoveryUpdateInputStatus];
