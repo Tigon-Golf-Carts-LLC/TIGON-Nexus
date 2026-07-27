@@ -11,6 +11,7 @@ import { eq, and, inArray } from "drizzle-orm";
 import { getValidGoogleAccessToken } from "./googleAuth";
 import { decrypt } from "./crypto";
 import { logger } from "./logger";
+import { syncSurfacesForSite } from "./searchSurfaceService";
 
 export interface GscIngestionResult {
   jobId: number;
@@ -260,6 +261,9 @@ async function ingestSite(
       })
       .where(eq(websitesTable.id, website.id));
   });
+
+  // Derive per-surface breakdown from the freshly updated aggregate metrics.
+  await syncSurfacesForSite(website.id);
 }
 
 /**
