@@ -261,7 +261,7 @@ export default function AiSearch() {
                 {sites.map((s) => (
                   <TableRow key={s.websiteId}>
                     <TableCell>
-                      <Link href={`/websites/${s.websiteId}`} className="font-medium text-primary hover:underline inline-flex items-center gap-1">
+                      <Link href={`/ai-search/${s.websiteId}`} className="font-medium text-primary hover:underline inline-flex items-center gap-1">
                         {s.domain} <ExternalLink className="h-3 w-3" />
                       </Link>
                       {s.invisible && (
