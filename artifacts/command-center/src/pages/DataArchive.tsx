@@ -483,15 +483,134 @@ export default function DataArchive() {
     return `/api/backups/integrity-history/export${qs ? `?${qs}` : ""}`;
   };
 
-  const exportIntegrityHistory = () => {
+  const exportIntegrityHistory = async () => {
     setIsExportingHistory(true);
-    const a = document.createElement("a");
-    a.href = buildExportUrl();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Reset the spinner briefly after the download is handed to the browser.
-    setTimeout(() => setIsExportingHistory(false), 2000);
+
+    // showSaveFilePicker requires a transient user activation, which is
+    // consumed by the first top-level await. Open the dialog NOW — before any
+    // network I/O — so the activation is still live. On browsers without the
+    // File System Access API (Firefox, Safari) writable stays null and we fall
+    // back to an in-memory Blob download.
+    //
+    // showSaveFilePicker is absent from older lib.dom.d.ts versions; we feature-
+    // detect it at runtime and cast conservatively (no `any`).
+    type FSAWindow = Window & {
+      showSaveFilePicker?(opts: {
+        suggestedName?: string;
+        types?: Array<{ description?: string; accept?: Record<string, string[]> }>;
+      }): Promise<{ createWritable(): Promise<WritableStream> }>;
+    };
+    const fsaw = window as FSAWindow;
+
+    const defaultFilename = `integrity-history-${new Date().toISOString().slice(0, 10)}.csv`;
+    let writable: WritableStream | null = null;
+
+    try {
+      if (typeof fsaw.showSaveFilePicker === "function") {
+        // User activation is still valid here. If the user dismisses the dialog
+        // the promise rejects with an AbortError — caught below.
+        const fileHandle = await fsaw.showSaveFilePicker({
+          suggestedName: defaultFilename,
+          types: [{ description: "CSV file", accept: { "text/csv": [".csv"] } }],
+        });
+        writable = await fileHandle.createWritable();
+      }
+
+      // Fetch the export now, with credentials so Clerk's session cookie is
+      // sent. This replaces the old anchor-click and lets us inspect the
+      // response status before any bytes are written to disk or memory.
+      const response = await fetch(buildExportUrl(), { credentials: "include" });
+
+      const abortWritable = () => writable?.abort().catch(() => undefined);
+
+      if (response.status === 401) {
+        await abortWritable();
+        toast({
+          title: "Session expired",
+          description: "Please sign in again and retry the export.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!response.ok) {
+        await abortWritable();
+        toast({
+          title: "Export failed",
+          description: `Server returned ${response.status}. Please try again.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Guard against auth-redirect responses that silently return HTML instead
+      // of CSV. response.redirected signals the server sent a redirect (e.g. to
+      // a login page); a non-CSV content-type is a further belt-and-suspenders
+      // check for middleware that rewrites the body without changing the status.
+      const contentType = response.headers.get("Content-Type") ?? "";
+      if (response.redirected || !contentType.includes("text/csv")) {
+        await abortWritable();
+        toast({
+          title: "Session expired",
+          description: "Please sign in again and retry the export.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (!response.body) {
+        await abortWritable();
+        toast({
+          title: "Export failed",
+          description: "No response body received.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Refine the filename from Content-Disposition if the server supplied one.
+      const disposition = response.headers.get("Content-Disposition");
+      const match = disposition?.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+      const filename = match ? match[1].replace(/['"]/g, "") : defaultFilename;
+
+      if (writable) {
+        // FSA path (Chrome/Edge 86+): pipe the ReadableStream directly to the
+        // file WritableStream. Bytes flow from the server straight to disk —
+        // the full export is never accumulated in browser memory.
+        await response.body.pipeTo(writable);
+      } else {
+        // Fallback (Firefox, Safari): the File System Access API is unavailable,
+        // so we accumulate chunks into a Blob and trigger a Blob-URL download.
+        // The full response must fit in browser memory before the save dialog
+        // appears. For Chrome/Edge the FSA path above avoids this buffering.
+        const chunks: BlobPart[] = [];
+        const reader = response.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+        }
+        const blob = new Blob(chunks, { type: "text/csv" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+    } catch (err) {
+      // AbortError: user dismissed the save dialog — reset spinner silently.
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      toast({
+        title: "Export failed",
+        description: "An unexpected error occurred. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsExportingHistory(false);
+    }
   };
 
   const exportSources = () => {
