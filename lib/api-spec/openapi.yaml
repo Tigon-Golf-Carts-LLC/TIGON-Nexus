@@ -3200,6 +3200,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/ScheduledIntegrityResult"
 
+  /backups/integrity-history/export:
+    get:
+      operationId: exportIntegrityHistoryCsv
+      tags: [archive]
+      summary: Stream the full integrity-check history as a CSV file (admin only)
+      description: >-
+        Streams CSV rows directly from the database in 500-row batches without
+        buffering the full result set. Accepts the same date-range and outcome
+        filters as the paged history endpoint. Responds with Content-Disposition
+        attachment so browsers trigger a file download automatically.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Inclusive lower bound (ISO date or datetime) on the check timestamp.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: Inclusive upper bound (ISO date or datetime) on the check timestamp.
+          schema:
+            type: string
+        - name: outcome
+          in: query
+          required: false
+          description: Filter by verdict.
+          schema:
+            $ref: "#/components/schemas/IntegrityOutcome"
+      responses:
+        "200":
+          description: CSV file streamed row-by-row (never fully buffered server-side)
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+
   /backups/integrity-history:
     get:
       operationId: getIntegrityHistory

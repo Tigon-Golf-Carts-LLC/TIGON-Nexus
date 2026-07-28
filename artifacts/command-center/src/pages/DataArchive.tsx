@@ -11,7 +11,6 @@ import {
   useUpdateIntegritySchedule,
   useGetIntegrityHistory,
   getGetIntegrityHistoryQueryKey,
-  getIntegrityHistory,
   downloadBackup,
   useGetMe,
   IntegrityCadence,
@@ -62,7 +61,6 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
-import { collectIntegrityHistoryPages } from "@/lib/exportIntegrityHistory";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
 
@@ -322,7 +320,6 @@ export default function DataArchive() {
   }
 
   const [isExportingHistory, setIsExportingHistory] = useState(false);
-  const [exportProgress, setExportProgress] = useState<number | null>(null);
 
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [restoreResult, setRestoreResult] = useState<RestoreCheckResult | null>(null);
@@ -475,52 +472,26 @@ export default function DataArchive() {
     { initialKey: "when", initialDir: "desc" },
   );
 
-  // Rows fetched per page during a chunked export. Large enough to minimise
-  // round-trips; small enough to keep each request fast and memory bounded.
-  const EXPORT_PAGE_SIZE = 500;
+  // Build the streaming CSV export URL from the current active filters. The
+  // server streams rows directly — the browser never accumulates the full set.
+  const buildExportUrl = () => {
+    const params = new URLSearchParams();
+    if (historyFilters.from) params.set("from", historyFilters.from);
+    if (historyFilters.to) params.set("to", historyFilters.to);
+    if (historyFilters.outcome) params.set("outcome", historyFilters.outcome);
+    const qs = params.toString();
+    return `/api/backups/integrity-history/export${qs ? `?${qs}` : ""}`;
+  };
 
-  const exportIntegrityHistory = async () => {
+  const exportIntegrityHistory = () => {
     setIsExportingHistory(true);
-    setExportProgress(0);
-    try {
-      const all = await collectIntegrityHistoryPages(
-        getIntegrityHistory,
-        historyFilters,
-        EXPORT_PAGE_SIZE,
-        setExportProgress,
-      );
-
-      if (all === null) {
-        toast({ title: "Nothing to export", description: "No checks match these filters." });
-        return;
-      }
-
-      setExportProgress(100);
-
-      exportToCsv("integrity-check-history", all, [
-        { header: "When", accessor: (h) => new Date(h.createdAt).toISOString() },
-        { header: "Trigger", accessor: (h) => h.triggeredBy },
-        {
-          header: "Outcome",
-          accessor: (h) =>
-            !h.ran
-              ? "Skipped"
-              : h.integrityOk === true
-                ? "Passed"
-                : h.integrityOk === false
-                  ? "Failed"
-                  : "Inconclusive",
-        },
-        { header: "Backup", accessor: (h) => (h.backupId != null ? `#${h.backupId}` : "") },
-        { header: "Alerted", accessor: (h) => (h.alerted ? "yes" : "no") },
-        { header: "Detail", accessor: (h) => h.message },
-      ]);
-    } catch {
-      toast({ title: "Export failed", variant: "destructive" });
-    } finally {
-      setIsExportingHistory(false);
-      setExportProgress(null);
-    }
+    const a = document.createElement("a");
+    a.href = buildExportUrl();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Reset the spinner briefly after the download is handed to the browser.
+    setTimeout(() => setIsExportingHistory(false), 2000);
   };
 
   const exportSources = () => {
@@ -954,16 +925,14 @@ export default function DataArchive() {
                 size="sm"
                 onClick={exportIntegrityHistory}
                 disabled={historyTotal === 0 || isExportingHistory}
-                title="Download every matching integrity-check (all pages) as CSV"
+                title="Download every matching integrity-check as CSV (streamed)"
               >
                 {isExportingHistory ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   <Download className="mr-2 h-4 w-4" />
                 )}
-                {isExportingHistory && exportProgress !== null
-                  ? `Exporting… ${exportProgress}%`
-                  : "Export CSV"}
+                {isExportingHistory ? "Exporting…" : "Export CSV"}
               </Button>
             </div>
             <div className="flex flex-wrap items-end gap-3 pt-2">

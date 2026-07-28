@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
 import { getDataArchive } from "../lib/archiveService";
 import {
@@ -11,6 +12,7 @@ import {
   runScheduledIntegrityCheck,
   setIntegrityCadence,
   getIntegrityHistory,
+  streamIntegrityHistoryCsv,
   INTEGRITY_CADENCES,
   INTEGRITY_OUTCOMES,
   BackupError,
@@ -166,6 +168,59 @@ router.post("/backups/integrity-check", requireAuth, requireAdmin, async (req, r
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+// ── Streaming CSV export of the full integrity-check history (admin) ─────────
+router.get(
+  "/backups/integrity-history/export",
+  requireAuth,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const outcomeRaw = req.query.outcome;
+      let outcome: IntegrityOutcome | null = null;
+      if (typeof outcomeRaw === "string" && outcomeRaw !== "") {
+        if (!(INTEGRITY_OUTCOMES as readonly string[]).includes(outcomeRaw)) {
+          res.status(400).json({
+            error: `Invalid outcome; expected one of: ${INTEGRITY_OUTCOMES.join(", ")}`,
+          });
+          return;
+        }
+        outcome = outcomeRaw as IntegrityOutcome;
+      }
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="integrity-check-history-${stamp}.csv"`,
+      );
+
+      const generator = streamIntegrityHistoryCsv({
+        from: parseDateParam(req.query.from as string | string[] | undefined),
+        to: parseDateParam(req.query.to as string | string[] | undefined),
+        outcome,
+      });
+
+      const readable = Readable.from(generator, { objectMode: false });
+
+      readable.on("error", (err) => {
+        req.log.error({ err }, "Error streaming integrity-history CSV");
+        if (!res.headersSent) {
+          res.status(500).json({ error: "Stream failed" });
+        } else {
+          res.destroy(err);
+        }
+      });
+
+      readable.pipe(res);
+    } catch (err) {
+      req.log.error({ err }, "Failed to start integrity-history export stream");
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Internal server error" });
+      }
+    }
+  },
+);
 
 // ── Full searchable integrity-check history (admin) ──────────────────────────
 function parseDateParam(raw: string | string[] | undefined): Date | null {

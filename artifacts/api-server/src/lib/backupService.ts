@@ -924,9 +924,7 @@ export interface IntegrityHistoryList {
  *   failed       → ran = true  AND integrityOk = false
  *   inconclusive → ran = true  AND integrityOk IS NULL
  */
-export async function getIntegrityHistory(
-  query: IntegrityHistoryQuery = {},
-): Promise<IntegrityHistoryList> {
+function buildIntegrityWhereConditions(query: IntegrityHistoryQuery) {
   const conditions = [];
   if (query.from) conditions.push(gte(integrityCheckRunsTable.createdAt, query.from));
   if (query.to) conditions.push(lte(integrityCheckRunsTable.createdAt, query.to));
@@ -957,7 +955,13 @@ export async function getIntegrityHistory(
       break;
   }
 
-  const where = conditions.length ? and(...conditions) : undefined;
+  return conditions.length ? and(...conditions) : undefined;
+}
+
+export async function getIntegrityHistory(
+  query: IntegrityHistoryQuery = {},
+): Promise<IntegrityHistoryList> {
+  const where = buildIntegrityWhereConditions(query);
 
   // Total matching count is independent of the requested page so the UI can
   // show "page X of Y" and decide whether more pages exist.
@@ -982,4 +986,69 @@ export async function getIntegrityHistory(
   const rows = await baseQuery;
   const entries = rows.map(formatIntegrityHistory);
   return { total, entries };
+}
+
+// ── CSV helpers ───────────────────────────────────────────────────────────────
+
+function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function integrityRowToCsvLine(row: IntegrityCheckRun): string {
+  const outcome = !row.ran
+    ? "Skipped"
+    : row.integrityOk === true
+      ? "Passed"
+      : row.integrityOk === false
+        ? "Failed"
+        : "Inconclusive";
+
+  return [
+    escapeCsvCell(new Date(row.createdAt).toISOString()),
+    escapeCsvCell(row.triggeredBy),
+    escapeCsvCell(outcome),
+    escapeCsvCell(row.backupId != null ? `#${row.backupId}` : ""),
+    escapeCsvCell(row.alerted ? "yes" : "no"),
+    escapeCsvCell(row.message),
+  ].join(",") + "\r\n";
+}
+
+/**
+ * Async generator that yields the CSV header then rows in batches, never
+ * buffering the full result set. Designed to be piped directly to an HTTP
+ * response via Readable.from().
+ */
+export async function* streamIntegrityHistoryCsv(
+  query: Omit<IntegrityHistoryQuery, "limit" | "offset"> = {},
+): AsyncGenerator<string> {
+  yield "When,Trigger,Outcome,Backup,Alerted,Detail\r\n";
+
+  const BATCH = 500;
+  const where = buildIntegrityWhereConditions(query);
+  let offset = 0;
+
+  while (true) {
+    const rows = await db
+      .select()
+      .from(integrityCheckRunsTable)
+      .where(where)
+      .orderBy(desc(integrityCheckRunsTable.createdAt))
+      .limit(BATCH)
+      .offset(offset);
+
+    for (const row of rows) {
+      yield integrityRowToCsvLine(row);
+    }
+
+    if (rows.length < BATCH) break;
+    offset += rows.length;
+  }
 }
