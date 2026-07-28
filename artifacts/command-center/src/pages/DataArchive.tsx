@@ -321,6 +321,7 @@ export default function DataArchive() {
   }
 
   const [isExportingHistory, setIsExportingHistory] = useState(false);
+  const [exportProgress, setExportProgress] = useState<number | null>(null);
 
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [restoreResult, setRestoreResult] = useState<RestoreCheckResult | null>(null);
@@ -473,18 +474,47 @@ export default function DataArchive() {
     { initialKey: "when", initialDir: "desc" },
   );
 
+  // Rows fetched per page during a chunked export. Large enough to minimise
+  // round-trips; small enough to keep each request fast and memory bounded.
+  const EXPORT_PAGE_SIZE = 500;
+
   const exportIntegrityHistory = async () => {
     setIsExportingHistory(true);
+    setExportProgress(0);
     try {
-      // The table is paginated, but export must cover the full filtered set.
-      // Omitting limit/offset returns every matching row.
-      const full = await getIntegrityHistory(historyFilters);
-      const rows = full.entries;
-      if (rows.length === 0) {
-        toast({ title: "Nothing to export", description: "No checks match these filters." });
-        return;
-      }
-      exportToCsv("integrity-check-history", rows, [
+      const all: IntegrityHistoryEntry[] = [];
+      let offset = 0;
+      let total: number | null = null;
+
+      // Loop through pages until every matching row has been collected.
+      do {
+        const page = await getIntegrityHistory({
+          ...historyFilters,
+          limit: EXPORT_PAGE_SIZE,
+          offset,
+        });
+
+        if (total === null) {
+          total = page.total;
+          if (total === 0) {
+            toast({ title: "Nothing to export", description: "No checks match these filters." });
+            return;
+          }
+        }
+
+        all.push(...page.entries);
+        offset += page.entries.length;
+
+        // Update the button progress indicator after each page lands.
+        setExportProgress(Math.min(99, Math.round((all.length / total) * 100)));
+
+        // Stop if the server returned a short page (end of data).
+        if (page.entries.length < EXPORT_PAGE_SIZE) break;
+      } while (all.length < (total ?? 0));
+
+      setExportProgress(100);
+
+      exportToCsv("integrity-check-history", all, [
         { header: "When", accessor: (h) => new Date(h.createdAt).toISOString() },
         { header: "Trigger", accessor: (h) => h.triggeredBy },
         {
@@ -506,6 +536,7 @@ export default function DataArchive() {
       toast({ title: "Export failed", variant: "destructive" });
     } finally {
       setIsExportingHistory(false);
+      setExportProgress(null);
     }
   };
 
@@ -947,7 +978,9 @@ export default function DataArchive() {
                 ) : (
                   <Download className="mr-2 h-4 w-4" />
                 )}
-                Export CSV
+                {isExportingHistory && exportProgress !== null
+                  ? `Exporting… ${exportProgress}%`
+                  : "Export CSV"}
               </Button>
             </div>
             <div className="flex flex-wrap items-end gap-3 pt-2">
