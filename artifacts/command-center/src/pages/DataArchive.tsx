@@ -62,6 +62,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
+import { collectIntegrityHistoryPages } from "@/lib/exportIntegrityHistory";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
 
@@ -482,35 +483,17 @@ export default function DataArchive() {
     setIsExportingHistory(true);
     setExportProgress(0);
     try {
-      const all: IntegrityHistoryEntry[] = [];
-      let offset = 0;
-      let total: number | null = null;
+      const all = await collectIntegrityHistoryPages(
+        getIntegrityHistory,
+        historyFilters,
+        EXPORT_PAGE_SIZE,
+        setExportProgress,
+      );
 
-      // Loop through pages until every matching row has been collected.
-      do {
-        const page = await getIntegrityHistory({
-          ...historyFilters,
-          limit: EXPORT_PAGE_SIZE,
-          offset,
-        });
-
-        if (total === null) {
-          total = page.total;
-          if (total === 0) {
-            toast({ title: "Nothing to export", description: "No checks match these filters." });
-            return;
-          }
-        }
-
-        all.push(...page.entries);
-        offset += page.entries.length;
-
-        // Update the button progress indicator after each page lands.
-        setExportProgress(Math.min(99, Math.round((all.length / total) * 100)));
-
-        // Stop if the server returned a short page (end of data).
-        if (page.entries.length < EXPORT_PAGE_SIZE) break;
-      } while (all.length < (total ?? 0));
+      if (all === null) {
+        toast({ title: "Nothing to export", description: "No checks match these filters." });
+        return;
+      }
 
       setExportProgress(100);
 
