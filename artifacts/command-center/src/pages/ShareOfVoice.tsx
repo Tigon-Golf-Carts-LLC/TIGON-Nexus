@@ -10,6 +10,7 @@ import {
   useListPriorityKeywords,
   getListPriorityKeywordsQueryKey,
   useAddPriorityKeyword,
+  useBulkAddPriorityKeywords,
   useDeletePriorityKeyword,
   useListCompetitors,
   getListCompetitorsQueryKey,
@@ -100,6 +101,7 @@ import {
   NotebookPen,
   Save,
   UserCheck,
+  Upload,
 } from "lucide-react";
 import {
   Dialog,
@@ -138,6 +140,8 @@ export default function ShareOfVoice() {
   const [period, setPeriod] = useState<"week" | "month">("week");
   const [newKeyword, setNewKeyword] = useState("");
   const [promoteValue, setPromoteValue] = useState("");
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [bulkImportText, setBulkImportText] = useState("");
   const [newCompetitorDomain, setNewCompetitorDomain] = useState("");
   const [newCompetitorLabel, setNewCompetitorLabel] = useState("");
   const [confirmScanOpen, setConfirmScanOpen] = useState(false);
@@ -204,6 +208,7 @@ export default function ShareOfVoice() {
   const updateConfig = useUpdateSerpConfig();
   const runScan = useRunSerpTrackingForSite();
   const addKeyword = useAddPriorityKeyword();
+  const bulkAddKeywords = useBulkAddPriorityKeywords();
   const deleteKeyword = useDeletePriorityKeyword();
   const addCompetitor = useAddCompetitor();
   const deleteCompetitor = useDeleteCompetitor();
@@ -794,6 +799,39 @@ export default function ShareOfVoice() {
     );
   };
 
+  const handleBulkImport = () => {
+    const keywords = bulkImportText
+      .split(/[\n,]+/)
+      .map((k) => k.trim())
+      .filter(Boolean);
+    if (keywords.length === 0) return;
+    bulkAddKeywords.mutate(
+      { websiteId: id, data: { keywords } },
+      {
+        onSuccess: (res) => {
+          invalidateKeywords();
+          setBulkImportOpen(false);
+          setBulkImportText("");
+          toast({
+            title: `Bulk import complete`,
+            description: `${res.added} added, ${res.skipped} skipped (already tracked)`,
+          });
+        },
+        onError: (err) =>
+          toast({ title: "Bulk import failed", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleExportKeywords = () => {
+    if (!keywords?.length) return;
+    exportToCsv(`priority-keywords-${id}.csv`, keywords, [
+      { header: "Keyword", accessor: (k) => k.keyword },
+      { header: "Source", accessor: (k) => k.source },
+      { header: "Added At", accessor: (k) => k.createdAt },
+    ]);
+  };
+
   const handleDeleteKeyword = (keywordId: number) => {
     deleteKeyword.mutate(
       { websiteId: id, keywordId },
@@ -1094,10 +1132,29 @@ export default function ShareOfVoice() {
         {/* Priority Keywords */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Target className="h-5 w-5" /> Priority Keywords
-            </CardTitle>
-            <CardDescription>Keywords tracked for share-of-voice analysis.</CardDescription>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Target className="h-5 w-5" /> Priority Keywords
+                  {keywords?.length ? (
+                    <span className="text-sm font-normal text-muted-foreground">({keywords.length})</span>
+                  ) : null}
+                </CardTitle>
+                <CardDescription className="mt-1">Keywords tracked for share-of-voice analysis.</CardDescription>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                {keywords?.length ? (
+                  <Button variant="outline" size="sm" onClick={handleExportKeywords}>
+                    <Download className="h-3.5 w-3.5 mr-1.5" /> Export CSV
+                  </Button>
+                ) : null}
+                {canEdit && (
+                  <Button variant="outline" size="sm" onClick={() => setBulkImportOpen(true)}>
+                    <Upload className="h-3.5 w-3.5 mr-1.5" /> Bulk Import
+                  </Button>
+                )}
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {canEdit && (
@@ -2531,6 +2588,48 @@ export default function ShareOfVoice() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Bulk Import Dialog */}
+      <Dialog open={bulkImportOpen} onOpenChange={setBulkImportOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-4 w-4 text-primary" /> Bulk Import Keywords
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">
+              Paste your keywords below — one per line, or comma-separated. Duplicates are automatically skipped.
+            </p>
+            <Textarea
+              rows={12}
+              placeholder={"golf cart dealer NJ\nbest golf carts near me\nelectric golf carts for sale\n..."}
+              value={bulkImportText}
+              onChange={(e) => setBulkImportText(e.target.value)}
+              className="font-mono text-sm"
+            />
+            {bulkImportText.trim() && (
+              <p className="text-xs text-muted-foreground">
+                {bulkImportText
+                  .split(/[\n,]+/)
+                  .map((k) => k.trim())
+                  .filter(Boolean).length} keyword{bulkImportText.split(/[\n,]+/).map((k) => k.trim()).filter(Boolean).length !== 1 ? "s" : ""} detected
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => { setBulkImportOpen(false); setBulkImportText(""); }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleBulkImport}
+              disabled={!bulkImportText.trim() || bulkAddKeywords.isPending}
+            >
+              {bulkAddKeywords.isPending ? "Importing…" : "Import Keywords"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

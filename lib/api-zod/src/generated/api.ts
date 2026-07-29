@@ -774,6 +774,35 @@ export const AddPriorityKeywordBody = zod.object({
 
 
 /**
+ * @summary Bulk-add priority keywords to a website (admin/analyst only)
+ */
+export const BulkAddPriorityKeywordsParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+export const bulkAddPriorityKeywordsBodyKeywordsMax = 500;
+
+
+
+export const BulkAddPriorityKeywordsBody = zod.object({
+  "keywords": zod.array(zod.string().min(1)).min(1).max(bulkAddPriorityKeywordsBodyKeywordsMax)
+})
+
+export const BulkAddPriorityKeywordsResponse = zod.object({
+  "added": zod.number(),
+  "skipped": zod.number(),
+  "keywords": zod.array(zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "keyword": zod.string(),
+  "source": zod.enum(['manual', 'promoted']),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Remove a priority keyword (admin/analyst only)
  */
 export const DeletePriorityKeywordParams = zod.object({
@@ -3579,6 +3608,17 @@ export const RunBackupIntegrityCheckResponse = zod.object({
   "integrityOk": zod.boolean().nullable(),
   "alerted": zod.boolean(),
   "message": zod.string()
+})
+
+
+/**
+ * Streams CSV rows directly from the database in 500-row batches without buffering the full result set. Accepts the same date-range and outcome filters as the paged history endpoint. Responds with Content-Disposition attachment so browsers trigger a file download automatically.
+ * @summary Stream the full integrity-check history as a CSV file (admin only)
+ */
+export const ExportIntegrityHistoryCsvQueryParams = zod.object({
+  "from": zod.coerce.string().optional().describe('Inclusive lower bound (ISO date or datetime) on the check timestamp.'),
+  "to": zod.coerce.string().optional().describe('Inclusive upper bound (ISO date or datetime) on the check timestamp.'),
+  "outcome": zod.enum(['passed', 'failed', 'inconclusive', 'skipped']).optional().describe('Filter by verdict.')
 })
 
 

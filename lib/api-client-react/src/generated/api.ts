@@ -49,6 +49,8 @@ import type {
   AuditLog,
   BackupOverview,
   BackupVerifyResult,
+  BulkKeywordsInput,
+  BulkKeywordsResult,
   CallAnalytics,
   CallConversionsReport,
   CallReport,
@@ -72,6 +74,7 @@ import type {
   Discovery,
   DiscoveryRunResult,
   DiscoveryUpdateInput,
+  ExportIntegrityHistoryCsvParams,
   FixAndDeployResponse,
   GenerateAiInsightsInput,
   GenerateAiInsightsResult,
@@ -2719,6 +2722,78 @@ export const useAddPriorityKeyword = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAddPriorityKeywordMutationOptions(options));
+    }
+
+export const getBulkAddPriorityKeywordsUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/keywords/bulk`
+}
+
+/**
+ * @summary Bulk-add priority keywords to a website (admin/analyst only)
+ */
+export const bulkAddPriorityKeywords = async (websiteId: number,
+    bulkKeywordsInput: BulkKeywordsInput, options?: RequestInit): Promise<BulkKeywordsResult> => {
+
+  return customFetch<BulkKeywordsResult>(getBulkAddPriorityKeywordsUrl(websiteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      bulkKeywordsInput,)
+  }
+);}
+
+
+
+
+export const getBulkAddPriorityKeywordsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>, TError,{websiteId: number;data: BodyType<BulkKeywordsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>, TError,{websiteId: number;data: BodyType<BulkKeywordsInput>}, TContext> => {
+
+const mutationKey = ['bulkAddPriorityKeywords'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>, {websiteId: number;data: BodyType<BulkKeywordsInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  bulkAddPriorityKeywords(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkAddPriorityKeywordsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>>
+    export type BulkAddPriorityKeywordsMutationBody = BodyType<BulkKeywordsInput>
+    export type BulkAddPriorityKeywordsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bulk-add priority keywords to a website (admin/analyst only)
+ */
+export const useBulkAddPriorityKeywords = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>, TError,{websiteId: number;data: BodyType<BulkKeywordsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkAddPriorityKeywords>>,
+        TError,
+        {websiteId: number;data: BodyType<BulkKeywordsInput>},
+        TContext
+      > => {
+      return useMutation(getBulkAddPriorityKeywordsMutationOptions(options));
     }
 
 export const getDeletePriorityKeywordUrl = (websiteId: number,
@@ -11851,6 +11926,91 @@ export const useRunBackupIntegrityCheck = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRunBackupIntegrityCheckMutationOptions(options));
     }
+
+export const getExportIntegrityHistoryCsvUrl = (params?: ExportIntegrityHistoryCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/backups/integrity-history/export?${stringifiedParams}` : `/api/backups/integrity-history/export`
+}
+
+/**
+ * Streams CSV rows directly from the database in 500-row batches without buffering the full result set. Accepts the same date-range and outcome filters as the paged history endpoint. Responds with Content-Disposition attachment so browsers trigger a file download automatically.
+ * @summary Stream the full integrity-check history as a CSV file (admin only)
+ */
+export const exportIntegrityHistoryCsv = async (params?: ExportIntegrityHistoryCsvParams, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getExportIntegrityHistoryCsvUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportIntegrityHistoryCsvQueryKey = (params?: ExportIntegrityHistoryCsvParams,) => {
+    return [
+    `/api/backups/integrity-history/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportIntegrityHistoryCsvQueryOptions = <TData = Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>, TError = ErrorType<unknown>>(params?: ExportIntegrityHistoryCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportIntegrityHistoryCsvQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>> = ({ signal }) => exportIntegrityHistoryCsv(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportIntegrityHistoryCsvQueryResult = NonNullable<Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>>
+export type ExportIntegrityHistoryCsvQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Stream the full integrity-check history as a CSV file (admin only)
+ */
+
+export function useExportIntegrityHistoryCsv<TData = Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>, TError = ErrorType<unknown>>(
+ params?: ExportIntegrityHistoryCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportIntegrityHistoryCsvQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetIntegrityHistoryUrl = (params?: GetIntegrityHistoryParams,) => {
   const normalizedParams = new URLSearchParams();

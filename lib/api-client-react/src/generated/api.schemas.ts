@@ -1597,6 +1597,20 @@ export interface KeywordInput {
   source?: KeywordInputSource;
 }
 
+export interface BulkKeywordsInput {
+  /**
+     * @minItems 1
+     * @maxItems 500
+     */
+  keywords: string[];
+}
+
+export interface BulkKeywordsResult {
+  added: number;
+  skipped: number;
+  keywords: PriorityKeyword[];
+}
+
 export interface Competitor {
   id: number;
   websiteId: number;
@@ -3405,6 +3419,21 @@ export const ListReviewsPeriod = {
   '90d': '90d',
   all: 'all',
 } as const;
+
+export type ExportIntegrityHistoryCsvParams = {
+/**
+ * Inclusive lower bound (ISO date or datetime) on the check timestamp.
+ */
+from?: string;
+/**
+ * Inclusive upper bound (ISO date or datetime) on the check timestamp.
+ */
+to?: string;
+/**
+ * Filter by verdict.
+ */
+outcome?: IntegrityOutcome;
+};
 
 export type GetIntegrityHistoryParams = {
 /**

@@ -157,6 +157,81 @@ router.post("/websites/:websiteId/keywords", requireAuth, requireAnalyst, async 
   }
 });
 
+router.post("/websites/:websiteId/keywords/bulk", requireAuth, requireAnalyst, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+    const website = await findWebsite(websiteId);
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const raw = req.body as { keywords?: unknown };
+    if (!Array.isArray(raw.keywords) || raw.keywords.length === 0) {
+      res.status(400).json({ error: "keywords must be a non-empty array" });
+      return;
+    }
+    if (raw.keywords.length > 500) {
+      res.status(400).json({ error: "Maximum 500 keywords per bulk import" });
+      return;
+    }
+
+    const incoming: string[] = raw.keywords
+      .map((k) => (typeof k === "string" ? k.trim() : ""))
+      .filter(Boolean);
+
+    if (incoming.length === 0) {
+      res.status(400).json({ error: "No valid keywords provided" });
+      return;
+    }
+
+    const existing = await db
+      .select()
+      .from(websitePriorityKeywordsTable)
+      .where(eq(websitePriorityKeywordsTable.websiteId, websiteId));
+
+    const existingSet = new Set(existing.map((k) => k.keyword.toLowerCase()));
+    const toInsert = incoming.filter((k) => !existingSet.has(k.toLowerCase()));
+    const skipped = incoming.length - toInsert.length;
+
+    let created: (typeof existing)[number][] = [];
+    if (toInsert.length > 0) {
+      created = await db
+        .insert(websitePriorityKeywordsTable)
+        .values(
+          toInsert.map((k) => ({
+            websiteId,
+            keyword: k,
+            source: "manual" as const,
+            createdByUserId: req.userId ?? null,
+          })),
+        )
+        .returning();
+
+      await ensureSerpConfig(websiteId, req.userId ?? null);
+
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "competitor.keyword_bulk_add",
+        entityType: "website",
+        entityId: websiteId,
+        summary: `Bulk-added ${created.length} priority keyword${created.length !== 1 ? "s" : ""} to ${website.domain}`,
+        metadata: { added: created.length, skipped, keywords: toInsert },
+      });
+    }
+
+    res.json({
+      added: created.length,
+      skipped,
+      keywords: created.map(formatKeyword),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to bulk-add priority keywords");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.delete(
   "/websites/:websiteId/keywords/:keywordId",
   requireAuth,
