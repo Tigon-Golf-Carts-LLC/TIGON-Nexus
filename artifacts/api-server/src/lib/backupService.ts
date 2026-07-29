@@ -990,7 +990,7 @@ export async function getIntegrityHistory(
 
 // ── CSV helpers ───────────────────────────────────────────────────────────────
 
-function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+export function escapeCsvCell(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return "";
   let str = String(value);
   if (/^[=+\-@\t\r]/.test(str)) {
