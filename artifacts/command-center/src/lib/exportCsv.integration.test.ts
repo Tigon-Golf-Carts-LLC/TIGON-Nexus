@@ -881,3 +881,95 @@ describe("Digital Assets (underperforming) export — injection guard", () => {
     expect(rows[1][2]).toBe("");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Error path — Blob/anchor failure is caught and returns false
+// ---------------------------------------------------------------------------
+
+describe("exportToCsv — Blob/anchor error path", () => {
+  const minimalRow: AuditLogRow = {
+    createdAt: "2026-01-01T00:00:00Z",
+    actorEmail: "alice@example.com",
+    action: "publish",
+    entityType: "post",
+    entityId: "1",
+    summary: "Published",
+  };
+
+  it("returns false when URL.createObjectURL throws", () => {
+    vi.stubGlobal("URL", {
+      createObjectURL: () => { throw new Error("QuotaExceededError"); },
+      revokeObjectURL: vi.fn(),
+    });
+    const result = exportToCsv("audit-log", [minimalRow], auditLogColumns);
+    expect(result).toBe(false);
+  });
+
+  it("does NOT call link.click when URL.createObjectURL throws", () => {
+    const click = vi.fn();
+    vi.stubGlobal("URL", {
+      createObjectURL: () => { throw new Error("QuotaExceededError"); },
+      revokeObjectURL: vi.fn(),
+    });
+    vi.stubGlobal("document", {
+      createElement: () => ({ href: "", download: "", click }),
+      body: { appendChild: vi.fn(), removeChild: vi.fn() },
+    });
+    exportToCsv("audit-log", [minimalRow], auditLogColumns);
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it("does NOT append an anchor to the DOM when URL.createObjectURL throws", () => {
+    const appendChild = vi.fn();
+    vi.stubGlobal("URL", {
+      createObjectURL: () => { throw new Error("QuotaExceededError"); },
+      revokeObjectURL: vi.fn(),
+    });
+    vi.stubGlobal("document", {
+      createElement: () => ({ href: "", download: "", click: vi.fn() }),
+      body: { appendChild, removeChild: vi.fn() },
+    });
+    exportToCsv("audit-log", [minimalRow], auditLogColumns);
+    expect(appendChild).not.toHaveBeenCalled();
+  });
+
+  it("still calls URL.revokeObjectURL in the finally block even when click throws", () => {
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      createObjectURL: () => "blob:mock-url",
+      revokeObjectURL,
+    });
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        href: "",
+        download: "",
+        click: () => { throw new Error("SecurityError: sandboxed iframe"); },
+      }),
+      body: { appendChild: vi.fn(), removeChild: vi.fn() },
+    });
+    const result = exportToCsv("audit-log", [minimalRow], auditLogColumns);
+    expect(result).toBe(false);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
+  });
+
+  it("returns false when document.body.appendChild throws", () => {
+    vi.stubGlobal("URL", {
+      createObjectURL: () => "blob:mock-url",
+      revokeObjectURL: vi.fn(),
+    });
+    vi.stubGlobal("document", {
+      createElement: () => ({ href: "", download: "", click: vi.fn() }),
+      body: {
+        appendChild: () => { throw new Error("NotAllowedError"); },
+        removeChild: vi.fn(),
+      },
+    });
+    const result = exportToCsv("audit-log", [minimalRow], auditLogColumns);
+    expect(result).toBe(false);
+  });
+
+  it("returns true on the happy path (no error)", () => {
+    const result = exportToCsv("audit-log", [minimalRow], auditLogColumns);
+    expect(result).toBe(true);
+  });
+});
