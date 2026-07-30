@@ -96,7 +96,7 @@ export default function SyncStatus() {
   };
 
   const handleExportJobs = () => {
-    exportToCsv("sync-jobs", jobs ?? [], [
+    const downloaded = exportToCsv("sync-jobs", jobs ?? [], [
       { header: "Source", accessor: (j) => j.source },
       { header: "Status", accessor: (j) => j.status },
       { header: "Progress", accessor: (j) => j.progress ?? 0 },
@@ -106,6 +106,9 @@ export default function SyncStatus() {
       { header: "New Properties", accessor: (j) => j.newPropertiesFound ?? "" },
       { header: "Error", accessor: (j) => j.errorMessage ?? "" },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No sync jobs to download.", variant: "destructive" });
+    }
   };
 
   const { sorted, sortKey, sortDir, toggleSort } = useSortableTable(

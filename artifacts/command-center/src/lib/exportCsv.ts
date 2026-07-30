@@ -20,12 +20,20 @@ export function escapeCell(value: string | number | boolean | null | undefined):
 /**
  * Build CSV text from rows and a column spec, then trigger a client-side
  * download. No backend involvement — purely browser-side.
+ *
+ * Returns `true` when the download was triggered, or `false` when the rows
+ * array was empty (no Blob is created and no download is initiated).
+ * Callers should surface a user-visible message when `false` is returned.
  */
 export function exportToCsv<T>(
   filename: string,
   rows: T[],
   columns: CsvColumn<T>[],
-): void {
+): boolean {
+  if (rows.length === 0) {
+    return false;
+  }
+
   const headerLine = columns.map((c) => escapeCell(c.header)).join(",");
   const dataLines = rows.map((row) =>
     columns.map((c) => escapeCell(c.accessor(row))).join(","),
@@ -44,4 +52,5 @@ export function exportToCsv<T>(
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+  return true;
 }

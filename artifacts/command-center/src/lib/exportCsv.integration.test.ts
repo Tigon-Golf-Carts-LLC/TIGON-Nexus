@@ -115,6 +115,64 @@ afterEach(() => {
 });
 
 // ---------------------------------------------------------------------------
+// Empty-rows guard — no Blob, no download, returns false
+// ---------------------------------------------------------------------------
+
+describe("exportToCsv — empty-rows guard", () => {
+  it("returns false when rows array is empty", () => {
+    const result = exportToCsv("audit-log", [], auditLogColumns as CsvColumn<unknown>[]);
+    expect(result).toBe(false);
+  });
+
+  it("does NOT create a Blob when rows array is empty", () => {
+    exportToCsv("audit-log", [], auditLogColumns as CsvColumn<unknown>[]);
+    expect(capturedBlob).toBeNull();
+  });
+
+  it("does NOT call URL.createObjectURL when rows array is empty", () => {
+    const createObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+    exportToCsv("audit-log", [], auditLogColumns as CsvColumn<unknown>[]);
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("does NOT append an anchor to the DOM when rows array is empty", () => {
+    const appendChild = vi.fn();
+    vi.stubGlobal("document", {
+      createElement: vi.fn(),
+      body: { appendChild, removeChild: vi.fn() },
+    });
+    exportToCsv("audit-log", [], auditLogColumns as CsvColumn<unknown>[]);
+    expect(appendChild).not.toHaveBeenCalled();
+  });
+
+  it("returns true when rows array is non-empty", () => {
+    const row: AuditLogRow = {
+      createdAt: "2026-01-01T00:00:00Z",
+      actorEmail: "alice@example.com",
+      action: "publish",
+      entityType: "post",
+      entityId: "1",
+      summary: "Published",
+    };
+    const result = exportToCsv("audit-log", [row], auditLogColumns);
+    expect(result).toBe(true);
+  });
+
+  it("guard applies to Alerts columns on empty input", () => {
+    const result = exportToCsv("alerts", [], alertColumns as CsvColumn<unknown>[]);
+    expect(result).toBe(false);
+    expect(capturedBlob).toBeNull();
+  });
+
+  it("guard applies to Sync Status columns on empty input", () => {
+    const result = exportToCsv("sync-jobs", [], syncStatusColumns as CsvColumn<unknown>[]);
+    expect(result).toBe(false);
+    expect(capturedBlob).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Audit Log — mirrors AuditLog.tsx column spec exactly
 // ---------------------------------------------------------------------------
 

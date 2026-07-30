@@ -182,7 +182,7 @@ export default function Alerts() {
   );
 
   const handleExport = () => {
-    exportToCsv("alerts", alerts ?? [], [
+    const downloaded = exportToCsv("alerts", alerts ?? [], [
       { header: "Type", accessor: (a) => typeLabel(a.type) },
       { header: "Severity", accessor: (a) => a.severity },
       { header: "Status", accessor: (a) => a.status },
@@ -191,6 +191,9 @@ export default function Alerts() {
       { header: "Message", accessor: (a) => a.message },
       { header: "Created", accessor: (a) => a.createdAt },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No alerts match the current filters.", variant: "destructive" });
+    }
   };
 
   return (

@@ -19,6 +19,7 @@ import {
 import { format, parseISO } from "date-fns";
 import { Download, ScrollText } from "lucide-react";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
 
@@ -47,6 +48,7 @@ function actionVariant(action: string): "default" | "secondary" | "destructive" 
 export default function AuditLog() {
   const [entityType, setEntityType] = useState<string>("all");
   const [actionFilter, setActionFilter] = useState<string>("");
+  const { toast } = useToast();
 
   const { data: logs = [], isLoading } = useListAuditLogs(
     {
@@ -79,7 +81,7 @@ export default function AuditLog() {
   );
 
   const handleExport = () => {
-    exportToCsv("audit-log", filtered, [
+    const downloaded = exportToCsv("audit-log", filtered, [
       { header: "Timestamp", accessor: (l: AuditLog) => l.createdAt },
       { header: "Actor", accessor: (l: AuditLog) => l.actorEmail ?? "system" },
       { header: "Action", accessor: (l: AuditLog) => l.action },
@@ -87,6 +89,9 @@ export default function AuditLog() {
       { header: "Entity ID", accessor: (l: AuditLog) => l.entityId ?? "" },
       { header: "Summary", accessor: (l: AuditLog) => l.summary },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No audit events match the current filters.", variant: "destructive" });
+    }
   };
 
   return (

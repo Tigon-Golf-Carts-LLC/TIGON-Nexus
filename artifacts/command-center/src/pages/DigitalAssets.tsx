@@ -699,8 +699,8 @@ export default function DigitalAssets() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  exportToCsv("underperforming-assets", underperformers, [
+                onClick={() => {
+                  const downloaded = exportToCsv("underperforming-assets", underperformers, [
                     { header: "Domain", accessor: (u) => u.site.domain },
                     { header: "Status", accessor: (u) => u.site.dataStatus },
                     { header: "Tags", accessor: (u) => (u.site.tags ?? []).join("; ") },
@@ -727,8 +727,11 @@ export default function DigitalAssets() {
                         return r ? format(new Date(r.reviewedAt), "yyyy-MM-dd HH:mm") : "";
                       },
                     },
-                  ])
-                }
+                  ]);
+                  if (!downloaded) {
+                    toast({ title: "Nothing to export", description: "No underperforming assets to download.", variant: "destructive" });
+                  }
+                }}
                 disabled={underperformers.length === 0}
               >
                 <Download className="h-4 w-4 mr-2" />
@@ -882,8 +885,8 @@ export default function DigitalAssets() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  exportToCsv(
+                onClick={() => {
+                  const downloaded = exportToCsv(
                     scopeIsSelection ? "digital-assets-selection" : "digital-assets",
                     scope,
                     [
@@ -901,8 +904,11 @@ export default function DigitalAssets() {
                       { header: "Sessions (7d)", accessor: (w) => w.sessions7d ?? "" },
                       { header: "Avg Position (7d)", accessor: (w) => w.avgPosition7d },
                     ],
-                  )
-                }
+                  );
+                  if (!downloaded) {
+                    toast({ title: "Nothing to export", description: "No assets match the current filters.", variant: "destructive" });
+                  }
+                }}
                 disabled={scope.length === 0}
               >
                 <Download className="h-4 w-4 mr-2" />
