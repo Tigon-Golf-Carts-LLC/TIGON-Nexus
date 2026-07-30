@@ -547,3 +547,279 @@ describe("Sync Status export — injection guard", () => {
     expect(rows[1][6]).toBe("1");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Digital Assets — main export — mirrors DigitalAssets.tsx column spec exactly
+// ---------------------------------------------------------------------------
+
+type DigitalAssetSiteRow = {
+  domain: string;
+  dataStatus: string;
+  tags: string[] | null;
+  clicks7d: number | null;
+  impressions7d: number | null;
+  sessions7d: number | null;
+  avgPosition7d: number | null;
+  cfThreatsBlocked7d: number | null;
+  cfRequests7d: number | null;
+};
+
+/**
+ * Stub for gscHealth from HealthCell.tsx.
+ * Returns null (no GSC signal) when all metrics are absent/zero — safe enough
+ * for injection-guard tests where we only care about free-text fields.
+ */
+function gscHealthStub(_w: DigitalAssetSiteRow): number | null {
+  return null;
+}
+
+const digitalAssetsColumns: CsvColumn<DigitalAssetSiteRow>[] = [
+  { header: "Domain", accessor: (w) => w.domain },
+  { header: "Status", accessor: (w) => w.dataStatus },
+  { header: "Tags", accessor: (w) => (w.tags ?? []).join("; ") },
+  { header: "GSC Health", accessor: (w) => gscHealthStub(w) ?? "" },
+  { header: "CF Threats Blocked (7d)", accessor: (w) => w.cfThreatsBlocked7d ?? "" },
+  { header: "CF Requests (7d)", accessor: (w) => w.cfRequests7d ?? "" },
+  { header: "Clicks (7d)", accessor: (w) => w.clicks7d },
+  { header: "Impressions (7d)", accessor: (w) => w.impressions7d },
+  { header: "Sessions (7d)", accessor: (w) => w.sessions7d ?? "" },
+  { header: "Avg Position (7d)", accessor: (w) => w.avgPosition7d },
+];
+
+const safeDigitalAssetRow: DigitalAssetSiteRow = {
+  domain: "example.com",
+  dataStatus: "active",
+  tags: ["seo", "priority"],
+  clicks7d: 120,
+  impressions7d: 4000,
+  sessions7d: 300,
+  avgPosition7d: 8.5,
+  cfThreatsBlocked7d: 12,
+  cfRequests7d: 50000,
+};
+
+describe("Digital Assets (main) export — injection guard", () => {
+  it("produces the correct CSV headers", async () => {
+    exportToCsv("digital-assets", [safeDigitalAssetRow], digitalAssetsColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[0]).toEqual([
+      "Domain",
+      "Status",
+      "Tags",
+      "GSC Health",
+      "CF Threats Blocked (7d)",
+      "CF Requests (7d)",
+      "Clicks (7d)",
+      "Impressions (7d)",
+      "Sessions (7d)",
+      "Avg Position (7d)",
+    ]);
+  });
+
+  it("writes a normal, safe row without modification", async () => {
+    exportToCsv("digital-assets", [safeDigitalAssetRow], digitalAssetsColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][0]).toBe("example.com");
+    expect(rows[1][1]).toBe("active");
+    expect(rows[1][2]).toBe("seo; priority");
+    expect(rows[1][6]).toBe("120");
+    expect(rows[1][7]).toBe("4000");
+  });
+
+  for (const { label, value } of INJECTION_TRIGGERS) {
+    it(`neutralises injectable domain starting with ${label}`, async () => {
+      const row: DigitalAssetSiteRow = { ...safeDigitalAssetRow, domain: value };
+      exportToCsv("digital-assets", [row], digitalAssetsColumns);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      // domain is column index 0
+      assertNeutralized(rows[1][0], value);
+    });
+
+    it(`neutralises injectable tag starting with ${label}`, async () => {
+      const row: DigitalAssetSiteRow = { ...safeDigitalAssetRow, tags: [value] };
+      exportToCsv("digital-assets", [row], digitalAssetsColumns);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      // tags (joined) is column index 2; single tag preserves the injection prefix
+      assertNeutralized(rows[1][2], value);
+    });
+  }
+
+  it("null tags falls back to empty string (not injectable)", async () => {
+    const row: DigitalAssetSiteRow = { ...safeDigitalAssetRow, tags: null };
+    exportToCsv("digital-assets", [row], digitalAssetsColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][2]).toBe("");
+  });
+
+  it("numeric metric columns are rendered as plain numbers (not injectable)", async () => {
+    exportToCsv("digital-assets", [safeDigitalAssetRow], digitalAssetsColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][6]).toBe("120");   // Clicks (7d)
+    expect(rows[1][7]).toBe("4000"); // Impressions (7d)
+    expect(rows[1][8]).toBe("300");  // Sessions (7d)
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Digital Assets — underperforming group export
+// Mirrors the second exportToCsv call in DigitalAssets.tsx exactly.
+// ---------------------------------------------------------------------------
+
+type UnderperformingRow = {
+  site: DigitalAssetSiteRow & { id: string; clicksChange: number | null };
+  reasons: string[];
+};
+
+type ReviewEntry = { reviewedBy: string; reviewedAt: string };
+
+function buildUnderperformingColumns(
+  reviewMap: Map<string, ReviewEntry>,
+): CsvColumn<UnderperformingRow>[] {
+  return [
+    { header: "Domain", accessor: (u) => u.site.domain },
+    { header: "Status", accessor: (u) => u.site.dataStatus },
+    { header: "Tags", accessor: (u) => (u.site.tags ?? []).join("; ") },
+    { header: "GSC Health", accessor: (u) => gscHealthStub(u.site) ?? "" },
+    { header: "CF Threats Blocked (7d)", accessor: (u) => u.site.cfThreatsBlocked7d ?? "" },
+    { header: "CF Requests (7d)", accessor: (u) => u.site.cfRequests7d ?? "" },
+    { header: "Clicks (7d)", accessor: (u) => u.site.clicks7d },
+    {
+      header: "Δ Clicks %",
+      accessor: (u) => Math.round(Number(u.site.clicksChange ?? 0)),
+    },
+    { header: "Why it's flagged", accessor: (u) => u.reasons.join("; ") },
+    {
+      header: "Reviewed by",
+      accessor: (u) => reviewMap.get(u.site.id)?.reviewedBy ?? "",
+    },
+    {
+      header: "Reviewed at",
+      accessor: (u) => reviewMap.get(u.site.id)?.reviewedAt ?? "",
+    },
+  ];
+}
+
+const safeUnderperformingRow: UnderperformingRow = {
+  site: {
+    id: "site-1",
+    domain: "slow.example.com",
+    dataStatus: "active",
+    tags: ["underperforming"],
+    clicks7d: 5,
+    impressions7d: 800,
+    sessions7d: 10,
+    avgPosition7d: 22.4,
+    cfThreatsBlocked7d: 0,
+    cfRequests7d: 1200,
+    clicksChange: -35,
+  },
+  reasons: ["Low CTR", "High avg position"],
+};
+
+describe("Digital Assets (underperforming) export — injection guard", () => {
+  it("produces the correct CSV headers", async () => {
+    const cols = buildUnderperformingColumns(new Map());
+    exportToCsv("underperforming-assets", [safeUnderperformingRow], cols);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[0]).toEqual([
+      "Domain",
+      "Status",
+      "Tags",
+      "GSC Health",
+      "CF Threats Blocked (7d)",
+      "CF Requests (7d)",
+      "Clicks (7d)",
+      "Δ Clicks %",
+      "Why it's flagged",
+      "Reviewed by",
+      "Reviewed at",
+    ]);
+  });
+
+  it("writes a normal, safe row without modification", async () => {
+    const reviewMap = new Map<string, ReviewEntry>([
+      ["site-1", { reviewedBy: "alice@example.com", reviewedAt: "2026-07-15 09:00" }],
+    ]);
+    const cols = buildUnderperformingColumns(reviewMap);
+    exportToCsv("underperforming-assets", [safeUnderperformingRow], cols);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][0]).toBe("slow.example.com");
+    expect(rows[1][2]).toBe("underperforming");
+    expect(rows[1][8]).toBe("Low CTR; High avg position");
+    expect(rows[1][9]).toBe("alice@example.com");
+  });
+
+  for (const { label, value } of INJECTION_TRIGGERS) {
+    it(`neutralises injectable domain starting with ${label}`, async () => {
+      const row: UnderperformingRow = {
+        ...safeUnderperformingRow,
+        site: { ...safeUnderperformingRow.site, domain: value },
+      };
+      const cols = buildUnderperformingColumns(new Map());
+      exportToCsv("underperforming-assets", [row], cols);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      // domain is column index 0
+      assertNeutralized(rows[1][0], value);
+    });
+
+    it(`neutralises injectable tag starting with ${label}`, async () => {
+      const row: UnderperformingRow = {
+        ...safeUnderperformingRow,
+        site: { ...safeUnderperformingRow.site, tags: [value] },
+      };
+      const cols = buildUnderperformingColumns(new Map());
+      exportToCsv("underperforming-assets", [row], cols);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      // tags (joined) is column index 2
+      assertNeutralized(rows[1][2], value);
+    });
+
+    it(`neutralises injectable reason starting with ${label}`, async () => {
+      const row: UnderperformingRow = {
+        ...safeUnderperformingRow,
+        reasons: [value],
+      };
+      const cols = buildUnderperformingColumns(new Map());
+      exportToCsv("underperforming-assets", [row], cols);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      // "Why it's flagged" is column index 8
+      assertNeutralized(rows[1][8], value);
+    });
+
+    it(`neutralises injectable reviewedBy starting with ${label}`, async () => {
+      const reviewMap = new Map<string, ReviewEntry>([
+        ["site-1", { reviewedBy: value, reviewedAt: "2026-07-15 09:00" }],
+      ]);
+      const cols = buildUnderperformingColumns(reviewMap);
+      exportToCsv("underperforming-assets", [safeUnderperformingRow], cols);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      // "Reviewed by" is column index 9
+      assertNeutralized(rows[1][9], value);
+    });
+  }
+
+  it("missing review entry falls back to empty string for reviewedBy and reviewedAt", async () => {
+    const cols = buildUnderperformingColumns(new Map());
+    exportToCsv("underperforming-assets", [safeUnderperformingRow], cols);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][9]).toBe("");  // Reviewed by
+    expect(rows[1][10]).toBe(""); // Reviewed at
+  });
+
+  it("null tags in underperforming row falls back to empty string", async () => {
+    const row: UnderperformingRow = {
+      ...safeUnderperformingRow,
+      site: { ...safeUnderperformingRow.site, tags: null },
+    };
+    const cols = buildUnderperformingColumns(new Map());
+    exportToCsv("underperforming-assets", [row], cols);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][2]).toBe("");
+  });
+});
