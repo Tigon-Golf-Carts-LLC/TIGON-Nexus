@@ -3,7 +3,7 @@ export type CsvColumn<T> = {
   accessor: (row: T) => string | number | boolean | null | undefined;
 };
 
-function escapeCell(value: string | number | boolean | null | undefined): string {
+export function escapeCell(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return "";
   let str = String(value);
   // Neutralize CSV formula injection: cells starting with =, +, -, @, or
