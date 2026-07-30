@@ -75,6 +75,7 @@ import {
   Legend,
 } from "recharts";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
 
@@ -250,6 +251,7 @@ function CompletedWorkTable({ rows }: { rows: CompletedWorkItem[] }) {
 }
 
 function CompletedWorkTab() {
+  const { toast } = useToast();
   const [period, setPeriod] = useState<Period>("this_month");
   const { data: items = [], isLoading } = useGetCompletedWorkReport({
     query: { queryKey: getGetCompletedWorkReportQueryKey() },
@@ -286,7 +288,7 @@ function CompletedWorkTab() {
   }, [filtered]);
 
   const handleExport = () => {
-    exportToCsv("completed-work", filtered, [
+    const downloaded = exportToCsv("completed-work", filtered, [
       { header: "Completed", accessor: (i: CompletedWorkItem) => i.completedAt },
       { header: "Type", accessor: (i: CompletedWorkItem) => i.kind },
       { header: "Title", accessor: (i: CompletedWorkItem) => i.title },
@@ -301,6 +303,9 @@ function CompletedWorkTab() {
       },
       { header: "By", accessor: (i: CompletedWorkItem) => i.reviewedBy ?? "" },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No completed work matches the current filters.", variant: "destructive" });
+    }
   };
 
   return (
@@ -524,13 +529,14 @@ function NeedsAttentionTable({ items }: { items: NeedsAttentionItem[] }) {
 }
 
 function PerformanceTab() {
+  const { toast } = useToast();
   const { data, isLoading } = useGetPerformanceReport({
     query: { queryKey: getGetPerformanceReportQueryKey() },
   });
 
   const handleExport = () => {
     if (!data) return;
-    exportToCsv("performance-needs-attention", data.needsAttention, [
+    const downloaded = exportToCsv("performance-needs-attention", data.needsAttention, [
       { header: "Domain", accessor: (w: NeedsAttentionItem) => w.domain },
       { header: "Reason", accessor: (w: NeedsAttentionItem) => w.reason },
       { header: "Clicks 7d", accessor: (w: NeedsAttentionItem) => w.clicks7d },
@@ -540,6 +546,9 @@ function PerformanceTab() {
         accessor: (w: NeedsAttentionItem) => w.avgPosition,
       },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No sites need attention right now.", variant: "destructive" });
+    }
   };
 
   if (isLoading || !data) {
@@ -668,6 +677,7 @@ const GRANULARITIES: GetMarketingReportGranularity[] = [
 ];
 
 function MarketingTab() {
+  const { toast } = useToast();
   const [granularity, setGranularity] =
     useState<GetMarketingReportGranularity>("month");
 
@@ -678,7 +688,7 @@ function MarketingTab() {
 
   const handleExport = () => {
     if (!data) return;
-    exportToCsv(`marketing-${granularity}`, data.buckets, [
+    const downloaded = exportToCsv(`marketing-${granularity}`, data.buckets, [
       { header: "Period", accessor: (b: MarketingBucket) => b.period },
       { header: "Clicks", accessor: (b: MarketingBucket) => b.clicks },
       {
@@ -700,6 +710,9 @@ function MarketingTab() {
       },
       { header: "Revenue", accessor: (b: MarketingBucket) => b.revenue },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No marketing data to export.", variant: "destructive" });
+    }
   };
 
   const totals = data?.totals;
@@ -1108,6 +1121,7 @@ function CostByDomainTable({
 }
 
 function SearchCostTab() {
+  const { toast } = useToast();
   const { data, isLoading } = useGetSerpCostReport({
     query: { queryKey: getGetSerpCostReportQueryKey() },
   });
@@ -1119,7 +1133,7 @@ function SearchCostTab() {
 
   const handleExportDomains = () => {
     if (!data) return;
-    exportToCsv("serp-cost-by-domain", data.perDomain, [
+    const downloaded = exportToCsv("serp-cost-by-domain", data.perDomain, [
       { header: "Domain", accessor: (r: SerpCostReportRow) => r.domain },
       {
         header: "Schedule",
@@ -1140,6 +1154,9 @@ function SearchCostTab() {
         accessor: (r: SerpCostReportRow) => r.lastRunAt ?? "",
       },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No SERP cost data to export.", variant: "destructive" });
+    }
   };
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
@@ -1250,6 +1267,7 @@ function isoDaysAgo(days: number, now: Date): string {
 }
 
 function CallTrackingTab() {
+  const { toast } = useToast();
   const [days, setDays] = useState<CallPeriod>(30);
   const now = useMemo(() => new Date(), []);
   const startDate = isoDaysAgo(days, now);
@@ -1264,13 +1282,16 @@ function CallTrackingTab() {
   const totals = data?.accountTotals;
 
   const handleExport = () => {
-    exportToCsv("call-tracking", rows, [
+    const downloaded = exportToCsv("call-tracking", rows, [
       { header: "Domain", accessor: (r: CallReportRow) => r.domain },
       { header: "Phone Number", accessor: (r: CallReportRow) => r.phoneNumber ?? "" },
       { header: "Inbound", accessor: (r: CallReportRow) => r.inbound ?? "" },
       { header: "Outbound", accessor: (r: CallReportRow) => r.outbound ?? "" },
       { header: "Total", accessor: (r: CallReportRow) => r.total ?? "" },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No call tracking data to export.", variant: "destructive" });
+    }
   };
 
   return (

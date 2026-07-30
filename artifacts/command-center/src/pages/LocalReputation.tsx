@@ -48,6 +48,7 @@ import {
 } from "recharts";
 import { format, parseISO } from "date-fns";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 
 type Period = "7d" | "30d" | "90d" | "all";
 type StatusFilter = "all" | "unanswered" | "answered" | "negative";
@@ -239,6 +240,7 @@ function ReviewRow({
 
 export default function LocalReputation() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { data: me } = useGetMe();
   const isAdmin = me?.role === "admin";
 
@@ -268,7 +270,7 @@ export default function LocalReputation() {
   );
 
   const handleExport = () => {
-    exportToCsv("local-reputation", data?.locations ?? [], [
+    const downloaded = exportToCsv("local-reputation", data?.locations ?? [], [
       { header: "Location", accessor: (r: GbpLocationSummary) => r.locationName },
       { header: "City", accessor: (r: GbpLocationSummary) => `${r.city}, ${r.state}` },
       { header: "Website", accessor: (r: GbpLocationSummary) => r.domain ?? "" },
@@ -282,6 +284,9 @@ export default function LocalReputation() {
       { header: "Direction Requests", accessor: (r: GbpLocationSummary) => r.directionRequests },
       { header: "Calls", accessor: (r: GbpLocationSummary) => r.calls },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No locations to export.", variant: "destructive" });
+    }
   };
 
   const reviews = reviewsData?.reviews ?? [];

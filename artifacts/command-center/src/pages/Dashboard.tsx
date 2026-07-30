@@ -20,8 +20,10 @@ import { useToggleWebsiteStar } from "@workspace/api-client-react";
 import { AiInsights } from "@/components/AiInsights";
 import { gscHealth, HealthCell } from "@/components/HealthCell";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
+  const { toast } = useToast();
   const [search, setSearch] = useState("");
   const [showStarred, setShowStarred] = useState(false);
   const [sortBy, setSortBy] = useState<"clicks7d" | "impressions7d" | "avgPosition7d" | "gscHealth" | null>(null);
@@ -252,8 +254,8 @@ export default function Dashboard() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  exportToCsv("fleet-directory", sortedWebsites, [
+                onClick={() => {
+                  const downloaded = exportToCsv("fleet-directory", sortedWebsites, [
                     { header: "Domain", accessor: (w) => w.domain },
                     { header: "Status", accessor: (w) => w.dataStatus },
                     { header: "GSC Health", accessor: (w) => gscHealth(w) ?? "—" },
@@ -264,8 +266,11 @@ export default function Dashboard() {
                     { header: "CTR (7d)", accessor: (w) => w.ctr7d },
                     { header: "Avg Position (7d)", accessor: (w) => w.avgPosition7d },
                     { header: "Starred", accessor: (w) => (w.starred ? "yes" : "no") },
-                  ])
-                }
+                  ]);
+                  if (!downloaded) {
+                    toast({ title: "Nothing to export", description: "No websites match the current filters.", variant: "destructive" });
+                  }
+                }}
                 disabled={sortedWebsites.length === 0}
               >
                 <Download className="h-4 w-4 mr-2" />

@@ -25,6 +25,7 @@ import {
   Cell,
 } from "recharts";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 
 function scoreStyle(score: number | null): string {
   if (score == null) return "bg-muted text-muted-foreground border-border";
@@ -37,6 +38,7 @@ type SortKey = "score" | "domain" | "requests" | "citations" | "bots";
 
 export default function AiSearch() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { data: me } = useGetMe();
   const isAdmin = me?.role === "admin";
 
@@ -95,7 +97,7 @@ export default function AiSearch() {
   );
 
   const handleExport = () => {
-    exportToCsv("ai-visibility", sites, [
+    const downloaded = exportToCsv("ai-visibility", sites, [
       { header: "Domain", accessor: (r: AiVisibilitySiteSummary) => r.domain },
       {
         header: "AI Visibility Score",
@@ -107,6 +109,9 @@ export default function AiSearch() {
       { header: "Invisible to AI", accessor: (r: AiVisibilitySiteSummary) => (r.invisible ? "yes" : "no") },
       { header: "Search Clicks 7d", accessor: (r: AiVisibilitySiteSummary) => r.clicks7d },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No AI visibility data matches the current filters.", variant: "destructive" });
+    }
   };
 
   const BAR_COLORS = [

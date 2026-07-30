@@ -973,3 +973,261 @@ describe("exportToCsv — Blob/anchor error path", () => {
     expect(result).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// TechnicalIssues — page guard (new in this task)
+// Mirrors TechnicalIssues.tsx handleExport column spec exactly.
+// ---------------------------------------------------------------------------
+
+type TechnicalIssueRow = {
+  domain: string;
+  severity: string;
+  issueType: string;
+  pageUrl: string;
+  detail: string;
+  crawlDate: string;
+};
+
+function humanizeIssueType(t: string): string {
+  return t.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+const technicalIssueColumns: CsvColumn<TechnicalIssueRow>[] = [
+  { header: "Domain", accessor: (r) => r.domain },
+  { header: "Severity", accessor: (r) => r.severity },
+  { header: "Issue Type", accessor: (r) => humanizeIssueType(r.issueType) },
+  { header: "Page", accessor: (r) => r.pageUrl },
+  { header: "Detail", accessor: (r) => r.detail },
+  { header: "Crawl Date", accessor: (r) => r.crawlDate },
+];
+
+describe("TechnicalIssues export — page guard (newly added)", () => {
+  it("returns false and produces no Blob when the issues list is empty", () => {
+    const result = exportToCsv("technical-issues", [], technicalIssueColumns);
+    expect(result).toBe(false);
+    expect(capturedBlob).toBeNull();
+  });
+
+  it("returns true when at least one issue is present", () => {
+    const row: TechnicalIssueRow = {
+      domain: "example.com",
+      severity: "high",
+      issueType: "missing_meta_description",
+      pageUrl: "https://example.com/page",
+      detail: "No meta description found",
+      crawlDate: "2026-07-30",
+    };
+    const result = exportToCsv("technical-issues", [row], technicalIssueColumns);
+    expect(result).toBe(true);
+  });
+
+  it("produces the correct CSV headers", async () => {
+    const row: TechnicalIssueRow = {
+      domain: "example.com", severity: "medium", issueType: "slow_page",
+      pageUrl: "https://example.com/", detail: "LCP > 4s", crawlDate: "2026-07-30",
+    };
+    exportToCsv("technical-issues", [row], technicalIssueColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[0]).toEqual(["Domain", "Severity", "Issue Type", "Page", "Detail", "Crawl Date"]);
+  });
+
+  it("humanizes snake_case issue type in the exported cell", async () => {
+    const row: TechnicalIssueRow = {
+      domain: "example.com", severity: "low", issueType: "broken_internal_link",
+      pageUrl: "https://example.com/about", detail: "404 response", crawlDate: "2026-07-30",
+    };
+    exportToCsv("technical-issues", [row], technicalIssueColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][2]).toBe("Broken Internal Link");
+  });
+
+  for (const { label, value } of INJECTION_TRIGGERS) {
+    it(`neutralises injectable detail starting with ${label}`, async () => {
+      const row: TechnicalIssueRow = {
+        domain: "safe.com", severity: "critical", issueType: "redirect_chain",
+        pageUrl: "https://safe.com/", detail: value, crawlDate: "2026-07-30",
+      };
+      exportToCsv("technical-issues", [row], technicalIssueColumns);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      assertNeutralized(rows[1][4], value);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// PaidChannels — page guard (new in this task)
+// Mirrors PaidChannels.tsx handleExport column spec exactly.
+// ---------------------------------------------------------------------------
+
+type AdCampaignRow = {
+  name: string;
+  platform: string;
+  accountName: string;
+  domain: string | null;
+  status: string;
+  cost: number;
+  clicks: number;
+  conversions: number;
+  roas: number;
+};
+
+function paidPlatformLabel(platform: string): string {
+  if (platform === "google_ads") return "Google Ads";
+  if (platform === "microsoft_ads") return "Microsoft Ads";
+  return platform;
+}
+
+const paidChannelColumns: CsvColumn<AdCampaignRow>[] = [
+  { header: "Campaign", accessor: (r) => r.name },
+  { header: "Platform", accessor: (r) => paidPlatformLabel(r.platform) },
+  { header: "Account", accessor: (r) => r.accountName },
+  { header: "Website", accessor: (r) => r.domain ?? "" },
+  { header: "Status", accessor: (r) => r.status },
+  { header: "Spend", accessor: (r) => r.cost },
+  { header: "Clicks", accessor: (r) => r.clicks },
+  { header: "Conversions", accessor: (r) => r.conversions },
+  { header: "ROAS", accessor: (r) => r.roas },
+];
+
+const safePaidRow: AdCampaignRow = {
+  name: "Summer Sale",
+  platform: "google_ads",
+  accountName: "Tigon HQ",
+  domain: "tigon.example.com",
+  status: "enabled",
+  cost: 1200.5,
+  clicks: 340,
+  conversions: 18,
+  roas: 3.2,
+};
+
+describe("PaidChannels export — page guard (newly added)", () => {
+  it("returns false and produces no Blob when campaigns list is empty", () => {
+    const result = exportToCsv("paid-campaigns", [], paidChannelColumns);
+    expect(result).toBe(false);
+    expect(capturedBlob).toBeNull();
+  });
+
+  it("returns true when at least one campaign is present", () => {
+    const result = exportToCsv("paid-campaigns", [safePaidRow], paidChannelColumns);
+    expect(result).toBe(true);
+  });
+
+  it("produces the correct CSV headers", async () => {
+    exportToCsv("paid-campaigns", [safePaidRow], paidChannelColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[0]).toEqual([
+      "Campaign", "Platform", "Account", "Website", "Status",
+      "Spend", "Clicks", "Conversions", "ROAS",
+    ]);
+  });
+
+  it("maps google_ads platform to 'Google Ads'", async () => {
+    exportToCsv("paid-campaigns", [safePaidRow], paidChannelColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][1]).toBe("Google Ads");
+  });
+
+  it("domain null falls back to empty string", async () => {
+    const row: AdCampaignRow = { ...safePaidRow, domain: null };
+    exportToCsv("paid-campaigns", [row], paidChannelColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][3]).toBe("");
+  });
+
+  for (const { label, value } of INJECTION_TRIGGERS) {
+    it(`neutralises injectable campaign name starting with ${label}`, async () => {
+      const row: AdCampaignRow = { ...safePaidRow, name: value };
+      exportToCsv("paid-campaigns", [row], paidChannelColumns);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      assertNeutralized(rows[1][0], value);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// AiSearch — page guard (new in this task)
+// Mirrors AiSearch.tsx handleExport column spec exactly.
+// ---------------------------------------------------------------------------
+
+type AiVisibilityRow = {
+  domain: string;
+  aiVisibilityScore: number | null;
+  totalRequests7d: number;
+  activeBots: number;
+  citationRatePct: number;
+  invisible: boolean;
+  clicks7d: number;
+};
+
+const aiSearchColumns: CsvColumn<AiVisibilityRow>[] = [
+  { header: "Domain", accessor: (r) => r.domain },
+  { header: "AI Visibility Score", accessor: (r) => r.aiVisibilityScore ?? "" },
+  { header: "AI Requests 7d", accessor: (r) => r.totalRequests7d },
+  { header: "Active AI Bots", accessor: (r) => r.activeBots },
+  { header: "AI Overview Citation %", accessor: (r) => r.citationRatePct },
+  { header: "Invisible to AI", accessor: (r) => (r.invisible ? "yes" : "no") },
+  { header: "Search Clicks 7d", accessor: (r) => r.clicks7d },
+];
+
+const safeAiRow: AiVisibilityRow = {
+  domain: "example.com",
+  aiVisibilityScore: 72,
+  totalRequests7d: 540,
+  activeBots: 3,
+  citationRatePct: 14.5,
+  invisible: false,
+  clicks7d: 210,
+};
+
+describe("AiSearch export — page guard (newly added)", () => {
+  it("returns false and produces no Blob when sites list is empty", () => {
+    const result = exportToCsv("ai-visibility", [], aiSearchColumns);
+    expect(result).toBe(false);
+    expect(capturedBlob).toBeNull();
+  });
+
+  it("returns true when at least one site is present", () => {
+    const result = exportToCsv("ai-visibility", [safeAiRow], aiSearchColumns);
+    expect(result).toBe(true);
+  });
+
+  it("produces the correct CSV headers", async () => {
+    exportToCsv("ai-visibility", [safeAiRow], aiSearchColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[0]).toEqual([
+      "Domain", "AI Visibility Score", "AI Requests 7d", "Active AI Bots",
+      "AI Overview Citation %", "Invisible to AI", "Search Clicks 7d",
+    ]);
+  });
+
+  it("invisible false renders as 'no'", async () => {
+    exportToCsv("ai-visibility", [safeAiRow], aiSearchColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][5]).toBe("no");
+  });
+
+  it("invisible true renders as 'yes'", async () => {
+    exportToCsv("ai-visibility", [{ ...safeAiRow, invisible: true }], aiSearchColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][5]).toBe("yes");
+  });
+
+  it("null aiVisibilityScore falls back to empty string", async () => {
+    exportToCsv("ai-visibility", [{ ...safeAiRow, aiVisibilityScore: null }], aiSearchColumns);
+    const rows = parseCsvRows(await csvContent());
+    expect(rows[1][1]).toBe("");
+  });
+
+  for (const { label, value } of INJECTION_TRIGGERS) {
+    it(`neutralises injectable domain starting with ${label}`, async () => {
+      const row: AiVisibilityRow = { ...safeAiRow, domain: value };
+      exportToCsv("ai-visibility", [row], aiSearchColumns);
+      const csv = await csvContent();
+      const rows = parseCsvRows(csv);
+      assertNeutralized(rows[1][0], value);
+    });
+  }
+});

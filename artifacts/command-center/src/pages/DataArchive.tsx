@@ -614,7 +614,7 @@ export default function DataArchive() {
   };
 
   const exportSources = () => {
-    exportToCsv("data-archive-retention", sources, [
+    const downloaded = exportToCsv("data-archive-retention", sources, [
       { header: "Source", accessor: (s) => s.label },
       { header: "Category", accessor: (s) => s.category },
       { header: "Earliest", accessor: (s) => fmtDate(s.earliest) },
@@ -629,6 +629,9 @@ export default function DataArchive() {
       { header: "Months beyond platform", accessor: (s) => s.monthsBeyondPlatform },
       { header: "YoY eligible", accessor: (s) => (s.yoyEligible ? "yes" : "no") },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No data sources to export.", variant: "destructive" });
+    }
   };
 
   const totalPoints = useMemo(

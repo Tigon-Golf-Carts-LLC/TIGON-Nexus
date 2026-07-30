@@ -103,7 +103,7 @@ export default function Attribution() {
 
   function exportPosts() {
     if (!report) return;
-    exportToCsv("attribution-top-posts", report.topPosts, [
+    const downloaded = exportToCsv("attribution-top-posts", report.topPosts, [
       { header: "Post ID", accessor: (r) => r.postId },
       { header: "Title", accessor: (r) => r.title },
       { header: "Status", accessor: (r) => r.status },
@@ -114,6 +114,9 @@ export default function Attribution() {
       { header: "Revenue", accessor: (r) => r.revenue },
       { header: "Conv. Rate %", accessor: (r) => r.conversionRatePct },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No posts to export.", variant: "destructive" });
+    }
   }
 
   const totals = report?.totals;

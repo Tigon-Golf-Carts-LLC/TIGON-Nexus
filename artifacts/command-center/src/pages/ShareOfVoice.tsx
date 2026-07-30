@@ -547,7 +547,7 @@ export default function ShareOfVoice() {
     if (!activeCompetitorBreakdown) return;
     const label =
       activeCompetitorBreakdown.competitor.label || activeCompetitorBreakdown.competitor.domain;
-    exportToCsv(
+    const downloaded = exportToCsv(
       `${website?.domain ?? "site"}-vs-${activeCompetitorBreakdown.competitor.domain}-${competitorView}`,
       filteredCompetitorRows,
       [
@@ -558,11 +558,14 @@ export default function ShareOfVoice() {
         { header: "SERP Features Held", accessor: (r: CompetitorKeywordRow) => r.features.join("; ") },
       ],
     );
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No keywords match the current filters.", variant: "destructive" });
+    }
   };
 
   const handleExportProfileKeywords = () => {
     if (!activeCompetitorBreakdown) return;
-    exportToCsv(
+    const downloaded = exportToCsv(
       `${website?.domain ?? "site"}-vs-${activeCompetitorBreakdown.competitor.domain}-full-keyword-profile`,
       filteredProfileRows,
       [
@@ -575,6 +578,9 @@ export default function ShareOfVoice() {
         { header: "Already Tracked", accessor: (r) => (r.isTracked ? "yes" : "no") },
       ],
     );
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No keywords match the current filters.", variant: "destructive" });
+    }
   };
 
   // Mirror the persisted sitemap URL into the input until the user edits it, so
@@ -825,11 +831,14 @@ export default function ShareOfVoice() {
 
   const handleExportKeywords = () => {
     if (!keywords?.length) return;
-    exportToCsv(`priority-keywords-${id}.csv`, keywords, [
+    const downloaded = exportToCsv(`priority-keywords-${id}.csv`, keywords, [
       { header: "Keyword", accessor: (k) => k.keyword },
       { header: "Source", accessor: (k) => k.source },
       { header: "Added At", accessor: (k) => k.createdAt },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No priority keywords to export.", variant: "destructive" });
+    }
   };
 
   const handleDeleteKeyword = (keywordId: number) => {
@@ -894,7 +903,7 @@ export default function ShareOfVoice() {
   };
 
   const handleExportSov = () => {
-    exportToCsv(
+    const downloaded = exportToCsv(
       `share-of-voice-${website?.domain ?? id}`,
       sovEntities,
       [
@@ -904,10 +913,13 @@ export default function ShareOfVoice() {
         { header: "Share of Voice %", accessor: (e) => e.sov },
       ],
     );
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No share of voice data to export.", variant: "destructive" });
+    }
   };
 
   const handleExportMovements = () => {
-    exportToCsv(
+    const downloaded = exportToCsv(
       `competitor-movements-${period}-${website?.domain ?? id}`,
       movements?.movements ?? [],
       [
@@ -918,6 +930,9 @@ export default function ShareOfVoice() {
         { header: "Taken By", accessor: (m) => m.takenByLabel ?? m.takenByDomain ?? "" },
       ],
     );
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No competitor movements to export.", variant: "destructive" });
+    }
   };
 
   return (

@@ -25,6 +25,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Wrench, RefreshCw, Download, ExternalLink, ArrowUpDown } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -46,6 +47,7 @@ type SortKey = "severity" | "domain" | "issueType" | "crawlDate";
 
 export default function TechnicalIssues() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { data: me } = useGetMe();
   const isAdmin = me?.role === "admin";
 
@@ -106,7 +108,7 @@ export default function TechnicalIssues() {
   }, [issues, sortKey, sortAsc]);
 
   const handleExport = () => {
-    exportToCsv("technical-issues", sorted, [
+    const downloaded = exportToCsv("technical-issues", sorted, [
       { header: "Domain", accessor: (r: TechnicalIssue) => r.domain },
       { header: "Severity", accessor: (r: TechnicalIssue) => r.severity },
       { header: "Issue Type", accessor: (r: TechnicalIssue) => humanizeIssueType(r.issueType) },
@@ -114,6 +116,9 @@ export default function TechnicalIssues() {
       { header: "Detail", accessor: (r: TechnicalIssue) => r.detail },
       { header: "Crawl Date", accessor: (r: TechnicalIssue) => r.crawlDate },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No issues match the current filters.", variant: "destructive" });
+    }
   };
 
   const counts = useMemo(() => {

@@ -33,6 +33,7 @@ import {
 } from "recharts";
 import { format, parseISO } from "date-fns";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useToast } from "@/hooks/use-toast";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
 
@@ -50,6 +51,7 @@ function platformLabel(platform: string): string {
 
 export default function PaidChannels() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const { data: me } = useGetMe();
   const isAdmin = me?.role === "admin";
 
@@ -107,7 +109,7 @@ export default function PaidChannels() {
   );
 
   const handleExport = () => {
-    exportToCsv("paid-campaigns", data?.topCampaigns ?? [], [
+    const downloaded = exportToCsv("paid-campaigns", data?.topCampaigns ?? [], [
       { header: "Campaign", accessor: (r: AdCampaignSummary) => r.name },
       { header: "Platform", accessor: (r: AdCampaignSummary) => platformLabel(r.platform) },
       { header: "Account", accessor: (r: AdCampaignSummary) => r.accountName },
@@ -118,6 +120,9 @@ export default function PaidChannels() {
       { header: "Conversions", accessor: (r: AdCampaignSummary) => r.conversions },
       { header: "ROAS", accessor: (r: AdCampaignSummary) => r.roas },
     ]);
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No campaigns to export.", variant: "destructive" });
+    }
   };
 
   return (
