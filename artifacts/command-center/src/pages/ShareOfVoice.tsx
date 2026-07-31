@@ -1873,13 +1873,13 @@ export default function ShareOfVoice() {
                           <Table>
                             <TableHeader>
                               <TableRow>
+                                {canEdit && <TableHead className="w-10" />}
                                 <TableHead>Keyword</TableHead>
                                 <TableHead>Position</TableHead>
                                 <TableHead>Search Volume</TableHead>
                                 <TableHead>CPC</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead>URL</TableHead>
-                                {canEdit && <TableHead className="w-10" />}
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -1888,6 +1888,28 @@ export default function ShareOfVoice() {
                                 const isPending = addingKeywords.has(row.keyword.toLowerCase());
                                 return (
                                 <TableRow key={row.keyword}>
+                                  {canEdit && (
+                                    <TableCell>
+                                      {isAlreadyTracked ? (
+                                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                                      ) : (
+                                        <Button
+                                          size="icon"
+                                          variant="ghost"
+                                          className="h-7 w-7 text-primary hover:bg-primary/10"
+                                          title="Add to Priority Keywords"
+                                          disabled={isPending}
+                                          onClick={() => handleAddKeyword(row.keyword, "manual")}
+                                        >
+                                          {isPending ? (
+                                            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                                          ) : (
+                                            <Plus className="h-3.5 w-3.5" />
+                                          )}
+                                        </Button>
+                                      )}
+                                    </TableCell>
+                                  )}
                                   <TableCell className="font-medium max-w-[240px] truncate">
                                     {row.keyword}
                                   </TableCell>
@@ -1912,28 +1934,6 @@ export default function ShareOfVoice() {
                                   <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
                                     {row.url ?? "—"}
                                   </TableCell>
-                                  {canEdit && (
-                                    <TableCell>
-                                      {isAlreadyTracked ? (
-                                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                                      ) : (
-                                        <Button
-                                          size="icon"
-                                          variant="ghost"
-                                          className="h-7 w-7 text-primary hover:bg-primary/10"
-                                          title="Add to Priority Keywords"
-                                          disabled={isPending}
-                                          onClick={() => handleAddKeyword(row.keyword, "manual")}
-                                        >
-                                          {isPending ? (
-                                            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                                          ) : (
-                                            <Plus className="h-3.5 w-3.5" />
-                                          )}
-                                        </Button>
-                                      )}
-                                    </TableCell>
-                                  )}
                                 </TableRow>
                                 );
                               })}
@@ -1955,12 +1955,12 @@ export default function ShareOfVoice() {
                       <Table>
                         <TableHeader>
                           <TableRow>
+                            {canEdit && <TableHead className="w-10" />}
                             <TableHead>Keyword</TableHead>
                             <TableHead>{competitor.label || competitor.domain}</TableHead>
                             <TableHead>Us</TableHead>
                             <TableHead>Gap</TableHead>
                             <TableHead>SERP features they hold</TableHead>
-                            {canEdit && <TableHead className="w-10" />}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -1969,6 +1969,28 @@ export default function ShareOfVoice() {
                             const isPending = addingKeywords.has(row.keyword.toLowerCase());
                             return (
                             <TableRow key={row.keywordId}>
+                              {canEdit && (
+                                <TableCell>
+                                  {isAlreadyTracked ? (
+                                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                                  ) : (
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-7 w-7 text-primary hover:bg-primary/10"
+                                      title="Add to Priority Keywords"
+                                      disabled={isPending}
+                                      onClick={() => handleAddKeyword(row.keyword, "manual")}
+                                    >
+                                      {isPending ? (
+                                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <Plus className="h-3.5 w-3.5" />
+                                      )}
+                                    </Button>
+                                  )}
+                                </TableCell>
+                              )}
                               <TableCell className="font-medium max-w-[240px] truncate">
                                 {row.keyword}
                               </TableCell>
@@ -2013,28 +2035,6 @@ export default function ShareOfVoice() {
                                   <span className="text-muted-foreground/40">—</span>
                                 )}
                               </TableCell>
-                              {canEdit && (
-                                <TableCell>
-                                  {isAlreadyTracked ? (
-                                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                                  ) : (
-                                    <Button
-                                      size="icon"
-                                      variant="ghost"
-                                      className="h-7 w-7 text-primary hover:bg-primary/10"
-                                      title="Add to Priority Keywords"
-                                      disabled={isPending}
-                                      onClick={() => handleAddKeyword(row.keyword, "manual")}
-                                    >
-                                      {isPending ? (
-                                        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                                      ) : (
-                                        <Plus className="h-3.5 w-3.5" />
-                                      )}
-                                    </Button>
-                                  )}
-                                </TableCell>
-                              )}
                             </TableRow>
                             );
                           })}
