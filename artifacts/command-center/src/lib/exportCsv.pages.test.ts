@@ -348,6 +348,199 @@ describe("PaidChannels export guard", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Alerts — mirrors Alerts.tsx column spec exactly
+// ---------------------------------------------------------------------------
+
+const TYPE_LABEL: Record<string, string> = {
+  anomaly_clicks: "Clicks anomaly",
+  anomaly_impressions: "Impressions anomaly",
+  anomaly_sessions: "Sessions anomaly",
+  traffic_drop: "Traffic drop",
+  index_drop: "Index drop",
+  manual_action: "Manual action",
+  security_issue: "Security issue",
+  merchant_disapproval: "Merchant disapproval",
+  connection_broken: "Connection broken",
+  post_failed: "Post failed",
+  uptime_down: "Uptime down",
+  ssl_expiring: "SSL expiring",
+  test: "Test",
+};
+
+function alertTypeLabel(type: string): string {
+  return TYPE_LABEL[type] ?? type.replace(/_/g, " ");
+}
+
+type AlertStatus = "open" | "acknowledged" | "resolved";
+type AlertSeverity = "critical" | "high" | "medium" | "low" | "info";
+
+type AlertRow = {
+  id: string;
+  type: string;
+  severity: AlertSeverity;
+  status: AlertStatus;
+  websiteDomain: string | null;
+  title: string;
+  message: string;
+  createdAt: string;
+};
+
+const alertsColumns: CsvColumn<AlertRow>[] = [
+  { header: "Type", accessor: (a) => alertTypeLabel(a.type) },
+  { header: "Severity", accessor: (a) => a.severity },
+  { header: "Status", accessor: (a) => a.status },
+  { header: "Website", accessor: (a) => a.websiteDomain ?? "Portfolio" },
+  { header: "Title", accessor: (a) => a.title },
+  { header: "Message", accessor: (a) => a.message },
+  { header: "Created", accessor: (a) => a.createdAt },
+];
+
+const resolvedAlerts: AlertRow[] = [
+  {
+    id: "alert-1",
+    type: "uptime_down",
+    severity: "critical",
+    status: "resolved",
+    websiteDomain: "tigongolfcarts.com",
+    title: "Site down",
+    message: "tigongolfcarts.com returned HTTP 503",
+    createdAt: "2026-07-28T08:00:00Z",
+  },
+  {
+    id: "alert-2",
+    type: "ssl_expiring",
+    severity: "high",
+    status: "resolved",
+    websiteDomain: "golfsupport.com",
+    title: "SSL certificate expiring",
+    message: "Certificate expires in 7 days",
+    createdAt: "2026-07-27T12:00:00Z",
+  },
+  {
+    id: "alert-3",
+    type: "traffic_drop",
+    severity: "medium",
+    status: "resolved",
+    websiteDomain: null,
+    title: "Portfolio traffic drop",
+    message: "Overall sessions down 35% vs prior week",
+    createdAt: "2026-07-26T09:30:00Z",
+  },
+];
+
+const openAlert: AlertRow = {
+  id: "alert-4",
+  type: "anomaly_clicks",
+  severity: "low",
+  status: "open",
+  websiteDomain: "deals.tigongolfcarts.com",
+  title: "Click anomaly detected",
+  message: "Clicks spiked 4× above baseline",
+  createdAt: "2026-07-29T15:45:00Z",
+};
+
+describe("Alerts export guard", () => {
+  describe("filtered-empty case (non-empty raw data, all rows filtered out)", () => {
+    it("exportToCsv returns false when all alerts are resolved but filter is 'open'", () => {
+      // Simulate what the component does: params include { status: "open" }, so the
+      // API returns only open alerts. When all alerts are resolved, the API returns [].
+      const statusFilter: AlertStatus = "open";
+      const filteredRows = resolvedAlerts.filter((a) => a.status === statusFilter);
+      expect(filteredRows).toHaveLength(0);
+      expect(exportToCsv("alerts", filteredRows, alertsColumns)).toBe(false);
+    });
+
+    it("no Blob is created when all resolved alerts are filtered to 'open'", () => {
+      const filteredRows = resolvedAlerts.filter((a) => a.status === "open");
+      exportToCsv("alerts", filteredRows, alertsColumns);
+      expect(capturedBlob).toBeNull();
+    });
+
+    it("toast fires when all resolved alerts are filtered to 'open'", () => {
+      const mockToast = vi.fn();
+      const filteredRows = resolvedAlerts.filter((a) => a.status === "open");
+      const handleExport = makeHandleExport("alerts", () => filteredRows, alertsColumns, mockToast);
+
+      handleExport();
+
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
+    });
+
+    it("toast fires when mixed alerts are all filtered out by severity", () => {
+      const mockToast = vi.fn();
+      const mixedAlerts = [...resolvedAlerts, openAlert];
+      // Filter to 'info' severity — none of the sample rows have it
+      const filteredRows = mixedAlerts.filter((a) => a.severity === "info");
+      expect(filteredRows).toHaveLength(0);
+      const handleExport = makeHandleExport("alerts", () => filteredRows, alertsColumns, mockToast);
+
+      handleExport();
+
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
+    });
+  });
+
+  describe("non-empty rows (alerts survive the filter)", () => {
+    it("exportToCsv returns true when at least one alert matches the filter", () => {
+      const mixedAlerts = [...resolvedAlerts, openAlert];
+      const filteredRows = mixedAlerts.filter((a) => a.status === "open");
+      expect(filteredRows).toHaveLength(1);
+      expect(exportToCsv("alerts", filteredRows, alertsColumns)).toBe(true);
+    });
+
+    it("a Blob is created when filtered alerts are non-empty", () => {
+      const filteredRows = resolvedAlerts.filter((a) => a.status === "resolved");
+      expect(filteredRows.length).toBeGreaterThan(0);
+      exportToCsv("alerts", filteredRows, alertsColumns);
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("toast does NOT fire when filtered alerts are non-empty", () => {
+      const mockToast = vi.fn();
+      const filteredRows = resolvedAlerts.filter((a) => a.status === "resolved");
+      const handleExport = makeHandleExport("alerts", () => filteredRows, alertsColumns, mockToast);
+
+      handleExport();
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("column spec", () => {
+    it("produces the correct CSV headers", async () => {
+      exportToCsv("alerts", [openAlert], alertsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe("Type,Severity,Status,Website,Title,Message,Created");
+    });
+
+    it("alertTypeLabel converts type keys to human labels for export", async () => {
+      exportToCsv("alerts", [openAlert], alertsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine).toContain("Clicks anomaly");
+    });
+
+    it("null websiteDomain falls back to 'Portfolio' for portfolio-level alerts", async () => {
+      const portfolioAlert = resolvedAlerts.find((a) => a.websiteDomain === null)!;
+      exportToCsv("alerts", [portfolioAlert], alertsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[3]).toBe("Portfolio");
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // AiSearch — mirrors AiSearch.tsx column spec exactly
 // ---------------------------------------------------------------------------
 
