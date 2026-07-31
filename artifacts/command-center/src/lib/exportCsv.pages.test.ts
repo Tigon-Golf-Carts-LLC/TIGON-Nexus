@@ -675,3 +675,276 @@ describe("AiSearch export guard", () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// ShareOfVoice — handleExportSov: mirrors ShareOfVoice.tsx sovEntities column
+// spec exactly (Domain, Label, Is Us, Share of Voice %)
+// ---------------------------------------------------------------------------
+
+type SovEntityRow = {
+  domain: string;
+  label: string | null;
+  isUs: boolean;
+  sov: number;
+};
+
+const sovColumns: CsvColumn<SovEntityRow>[] = [
+  { header: "Domain", accessor: (e) => e.domain },
+  { header: "Label", accessor: (e) => e.label ?? "" },
+  { header: "Is Us", accessor: (e) => (e.isUs ? "yes" : "no") },
+  { header: "Share of Voice %", accessor: (e) => e.sov },
+];
+
+const sampleSovEntity: SovEntityRow = {
+  domain: "tigongolfcarts.com",
+  label: "Tigon Golf Carts",
+  isUs: true,
+  sov: 42.5,
+};
+
+describe("ShareOfVoice — handleExportSov export guard", () => {
+  describe("empty rows (no SOV entities)", () => {
+    it("exportToCsv returns false when rows is empty", () => {
+      expect(exportToCsv("share-of-voice-example.com", [], sovColumns)).toBe(false);
+    });
+
+    it("no Blob is created when rows is empty", () => {
+      exportToCsv("share-of-voice-example.com", [], sovColumns);
+      expect(capturedBlob).toBeNull();
+    });
+
+    it("URL.createObjectURL is NOT called when rows is empty", () => {
+      const createObjectURL = vi.fn();
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+      exportToCsv("share-of-voice-example.com", [], sovColumns);
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it("toast 'Nothing to export' fires when rows is empty", () => {
+      const mockToast = vi.fn();
+      const rows: SovEntityRow[] = [];
+      const handleExport = makeHandleExport(
+        "share-of-voice-example.com",
+        () => rows,
+        sovColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
+    });
+  });
+
+  describe("non-empty rows (SOV entities present)", () => {
+    it("exportToCsv returns true when rows has data", () => {
+      expect(exportToCsv("share-of-voice-example.com", [sampleSovEntity], sovColumns)).toBe(true);
+    });
+
+    it("a Blob is created when rows has data", () => {
+      exportToCsv("share-of-voice-example.com", [sampleSovEntity], sovColumns);
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("toast 'Nothing to export' does NOT fire when rows has data", () => {
+      const mockToast = vi.fn();
+      const rows = [sampleSovEntity];
+      const handleExport = makeHandleExport(
+        "share-of-voice-example.com",
+        () => rows,
+        sovColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("column spec", () => {
+    it("produces the correct CSV headers", async () => {
+      exportToCsv("share-of-voice-example.com", [sampleSovEntity], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe("Domain,Label,Is Us,Share of Voice %");
+    });
+
+    it("isUs:true renders as 'yes' for our own domain", async () => {
+      exportToCsv("share-of-voice-example.com", [sampleSovEntity], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[2]).toBe("yes");
+    });
+
+    it("isUs:false renders as 'no' for competitor domains", async () => {
+      const row: SovEntityRow = { ...sampleSovEntity, isUs: false };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[2]).toBe("no");
+    });
+
+    it("null label falls back to empty string for unlabelled entries", async () => {
+      const row: SovEntityRow = { ...sampleSovEntity, label: null };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[1]).toBe("");
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ShareOfVoice — handleExportMovements: mirrors ShareOfVoice.tsx movements
+// column spec exactly (Keyword, Our Previous Position, Our Current Position,
+// Delta, Taken By)
+// ---------------------------------------------------------------------------
+
+type CompetitorMovementRow = {
+  keyword: string;
+  ourPreviousPosition: number | null;
+  ourCurrentPosition: number | null;
+  delta: number;
+  takenByLabel: string | null;
+  takenByDomain: string | null;
+};
+
+const movementsColumns: CsvColumn<CompetitorMovementRow>[] = [
+  { header: "Keyword", accessor: (m) => m.keyword },
+  { header: "Our Previous Position", accessor: (m) => m.ourPreviousPosition ?? "" },
+  { header: "Our Current Position", accessor: (m) => m.ourCurrentPosition ?? "" },
+  { header: "Delta", accessor: (m) => m.delta },
+  { header: "Taken By", accessor: (m) => m.takenByLabel ?? m.takenByDomain ?? "" },
+];
+
+const sampleMovement: CompetitorMovementRow = {
+  keyword: "golf carts for sale",
+  ourPreviousPosition: 3,
+  ourCurrentPosition: 5,
+  delta: 2,
+  takenByLabel: "Competitor A",
+  takenByDomain: "competitora.com",
+};
+
+describe("ShareOfVoice — handleExportMovements export guard", () => {
+  describe("empty rows (no movements)", () => {
+    it("exportToCsv returns false when rows is empty", () => {
+      expect(exportToCsv("competitor-movements-week-example.com", [], movementsColumns)).toBe(
+        false,
+      );
+    });
+
+    it("no Blob is created when rows is empty", () => {
+      exportToCsv("competitor-movements-week-example.com", [], movementsColumns);
+      expect(capturedBlob).toBeNull();
+    });
+
+    it("URL.createObjectURL is NOT called when rows is empty", () => {
+      const createObjectURL = vi.fn();
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+      exportToCsv("competitor-movements-week-example.com", [], movementsColumns);
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it("toast 'Nothing to export' fires when rows is empty", () => {
+      const mockToast = vi.fn();
+      const rows: CompetitorMovementRow[] = [];
+      const handleExport = makeHandleExport(
+        "competitor-movements-week-example.com",
+        () => rows,
+        movementsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
+    });
+  });
+
+  describe("non-empty rows (movements present)", () => {
+    it("exportToCsv returns true when rows has data", () => {
+      expect(
+        exportToCsv("competitor-movements-week-example.com", [sampleMovement], movementsColumns),
+      ).toBe(true);
+    });
+
+    it("a Blob is created when rows has data", () => {
+      exportToCsv("competitor-movements-week-example.com", [sampleMovement], movementsColumns);
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("toast 'Nothing to export' does NOT fire when rows has data", () => {
+      const mockToast = vi.fn();
+      const rows = [sampleMovement];
+      const handleExport = makeHandleExport(
+        "competitor-movements-week-example.com",
+        () => rows,
+        movementsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("column spec", () => {
+    it("produces the correct CSV headers", async () => {
+      exportToCsv("competitor-movements-week-example.com", [sampleMovement], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe(
+        "Keyword,Our Previous Position,Our Current Position,Delta,Taken By",
+      );
+    });
+
+    it("takenByLabel takes precedence over takenByDomain when both are set", async () => {
+      exportToCsv("competitor-movements-week-example.com", [sampleMovement], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[4]).toBe("Competitor A");
+    });
+
+    it("falls back to takenByDomain when takenByLabel is null", async () => {
+      const row: CompetitorMovementRow = { ...sampleMovement, takenByLabel: null };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[4]).toBe("competitora.com");
+    });
+
+    it("null ourPreviousPosition falls back to empty string", async () => {
+      const row: CompetitorMovementRow = { ...sampleMovement, ourPreviousPosition: null };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[1]).toBe("");
+    });
+
+    it("null ourCurrentPosition falls back to empty string", async () => {
+      const row: CompetitorMovementRow = { ...sampleMovement, ourCurrentPosition: null };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[2]).toBe("");
+    });
+  });
+});
