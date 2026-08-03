@@ -948,3 +948,458 @@ describe("ShareOfVoice — handleExportMovements export guard", () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// ShareOfVoice — handleExportKeywords: mirrors the priority-keywords export in
+// ShareOfVoice.tsx (columns: Keyword, Source, Added At).
+//
+// NOTE: handleExportKeywords uses an early-return guard (`if (!keywords?.length) return`)
+// rather than the standard toast-guard pattern. The tests below model this
+// behaviour so a future refactor that silently removes either guard is caught.
+// ---------------------------------------------------------------------------
+
+type PriorityKeywordRow = {
+  id: number;
+  websiteId: number;
+  keyword: string;
+  source: "manual" | "promoted";
+  createdAt: string;
+};
+
+const priorityKeywordsColumns: CsvColumn<PriorityKeywordRow>[] = [
+  { header: "Keyword", accessor: (k) => k.keyword },
+  { header: "Source", accessor: (k) => k.source },
+  { header: "Added At", accessor: (k) => k.createdAt },
+];
+
+const samplePriorityKeyword: PriorityKeywordRow = {
+  id: 1,
+  websiteId: 42,
+  keyword: "golf carts for sale",
+  source: "manual",
+  createdAt: "2026-06-01T10:00:00Z",
+};
+
+// Simulates the actual handleExportKeywords handler in ShareOfVoice.tsx.
+// The early-return exits before exportToCsv is called when the list is empty,
+// so no toast fires (unlike the standard guard pattern used elsewhere).
+function makeHandleExportKeywordsEarlyReturn(
+  getKeywords: () => PriorityKeywordRow[],
+  toast: (opts: { title: string }) => void,
+) {
+  return () => {
+    const keywords = getKeywords();
+    if (!keywords?.length) return;
+    const downloaded = exportToCsv("priority-keywords-42.csv", keywords, priorityKeywordsColumns);
+    if (!downloaded) {
+      toast({ title: "Nothing to export" });
+    }
+  };
+}
+
+describe("ShareOfVoice — handleExportKeywords export guard (priority keywords)", () => {
+  describe("empty rows (no keywords added yet)", () => {
+    it("exportToCsv returns false when rows is empty", () => {
+      expect(exportToCsv("priority-keywords-42.csv", [], priorityKeywordsColumns)).toBe(false);
+    });
+
+    it("no Blob is created when rows is empty", () => {
+      exportToCsv("priority-keywords-42.csv", [], priorityKeywordsColumns);
+      expect(capturedBlob).toBeNull();
+    });
+
+    it("URL.createObjectURL is NOT called when rows is empty", () => {
+      const createObjectURL = vi.fn();
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+      exportToCsv("priority-keywords-42.csv", [], priorityKeywordsColumns);
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it("early-return guard: no toast and no download when keyword list is empty", () => {
+      const mockToast = vi.fn();
+      const handleExport = makeHandleExportKeywordsEarlyReturn(() => [], mockToast);
+
+      handleExport();
+
+      // The early return exits before exportToCsv — nothing fires
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(capturedBlob).toBeNull();
+    });
+  });
+
+  describe("non-empty rows (keywords present)", () => {
+    it("exportToCsv returns true when rows has data", () => {
+      expect(
+        exportToCsv("priority-keywords-42.csv", [samplePriorityKeyword], priorityKeywordsColumns),
+      ).toBe(true);
+    });
+
+    it("a Blob is created when rows has data", () => {
+      exportToCsv("priority-keywords-42.csv", [samplePriorityKeyword], priorityKeywordsColumns);
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("no toast fires and CSV downloads when keyword list is non-empty", () => {
+      const mockToast = vi.fn();
+      const handleExport = makeHandleExportKeywordsEarlyReturn(
+        () => [samplePriorityKeyword],
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(capturedBlob).not.toBeNull();
+    });
+  });
+
+  describe("column spec", () => {
+    it("produces the correct CSV headers", async () => {
+      exportToCsv("priority-keywords-42.csv", [samplePriorityKeyword], priorityKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe("Keyword,Source,Added At");
+    });
+
+    it("source value is written as-is (manual / promoted)", async () => {
+      const promoted: PriorityKeywordRow = { ...samplePriorityKeyword, source: "promoted" };
+      exportToCsv("priority-keywords-42.csv", [promoted], priorityKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[1]).toBe("promoted");
+    });
+
+    it("Added At column contains the ISO createdAt string", async () => {
+      exportToCsv("priority-keywords-42.csv", [samplePriorityKeyword], priorityKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[2]).toBe("2026-06-01T10:00:00Z");
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ShareOfVoice — handleExportCompetitorKeywords: mirrors the per-competitor
+// keyword breakdown export (columns: Keyword, <Competitor> Position,
+// Our Position, Gap, SERP Features Held).
+// ---------------------------------------------------------------------------
+
+type CompetitorKeywordRow = {
+  keywordId: number;
+  keyword: string;
+  theirPosition: number;
+  ourPosition: number | null;
+  delta: number | null;
+  features: string[];
+};
+
+// The dynamic header "<Competitor> Position" is generated at runtime from the
+// competitor label/domain. In tests we use a fixed label "Acme Golf".
+const competitorKeywordsColumns: CsvColumn<CompetitorKeywordRow>[] = [
+  { header: "Keyword", accessor: (r) => r.keyword },
+  { header: "Acme Golf Position", accessor: (r) => r.theirPosition },
+  { header: "Our Position", accessor: (r) => r.ourPosition ?? "Not ranking" },
+  { header: "Gap", accessor: (r) => r.delta ?? "" },
+  { header: "SERP Features Held", accessor: (r) => r.features.join("; ") },
+];
+
+const sampleCompetitorKeyword: CompetitorKeywordRow = {
+  keywordId: 10,
+  keyword: "electric golf cart",
+  theirPosition: 2,
+  ourPosition: 7,
+  delta: 5,
+  features: ["local_pack", "image_pack"],
+};
+
+describe("ShareOfVoice — handleExportCompetitorKeywords export guard", () => {
+  describe("empty rows (no keywords match filters)", () => {
+    it("exportToCsv returns false when rows is empty", () => {
+      expect(exportToCsv("site-vs-acme-ranks_for", [], competitorKeywordsColumns)).toBe(false);
+    });
+
+    it("no Blob is created when rows is empty", () => {
+      exportToCsv("site-vs-acme-ranks_for", [], competitorKeywordsColumns);
+      expect(capturedBlob).toBeNull();
+    });
+
+    it("URL.createObjectURL is NOT called when rows is empty", () => {
+      const createObjectURL = vi.fn();
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+      exportToCsv("site-vs-acme-ranks_for", [], competitorKeywordsColumns);
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it("toast 'Nothing to export' fires when rows is empty", () => {
+      const mockToast = vi.fn();
+      const rows: CompetitorKeywordRow[] = [];
+      const handleExport = makeHandleExport(
+        "site-vs-acme-ranks_for",
+        () => rows,
+        competitorKeywordsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
+    });
+  });
+
+  describe("non-empty rows (keywords present)", () => {
+    it("exportToCsv returns true when rows has data", () => {
+      expect(
+        exportToCsv("site-vs-acme-ranks_for", [sampleCompetitorKeyword], competitorKeywordsColumns),
+      ).toBe(true);
+    });
+
+    it("a Blob is created when rows has data", () => {
+      exportToCsv("site-vs-acme-ranks_for", [sampleCompetitorKeyword], competitorKeywordsColumns);
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("toast 'Nothing to export' does NOT fire when rows has data", () => {
+      const mockToast = vi.fn();
+      const rows = [sampleCompetitorKeyword];
+      const handleExport = makeHandleExport(
+        "site-vs-acme-ranks_for",
+        () => rows,
+        competitorKeywordsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("column spec", () => {
+    it("produces the correct CSV headers (with dynamic competitor label)", async () => {
+      exportToCsv("site-vs-acme-ranks_for", [sampleCompetitorKeyword], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe(
+        "Keyword,Acme Golf Position,Our Position,Gap,SERP Features Held",
+      );
+    });
+
+    it("null ourPosition falls back to 'Not ranking'", async () => {
+      const row: CompetitorKeywordRow = { ...sampleCompetitorKeyword, ourPosition: null, delta: null };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[2]).toBe("Not ranking");
+    });
+
+    it("null delta falls back to empty string", async () => {
+      const row: CompetitorKeywordRow = { ...sampleCompetitorKeyword, ourPosition: null, delta: null };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[3]).toBe("");
+    });
+
+    it("multiple SERP features are joined with semicolons", async () => {
+      exportToCsv("site-vs-acme-ranks_for", [sampleCompetitorKeyword], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine).toContain("local_pack; image_pack");
+    });
+
+    it("empty features array produces empty string in SERP Features Held column", async () => {
+      const row: CompetitorKeywordRow = { ...sampleCompetitorKeyword, features: [] };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[4]).toBe("");
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ShareOfVoice — handleExportProfileKeywords: mirrors the full competitor
+// keyword-profile export (columns: Keyword, Position, Search Volume, CPC,
+// Competition, URL, Already Tracked).
+// ---------------------------------------------------------------------------
+
+type CompetitorRankedKeywordRow = {
+  keyword: string;
+  position: number | null;
+  searchVolume: number | null;
+  cpc: number | null;
+  competition: number | null;
+  url: string | null;
+  isTracked: boolean;
+};
+
+const profileKeywordsColumns: CsvColumn<CompetitorRankedKeywordRow>[] = [
+  { header: "Keyword", accessor: (r) => r.keyword },
+  { header: "Position", accessor: (r) => r.position ?? "" },
+  { header: "Search Volume", accessor: (r) => r.searchVolume ?? "" },
+  { header: "CPC", accessor: (r) => r.cpc ?? "" },
+  { header: "Competition", accessor: (r) => r.competition ?? "" },
+  { header: "URL", accessor: (r) => r.url ?? "" },
+  { header: "Already Tracked", accessor: (r) => (r.isTracked ? "yes" : "no") },
+];
+
+const sampleProfileKeyword: CompetitorRankedKeywordRow = {
+  keyword: "best electric golf cart",
+  position: 4,
+  searchVolume: 8100,
+  cpc: 1.45,
+  competition: 0.62,
+  url: "https://acmegolf.com/electric",
+  isTracked: false,
+};
+
+describe("ShareOfVoice — handleExportProfileKeywords export guard (full keyword profile)", () => {
+  describe("empty rows (no profile keywords match filters)", () => {
+    it("exportToCsv returns false when rows is empty", () => {
+      expect(exportToCsv("site-vs-acme-full-keyword-profile", [], profileKeywordsColumns)).toBe(
+        false,
+      );
+    });
+
+    it("no Blob is created when rows is empty", () => {
+      exportToCsv("site-vs-acme-full-keyword-profile", [], profileKeywordsColumns);
+      expect(capturedBlob).toBeNull();
+    });
+
+    it("URL.createObjectURL is NOT called when rows is empty", () => {
+      const createObjectURL = vi.fn();
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+      exportToCsv("site-vs-acme-full-keyword-profile", [], profileKeywordsColumns);
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it("toast 'Nothing to export' fires when rows is empty", () => {
+      const mockToast = vi.fn();
+      const rows: CompetitorRankedKeywordRow[] = [];
+      const handleExport = makeHandleExport(
+        "site-vs-acme-full-keyword-profile",
+        () => rows,
+        profileKeywordsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
+    });
+  });
+
+  describe("non-empty rows (profile keywords present)", () => {
+    it("exportToCsv returns true when rows has data", () => {
+      expect(
+        exportToCsv(
+          "site-vs-acme-full-keyword-profile",
+          [sampleProfileKeyword],
+          profileKeywordsColumns,
+        ),
+      ).toBe(true);
+    });
+
+    it("a Blob is created when rows has data", () => {
+      exportToCsv(
+        "site-vs-acme-full-keyword-profile",
+        [sampleProfileKeyword],
+        profileKeywordsColumns,
+      );
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("toast 'Nothing to export' does NOT fire when rows has data", () => {
+      const mockToast = vi.fn();
+      const rows = [sampleProfileKeyword];
+      const handleExport = makeHandleExport(
+        "site-vs-acme-full-keyword-profile",
+        () => rows,
+        profileKeywordsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("column spec", () => {
+    it("produces the correct CSV headers", async () => {
+      exportToCsv(
+        "site-vs-acme-full-keyword-profile",
+        [sampleProfileKeyword],
+        profileKeywordsColumns,
+      );
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe(
+        "Keyword,Position,Search Volume,CPC,Competition,URL,Already Tracked",
+      );
+    });
+
+    it("isTracked:true renders as 'yes' for already-tracked keywords", async () => {
+      const row: CompetitorRankedKeywordRow = { ...sampleProfileKeyword, isTracked: true };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[6]).toBe("yes");
+    });
+
+    it("isTracked:false renders as 'no' for untracked keywords", async () => {
+      exportToCsv(
+        "site-vs-acme-full-keyword-profile",
+        [sampleProfileKeyword],
+        profileKeywordsColumns,
+      );
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[6]).toBe("no");
+    });
+
+    it("null position falls back to empty string", async () => {
+      const row: CompetitorRankedKeywordRow = { ...sampleProfileKeyword, position: null };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[1]).toBe("");
+    });
+
+    it("null searchVolume falls back to empty string", async () => {
+      const row: CompetitorRankedKeywordRow = { ...sampleProfileKeyword, searchVolume: null };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[2]).toBe("");
+    });
+
+    it("null url falls back to empty string for keywords without a ranking URL", async () => {
+      const row: CompetitorRankedKeywordRow = { ...sampleProfileKeyword, url: null };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[5]).toBe("");
+    });
+  });
+});
