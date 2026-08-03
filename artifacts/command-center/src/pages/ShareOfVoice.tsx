@@ -2676,7 +2676,7 @@ export default function ShareOfVoice() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              Paste your keywords below — one per line, or comma-separated. Duplicates are automatically skipped.
+              Paste your keywords below — one per line, or comma-separated. Duplicates are automatically skipped. Up to 2,000 keywords per import.
             </p>
             <Textarea
               rows={12}
@@ -2685,14 +2685,16 @@ export default function ShareOfVoice() {
               onChange={(e) => setBulkImportText(e.target.value)}
               className="font-mono text-sm"
             />
-            {bulkImportText.trim() && (
-              <p className="text-xs text-muted-foreground">
-                {bulkImportText
-                  .split(/[\n,]+/)
-                  .map((k) => k.trim())
-                  .filter(Boolean).length} keyword{bulkImportText.split(/[\n,]+/).map((k) => k.trim()).filter(Boolean).length !== 1 ? "s" : ""} detected
-              </p>
-            )}
+            {bulkImportText.trim() && (() => {
+              const kwCount = bulkImportText.split(/[\n,]+/).map((k) => k.trim()).filter(Boolean).length;
+              const overLimit = kwCount > 2000;
+              return (
+                <p className={`text-xs ${overLimit ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+                  {kwCount.toLocaleString()} keyword{kwCount !== 1 ? "s" : ""} detected
+                  {overLimit && ` — please trim to 2,000 or fewer`}
+                </p>
+              );
+            })()}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => { setBulkImportOpen(false); setBulkImportText(""); }}>
@@ -2700,7 +2702,11 @@ export default function ShareOfVoice() {
             </Button>
             <Button
               onClick={handleBulkImport}
-              disabled={!bulkImportText.trim() || bulkAddKeywords.isPending}
+              disabled={
+                !bulkImportText.trim() ||
+                bulkAddKeywords.isPending ||
+                bulkImportText.split(/[\n,]+/).map((k) => k.trim()).filter(Boolean).length > 2000
+              }
             >
               {bulkAddKeywords.isPending ? "Importing…" : "Import Keywords"}
             </Button>

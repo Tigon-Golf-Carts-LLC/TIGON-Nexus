@@ -171,8 +171,8 @@ router.post("/websites/:websiteId/keywords/bulk", requireAuth, requireAnalyst, a
       res.status(400).json({ error: "keywords must be a non-empty array" });
       return;
     }
-    if (raw.keywords.length > 500) {
-      res.status(400).json({ error: "Maximum 500 keywords per bulk import" });
+    if (raw.keywords.length > 2000) {
+      res.status(400).json({ error: "Maximum 2000 keywords per bulk import" });
       return;
     }
 
@@ -206,6 +206,7 @@ router.post("/websites/:websiteId/keywords/bulk", requireAuth, requireAnalyst, a
             createdByUserId: req.userId ?? null,
           })),
         )
+        .onConflictDoNothing()
         .returning();
 
       await ensureSerpConfig(websiteId, req.userId ?? null);
