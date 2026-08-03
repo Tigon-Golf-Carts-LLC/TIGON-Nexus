@@ -128,6 +128,19 @@ const CHART_COLORS = [
   "hsl(var(--chart-4))",
 ];
 
+const SOV_SECTIONS = [
+  { id: "tracking-config", label: "Tracking Config" },
+  { id: "priority-keywords", label: "Priority Keywords" },
+  { id: "competitors", label: "Competitors" },
+  { id: "share-of-voice", label: "Share of Voice" },
+  { id: "competitor-movements", label: "Movements" },
+  { id: "serp-features", label: "SERP Features" },
+  { id: "keyword-rankings", label: "Keyword Rankings" },
+  { id: "keyword-breakdown", label: "Keyword Breakdown" },
+  { id: "ai-recommendations", label: "AI Recommendations" },
+  { id: "strategy-notes", label: "Strategy Notes" },
+] as const;
+
 export default function ShareOfVoice() {
   const params = useParams();
   const id = Number(params.id);
@@ -143,6 +156,23 @@ export default function ShareOfVoice() {
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
   const [bulkImportText, setBulkImportText] = useState("");
   const [addingKeywords, setAddingKeywords] = useState<Set<string>>(new Set());
+  const [activeSection, setActiveSection] = useState("tracking-config");
+
+  useEffect(() => {
+    const sectionIds = SOV_SECTIONS.map((s) => `sov-${s.id}`);
+    const observers: IntersectionObserver[] = [];
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const obs = new IntersectionObserver(
+        ([entry]) => { if (entry.isIntersecting) setActiveSection(id.replace("sov-", "")); },
+        { rootMargin: "-8% 0px -78% 0px" },
+      );
+      obs.observe(el);
+      observers.push(obs);
+    });
+    return () => observers.forEach((o) => o.disconnect());
+  }, []);
   const [newCompetitorDomain, setNewCompetitorDomain] = useState("");
   const [newCompetitorLabel, setNewCompetitorLabel] = useState("");
   const [confirmScanOpen, setConfirmScanOpen] = useState(false);
@@ -962,7 +992,33 @@ export default function ShareOfVoice() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex gap-6 items-start">
+      {/* Sticky page-section navigator — visible on xl+ screens */}
+      <nav className="hidden xl:flex flex-col sticky top-4 w-44 shrink-0 gap-0.5 pt-1">
+        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest px-3 mb-2">
+          On this page
+        </p>
+        {SOV_SECTIONS.map(({ id, label }) => (
+          <a
+            key={id}
+            href={`#sov-${id}`}
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById(`sov-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className={`flex items-center rounded-md px-3 py-1.5 text-sm transition-colors leading-tight ${
+              activeSection === id
+                ? "bg-muted text-foreground font-medium"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            }`}
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      {/* Main content */}
+      <div className="flex-1 min-w-0 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -981,7 +1037,7 @@ export default function ShareOfVoice() {
       </div>
 
       {/* Tracking Config */}
-      <Card>
+      <Card id="sov-tracking-config" className="scroll-mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5" /> Tracking Configuration
@@ -1171,7 +1227,7 @@ export default function ShareOfVoice() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Priority Keywords */}
-        <Card>
+        <Card id="sov-priority-keywords" className="scroll-mt-4">
           <CardHeader>
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -1272,7 +1328,7 @@ export default function ShareOfVoice() {
         </Card>
 
         {/* Competitors */}
-        <Card>
+        <Card id="sov-competitors" className="scroll-mt-4">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Users className="h-5 w-5" /> Competitors
@@ -1337,7 +1393,7 @@ export default function ShareOfVoice() {
       </div>
 
       {/* Share of Voice */}
-      <Card>
+      <Card id="sov-share-of-voice" className="scroll-mt-4">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Share of Voice</CardTitle>
@@ -1432,7 +1488,7 @@ export default function ShareOfVoice() {
       </Card>
 
       {/* Position-change attribution */}
-      <Card>
+      <Card id="sov-competitor-movements" className="scroll-mt-4">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
@@ -1510,7 +1566,7 @@ export default function ShareOfVoice() {
       </Card>
 
       {/* SERP-feature ownership */}
-      <Card>
+      <Card id="sov-serp-features" className="scroll-mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5" /> SERP Feature Ownership
@@ -1575,7 +1631,7 @@ export default function ShareOfVoice() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="sov-keyword-rankings" className="scroll-mt-4">
         <CardHeader>
           <div className="flex items-center justify-between gap-4">
             <CardTitle className="flex items-center gap-2">
@@ -1701,7 +1757,7 @@ export default function ShareOfVoice() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="sov-keyword-breakdown" className="scroll-mt-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Swords className="h-5 w-5" />
@@ -2163,7 +2219,7 @@ export default function ShareOfVoice() {
         </CardContent>
       </Card>
 
-      <Card className="border-primary/20 bg-primary/5">
+      <Card id="sov-ai-recommendations" className="scroll-mt-4 border-primary/20 bg-primary/5">
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div className="space-y-1">
             <CardTitle className="text-xl flex items-center gap-2">
@@ -2445,7 +2501,7 @@ export default function ShareOfVoice() {
       </Card>
 
       {strategyNotes?.markdown && (
-        <Card className="border-muted">
+        <Card id="sov-strategy-notes" className="scroll-mt-4 border-muted">
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
@@ -2736,6 +2792,7 @@ export default function ShareOfVoice() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }
