@@ -1582,7 +1582,7 @@ export default function ShareOfVoice() {
               <Target className="h-5 w-5" />
               Keyword Rankings
             </CardTitle>
-            <Button variant="outline" size="sm" onClick={handleExportRankings}>
+            <Button variant="outline" size="sm" onClick={handleExportRankings} disabled={isLoadingRankings || !rankings}>
               <Download className="h-4 w-4 mr-2" /> Export
             </Button>
           </div>
