@@ -1494,6 +1494,97 @@ describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings g
     });
   });
 
+  // ---------------------------------------------------------------------------
+  // Zero-competitors case
+  // When rankings.entities has no non-us entries the dynamic spread produces no
+  // columns between Keyword and Our Position. The header must be exactly
+  // "Keyword,Our Position" — no trailing commas, no phantom separators.
+  // ---------------------------------------------------------------------------
+  describe("zero competitors (no competitor entities configured)", () => {
+    // Build the columns exactly as handleExportRankings does when entities is []:
+    //   const competitorEntities = (rankings?.entities ?? []).filter((e) => !e.isUs);
+    //   columns = [{ header: "Keyword" }, ...competitorEntities.map(...), { header: "Our Position" }]
+    const zeroCompetitorColumns: CsvColumn<KeywordRankingRow>[] = [
+      { header: "Keyword", accessor: (r) => r.keyword },
+      // No competitor spread — entities is empty
+      { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+    ];
+
+    const rowWithPosition: KeywordRankingRow = {
+      keyword: "golf cart batteries",
+      positions: {},
+      ourPosition: 7,
+    };
+
+    const rowNullPosition: KeywordRankingRow = {
+      keyword: "golf cart rentals",
+      positions: {},
+      ourPosition: null,
+    };
+
+    it("header is exactly 'Keyword,Our Position' with no extra commas", async () => {
+      exportToCsv("keyword-rankings-example.com", [rowWithPosition], zeroCompetitorColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe("Keyword,Our Position");
+    });
+
+    it("header has exactly 2 columns (no phantom separators)", async () => {
+      exportToCsv("keyword-rankings-example.com", [rowWithPosition], zeroCompetitorColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headers = csv.split("\r\n")[0].split(",");
+      expect(headers).toHaveLength(2);
+    });
+
+    it("a row with ourPosition set exports correctly", async () => {
+      exportToCsv("keyword-rankings-example.com", [rowWithPosition], zeroCompetitorColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[0]).toBe("golf cart batteries");
+      expect(cells[1]).toBe("7");
+    });
+
+    it("a row with ourPosition null exports cleanly (no throw, position cell is empty string)", async () => {
+      exportToCsv("keyword-rankings-example.com", [rowNullPosition], zeroCompetitorColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[0]).toBe("golf cart rentals");
+      expect(cells[1]).toBe("");
+    });
+
+    it("exportToCsv returns true (does not bail out) when rows are present but competitors are absent", () => {
+      expect(
+        exportToCsv("keyword-rankings-example.com", [rowWithPosition], zeroCompetitorColumns),
+      ).toBe(true);
+    });
+
+    it("a Blob is still created when there are no competitors", () => {
+      exportToCsv("keyword-rankings-example.com", [rowWithPosition], zeroCompetitorColumns);
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("mixed rows (some null ourPosition, some not) all export without error", async () => {
+      exportToCsv(
+        "keyword-rankings-example.com",
+        [rowWithPosition, rowNullPosition],
+        zeroCompetitorColumns,
+      );
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 2 data rows
+      expect(lines).toHaveLength(3);
+      // each line must have exactly 2 comma-separated fields
+      for (const line of lines.slice(1)) {
+        expect(line.split(",")).toHaveLength(2);
+      }
+    });
+  });
+
   describe("column spec", () => {
     it("produces the correct CSV headers (Keyword, competitor columns, Our Position)", async () => {
       exportToCsv("keyword-rankings-example.com", [sampleRankingRow], rankingsColumns);
