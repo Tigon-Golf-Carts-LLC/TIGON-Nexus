@@ -1633,4 +1633,157 @@ describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings g
       expect(headers[headers.length - 1]).toBe("Our Position");
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Keyword special-character safety
+  //
+  // Keywords containing commas or double-quotes must be RFC 4180-quoted so they
+  // don't corrupt column boundaries or escape the cell. The "Our Position"
+  // column index must remain stable regardless of keyword content.
+  // ---------------------------------------------------------------------------
+
+  // Minimal RFC 4180 row parser used only in this section. It handles quoted
+  // cells (including embedded doubled quotes) and plain cells correctly.
+  function parseCsvRow(row: string): string[] {
+    const cells: string[] = [];
+    let i = 0;
+    while (i <= row.length) {
+      if (i === row.length) {
+        // trailing empty field after a comma
+        break;
+      }
+      if (row[i] === '"') {
+        let cell = "";
+        i++; // skip opening quote
+        while (i < row.length) {
+          if (row[i] === '"') {
+            if (row[i + 1] === '"') {
+              // escaped double-quote
+              cell += '"';
+              i += 2;
+            } else {
+              i++; // skip closing quote
+              break;
+            }
+          } else {
+            cell += row[i];
+            i++;
+          }
+        }
+        cells.push(cell);
+        if (row[i] === ",") i++;
+      } else {
+        const end = row.indexOf(",", i);
+        if (end === -1) {
+          cells.push(row.slice(i));
+          break;
+        } else {
+          cells.push(row.slice(i, end));
+          i = end + 1;
+        }
+      }
+    }
+    return cells;
+  }
+
+  describe("keyword special characters (comma, quote injection safety)", () => {
+    it("a keyword containing a comma is wrapped in double-quotes", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "buy, sell golf carts",
+        positions: { "competitora.com": 3, "competitorb.com": 7 },
+        ourPosition: 5,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"buy, sell golf carts"')).toBe(true);
+    });
+
+    it("a keyword containing a comma does not corrupt the column count", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "buy, sell golf carts",
+        positions: { "competitora.com": 3, "competitorb.com": 7 },
+        ourPosition: 5,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      // Keyword, competitora.com, competitorb.com, Our Position → 4 cells
+      expect(cells).toHaveLength(4);
+    });
+
+    it("Our Position column is still at index 3 after a comma-containing keyword", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "buy, sell golf carts",
+        positions: { "competitora.com": 3, "competitorb.com": 7 },
+        ourPosition: 5,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      expect(cells[0]).toBe("buy, sell golf carts");
+      expect(cells[3]).toBe("5"); // Our Position at the correct index
+    });
+
+    it("a keyword containing a double-quote is escaped (doubled) and wrapped in double-quotes", async () => {
+      const row: KeywordRankingRow = {
+        keyword: 'best "electric" golf cart',
+        positions: { "competitora.com": 1, "competitorb.com": 4 },
+        ourPosition: 9,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      // escapeCell wraps in quotes and doubles internal quotes
+      expect(dataLine.startsWith('"best ""electric"" golf cart"')).toBe(true);
+    });
+
+    it("a keyword containing a double-quote round-trips correctly via the CSV parser", async () => {
+      const row: KeywordRankingRow = {
+        keyword: 'best "electric" golf cart',
+        positions: { "competitora.com": 1, "competitorb.com": 4 },
+        ourPosition: 9,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      expect(cells[0]).toBe('best "electric" golf cart');
+      expect(cells[3]).toBe("9"); // Our Position still at index 3
+    });
+
+    it("a keyword containing both a comma and a double-quote is handled correctly", async () => {
+      const row: KeywordRankingRow = {
+        keyword: '"best", electric golf cart',
+        positions: { "competitora.com": 2, "competitorb.com": 6 },
+        ourPosition: 3,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      expect(cells[0]).toBe('"best", electric golf cart');
+      expect(cells).toHaveLength(4);
+      expect(cells[3]).toBe("3"); // Our Position still at index 3
+    });
+
+    it("a plain keyword (no special chars) is not unnecessarily quoted", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "electric golf cart",
+        positions: { "competitora.com": 1, "competitorb.com": 3 },
+        ourPosition: 2,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      // Plain keyword cell must not be wrapped in quotes
+      expect(dataLine.startsWith('"')).toBe(false);
+      expect(dataLine.startsWith("electric golf cart,")).toBe(true);
+    });
+  });
 });
