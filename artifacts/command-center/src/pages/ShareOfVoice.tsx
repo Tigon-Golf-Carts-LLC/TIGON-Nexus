@@ -838,8 +838,7 @@ export default function ShareOfVoice() {
   };
 
   const handleExportKeywords = () => {
-    if (!keywords?.length) return;
-    const downloaded = exportToCsv(`priority-keywords-${id}.csv`, keywords, [
+    const downloaded = exportToCsv(`priority-keywords-${id}.csv`, keywords ?? [], [
       { header: "Keyword", accessor: (k) => k.keyword },
       { header: "Source", accessor: (k) => k.source },
       { header: "Added At", accessor: (k) => k.createdAt },
@@ -1185,7 +1184,7 @@ export default function ShareOfVoice() {
                 <CardDescription className="mt-1">Keywords tracked for share-of-voice analysis.</CardDescription>
               </div>
               <div className="flex items-center gap-2 shrink-0 pt-0.5">
-                {keywords?.length ? (
+                {keywords !== undefined ? (
                   <Button variant="outline" size="sm" onClick={handleExportKeywords}>
                     <Download className="h-3.5 w-3.5 mr-1.5" /> Export CSV
                   </Button>

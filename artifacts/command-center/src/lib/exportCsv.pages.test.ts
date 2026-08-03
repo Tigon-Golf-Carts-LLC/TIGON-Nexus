@@ -953,9 +953,9 @@ describe("ShareOfVoice — handleExportMovements export guard", () => {
 // ShareOfVoice — handleExportKeywords: mirrors the priority-keywords export in
 // ShareOfVoice.tsx (columns: Keyword, Source, Added At).
 //
-// NOTE: handleExportKeywords uses an early-return guard (`if (!keywords?.length) return`)
-// rather than the standard toast-guard pattern. The tests below model this
-// behaviour so a future refactor that silently removes either guard is caught.
+// handleExportKeywords follows the standard toast-guard pattern:
+//   const downloaded = exportToCsv(...);
+//   if (!downloaded) toast({ title: "Nothing to export", ... });
 // ---------------------------------------------------------------------------
 
 type PriorityKeywordRow = {
@@ -980,23 +980,6 @@ const samplePriorityKeyword: PriorityKeywordRow = {
   createdAt: "2026-06-01T10:00:00Z",
 };
 
-// Simulates the actual handleExportKeywords handler in ShareOfVoice.tsx.
-// The early-return exits before exportToCsv is called when the list is empty,
-// so no toast fires (unlike the standard guard pattern used elsewhere).
-function makeHandleExportKeywordsEarlyReturn(
-  getKeywords: () => PriorityKeywordRow[],
-  toast: (opts: { title: string }) => void,
-) {
-  return () => {
-    const keywords = getKeywords();
-    if (!keywords?.length) return;
-    const downloaded = exportToCsv("priority-keywords-42.csv", keywords, priorityKeywordsColumns);
-    if (!downloaded) {
-      toast({ title: "Nothing to export" });
-    }
-  };
-}
-
 describe("ShareOfVoice — handleExportKeywords export guard (priority keywords)", () => {
   describe("empty rows (no keywords added yet)", () => {
     it("exportToCsv returns false when rows is empty", () => {
@@ -1015,15 +998,21 @@ describe("ShareOfVoice — handleExportKeywords export guard (priority keywords)
       expect(createObjectURL).not.toHaveBeenCalled();
     });
 
-    it("early-return guard: no toast and no download when keyword list is empty", () => {
+    it("toast 'Nothing to export' fires when keyword list is empty", () => {
       const mockToast = vi.fn();
-      const handleExport = makeHandleExportKeywordsEarlyReturn(() => [], mockToast);
+      const handleExport = makeHandleExport(
+        "priority-keywords-42.csv",
+        () => [],
+        priorityKeywordsColumns,
+        mockToast,
+      );
 
       handleExport();
 
-      // The early return exits before exportToCsv — nothing fires
-      expect(mockToast).not.toHaveBeenCalled();
-      expect(capturedBlob).toBeNull();
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
     });
   });
 
@@ -1041,8 +1030,10 @@ describe("ShareOfVoice — handleExportKeywords export guard (priority keywords)
 
     it("no toast fires and CSV downloads when keyword list is non-empty", () => {
       const mockToast = vi.fn();
-      const handleExport = makeHandleExportKeywordsEarlyReturn(
+      const handleExport = makeHandleExport(
+        "priority-keywords-42.csv",
         () => [samplePriorityKeyword],
+        priorityKeywordsColumns,
         mockToast,
       );
 
