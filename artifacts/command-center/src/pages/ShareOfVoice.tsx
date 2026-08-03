@@ -926,6 +926,25 @@ export default function ShareOfVoice() {
     }
   };
 
+  const handleExportRankings = () => {
+    const competitorEntities = (rankings?.entities ?? []).filter((e) => !e.isUs);
+    const downloaded = exportToCsv(
+      `keyword-rankings-${website?.domain ?? id}`,
+      rankingRows,
+      [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        ...competitorEntities.map((e) => ({
+          header: e.label || e.domain,
+          accessor: (r: (typeof rankingRows)[number]) => r.positions[e.domain] ?? "",
+        })),
+        { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+      ],
+    );
+    if (!downloaded) {
+      toast({ title: "Nothing to export", description: "No keyword rankings to export.", variant: "destructive" });
+    }
+  };
+
   const handleExportMovements = () => {
     const downloaded = exportToCsv(
       `competitor-movements-${period}-${website?.domain ?? id}`,
@@ -1559,10 +1578,15 @@ export default function ShareOfVoice() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Target className="h-5 w-5" />
-            Keyword Rankings
-          </CardTitle>
+          <div className="flex items-center justify-between gap-4">
+            <CardTitle className="flex items-center gap-2">
+              <Target className="h-5 w-5" />
+              Keyword Rankings
+            </CardTitle>
+            <Button variant="outline" size="sm" onClick={handleExportRankings}>
+              <Download className="h-4 w-4 mr-2" /> Export
+            </Button>
+          </div>
           <CardDescription>
             Where we rank vs each competitor on every priority keyword (raw DataForSEO data)
             {rankings?.latestDate

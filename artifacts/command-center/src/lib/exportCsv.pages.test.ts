@@ -1403,3 +1403,152 @@ describe("ShareOfVoice — handleExportProfileKeywords export guard (full keywor
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// ShareOfVoice — handleExportRankings: mirrors the keyword-rankings grid export
+// in ShareOfVoice.tsx.
+//
+// Column spec (wide CSV): Keyword, <one column per competitor domain>, Our Position
+//
+// The competitor columns are dynamic: one per non-us entity in rankings.entities.
+// In tests we fix the competitor set to ["competitora.com", "competitorb.com"].
+// ---------------------------------------------------------------------------
+
+type KeywordRankingRow = {
+  keyword: string;
+  positions: Record<string, number | undefined>;
+  ourPosition: number | null;
+};
+
+// Fixed competitor domains used in all tests below (mirrors runtime dynamic build).
+const rankingCompetitors = ["competitora.com", "competitorb.com"];
+
+const rankingsColumns: CsvColumn<KeywordRankingRow>[] = [
+  { header: "Keyword", accessor: (r) => r.keyword },
+  ...rankingCompetitors.map((domain) => ({
+    header: domain,
+    accessor: (r: KeywordRankingRow) => r.positions[domain] ?? "",
+  })),
+  { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+];
+
+const sampleRankingRow: KeywordRankingRow = {
+  keyword: "golf carts for sale",
+  positions: { "competitora.com": 2, "competitorb.com": 5 },
+  ourPosition: 4,
+};
+
+describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings grid)", () => {
+  describe("empty rows (no keywords are tracked)", () => {
+    it("exportToCsv returns false when rows is empty", () => {
+      expect(exportToCsv("keyword-rankings-example.com", [], rankingsColumns)).toBe(false);
+    });
+
+    it("no Blob is created when rows is empty", () => {
+      exportToCsv("keyword-rankings-example.com", [], rankingsColumns);
+      expect(capturedBlob).toBeNull();
+    });
+
+    it("URL.createObjectURL is NOT called when rows is empty", () => {
+      const createObjectURL = vi.fn();
+      vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+      exportToCsv("keyword-rankings-example.com", [], rankingsColumns);
+      expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    it("toast 'Nothing to export' fires when rows is empty", () => {
+      const mockToast = vi.fn();
+      const rows: KeywordRankingRow[] = [];
+      const handleExport = makeHandleExport(
+        "keyword-rankings-example.com",
+        () => rows,
+        rankingsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).toHaveBeenCalledOnce();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Nothing to export" }),
+      );
+    });
+  });
+
+  describe("non-empty rows (keywords are tracked)", () => {
+    it("exportToCsv returns true when rows has data", () => {
+      expect(exportToCsv("keyword-rankings-example.com", [sampleRankingRow], rankingsColumns)).toBe(
+        true,
+      );
+    });
+
+    it("a Blob is created when rows has data", () => {
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], rankingsColumns);
+      expect(capturedBlob).not.toBeNull();
+    });
+
+    it("toast 'Nothing to export' does NOT fire when rows has data", () => {
+      const mockToast = vi.fn();
+      const rows = [sampleRankingRow];
+      const handleExport = makeHandleExport(
+        "keyword-rankings-example.com",
+        () => rows,
+        rankingsColumns,
+        mockToast,
+      );
+
+      handleExport();
+
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("column spec", () => {
+    it("produces the correct CSV headers (Keyword, competitor columns, Our Position)", async () => {
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      expect(headerLine).toBe("Keyword,competitora.com,competitorb.com,Our Position");
+    });
+
+    it("competitor positions are written as numeric values when present", async () => {
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[1]).toBe("2"); // competitora.com position
+      expect(cells[2]).toBe("5"); // competitorb.com position
+    });
+
+    it("missing competitor position falls back to empty string", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "electric golf cart",
+        positions: { "competitora.com": 3 }, // competitorb.com not ranking
+        ourPosition: 8,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[2]).toBe(""); // competitorb.com absent → empty
+    });
+
+    it("null ourPosition falls back to empty string", async () => {
+      const row: KeywordRankingRow = { ...sampleRankingRow, ourPosition: null };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = csv.split("\r\n")[1].split(",");
+      expect(cells[3]).toBe(""); // Our Position column
+    });
+
+    it("Our Position column is always the last column", async () => {
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headers = csv.split("\r\n")[0].split(",");
+      expect(headers[headers.length - 1]).toBe("Our Position");
+    });
+  });
+});
