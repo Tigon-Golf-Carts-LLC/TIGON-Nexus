@@ -50,15 +50,17 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<"active" | "done" | "dismissed" | "snoozed">("active");
   const [lostKwOpen, setLostKwOpen] = useState<Record<number, boolean>>({});
+  const [gainedKwOpen, setGainedKwOpen] = useState<Record<number, boolean>>({});
 
-  // Fetch competitor movements once for the site so declining insights can show
-  // the exact keywords lost rather than just a count.
+  // Fetch competitor movements once for the site so declining/working insights
+  // can show the exact keywords lost or gained rather than just a count.
   const { data: movements } = useGetCompetitorMovements(
     websiteId!,
     "week",
     { query: { enabled: !!websiteId, queryKey: getGetCompetitorMovementsQueryKey(websiteId!, "week") } },
   );
   const lostKeywords = movements?.movements ?? [];
+  const gainedKeywords = movements?.gainedMovements ?? [];
 
   const { data: insights, isLoading } = useListAiInsights({ scope, websiteId, status: filter }, {
     query: { queryKey: getListAiInsightsQueryKey({ scope, websiteId, status: filter }) }
@@ -319,6 +321,61 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
                                     </td>
                                     <td className="px-3 py-1.5 text-center font-medium text-emerald-600 dark:text-emerald-400">
                                       #{m.takenByCurrentPosition ?? "—"}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Gained-keyword drill-down for site-scoped working insights */}
+                    {insight.category === "working" && !!websiteId && gainedKeywords.length > 0 && (
+                      <div className="mt-3 pl-9">
+                        <button
+                          type="button"
+                          onClick={() => setGainedKwOpen((prev) => ({ ...prev, [insight.id]: !prev[insight.id] }))}
+                          className="flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                        >
+                          {gainedKwOpen[insight.id]
+                            ? <ChevronUp className="h-3.5 w-3.5" />
+                            : <ChevronDown className="h-3.5 w-3.5" />}
+                          {gainedKwOpen[insight.id] ? "Hide" : "Show"} {gainedKeywords.length} gained keyword{gainedKeywords.length !== 1 ? "s" : ""} this week
+                        </button>
+
+                        {gainedKwOpen[insight.id] && (
+                          <div className="mt-2 rounded-md border bg-muted/30 overflow-auto max-h-64">
+                            <table className="w-full text-xs">
+                              <thead>
+                                <tr className="border-b bg-muted/60 text-muted-foreground">
+                                  <th className="text-left px-3 py-1.5 font-medium">Keyword</th>
+                                  <th className="text-center px-3 py-1.5 font-medium">Our rank</th>
+                                  <th className="text-left px-3 py-1.5 font-medium">Overtook</th>
+                                  <th className="text-center px-3 py-1.5 font-medium">Their rank</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {gainedKeywords.map((m, i) => (
+                                  <tr key={i} className="border-b last:border-0 hover:bg-muted/50">
+                                    <td className="px-3 py-1.5 font-medium max-w-[200px] truncate">{m.keyword}</td>
+                                    <td className="px-3 py-1.5 text-center text-muted-foreground">
+                                      {m.ourPreviousPosition != null ? (
+                                        <span className="flex items-center justify-center gap-1">
+                                          #{m.ourPreviousPosition}
+                                          <ArrowRight className="h-3 w-3" />
+                                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">#{m.ourCurrentPosition}</span>
+                                        </span>
+                                      ) : (
+                                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">#{m.ourCurrentPosition ?? "—"}</span>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-1.5 text-muted-foreground max-w-[160px] truncate">
+                                      {m.overtookLabel || m.overtookDomain || "—"}
+                                    </td>
+                                    <td className="px-3 py-1.5 text-center font-medium text-destructive">
+                                      {m.overtookCurrentPosition != null ? `#${m.overtookCurrentPosition}` : "—"}
                                     </td>
                                   </tr>
                                 ))}

@@ -140,6 +140,7 @@ export * from './fixAndDeployResponse';
 export * from './focusItem';
 export * from './focusItemKind';
 export * from './focusItemSeverity';
+export * from './gainedKeyword';
 export * from './gbpLocationSummary';
 export * from './generateAiInsightsInput';
 export * from './generateAiInsightsInputScope';

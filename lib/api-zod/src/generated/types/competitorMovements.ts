@@ -8,6 +8,7 @@
 import type { CompetitorMovement } from './competitorMovement';
 import type { CompetitorMovementsPeriod } from './competitorMovementsPeriod';
 import type { CompetitorMovementSummary } from './competitorMovementSummary';
+import type { GainedKeyword } from './gainedKeyword';
 
 export interface CompetitorMovements {
   websiteId: number;
@@ -20,4 +21,6 @@ export interface CompetitorMovements {
   keywordsLost: number;
   movements: CompetitorMovement[];
   byCompetitor: CompetitorMovementSummary[];
+  keywordsGained: number;
+  gainedMovements: GainedKeyword[];
 }

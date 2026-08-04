@@ -1759,6 +1759,23 @@ export interface CompetitorMovementSummary {
   keywordsTaken: number;
 }
 
+export interface GainedKeyword {
+  keyword: string;
+  /** @nullable */
+  ourPreviousPosition: number | null;
+  /** @nullable */
+  ourCurrentPosition: number | null;
+  delta: number;
+  /** @nullable */
+  overtookDomain?: string | null;
+  /** @nullable */
+  overtookLabel?: string | null;
+  /** @nullable */
+  overtookPreviousPosition?: number | null;
+  /** @nullable */
+  overtookCurrentPosition?: number | null;
+}
+
 export type CompetitorMovementsPeriod = typeof CompetitorMovementsPeriod[keyof typeof CompetitorMovementsPeriod];
 
 
@@ -1778,6 +1795,8 @@ export interface CompetitorMovements {
   keywordsLost: number;
   movements: CompetitorMovement[];
   byCompetitor: CompetitorMovementSummary[];
+  keywordsGained: number;
+  gainedMovements: GainedKeyword[];
 }
 
 export type SerpFeatureRowFeatures = {[key: string]: string | null};

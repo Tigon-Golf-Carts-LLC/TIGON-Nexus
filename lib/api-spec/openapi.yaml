@@ -6059,9 +6059,30 @@ components:
         keywordsTaken:
           type: integer
 
+    GainedKeyword:
+      type: object
+      required: [keyword, ourPreviousPosition, ourCurrentPosition, delta]
+      properties:
+        keyword:
+          type: string
+        ourPreviousPosition:
+          type: ["integer", "null"]
+        ourCurrentPosition:
+          type: ["integer", "null"]
+        delta:
+          type: integer
+        overtookDomain:
+          type: ["string", "null"]
+        overtookLabel:
+          type: ["string", "null"]
+        overtookPreviousPosition:
+          type: ["integer", "null"]
+        overtookCurrentPosition:
+          type: ["integer", "null"]
+
     CompetitorMovements:
       type: object
-      required: [websiteId, domain, period, keywordsLost, movements, byCompetitor]
+      required: [websiteId, domain, period, keywordsLost, movements, byCompetitor, keywordsGained, gainedMovements]
       properties:
         websiteId:
           type: integer
@@ -6084,6 +6105,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompetitorMovementSummary"
+        keywordsGained:
+          type: integer
+        gainedMovements:
+          type: array
+          items:
+            $ref: "#/components/schemas/GainedKeyword"
 
     SerpFeatureRow:
       type: object

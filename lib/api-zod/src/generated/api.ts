@@ -1040,6 +1040,17 @@ export const GetCompetitorMovementsResponse = zod.object({
   "domain": zod.string(),
   "label": zod.string().nullish(),
   "keywordsTaken": zod.number()
+})),
+  "keywordsGained": zod.number(),
+  "gainedMovements": zod.array(zod.object({
+  "keyword": zod.string(),
+  "ourPreviousPosition": zod.number().nullable(),
+  "ourCurrentPosition": zod.number().nullable(),
+  "delta": zod.number(),
+  "overtookDomain": zod.string().nullish(),
+  "overtookLabel": zod.string().nullish(),
+  "overtookPreviousPosition": zod.number().nullish(),
+  "overtookCurrentPosition": zod.number().nullish()
 }))
 })
 
