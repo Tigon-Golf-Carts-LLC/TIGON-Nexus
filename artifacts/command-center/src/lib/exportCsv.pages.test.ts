@@ -62,6 +62,83 @@ afterEach(() => {
 });
 
 // ---------------------------------------------------------------------------
+// RFC 4180 CSV helpers (module-level — shared by all newline-injection tests)
+// ---------------------------------------------------------------------------
+
+// Split a CSV string into logical rows, respecting RFC 4180 quoted fields.
+// A \r\n inside a quoted cell is part of the cell value, NOT a row boundary.
+function splitLogicalRows(csv: string): string[] {
+  const rows: string[] = [];
+  let inQuote = false;
+  let start = 0;
+  for (let i = 0; i < csv.length; i++) {
+    const ch = csv[i];
+    if (ch === '"') {
+      // Doubled quote inside a quoted field — skip the next char
+      if (inQuote && csv[i + 1] === '"') {
+        i++;
+      } else {
+        inQuote = !inQuote;
+      }
+    } else if (!inQuote && ch === '\r' && csv[i + 1] === '\n') {
+      rows.push(csv.slice(start, i));
+      i++; // skip the \n
+      start = i + 1;
+    }
+  }
+  // Push the last row (no trailing \r\n from exportToCsv)
+  if (start < csv.length) {
+    rows.push(csv.slice(start));
+  }
+  return rows.filter(Boolean);
+}
+
+// Minimal RFC 4180 row parser used for newline-injection tests. It handles
+// quoted cells (including embedded doubled quotes and embedded newlines) and
+// plain cells correctly.
+function parseCsvRow(row: string): string[] {
+  const cells: string[] = [];
+  let i = 0;
+  while (i <= row.length) {
+    if (i === row.length) {
+      // trailing empty field after a comma
+      break;
+    }
+    if (row[i] === '"') {
+      let cell = "";
+      i++; // skip opening quote
+      while (i < row.length) {
+        if (row[i] === '"') {
+          if (row[i + 1] === '"') {
+            // escaped double-quote
+            cell += '"';
+            i += 2;
+          } else {
+            i++; // skip closing quote
+            break;
+          }
+        } else {
+          cell += row[i];
+          i++;
+        }
+      }
+      cells.push(cell);
+      if (row[i] === ",") i++;
+    } else {
+      const end = row.indexOf(",", i);
+      if (end === -1) {
+        cells.push(row.slice(i));
+        break;
+      } else {
+        cells.push(row.slice(i, end));
+        i = end + 1;
+      }
+    }
+  }
+  return cells;
+}
+
+// ---------------------------------------------------------------------------
 // Shared toast-mock factory
 // Simulates the handleExport callback found in each page component:
 //
@@ -947,6 +1024,111 @@ describe("ShareOfVoice — handleExportMovements export guard", () => {
       expect(cells[2]).toBe("");
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Newline injection — Keyword column
+  //
+  // A keyword containing \n or \r\n must be wrapped in double-quotes by
+  // escapeCell so it does NOT produce a phantom extra CSV row.
+  // Total row count must equal header + N regardless of keyword content.
+  // ---------------------------------------------------------------------------
+  describe("keyword newline injection safety (\\n and \\r\\n)", () => {
+    it("a keyword containing \\n is wrapped in double-quotes", async () => {
+      const row: CompetitorMovementRow = {
+        ...sampleMovement,
+        keyword: "golf carts\nnear me",
+      };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\n does not split into two CSV rows", async () => {
+      const row: CompetitorMovementRow = {
+        ...sampleMovement,
+        keyword: "golf carts\nnear me",
+      };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 1 data row = 2 lines total
+      expect(lines).toHaveLength(2);
+    });
+
+    it("column index is stable (Taken By at index 4) after a \\n keyword", async () => {
+      const row: CompetitorMovementRow = {
+        ...sampleMovement,
+        keyword: "golf carts\nnear me",
+      };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      // Keyword, Our Previous Position, Our Current Position, Delta, Taken By → 5 cells
+      expect(cells).toHaveLength(5);
+      expect(cells[0]).toBe("golf carts\nnear me");
+      expect(cells[4]).toBe("Competitor A"); // Taken By still at correct index
+    });
+
+    it("a keyword containing \\r\\n is wrapped in double-quotes", async () => {
+      const row: CompetitorMovementRow = {
+        ...sampleMovement,
+        keyword: "golf carts\r\nnear me",
+      };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\r\\n does not split into two CSV rows", async () => {
+      const row: CompetitorMovementRow = {
+        ...sampleMovement,
+        keyword: "golf carts\r\nnear me",
+      };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180-aware splitter — naive split("\r\n") would split inside
+      // the quoted cell and falsely report 3 lines.
+      const lines = splitLogicalRows(csv);
+      // header + 1 data row = 2 logical rows
+      expect(lines).toHaveLength(2);
+    });
+
+    it("column index is stable (Taken By at index 4) after a \\r\\n keyword", async () => {
+      const row: CompetitorMovementRow = {
+        ...sampleMovement,
+        keyword: "golf carts\r\nnear me",
+      };
+      exportToCsv("competitor-movements-week-example.com", [row], movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const logicalRows = splitLogicalRows(csv);
+      const cells = parseCsvRow(logicalRows[1]);
+      expect(cells).toHaveLength(5);
+      expect(cells[0]).toBe("golf carts\r\nnear me");
+      expect(cells[4]).toBe("Competitor A"); // Taken By still at correct index
+    });
+
+    it("total row count equals header + N for multiple rows with \\n keywords", async () => {
+      const rows: CompetitorMovementRow[] = [
+        { ...sampleMovement, keyword: "golf carts\nnear me" },
+        { ...sampleMovement, keyword: "electric\ngolf cart" },
+        { ...sampleMovement, keyword: "plain keyword" },
+      ];
+      exportToCsv("competitor-movements-week-example.com", rows, movementsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 3 data rows = 4 lines
+      expect(lines).toHaveLength(4);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1217,6 +1399,111 @@ describe("ShareOfVoice — handleExportCompetitorKeywords export guard", () => {
       expect(cells[4]).toBe("");
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Newline injection — Keyword column
+  //
+  // A keyword containing \n or \r\n must be wrapped in double-quotes by
+  // escapeCell so it does NOT produce a phantom extra CSV row.
+  // Total row count must equal header + N regardless of keyword content.
+  // ---------------------------------------------------------------------------
+  describe("keyword newline injection safety (\\n and \\r\\n)", () => {
+    it("a keyword containing \\n is wrapped in double-quotes", async () => {
+      const row: CompetitorKeywordRow = {
+        ...sampleCompetitorKeyword,
+        keyword: "electric golf\ncart",
+      };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\n does not split into two CSV rows", async () => {
+      const row: CompetitorKeywordRow = {
+        ...sampleCompetitorKeyword,
+        keyword: "electric golf\ncart",
+      };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 1 data row = 2 lines total
+      expect(lines).toHaveLength(2);
+    });
+
+    it("column index is stable (SERP Features at index 4) after a \\n keyword", async () => {
+      const row: CompetitorKeywordRow = {
+        ...sampleCompetitorKeyword,
+        keyword: "electric golf\ncart",
+      };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      // Keyword, Acme Golf Position, Our Position, Gap, SERP Features Held → 5 cells
+      expect(cells).toHaveLength(5);
+      expect(cells[0]).toBe("electric golf\ncart");
+      expect(cells[4]).toBe("local_pack; image_pack"); // SERP Features still at correct index
+    });
+
+    it("a keyword containing \\r\\n is wrapped in double-quotes", async () => {
+      const row: CompetitorKeywordRow = {
+        ...sampleCompetitorKeyword,
+        keyword: "electric golf\r\ncart",
+      };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\r\\n does not split into two CSV rows", async () => {
+      const row: CompetitorKeywordRow = {
+        ...sampleCompetitorKeyword,
+        keyword: "electric golf\r\ncart",
+      };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180-aware splitter — naive split("\r\n") would split inside
+      // the quoted cell and falsely report 3 lines.
+      const lines = splitLogicalRows(csv);
+      // header + 1 data row = 2 logical rows
+      expect(lines).toHaveLength(2);
+    });
+
+    it("column index is stable (SERP Features at index 4) after a \\r\\n keyword", async () => {
+      const row: CompetitorKeywordRow = {
+        ...sampleCompetitorKeyword,
+        keyword: "electric golf\r\ncart",
+      };
+      exportToCsv("site-vs-acme-ranks_for", [row], competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const logicalRows = splitLogicalRows(csv);
+      const cells = parseCsvRow(logicalRows[1]);
+      expect(cells).toHaveLength(5);
+      expect(cells[0]).toBe("electric golf\r\ncart");
+      expect(cells[4]).toBe("local_pack; image_pack"); // SERP Features still at correct index
+    });
+
+    it("total row count equals header + N for multiple rows with \\n keywords", async () => {
+      const rows: CompetitorKeywordRow[] = [
+        { ...sampleCompetitorKeyword, keyword: "electric golf\ncart" },
+        { ...sampleCompetitorKeyword, keyword: "used\ngolf carts" },
+        { ...sampleCompetitorKeyword, keyword: "plain keyword" },
+      ];
+      exportToCsv("site-vs-acme-ranks_for", rows, competitorKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 3 data rows = 4 lines
+      expect(lines).toHaveLength(4);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1391,6 +1678,111 @@ describe("ShareOfVoice — handleExportProfileKeywords export guard (full keywor
       const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
       const cells = csv.split("\r\n")[1].split(",");
       expect(cells[5]).toBe("");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Newline injection — Keyword column
+  //
+  // A keyword containing \n or \r\n must be wrapped in double-quotes by
+  // escapeCell so it does NOT produce a phantom extra CSV row.
+  // Total row count must equal header + N regardless of keyword content.
+  // ---------------------------------------------------------------------------
+  describe("keyword newline injection safety (\\n and \\r\\n)", () => {
+    it("a keyword containing \\n is wrapped in double-quotes", async () => {
+      const row: CompetitorRankedKeywordRow = {
+        ...sampleProfileKeyword,
+        keyword: "best electric\ngolf cart",
+      };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\n does not split into two CSV rows", async () => {
+      const row: CompetitorRankedKeywordRow = {
+        ...sampleProfileKeyword,
+        keyword: "best electric\ngolf cart",
+      };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 1 data row = 2 lines total
+      expect(lines).toHaveLength(2);
+    });
+
+    it("column index is stable (Already Tracked at index 6) after a \\n keyword", async () => {
+      const row: CompetitorRankedKeywordRow = {
+        ...sampleProfileKeyword,
+        keyword: "best electric\ngolf cart",
+      };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      // Keyword, Position, Search Volume, CPC, Competition, URL, Already Tracked → 7 cells
+      expect(cells).toHaveLength(7);
+      expect(cells[0]).toBe("best electric\ngolf cart");
+      expect(cells[6]).toBe("no"); // Already Tracked still at correct index
+    });
+
+    it("a keyword containing \\r\\n is wrapped in double-quotes", async () => {
+      const row: CompetitorRankedKeywordRow = {
+        ...sampleProfileKeyword,
+        keyword: "best electric\r\ngolf cart",
+      };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\r\\n does not split into two CSV rows", async () => {
+      const row: CompetitorRankedKeywordRow = {
+        ...sampleProfileKeyword,
+        keyword: "best electric\r\ngolf cart",
+      };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180-aware splitter — naive split("\r\n") would split inside
+      // the quoted cell and falsely report 3 lines.
+      const lines = splitLogicalRows(csv);
+      // header + 1 data row = 2 logical rows
+      expect(lines).toHaveLength(2);
+    });
+
+    it("column index is stable (Already Tracked at index 6) after a \\r\\n keyword", async () => {
+      const row: CompetitorRankedKeywordRow = {
+        ...sampleProfileKeyword,
+        keyword: "best electric\r\ngolf cart",
+      };
+      exportToCsv("site-vs-acme-full-keyword-profile", [row], profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const logicalRows = splitLogicalRows(csv);
+      const cells = parseCsvRow(logicalRows[1]);
+      expect(cells).toHaveLength(7);
+      expect(cells[0]).toBe("best electric\r\ngolf cart");
+      expect(cells[6]).toBe("no"); // Already Tracked still at correct index
+    });
+
+    it("total row count equals header + N for multiple rows with \\n keywords", async () => {
+      const rows: CompetitorRankedKeywordRow[] = [
+        { ...sampleProfileKeyword, keyword: "best electric\ngolf cart" },
+        { ...sampleProfileKeyword, keyword: "used\ngolf carts for sale" },
+        { ...sampleProfileKeyword, keyword: "plain keyword" },
+      ];
+      exportToCsv("site-vs-acme-full-keyword-profile", rows, profileKeywordsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 3 data rows = 4 lines
+      expect(lines).toHaveLength(4);
     });
   });
 });
@@ -1641,79 +2033,6 @@ describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings g
   // don't corrupt column boundaries or escape the cell. The "Our Position"
   // column index must remain stable regardless of keyword content.
   // ---------------------------------------------------------------------------
-
-  // Split a CSV string into logical rows, respecting RFC 4180 quoted fields.
-  // A \r\n inside a quoted cell is part of the cell value, NOT a row boundary.
-  function splitLogicalRows(csv: string): string[] {
-    const rows: string[] = [];
-    let inQuote = false;
-    let start = 0;
-    for (let i = 0; i < csv.length; i++) {
-      const ch = csv[i];
-      if (ch === '"') {
-        // Doubled quote inside a quoted field — skip the next char
-        if (inQuote && csv[i + 1] === '"') {
-          i++;
-        } else {
-          inQuote = !inQuote;
-        }
-      } else if (!inQuote && ch === '\r' && csv[i + 1] === '\n') {
-        rows.push(csv.slice(start, i));
-        i++; // skip the \n
-        start = i + 1;
-      }
-    }
-    // Push the last row (no trailing \r\n from exportToCsv)
-    if (start < csv.length) {
-      rows.push(csv.slice(start));
-    }
-    return rows.filter(Boolean);
-  }
-
-  // Minimal RFC 4180 row parser used only in this section. It handles quoted
-  // cells (including embedded doubled quotes and embedded newlines) and plain
-  // cells correctly.
-  function parseCsvRow(row: string): string[] {
-    const cells: string[] = [];
-    let i = 0;
-    while (i <= row.length) {
-      if (i === row.length) {
-        // trailing empty field after a comma
-        break;
-      }
-      if (row[i] === '"') {
-        let cell = "";
-        i++; // skip opening quote
-        while (i < row.length) {
-          if (row[i] === '"') {
-            if (row[i + 1] === '"') {
-              // escaped double-quote
-              cell += '"';
-              i += 2;
-            } else {
-              i++; // skip closing quote
-              break;
-            }
-          } else {
-            cell += row[i];
-            i++;
-          }
-        }
-        cells.push(cell);
-        if (row[i] === ",") i++;
-      } else {
-        const end = row.indexOf(",", i);
-        if (end === -1) {
-          cells.push(row.slice(i));
-          break;
-        } else {
-          cells.push(row.slice(i, end));
-          i = end + 1;
-        }
-      }
-    }
-    return cells;
-  }
 
   describe("keyword special characters (comma, quote injection safety)", () => {
     it("a keyword containing a comma is wrapped in double-quotes", async () => {
