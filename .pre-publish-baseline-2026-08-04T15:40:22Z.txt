@@ -1,0 +1,15 @@
+Pre-publish safety check baseline
+Timestamp: 2026-08-04T15:40:22Z
+Direct DB access: false
+
+Instructions:
+- Replit PITR provides the pre-publish recovery path.
+- Verify a recent PITR snapshot exists in the production Database pane.
+- After publishing, confirm backup_runs gains a row with storage_path set.
+
+Migration applied on publish:
+- ALTER TABLE backup_runs ADD COLUMN IF NOT EXISTS storage_path TEXT
+- ALTER TABLE backup_runs ADD COLUMN IF NOT EXISTS integrity_checked_at TIMESTAMP
+- ALTER TABLE backup_runs ADD COLUMN IF NOT EXISTS integrity_ok BOOLEAN
+- ALTER TABLE backup_runs ADD COLUMN IF NOT EXISTS integrity_message TEXT
+- CREATE TABLE IF NOT EXISTS integrity_check_runs (...)

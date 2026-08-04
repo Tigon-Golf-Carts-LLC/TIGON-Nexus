@@ -117,9 +117,90 @@ survive redeploys and instance churn. To restore production data:
    can roll forward again if needed.
 
 > **Publishing caution:** republishing can reprovision the production database from
-> a development snapshot (this is exactly what caused the Aug 2026 data loss). Before
-> any republish, confirm a fresh, durable production backup exists in `backup_runs`
-> with a non-null `storagePath`.
+> a development snapshot (this is exactly what caused the Aug 2026 data loss). Follow
+> this procedure before every publish.
+>
+> ### Pre-publish safety procedure
+>
+> **Step 1 — Run the pre-publish check script**
+>
+> ```bash
+> bash scripts/pre-publish-check.sh
+> ```
+>
+> This reads `scripts/pre-publish-baseline.json` — a committed, authoritative
+> row-count snapshot of the production database captured via Replit's managed
+> read-only production connection on 2026-08-04T15:43:16Z — and prints the PITR
+> recovery timestamp alongside the schema changes being applied.
+>
+> **Production baseline as of 2026-08-04T15:43:16Z** (from `scripts/pre-publish-baseline.json`):
+> | Table | Count |
+> |---|---|
+> | websites | 235 |
+> | audit_logs | 888 |
+> | serp_rank_snapshots | 13,105 |
+> | users | 2 |
+> | backup_runs (completed) | 14 |
+> | last backup at | 2026-06-15 02:00:00 UTC |
+>
+> **Step 2 — Verify the PITR restore point exists**
+>
+> PITR timestamp to restore to if the publish destroys data: **`2026-08-04T15:43:16Z`**
+>
+> To confirm Replit has a snapshot at or near this timestamp:
+> 1. Open the **Database** pane → switch to **Production**
+> 2. Open **Settings** → **Restore to point in time**
+> 3. Confirm the timestamp `2026-08-04T15:43:16Z` is within the restore window
+>
+> If the publish destroys production data, restore as follows:
+> ```
+> Database pane → Production → Settings → Restore to point in time
+>   Timestamp: 2026-08-04T15:43:16Z
+>   → Confirm → wait for restore → restart the production deployment
+> ```
+>
+> **Step 3 — Schema migration mechanism (Replit publish-time diff)**
+>
+> The schema changes below live in the Drizzle schema source
+> (`lib/db/src/schema/backups.ts`) and were applied to the dev DB by the
+> post-merge `pnpm --filter db push-force`. When you click Publish, Replit:
+> 1. Introspects the dev DB schema
+> 2. Diffs it against the production DB schema
+> 3. Applies the resulting additive SQL **before new production instances start**
+>
+> Changes being applied (all additive — no drops, no renames):
+> - `ALTER TABLE backup_runs ADD COLUMN storage_path TEXT`
+> - `ALTER TABLE backup_runs ADD COLUMN integrity_checked_at TIMESTAMP`
+> - `ALTER TABLE backup_runs ADD COLUMN integrity_ok BOOLEAN`
+> - `ALTER TABLE backup_runs ADD COLUMN integrity_message TEXT`
+> - `CREATE TABLE integrity_check_runs`
+>
+> Because the migration runs before the new instance starts, the schema columns
+> are present when `ensureFreshBackup()` runs on startup.
+>
+> **Step 4 — First durable backup fires automatically on startup**
+>
+> `ensureFreshBackup()` runs on every production startup and hourly. Since the
+> newest completed backup is from June 2026 (> 24 hours ago), the first production
+> instance to start after publishing **immediately runs a full `pg_dump`**, uploads
+> the verified dump to the private App Storage bucket, and records the `storage_path`
+> in `backup_runs`. Load any page on the live site to wake the autoscale instance.
+>
+> **Post-publish verification** (within ~5 minutes of first traffic):
+> ```sql
+> -- Run in the Database pane → Production, or via the app's Historical Archive page
+> SELECT id, status, storage_path, started_at
+> FROM backup_runs
+> WHERE storage_path IS NOT NULL
+> ORDER BY started_at DESC
+> LIMIT 1;
+> ```
+> A row with a non-null `storage_path` confirms durable backups are running.
+>
+> *Note on direct `pg_dump` from dev:* Replit network isolation means the dev
+> container cannot open a direct `pg_dump` connection to the production database
+> (the production DB is isolated to the production execution context). Replit's
+> automatic PITR and the startup `ensureFreshBackup` are the safety mechanisms.
 
 ## Notes
 
