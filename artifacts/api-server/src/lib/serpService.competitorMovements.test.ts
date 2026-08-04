@@ -185,6 +185,42 @@ describe("getCompetitorMovements — single-snapshot boundary", () => {
   });
 });
 
+describe("getCompetitorMovements — hasHistory with two or more snapshot dates", () => {
+  it("reports hasHistory true with the correct from/to dates when two snapshot dates exist", async () => {
+    mockState.keywords = [{ ...KW1 }];
+    mockState.competitors = [{ domain: COMP, label: null }];
+    mockState.snapshots = [
+      snap(DATE_FROM, KW1.id, WEBSITE.domain, 5),
+      snap(DATE_FROM, KW1.id, COMP, 8),
+      snap(DATE_TO, KW1.id, WEBSITE.domain, 5),
+      snap(DATE_TO, KW1.id, COMP, 8),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.hasHistory).toBe(true);
+    expect(result!.fromDate).toBe(DATE_FROM);
+    expect(result!.toDate).toBe(DATE_TO);
+  });
+
+  it("reports hasHistory true when more than two snapshot dates exist", async () => {
+    const DATE_MID = "2024-01-05";
+    mockState.keywords = [{ ...KW1 }];
+    mockState.competitors = [{ domain: COMP, label: null }];
+    mockState.snapshots = [
+      snap(DATE_FROM, KW1.id, WEBSITE.domain, 5),
+      snap(DATE_MID, KW1.id, WEBSITE.domain, 6),
+      snap(DATE_TO, KW1.id, WEBSITE.domain, 4),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.hasHistory).toBe(true);
+  });
+});
+
 describe("getCompetitorMovements — position improvement without overtaking a competitor", () => {
   it("includes the keyword in gainedMovements with null overtook fields when our rank improved but no competitor was previously ahead", async () => {
     mockState.keywords = [{ ...KW1 }];
