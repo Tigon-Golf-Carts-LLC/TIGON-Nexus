@@ -1546,6 +1546,13 @@ export default function ShareOfVoice() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {movements && !movements.hasHistory ? (
+            <div className="rounded-md border border-dashed bg-muted/40 px-4 py-8 text-center text-sm text-muted-foreground">
+              Not enough ranking history yet — movements need at least two tracking runs to compare.
+              Come back after the next tracking run.
+            </div>
+          ) : (
+          <>
           {movements?.byCompetitor && movements.byCompetitor.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {movements.byCompetitor.map((c) => (
@@ -1589,6 +1596,8 @@ export default function ShareOfVoice() {
               )}
             </TableBody>
           </Table>
+          </>
+          )}
         </CardContent>
       </Card>
 

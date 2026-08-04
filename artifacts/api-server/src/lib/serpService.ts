@@ -580,6 +580,8 @@ export type CompetitorMovementsResponse = {
   period: "week" | "month";
   fromDate: string | null;
   toDate: string | null;
+  /** False when fewer than 2 snapshot dates exist — counts are not meaningful yet. */
+  hasHistory: boolean;
   keywordsLost: number;
   movements: {
     keyword: string;
@@ -632,6 +634,7 @@ export async function getCompetitorMovements(
       period,
       fromDate: dates[0] ?? null,
       toDate: dates[dates.length - 1] ?? null,
+      hasHistory: false,
       keywordsLost: 0,
       movements: [],
       byCompetitor: [],
@@ -745,6 +748,7 @@ export async function getCompetitorMovements(
     period,
     fromDate,
     toDate,
+    hasHistory: true,
     keywordsLost: movements.length,
     movements,
     byCompetitor,

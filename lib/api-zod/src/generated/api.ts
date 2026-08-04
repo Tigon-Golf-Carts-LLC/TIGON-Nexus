@@ -1025,6 +1025,7 @@ export const GetCompetitorMovementsResponse = zod.object({
   "period": zod.enum(['week', 'month']),
   "fromDate": zod.string().nullish(),
   "toDate": zod.string().nullish(),
+  "hasHistory": zod.boolean().describe('False when fewer than 2 snapshot dates exist — counts are not meaningful yet.'),
   "keywordsLost": zod.number(),
   "movements": zod.array(zod.object({
   "keyword": zod.string(),

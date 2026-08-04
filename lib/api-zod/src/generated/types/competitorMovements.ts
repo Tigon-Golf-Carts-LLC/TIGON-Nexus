@@ -18,6 +18,8 @@ export interface CompetitorMovements {
   fromDate?: string | null;
   /** @nullable */
   toDate?: string | null;
+  /** False when fewer than 2 snapshot dates exist — counts are not meaningful yet. */
+  hasHistory: boolean;
   keywordsLost: number;
   movements: CompetitorMovement[];
   byCompetitor: CompetitorMovementSummary[];

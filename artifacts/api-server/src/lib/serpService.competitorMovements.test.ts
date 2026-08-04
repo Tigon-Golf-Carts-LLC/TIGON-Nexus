@@ -161,6 +161,7 @@ describe("getCompetitorMovements — single-snapshot boundary", () => {
     const result = await getCompetitorMovements(1, "week");
 
     expect(result).not.toBeNull();
+    expect(result!.hasHistory).toBe(false);
     expect(result!.keywordsGained).toBe(0);
     expect(result!.gainedMovements).toEqual([]);
     // Lost keywords also zero
@@ -176,6 +177,7 @@ describe("getCompetitorMovements — single-snapshot boundary", () => {
     const result = await getCompetitorMovements(1, "month");
 
     expect(result).not.toBeNull();
+    expect(result!.hasHistory).toBe(false);
     expect(result!.keywordsGained).toBe(0);
     expect(result!.gainedMovements).toEqual([]);
     expect(result!.fromDate).toBeNull();

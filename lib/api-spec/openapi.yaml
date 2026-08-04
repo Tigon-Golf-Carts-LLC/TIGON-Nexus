@@ -6082,7 +6082,7 @@ components:
 
     CompetitorMovements:
       type: object
-      required: [websiteId, domain, period, keywordsLost, movements, byCompetitor, keywordsGained, gainedMovements]
+      required: [websiteId, domain, period, hasHistory, keywordsLost, movements, byCompetitor, keywordsGained, gainedMovements]
       properties:
         websiteId:
           type: integer
@@ -6095,6 +6095,9 @@ components:
           type: ["string", "null"]
         toDate:
           type: ["string", "null"]
+        hasHistory:
+          type: boolean
+          description: False when fewer than 2 snapshot dates exist — counts are not meaningful yet.
         keywordsLost:
           type: integer
         movements:
