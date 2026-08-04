@@ -6,8 +6,6 @@ import {
   useMarkAllAiInsightsReviewed,
   useGetMe,
   useGetLastAiRun,
-  useGetCompetitorMovements,
-  getGetCompetitorMovementsQueryKey,
   getListAiInsightsQueryKey,
   getGetLastAiRunQueryKey,
   AiInsight,
@@ -32,9 +30,6 @@ import {
   Zap, 
   LineChart,
   CheckCheck,
-  ChevronDown,
-  ChevronUp,
-  ArrowRight,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format, formatDistanceToNow } from "date-fns";
@@ -48,16 +43,6 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<"active" | "done" | "dismissed" | "snoozed">("active");
-  const [lostKwOpen, setLostKwOpen] = useState<Record<number, boolean>>({});
-
-  // Fetch competitor movements once for the site so declining insights can show
-  // the exact keywords lost rather than just a count.
-  const { data: movements } = useGetCompetitorMovements(
-    websiteId!,
-    "week",
-    { query: { enabled: !!websiteId, queryKey: getGetCompetitorMovementsQueryKey(websiteId!, "week") } },
-  );
-  const lostKeywords = movements?.movements ?? [];
 
   const { data: insights, isLoading } = useListAiInsights({ scope, websiteId, status: filter }, {
     query: { queryKey: getListAiInsightsQueryKey({ scope, websiteId, status: filter }) }
@@ -263,61 +248,6 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
                             </li>
                           ))}
                         </ul>
-                      </div>
-                    )}
-
-                    {/* Lost-keyword drill-down for site-scoped declining insights */}
-                    {insight.category === "declining" && !!websiteId && lostKeywords.length > 0 && (
-                      <div className="mt-3 pl-9">
-                        <button
-                          type="button"
-                          onClick={() => setLostKwOpen((prev) => ({ ...prev, [insight.id]: !prev[insight.id] }))}
-                          className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                        >
-                          {lostKwOpen[insight.id]
-                            ? <ChevronUp className="h-3.5 w-3.5" />
-                            : <ChevronDown className="h-3.5 w-3.5" />}
-                          {lostKwOpen[insight.id] ? "Hide" : "Show"} {lostKeywords.length} lost keyword{lostKeywords.length !== 1 ? "s" : ""} this week
-                        </button>
-
-                        {lostKwOpen[insight.id] && (
-                          <div className="mt-2 rounded-md border bg-muted/30 overflow-auto max-h-64">
-                            <table className="w-full text-xs">
-                              <thead>
-                                <tr className="border-b bg-muted/60 text-muted-foreground">
-                                  <th className="text-left px-3 py-1.5 font-medium">Keyword</th>
-                                  <th className="text-center px-3 py-1.5 font-medium">Our rank</th>
-                                  <th className="text-left px-3 py-1.5 font-medium">Taken by</th>
-                                  <th className="text-center px-3 py-1.5 font-medium">Their rank</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {lostKeywords.map((m, i) => (
-                                  <tr key={i} className="border-b last:border-0 hover:bg-muted/50">
-                                    <td className="px-3 py-1.5 font-medium max-w-[200px] truncate">{m.keyword}</td>
-                                    <td className="px-3 py-1.5 text-center text-muted-foreground">
-                                      {m.ourPreviousPosition != null ? (
-                                        <span className="flex items-center justify-center gap-1">
-                                          #{m.ourPreviousPosition}
-                                          <ArrowRight className="h-3 w-3" />
-                                          <span className="text-destructive font-medium">#{m.ourCurrentPosition}</span>
-                                        </span>
-                                      ) : (
-                                        <span className="text-destructive font-medium">#{m.ourCurrentPosition ?? "—"}</span>
-                                      )}
-                                    </td>
-                                    <td className="px-3 py-1.5 text-muted-foreground max-w-[160px] truncate">
-                                      {m.takenByLabel || m.takenByDomain || "—"}
-                                    </td>
-                                    <td className="px-3 py-1.5 text-center font-medium text-emerald-600 dark:text-emerald-400">
-                                      #{m.takenByCurrentPosition ?? "—"}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
                       </div>
                     )}
 

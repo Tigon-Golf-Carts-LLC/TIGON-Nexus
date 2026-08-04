@@ -114,80 +114,6 @@ const GOOGLE_PRODUCTS = new Set([
   "merchant_center",
 ]);
 
-// ─── Token refresh helper ────────────────────────────────────────────────────
-// Google access tokens expire in ~1 hour.  Before any outbound Google API call
-// we check the stored expiry and, if the token is about to expire (or already
-// has), use the stored refresh_token to obtain a fresh one and persist it.
-// Returns the valid access token string, or throws if refresh fails.
-async function getFreshGoogleAccessToken(
-  connection: typeof connectionsTable.$inferSelect,
-): Promise<string> {
-  const accessToken = decrypt(connection.accessTokenEncrypted);
-
-  // If expiry is not set, or still has >5 min left, use the stored token as-is.
-  const BUFFER_MS = 5 * 60 * 1000;
-  if (!connection.tokenExpiresAt || connection.tokenExpiresAt.getTime() - Date.now() > BUFFER_MS) {
-    return accessToken;
-  }
-
-  // Token is expired or will expire imminently — try to refresh.
-  if (!connection.refreshTokenEncrypted) {
-    // No refresh token stored: caller must re-connect.
-    throw new Error("Access token expired and no refresh token stored");
-  }
-  const refreshToken = decrypt(connection.refreshTokenEncrypted);
-
-  const cred = await db.query.platformCredentialsTable.findFirst({
-    where: eq(platformCredentialsTable.platform, "google"),
-  });
-  if (!cred) throw new Error("Google OAuth credentials not configured");
-
-  const clientId = decrypt(cred.clientIdEncrypted);
-  const clientSecret = decrypt(cred.clientSecretEncrypted);
-
-  const resp = await fetch(GOOGLE_TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: "refresh_token",
-    }).toString(),
-  });
-
-  if (!resp.ok) {
-    const body = await resp.text();
-    throw new Error(`Google token refresh failed (${resp.status}): ${body}`);
-  }
-
-  const data = (await resp.json()) as {
-    access_token?: string;
-    expires_in?: number;
-    refresh_token?: string;
-  };
-  if (!data.access_token) throw new Error("Google token refresh: no access_token in response");
-
-  const expiresAt = data.expires_in
-    ? new Date(Date.now() + data.expires_in * 1000)
-    : null;
-
-  // Persist the new token (and updated refresh token if Google rotated it).
-  await db
-    .update(connectionsTable)
-    .set({
-      accessTokenEncrypted: encrypt(data.access_token),
-      ...(data.refresh_token
-        ? { refreshTokenEncrypted: encrypt(data.refresh_token) }
-        : {}),
-      tokenExpiresAt: expiresAt,
-      updatedAt: new Date(),
-    })
-    .where(eq(connectionsTable.id, connection.id));
-
-  return data.access_token;
-}
-
 // OAuth providers other than Google that complete a real code exchange.
 const OAUTH_PRODUCTS = new Set([...GOOGLE_PRODUCTS, "meta", "linkedin", "x"]);
 
@@ -1090,22 +1016,14 @@ router.get("/connections/:connectionId/youtube-channels", requireAuth, async (re
       return;
     }
 
-    let accessToken: string;
-    try {
-      accessToken = await getFreshGoogleAccessToken(connection);
-    } catch (refreshErr) {
-      req.log.warn({ err: refreshErr }, "YouTube token refresh failed");
-      res.status(502).json({ error: "YouTube token expired — please reconnect this account in Connections." });
-      return;
-    }
+    const accessToken = decrypt(connection.accessTokenEncrypted);
     const resp = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true&maxResults=50",
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
     if (!resp.ok) {
-      const body = await resp.text();
-      req.log.warn({ status: resp.status, body }, "YouTube channels API call failed");
-      res.status(502).json({ error: "Failed to fetch YouTube channels — please reconnect this account in Connections." });
+      req.log.warn({ status: resp.status }, "YouTube channels API call failed");
+      res.status(502).json({ error: "Failed to fetch YouTube channels — token may be expired" });
       return;
     }
     const data = (await resp.json()) as {
@@ -1144,22 +1062,14 @@ router.get("/connections/:connectionId/merchant-accounts", requireAuth, async (r
       return;
     }
 
-    let accessToken: string;
-    try {
-      accessToken = await getFreshGoogleAccessToken(connection);
-    } catch (refreshErr) {
-      req.log.warn({ err: refreshErr }, "Merchant Center token refresh failed");
-      res.status(502).json({ error: "Merchant Center token expired — please reconnect this account in Connections." });
-      return;
-    }
+    const accessToken = decrypt(connection.accessTokenEncrypted);
     const resp = await fetch(
       "https://www.googleapis.com/content/v2.1/accounts/authinfo",
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
     if (!resp.ok) {
-      const body = await resp.text();
-      req.log.warn({ status: resp.status, body }, "Merchant Center authinfo API call failed");
-      res.status(502).json({ error: "Failed to fetch Merchant accounts — please reconnect this account in Connections." });
+      req.log.warn({ status: resp.status }, "Merchant Center authinfo API call failed");
+      res.status(502).json({ error: "Failed to fetch Merchant accounts — token may be expired" });
       return;
     }
     const data = (await resp.json()) as {
