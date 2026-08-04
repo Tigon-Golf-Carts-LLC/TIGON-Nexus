@@ -10,7 +10,17 @@ import {
   type BackupRun,
   type IntegrityCheckRun,
 } from "@workspace/db";
-import { and, count, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+} from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import {
   backupStorageEnabled,
@@ -18,7 +28,7 @@ import {
   downloadBackupFromStorage,
   uploadBackupToStorage,
 } from "./backupStorage";
-import { createAlert } from "./alertService";
+import { createAlert, resolveAlertsByDedupeKey } from "./alertService";
 import { logger } from "./logger";
 
 const execFileAsync = promisify(execFile);
@@ -178,6 +188,19 @@ export async function runBackup(args: RunBackupArgs): Promise<BackupRun> {
 
     await pruneOldBackups();
 
+    // A fresh durable backup clears any open staleness alert so it stops
+    // re-firing once the outage is over. Best-effort: never fail the backup.
+    if (storagePath) {
+      try {
+        await resolveAlertsByDedupeKey(
+          BACKUP_STALE_DEDUPE_KEY,
+          `durable backup #${id} completed`,
+        );
+      } catch (err) {
+        logger.warn({ err, id }, "Failed to auto-resolve backup staleness alert");
+      }
+    }
+
     await writeAuditLog({
       actorUserId: args.actorUserId ?? null,
       actorEmail: args.actorEmail ?? null,
@@ -268,6 +291,84 @@ export async function ensureFreshBackup(): Promise<BackupRun | null> {
     "No backup in the last 24h — running catch-up backup",
   );
   return runBackup({ trigger: "schedule" });
+}
+
+// ── Backup staleness watchdog ────────────────────────────────────────────────
+
+// How long production may go without a DURABLE backup (completed run with a
+// non-null storagePath, i.e. safely in object storage) before the team is
+// alerted. The catch-up scheduler targets one backup per active day, so 48h
+// of silence means backups are failing or the app has had zero traffic.
+export const BACKUP_STALENESS_THRESHOLD_MS = 48 * 60 * 60 * 1000;
+export const BACKUP_STALE_DEDUPE_KEY = "backup_stale";
+
+export interface BackupStalenessResult {
+  stale: boolean;
+  lastDurableAt: string | null;
+  alerted: boolean;
+  resolved: number;
+}
+
+/**
+ * Staleness watchdog: raise a critical, deduped `backup_integrity` alert when
+ * no durable backup (completed + uploaded to object storage) exists within the
+ * last 48h, and auto-resolve the alert once a fresh durable backup appears.
+ * Called from the hourly catch-up tick after ensureFreshBackup so the alert
+ * only fires when the catch-up path itself keeps failing (or never runs).
+ * Best-effort: never throws to the cron caller.
+ */
+export async function checkBackupStaleness(
+  now: Date = new Date(),
+): Promise<BackupStalenessResult> {
+  try {
+    const [latestDurable] = await db
+      .select()
+      .from(backupRunsTable)
+      .where(
+        and(
+          eq(backupRunsTable.status, "completed"),
+          isNotNull(backupRunsTable.storagePath),
+        ),
+      )
+      .orderBy(desc(backupRunsTable.startedAt))
+      .limit(1);
+
+    const completedAt = latestDurable?.completedAt
+      ? new Date(latestDurable.completedAt)
+      : null;
+    const lastDurableAt = completedAt ? completedAt.toISOString() : null;
+    const stale =
+      completedAt == null ||
+      now.getTime() - completedAt.getTime() >= BACKUP_STALENESS_THRESHOLD_MS;
+
+    if (!stale) {
+      // Fresh durable backup exists — clear any open staleness alert.
+      const resolved = await resolveAlertsByDedupeKey(
+        BACKUP_STALE_DEDUPE_KEY,
+        "a fresh durable backup exists",
+      );
+      return { stale: false, lastDurableAt, alerted: false, resolved };
+    }
+
+    const ageHours = completedAt
+      ? Math.floor((now.getTime() - completedAt.getTime()) / 3_600_000)
+      : null;
+    const alert = await createAlert({
+      type: "backup_integrity",
+      severity: "critical",
+      title: "No durable backup in the last 48 hours",
+      message:
+        completedAt == null
+          ? "No completed backup has ever been uploaded to object storage. Backups may be failing or object storage may be misconfigured — production data currently has no durable insurance."
+          : `The newest durable backup was completed ${ageHours}h ago (${lastDurableAt}). Backups have either been failing or not running — investigate the backup pipeline before data insurance lapses further.`,
+      payload: { lastDurableAt, thresholdHours: 48 },
+      dedupeKey: BACKUP_STALE_DEDUPE_KEY,
+    });
+    return { stale: true, lastDurableAt, alerted: alert != null, resolved: 0 };
+  } catch (err) {
+    logger.error({ err }, "Backup staleness check failed");
+    return { stale: false, lastDurableAt: null, alerted: false, resolved: 0 };
+  }
 }
 
 // ── Errors surfaced to route handlers ────────────────────────────────────────

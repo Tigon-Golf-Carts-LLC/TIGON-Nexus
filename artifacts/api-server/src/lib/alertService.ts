@@ -266,6 +266,41 @@ export async function createAlert(
   return alert;
 }
 
+/**
+ * Resolve every non-resolved alert with the given dedupe key. Used by
+ * self-healing checks (e.g. backup staleness) so an open alert stops re-firing
+ * once the underlying condition clears. Returns the number of alerts resolved.
+ */
+export async function resolveAlertsByDedupeKey(
+  dedupeKey: string,
+  note?: string,
+): Promise<number> {
+  const updated = await db
+    .update(alertsTable)
+    .set({
+      status: "resolved",
+      resolvedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(
+      and(eq(alertsTable.dedupeKey, dedupeKey), ne(alertsTable.status, "resolved")),
+    )
+    .returning({ id: alertsTable.id, title: alertsTable.title });
+
+  for (const row of updated) {
+    await writeAuditLog({
+      actorUserId: null,
+      actorEmail: null,
+      action: "alert.resolved",
+      entityType: "alert",
+      entityId: row.id,
+      summary: `Auto-resolved alert: ${row.title}${note ? ` (${note})` : ""}`,
+      metadata: { dedupeKey, autoResolved: true },
+    });
+  }
+  return updated.length;
+}
+
 // ── Anomaly detection ────────────────────────────────────────────────────────
 function stddev(values: number[], mean: number): number {
   if (values.length < 2) return 0;

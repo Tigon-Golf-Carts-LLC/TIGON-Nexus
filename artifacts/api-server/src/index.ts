@@ -22,6 +22,7 @@ import { runReviewsIngestion } from "./lib/reviewsService";
 import {
   runBackup,
   ensureFreshBackup,
+  checkBackupStaleness,
   runScheduledIntegrityCheck,
   getIntegrityCadence,
   shouldRunIntegrityCheckNow,
@@ -239,15 +240,26 @@ app.listen(port, (err) => {
   // arrives, so the fixed 02:00 slot can be slept through. On startup (i.e. as
   // soon as any request wakes a new instance) and every hour thereafter, run a
   // backup if the newest completed one is older than 24h.
+  const backupFreshnessTick = async (label: string) => {
+    try {
+      await ensureFreshBackup();
+    } catch (err) {
+      logger.error({ err }, `${label} backup freshness check failed`);
+    }
+    // Staleness watchdog: if we STILL have no durable backup in the last 48h
+    // (catch-up keeps failing, uploads broken, etc.), raise a critical alert;
+    // it auto-resolves once a fresh durable backup completes.
+    try {
+      await checkBackupStaleness();
+    } catch (err) {
+      logger.error({ err }, `${label} backup staleness check failed`);
+    }
+  };
   setTimeout(() => {
-    ensureFreshBackup().catch((err) => {
-      logger.error({ err }, "Startup backup freshness check failed");
-    });
+    void backupFreshnessTick("Startup");
   }, 15_000);
   cron.schedule("10 * * * *", () => {
-    ensureFreshBackup().catch((err) => {
-      logger.error({ err }, "Hourly backup freshness check failed");
-    });
+    void backupFreshnessTick("Hourly");
   });
   logger.info("Backup freshness catch-up scheduled (startup + hourly)");
 

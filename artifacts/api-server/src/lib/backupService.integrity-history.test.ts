@@ -78,13 +78,18 @@ vi.mock("drizzle-orm", () => ({
   desc: (col: string) => ({ op: "desc", col }),
   // Unused by getIntegrityHistory but imported at module scope.
   inArray: (col: string, vals: unknown[]) => ({ op: "inArray", col, vals }),
+  isNotNull: (col: string) => ({ op: "isNotNull", col }),
+  count: () => ({ op: "count" }),
 }));
 
 vi.mock("@workspace/db", () => ({
   db: {
-    select: () => ({
+    select: (sel?: Record<string, { op?: string }>) => ({
       from: () => {
         let current = [...hoisted.state.rows];
+        let lim: number | null = null;
+        let off = 0;
+        const isCount = sel?.value?.op === "count";
         const builder: Record<string, unknown> = {
           where(cond?: Cond) {
             current = current.filter((r) => matches(r, cond));
@@ -98,11 +103,30 @@ vi.mock("@workspace/db", () => ({
             }
             return builder;
           },
+          $dynamic() {
+            return builder;
+          },
+          limit(n: number) {
+            lim = n;
+            return builder;
+          },
+          offset(n: number) {
+            off = n;
+            return builder;
+          },
           then(
             resolve: (v: Row[]) => unknown,
             reject?: (e: unknown) => unknown,
           ) {
-            return Promise.resolve(current).then(resolve, reject);
+            if (isCount) {
+              return Promise.resolve([{ value: current.length }]).then(
+                resolve,
+                reject,
+              );
+            }
+            const page =
+              lim != null ? current.slice(off, off + lim) : current.slice(off);
+            return Promise.resolve(page).then(resolve, reject);
           },
         };
         return builder;

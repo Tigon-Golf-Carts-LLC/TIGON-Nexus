@@ -11,3 +11,7 @@ description: How real backups work (object storage + autoscale catch-up) and the
 - Production activation requires a republish — which itself is the risky operation (see prod-data-loss memory); always confirm a fresh durable backup before republishing.
 
 **How to apply:** any change touching backup_runs, the backup service, cron scheduling in prod, or drizzle push failures.
+
+## Staleness watchdog
+- Hourly tick alerts (critical `backup_integrity`, dedupeKey `backup_stale`) when no completed run with a non-null storagePath exists in 48h; auto-resolves via resolveAlertsByDedupeKey when a fresh durable backup completes (resolving is safe — only reopening resolved alerts breaks dedupe).
+- Gotcha: backupService test files fully mock drizzle-orm/@workspace/db; any new import (isNotNull, count, a table) must be added to EVERY suite's mock or unrelated tests fail at import.

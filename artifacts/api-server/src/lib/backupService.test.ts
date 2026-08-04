@@ -45,6 +45,12 @@ vi.mock("drizzle-orm", () => ({
   eq: (col: unknown, val: unknown) => ({ op: "eq", col, val }),
   desc: (col: unknown) => ({ op: "desc", col }),
   inArray: (col: unknown, vals: unknown[]) => ({ op: "inArray", col, vals }),
+  and: (...conds: unknown[]) => ({ op: "and", conds }),
+  gte: (col: unknown, val: unknown) => ({ op: "gte", col, val }),
+  lte: (col: unknown, val: unknown) => ({ op: "lte", col, val }),
+  isNull: (col: unknown) => ({ op: "isNull", col }),
+  isNotNull: (col: unknown) => ({ op: "isNotNull", col }),
+  count: () => ({ op: "count" }),
 }));
 
 vi.mock("@workspace/db", () => {
@@ -86,6 +92,19 @@ vi.mock("@workspace/db", () => {
       then(onF: (v: Row[]) => unknown, onR?: (e: unknown) => unknown) {
         return Promise.resolve(current).then(onF, onR);
       },
+    };
+    return builder;
+  };
+  // getBackupOverview also reads the integrity-check history table; these
+  // tests only exercise backup_runs, so that table is always empty here.
+  const integrityCheckRunsTable = { id: "id", createdAt: "createdAt" };
+  const makeEmptySelect = () => {
+    const builder = {
+      where: () => builder,
+      orderBy: () => builder,
+      limit: (n: number) => Promise.resolve([]),
+      then: (onF: (v: Row[]) => unknown, onR?: (e: unknown) => unknown) =>
+        Promise.resolve([]).then(onF, onR),
     };
     return builder;
   };
@@ -154,9 +173,19 @@ vi.mock("@workspace/db", () => {
           return Promise.resolve();
         },
       }),
-      select: () => ({ from: () => makeSelect() }),
+      select: () => ({
+        from: (tbl: unknown) =>
+          tbl === integrityCheckRunsTable ? makeEmptySelect() : makeSelect(),
+      }),
     },
-    backupRunsTable: { id: "id", status: "status", startedAt: "startedAt" },
+    backupRunsTable: {
+      id: "id",
+      status: "status",
+      startedAt: "startedAt",
+      storagePath: "storagePath",
+    },
+    integrityCheckRunsTable,
+    appSettingsTable: { key: "key" },
   };
 });
 
