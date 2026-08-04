@@ -3,6 +3,7 @@ import { getAuth, clerkClient } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
@@ -57,12 +58,21 @@ router.post("/me/provision", async (req, res) => {
     // email for domain/role decisions — that would let a logged-in user forge
     // an allowlisted email in the request body and self-provision as admin.
     const clerkUser = await clerkClient.users.getUser(clerkUserId);
-    const email = clerkUser.emailAddresses
-      .find((e) => e.id === clerkUser.primaryEmailAddressId)
-      ?.emailAddress.toLowerCase();
+    const primaryEmail = clerkUser.emailAddresses.find(
+      (e) => e.id === clerkUser.primaryEmailAddressId,
+    );
+    const email = primaryEmail?.emailAddress.toLowerCase();
 
     if (!email) {
       res.status(400).json({ error: "Email is required" });
+      return;
+    }
+
+    // Only a Clerk-VERIFIED address may drive domain, role, or account-linking
+    // decisions. An unverified but corporate-looking primary email must not be
+    // able to claim (re-link) an existing account row or gain domain access.
+    if (primaryEmail?.verification?.status !== "verified") {
+      res.status(403).json({ error: "Please verify your email address before signing in." });
       return;
     }
 
@@ -110,6 +120,52 @@ router.post("/me/provision", async (req, res) => {
         avatarUrl: user.avatarUrl,
         role: user.role,
         createdAt: user.createdAt.toISOString(),
+      });
+      return;
+    }
+
+    // No row for this Clerk user id — but a row may exist for the same
+    // Clerk-VERIFIED email with a stale clerk_id (e.g. the database was
+    // restored/copied from an environment using a different Clerk instance,
+    // whose user ids differ). Email is derived server-side from Clerk and
+    // domain-restricted above, so re-linking the row by email is safe; without
+    // this, the insert below would violate users_email_unique and the user
+    // would be locked out of their own account.
+    const byEmail = await db.query.usersTable.findFirst({
+      where: eq(usersTable.email, email),
+    });
+    if (byEmail) {
+      const [relinked] = await db
+        .update(usersTable)
+        .set({
+          clerkId: clerkUserId,
+          ...(adminEmails.has(email) && byEmail.role !== "admin"
+            ? { role: "admin" as const }
+            : {}),
+        })
+        .where(eq(usersTable.id, byEmail.id))
+        .returning();
+
+      // Re-linking changes which authenticated principal owns this account —
+      // record it so identity changes are auditable.
+      await writeAuditLog({
+        actorUserId: relinked.id,
+        actorEmail: relinked.email,
+        action: "user.clerk_id_relinked",
+        entityType: "user",
+        entityId: relinked.id,
+        summary: `Re-linked account for ${relinked.email} to a new sign-in identity (previous id was stale).`,
+        metadata: { previousClerkId: byEmail.clerkId, newClerkId: clerkUserId },
+      });
+
+      res.json({
+        id: relinked.id,
+        clerkId: relinked.clerkId,
+        email: relinked.email,
+        name: relinked.name,
+        avatarUrl: relinked.avatarUrl,
+        role: relinked.role,
+        createdAt: relinked.createdAt.toISOString(),
       });
       return;
     }

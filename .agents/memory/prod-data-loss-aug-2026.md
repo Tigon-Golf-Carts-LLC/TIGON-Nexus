@@ -16,4 +16,6 @@ description: Production database was re-provisioned from a stale dev snapshot ar
 
 **Recovery:** Replit supports point-in-time restore of the production database from the Database tool settings (per docs). App-level pg_dump backups were stale (June) and stored on workspace disk — not a real safety net (follow-up tasks filed).
 
+**Second-order lockout:** the live site uses a PRODUCTION Clerk instance (pk_live in the deployed bundle) while dev uses a test instance — Clerk user ids differ per instance. A dev-copied `users` table therefore has stale `clerk_id`s; JIT provisioning's insert hits `users_email_unique` and every API call 403s → all pages render as empty lists (queries default to `[]` with no error UI). Fix: provisioning re-links an existing row by Clerk-verified primary email (verification status must be "verified"; audit-logged as `user.clerk_id_relinked`).
+
 **Rule:** OAuth tokens/credentials exist only in prod; anything that reprovisions or overwrites the prod DB destroys them and users must reconnect. Never assume dev DB is a usable stand-in for prod data.
