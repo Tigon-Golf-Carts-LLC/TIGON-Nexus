@@ -20,6 +20,7 @@ import {
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { logger } from "./logger";
+import { alertZeroWorkRun } from "./ingestionWatchdog";
 import { dataForSeoConfigured, fetchSerp, normalizeDomain, fetchRankedKeywords } from "./dataForSeo";
 
 // ── Cost model ───────────────────────────────────────────────────────────────
@@ -1002,33 +1003,47 @@ export async function runSerpTracking(opts?: {
   let costUsd = 0;
 
   for (const config of dueConfigs) {
-    const website = await db.query.websitesTable.findFirst({
-      where: eq(websitesTable.id, config.websiteId),
-    });
-    if (!website) continue;
+    try {
+      const website = await db.query.websitesTable.findFirst({
+        where: eq(websitesTable.id, config.websiteId),
+      });
+      if (!website) continue;
 
-    const keywords = await db
-      .select()
-      .from(websitePriorityKeywordsTable)
-      .where(eq(websitePriorityKeywordsTable.websiteId, config.websiteId));
-    if (keywords.length === 0) continue;
+      const keywords = await db
+        .select()
+        .from(websitePriorityKeywordsTable)
+        .where(eq(websitePriorityKeywordsTable.websiteId, config.websiteId));
+      if (keywords.length === 0) continue;
 
-    const competitors = await db
-      .select()
-      .from(websiteCompetitorsTable)
-      .where(eq(websiteCompetitorsTable.websiteId, config.websiteId));
+      const competitors = await db
+        .select()
+        .from(websiteCompetitorsTable)
+        .where(eq(websiteCompetitorsTable.websiteId, config.websiteId));
 
-    const outcome = await trackSite(website, keywords, competitors, date);
-    snapshotsWritten += outcome.written;
-    queries += outcome.queries;
-    costUsd += outcome.costUsd;
-    await recordSerpRun(config.websiteId, outcome, triggeredBy);
-    await db
-      .update(websiteSerpConfigTable)
-      .set({ lastTrackedAt: new Date() })
-      .where(eq(websiteSerpConfigTable.websiteId, config.websiteId));
-    sitesTracked++;
+      const outcome = await trackSite(website, keywords, competitors, date);
+      snapshotsWritten += outcome.written;
+      queries += outcome.queries;
+      costUsd += outcome.costUsd;
+      await recordSerpRun(config.websiteId, outcome, triggeredBy);
+      await db
+        .update(websiteSerpConfigTable)
+        .set({ lastTrackedAt: new Date() })
+        .where(eq(websiteSerpConfigTable.websiteId, config.websiteId));
+      sitesTracked++;
+    } catch (err) {
+      // One site failing must not abort the whole run (and would otherwise
+      // hide a systemic outage from the zero-work watchdog below).
+      logger.warn({ err, websiteId: config.websiteId }, "SERP tracking failed for site");
+    }
   }
+
+  // Watchdog: sites were due but nothing got tracked — ingestion silently stopped.
+  await alertZeroWorkRun({
+    source: "serp_tracker",
+    configuredCount: dueConfigs.length,
+    processedCount: sitesTracked,
+    configuredNoun: "site(s) due for tracking",
+  });
 
   costUsd = +costUsd.toFixed(6);
   const message = `Tracked ${sitesTracked} site(s); wrote ${snapshotsWritten} new rank snapshot(s). Cost: $${costUsd.toFixed(4)}.`;

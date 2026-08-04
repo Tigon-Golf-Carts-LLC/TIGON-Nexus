@@ -29,6 +29,7 @@ export const alertTypeEnum = pgEnum("alert_type", [
   "ssl_expiring",
   "negative_review",
   "backup_integrity",
+  "ingestion_stalled",
   "test",
 ]);
 

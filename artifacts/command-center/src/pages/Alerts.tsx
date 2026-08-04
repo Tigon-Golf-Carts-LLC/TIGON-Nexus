@@ -62,6 +62,7 @@ const TYPE_LABEL: Record<string, string> = {
   post_failed: "Post failed",
   uptime_down: "Uptime down",
   ssl_expiring: "SSL expiring",
+  ingestion_stalled: "Ingestion stalled",
   test: "Test",
 };
 

@@ -12,6 +12,7 @@ import { getValidGoogleAccessToken } from "./googleAuth";
 import { decrypt } from "./crypto";
 import { logger } from "./logger";
 import { syncSurfacesForSite } from "./searchSurfaceService";
+import { alertZeroWorkRun } from "./ingestionWatchdog";
 
 export interface GscIngestionResult {
   jobId: number;
@@ -426,6 +427,19 @@ export async function runGscIngestion(opts?: {
       failed + siteFailures > 0
         ? `Google Search Console: synced ${sitesSynced} property(ies), ${failed + siteFailures} failed.`
         : null,
+  });
+
+  // Watchdog: connections are configured but the run synced nothing —
+  // ingestion silently stopped (broken tokens, vanished websites, etc).
+  await alertZeroWorkRun({
+    source: "gsc_ingestion",
+    configuredCount: connections.length,
+    processedCount: sitesSynced,
+    configuredNoun: "Google connection(s)",
+    detail:
+      connectionsScanned === 0
+        ? "Every connection failed to authenticate or list properties."
+        : "Connections responded but no matching website received data.",
   });
 
   const message =

@@ -22,4 +22,5 @@
 - [Twilio Call Analytics](twilio-call-analytics.md) — REAL calls via @replit/connectors-sdk proxy (never raw creds/official SDK); graceful unavailable, never fabricate; buy-number is admin+confirm; separate from simulated CallRail.
 - [Durable database backups](backup-durability.md) — dumps upload to App Storage bucket; autoscale needs the startup+hourly catch-up, not just the 02:00 cron; upload failure alerts, never silent.
 - [Prod DB replaced by dev copy](prod-data-loss-aug-2026.md) — republish reprovisioned prod DB from stale dev snapshot; OAuth tokens live only in prod; diagnose via microsecond-identical audit rows; fix via point-in-time restore.
+- [Ingestion watchdog](ingestion-watchdog.md) — zero-work runs alert only when work was DUE (not just configured); dedupe key omits date so open alerts don't re-fire; per-site try/catch is required or one failure hides the outage.
 - [Prod→dev data copy](prod-to-dev-data-copy.md) — jsonb_populate_recordset + FK topo-sort + ON CONFLICT DO NOTHING; unescape doubled CSV quotes from executeSql output before JSON.parse; skip tables with live dev writers.

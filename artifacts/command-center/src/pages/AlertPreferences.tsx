@@ -44,6 +44,7 @@ const MUTABLE_TYPES: { value: string; label: string }[] = [
   { value: "post_failed", label: "Post failed" },
   { value: "uptime_down", label: "Uptime down" },
   { value: "ssl_expiring", label: "SSL expiring" },
+  { value: "ingestion_stalled", label: "Ingestion stalled" },
 ];
 
 export default function AlertPreferences() {

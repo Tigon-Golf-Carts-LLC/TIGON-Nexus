@@ -32,6 +32,10 @@ import {
   runCriticalChecks,
   runUptimeChecks,
 } from "./lib/alertService";
+import {
+  runStaleDataCheck,
+  ensureIngestionAlertType,
+} from "./lib/ingestionWatchdog";
 
 const rawPort = process.env["PORT"];
 
@@ -54,6 +58,13 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // Self-migration: guarantee the ingestion-watchdog alert enum value exists
+  // (drizzle push can't add enum values non-interactively, and a missing value
+  // would make every watchdog alert insert fail silently in production).
+  ensureIngestionAlertType().catch((err) => {
+    logger.error({ err }, "Failed to ensure ingestion_stalled alert type");
+  });
 
   // Auto-discovery engine: re-scan connected accounts for newly added
   // properties every 6 hours. Failures are isolated per connection so the
@@ -150,6 +161,16 @@ app.listen(port, (err) => {
     });
   });
   logger.info("Alert detection scheduled (daily 06:30)");
+
+  // Ingestion watchdog stale-data check: daily at 06:40, right after alert
+  // detection. Raises an alert for any website whose daily metrics have gone
+  // stale (no fresh rows in 3+ days) so a silent ingestion outage is noticed.
+  cron.schedule("40 6 * * *", () => {
+    runStaleDataCheck().catch((err) => {
+      logger.error({ err }, "Scheduled ingestion stale-data check failed");
+    });
+  });
+  logger.info("Ingestion stale-data watchdog scheduled (daily 06:40)");
 
   // Uptime / SSL monitoring: every 5 minutes. Simulated deterministically per
   // 5-minute bucket (no live pinging of 400+ domains); resilient + self-pruning.

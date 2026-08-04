@@ -16,6 +16,7 @@ import { asc, eq } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
 import { recomputeHealthScore } from "./healthService";
 import { logger } from "./logger";
+import { alertZeroWorkRun } from "./ingestionWatchdog";
 import { measureCwv } from "./pagespeed";
 import { crawlSiteReal } from "./siteCrawler";
 
@@ -338,13 +339,29 @@ export async function runTechnicalCrawl(opts?: {
   let sitesCrawled = 0;
   let findingsWritten = 0;
 
+  let sitesDue = 0;
   for (const website of websites) {
     const config = await ensureTechnicalConfig(website.id, null);
     if (!config.enabled) continue;
     if (!force && !isDue(config)) continue;
-    findingsWritten += await crawlSite(website, config, date);
-    sitesCrawled++;
+    sitesDue++;
+    try {
+      findingsWritten += await crawlSite(website, config, date);
+      sitesCrawled++;
+    } catch (err) {
+      // One site failing must not abort the whole run (and would otherwise
+      // hide a systemic outage from the zero-work watchdog below).
+      logger.warn({ err, websiteId: website.id }, "Technical crawl failed for site");
+    }
   }
+
+  // Watchdog: sites were due but nothing got crawled — ingestion silently stopped.
+  await alertZeroWorkRun({
+    source: "technical_crawler",
+    configuredCount: sitesDue,
+    processedCount: sitesCrawled,
+    configuredNoun: "site(s) due for crawling",
+  });
 
   const message = `Crawled ${sitesCrawled} site(s); recorded ${findingsWritten} finding(s).`;
   await db.insert(syncJobsTable).values({
