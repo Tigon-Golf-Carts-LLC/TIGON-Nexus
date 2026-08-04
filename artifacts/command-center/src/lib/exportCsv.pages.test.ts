@@ -1642,8 +1642,37 @@ describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings g
   // column index must remain stable regardless of keyword content.
   // ---------------------------------------------------------------------------
 
+  // Split a CSV string into logical rows, respecting RFC 4180 quoted fields.
+  // A \r\n inside a quoted cell is part of the cell value, NOT a row boundary.
+  function splitLogicalRows(csv: string): string[] {
+    const rows: string[] = [];
+    let inQuote = false;
+    let start = 0;
+    for (let i = 0; i < csv.length; i++) {
+      const ch = csv[i];
+      if (ch === '"') {
+        // Doubled quote inside a quoted field — skip the next char
+        if (inQuote && csv[i + 1] === '"') {
+          i++;
+        } else {
+          inQuote = !inQuote;
+        }
+      } else if (!inQuote && ch === '\r' && csv[i + 1] === '\n') {
+        rows.push(csv.slice(start, i));
+        i++; // skip the \n
+        start = i + 1;
+      }
+    }
+    // Push the last row (no trailing \r\n from exportToCsv)
+    if (start < csv.length) {
+      rows.push(csv.slice(start));
+    }
+    return rows.filter(Boolean);
+  }
+
   // Minimal RFC 4180 row parser used only in this section. It handles quoted
-  // cells (including embedded doubled quotes) and plain cells correctly.
+  // cells (including embedded doubled quotes and embedded newlines) and plain
+  // cells correctly.
   function parseCsvRow(row: string): string[] {
     const cells: string[] = [];
     let i = 0;
@@ -1784,6 +1813,132 @@ describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings g
       // Plain keyword cell must not be wrapped in quotes
       expect(dataLine.startsWith('"')).toBe(false);
       expect(dataLine.startsWith("electric golf cart,")).toBe(true);
+    });
+
+    // -------------------------------------------------------------------------
+    // Newline injection tests
+    //
+    // A keyword containing \n or \r\n must be wrapped in double-quotes by
+    // escapeCell so that it does NOT produce a phantom extra CSV row.
+    // The CSV must have exactly header + N rows regardless of keyword content.
+    // -------------------------------------------------------------------------
+
+    it("a keyword containing \\n is wrapped in double-quotes", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "golf carts\nnear me",
+        positions: { "competitora.com": 2, "competitorb.com": 6 },
+        ourPosition: 4,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\n does not split into two CSV rows", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "golf carts\nnear me",
+        positions: { "competitora.com": 2, "competitorb.com": 6 },
+        ourPosition: 4,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Split on \r\n (the row separator used by exportToCsv)
+      const lines = csv.split("\r\n").filter(Boolean);
+      // Must be exactly header + 1 data row = 2 lines total
+      expect(lines).toHaveLength(2);
+    });
+
+    it("Our Position column is still at the correct index after a \\n keyword", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "golf carts\nnear me",
+        positions: { "competitora.com": 2, "competitorb.com": 6 },
+        ourPosition: 4,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      const cells = parseCsvRow(dataLine);
+      // Keyword, competitora.com, competitorb.com, Our Position → 4 cells
+      expect(cells).toHaveLength(4);
+      expect(cells[0]).toBe("golf carts\nnear me");
+      expect(cells[3]).toBe("4"); // Our Position at the correct index
+    });
+
+    it("a keyword containing \\r\\n is wrapped in double-quotes", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "golf carts\r\nnear me",
+        positions: { "competitora.com": 1, "competitorb.com": 3 },
+        ourPosition: 7,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine.startsWith('"')).toBe(true);
+    });
+
+    it("a keyword containing \\r\\n does not split into two CSV rows", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "golf carts\r\nnear me",
+        positions: { "competitora.com": 1, "competitorb.com": 3 },
+        ourPosition: 7,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180-aware splitter — naive split("\r\n") would split inside
+      // the quoted cell and falsely report 3 lines.
+      const lines = splitLogicalRows(csv);
+      // Must be exactly header + 1 data row = 2 logical rows
+      expect(lines).toHaveLength(2);
+    });
+
+    it("Our Position column is still at the correct index after a \\r\\n keyword", async () => {
+      const row: KeywordRankingRow = {
+        keyword: "golf carts\r\nnear me",
+        positions: { "competitora.com": 1, "competitorb.com": 3 },
+        ourPosition: 7,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180-aware splitter to extract the first data row correctly.
+      const logicalRows = splitLogicalRows(csv);
+      const dataLine = logicalRows[1];
+      const cells = parseCsvRow(dataLine);
+      expect(cells).toHaveLength(4);
+      expect(cells[0]).toBe("golf carts\r\nnear me");
+      expect(cells[3]).toBe("7"); // Our Position at the correct index
+    });
+
+    it("total row count equals header + N for multiple rows with \\n keywords", async () => {
+      const rows: KeywordRankingRow[] = [
+        {
+          keyword: "golf carts\nnear me",
+          positions: { "competitora.com": 2, "competitorb.com": 6 },
+          ourPosition: 4,
+        },
+        {
+          keyword: "electric\ngolf cart",
+          positions: { "competitora.com": 1, "competitorb.com": 5 },
+          ourPosition: 3,
+        },
+        {
+          keyword: "plain keyword",
+          positions: { "competitora.com": 4, "competitorb.com": 8 },
+          ourPosition: 6,
+        },
+      ];
+      exportToCsv("keyword-rankings-example.com", rows, rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // Must be exactly header + 3 data rows = 4 lines
+      expect(lines).toHaveLength(4);
     });
   });
 
