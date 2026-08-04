@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useParams, Link } from "wouter";
+import { useEffect, useRef, useState } from "react";
+import { useParams, Link, useSearch } from "wouter";
 import {
   useGetWebsite,
   getGetWebsiteQueryKey,
@@ -146,11 +146,15 @@ export default function ShareOfVoice() {
   const id = Number(params.id);
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const search = useSearch();
 
   const { data: me } = useGetMe();
   const canEdit = me?.role === "admin" || me?.role === "analyst";
 
   const [period, setPeriod] = useState<"week" | "month">("week");
+  const [rankingsFilter, setRankingsFilter] = useState<string>(
+    () => new URLSearchParams(search).get("keyword") ?? "",
+  );
   const [newKeyword, setNewKeyword] = useState("");
   const [promoteValue, setPromoteValue] = useState("");
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
@@ -471,6 +475,12 @@ export default function ShareOfVoice() {
     { initialKey: "keyword", initialDir: "asc" },
   );
 
+  const filteredRankingRows = rankingsFilter.trim()
+    ? sortedRankingRows.filter((r) =>
+        r.keyword.toLowerCase().includes(rankingsFilter.trim().toLowerCase()),
+      )
+    : sortedRankingRows;
+
   // Per-competitor keyword breakdown: which keywords each competitor ranks
   // for, and which of those we're missing or trailing on. Derived purely from
   // the rankings grid data already loaded above — no extra API calls.
@@ -622,6 +632,23 @@ export default function ShareOfVoice() {
       setSitemapUrl(config?.sitemapUrl ?? "");
     }
   }, [config?.sitemapUrl, sitemapDirty]);
+
+  // When deep-linked with ?keyword=..., scroll to the rankings section as soon
+  // as the rankings card is actually in the DOM (i.e. after rankings data loads
+  // and the loading skeleton is replaced). We track whether we've scrolled
+  // already so the effect doesn't re-fire on unrelated re-renders.
+  const hasScrolledToRankings = useRef(false);
+  useEffect(() => {
+    if (hasScrolledToRankings.current) return;
+    const kw = new URLSearchParams(search).get("keyword");
+    if (!kw) return;
+    // Rankings data must be loaded before the card is visible.
+    if (isLoadingRankings || !rankings) return;
+    const el = document.getElementById("sov-keyword-rankings");
+    if (!el) return;
+    hasScrolledToRankings.current = true;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [search, isLoadingRankings, rankings]);
 
   if (isLoadingConfig) {
     return (
@@ -1648,11 +1675,28 @@ export default function ShareOfVoice() {
               ? ` · ${format(parseISO(rankings.latestDate), "MMM d, yyyy")}`
               : ""}
           </CardDescription>
+          <div className="relative mt-2 w-full max-w-xs">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              placeholder="Filter keywords…"
+              value={rankingsFilter}
+              onChange={(e) => setRankingsFilter(e.target.value)}
+              className="pl-8 h-8 text-sm"
+            />
+          </div>
         </CardHeader>
         <CardContent>
           {isLoadingRankings ? (
             <Skeleton className="h-[300px] w-full" />
-          ) : rankings?.rows?.length ? (
+          ) : !rankings?.rows?.length ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">
+              No ranking data yet. Run a SERP scan to pull keyword positions.
+            </p>
+          ) : !filteredRankingRows.length ? (
+            <p className="text-sm text-muted-foreground py-8 text-center">
+              No keywords match &ldquo;{rankingsFilter}&rdquo;.
+            </p>
+          ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -1671,7 +1715,7 @@ export default function ShareOfVoice() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedRankingRows.map((row) => {
+                  {filteredRankingRows.map((row) => {
                     const featureNames = Object.keys(row.features).filter(
                       (f) => row.features[f],
                     );
@@ -1749,10 +1793,6 @@ export default function ShareOfVoice() {
                 </TableBody>
               </Table>
             </div>
-          ) : (
-            <p className="text-sm text-muted-foreground py-8 text-center">
-              No ranking data yet. Run a SERP scan to pull keyword positions.
-            </p>
           )}
         </CardContent>
       </Card>

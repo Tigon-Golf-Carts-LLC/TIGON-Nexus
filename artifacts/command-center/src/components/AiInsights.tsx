@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { 
   useListAiInsights, 
   useGenerateAiInsights, 
@@ -294,7 +295,14 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
                               <tbody>
                                 {lostKeywords.map((m, i) => (
                                   <tr key={i} className="border-b last:border-0 hover:bg-muted/50">
-                                    <td className="px-3 py-1.5 font-medium max-w-[200px] truncate">{m.keyword}</td>
+                                    <td className="px-3 py-1.5 font-medium max-w-[200px] truncate">
+                                      <Link
+                                        href={`/websites/${websiteId}/competitors?keyword=${encodeURIComponent(m.keyword)}#sov-keyword-rankings`}
+                                        className="hover:underline text-primary"
+                                      >
+                                        {m.keyword}
+                                      </Link>
+                                    </td>
                                     <td className="px-3 py-1.5 text-center text-muted-foreground">
                                       {m.ourPreviousPosition != null ? (
                                         <span className="flex items-center justify-center gap-1">
