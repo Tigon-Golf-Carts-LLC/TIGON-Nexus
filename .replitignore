@@ -3,3 +3,6 @@
 
 # No need to store the pnpm store twice.
 .local
+
+# pnpm cache dirs (kept out of the publish bundle; store also relocated via .npmrc)
+.cache
