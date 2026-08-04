@@ -155,7 +155,7 @@ export const websitePagesTable = pgTable(
     crawledAt: timestamp("crawled_at").notNull().defaultNow(),
   },
   (t) => [
-    unique("website_page_unique").on(t.websiteId, t.url),
+    uniqueIndex("website_page_unique").on(t.websiteId, t.url),
     index("website_page_site_idx").on(t.websiteId),
     index("website_pages_sitemap_idx").on(t.sitemapId),
   ],
@@ -204,7 +204,7 @@ export const serpRankSnapshotsTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    unique("serp_snapshot_unique").on(t.keywordId, t.entityDomain, t.snapshotDate),
+    uniqueIndex("serp_snapshot_unique").on(t.keywordId, t.entityDomain, t.snapshotDate),
     index("serp_snapshot_site_date_idx").on(t.websiteId, t.snapshotDate),
   ],
 );
@@ -234,7 +234,7 @@ export const serpFeatureOwnershipTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    unique("serp_feature_unique").on(t.keywordId, t.feature, t.snapshotDate),
+    uniqueIndex("serp_feature_unique").on(t.keywordId, t.feature, t.snapshotDate),
     index("serp_feature_site_date_idx").on(t.websiteId, t.snapshotDate),
   ],
 );
