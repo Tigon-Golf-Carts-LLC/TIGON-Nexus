@@ -808,12 +808,17 @@ export default function ShareOfVoice() {
             description: `Claude produced ${data.recommendations.length} keyword recommendation${data.recommendations.length === 1 ? "" : "s"}.`,
           });
         },
-        onError: (err) =>
+        onError: (err) => {
+          const status = (err as { status?: number })?.status;
           toast({
-            title: "Generation failed",
-            description: err.message,
-            variant: "destructive",
-          }),
+            title: status === 409 ? "Already generating" : "Generation failed",
+            description:
+              status === 409
+                ? "Claude is still working on the last request — give it a minute and the recommendations will appear."
+                : err.message,
+            variant: status === 409 ? "default" : "destructive",
+          });
+        },
       },
     );
   };
@@ -2485,6 +2490,17 @@ export default function ShareOfVoice() {
                   </div>
                 );
               })}
+            </div>
+          ) : generateReco.isPending ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <RefreshCw className="h-12 w-12 mx-auto mb-3 opacity-30 animate-spin" />
+              <p className="text-sm font-medium text-foreground">
+                Claude is analyzing your rankings…
+              </p>
+              <p className="text-sm mt-1">
+                This usually takes a minute or two. Keep this page open — recommendations will
+                appear here when it finishes.
+              </p>
             </div>
           ) : (
             <div className="text-center py-8 text-muted-foreground">
