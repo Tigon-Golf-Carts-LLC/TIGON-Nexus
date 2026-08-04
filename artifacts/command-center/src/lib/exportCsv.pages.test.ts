@@ -1786,4 +1786,89 @@ describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings g
       expect(dataLine.startsWith("electric golf cart,")).toBe(true);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Formula-injection safety
+  //
+  // Keywords that start with =, +, -, or @ are treated as formula triggers by
+  // spreadsheet software (Excel, Google Sheets). escapeCell() prepends a single-
+  // quote to neutralise them. These tests confirm the guard is active in the
+  // rankings export and that the "Our Position" column index stays stable.
+  // ---------------------------------------------------------------------------
+
+  describe("formula-injection safety (keywords starting with =, +, -, @)", () => {
+    // Helper: export one row and return the parsed cells from the data line.
+    async function exportAndParseCells(keyword: string, ourPosition: number): Promise<string[]> {
+      const row: KeywordRankingRow = {
+        keyword,
+        positions: { "competitora.com": 1, "competitorb.com": 3 },
+        ourPosition,
+      };
+      exportToCsv("keyword-rankings-example.com", [row], rankingsColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      return parseCsvRow(csv.split("\r\n")[1]);
+    }
+
+    it("a keyword starting with = is prefixed with a single-quote", async () => {
+      const cells = await exportAndParseCells("=CMD|' /C calc'!A0", 4);
+      expect(cells[0]).toBe("'=CMD|' /C calc'!A0");
+    });
+
+    it("a keyword starting with + is prefixed with a single-quote", async () => {
+      const cells = await exportAndParseCells("+SUM(A1)", 4);
+      expect(cells[0]).toBe("'+SUM(A1)");
+    });
+
+    it("a keyword starting with - is prefixed with a single-quote", async () => {
+      const cells = await exportAndParseCells("-2+3", 4);
+      expect(cells[0]).toBe("'-2+3");
+    });
+
+    it("a keyword starting with @ is prefixed with a single-quote", async () => {
+      const cells = await exportAndParseCells("@SUM(1+1)*cmd|' /C calc'!A0", 4);
+      expect(cells[0]).toBe("'@SUM(1+1)*cmd|' /C calc'!A0");
+    });
+
+    it("Our Position column index is stable (index 3) after an =-prefixed keyword", async () => {
+      const cells = await exportAndParseCells("=HYPERLINK(\"http://evil.com\")", 7);
+      // Keyword, competitora.com, competitorb.com, Our Position → 4 cells
+      expect(cells).toHaveLength(4);
+      expect(cells[3]).toBe("7");
+    });
+
+    it("Our Position column index is stable (index 3) after a +-prefixed keyword", async () => {
+      const cells = await exportAndParseCells("+1234", 2);
+      expect(cells).toHaveLength(4);
+      expect(cells[3]).toBe("2");
+    });
+
+    it("Our Position column index is stable (index 3) after a --prefixed keyword", async () => {
+      const cells = await exportAndParseCells("-electric golf cart", 9);
+      expect(cells).toHaveLength(4);
+      expect(cells[3]).toBe("9");
+    });
+
+    it("Our Position column index is stable (index 3) after an @-prefixed keyword", async () => {
+      const cells = await exportAndParseCells("@brand keyword", 1);
+      expect(cells).toHaveLength(4);
+      expect(cells[3]).toBe("1");
+    });
+
+    it("a neutralised keyword cell does not start with the dangerous trigger character", async () => {
+      for (const trigger of ["=", "+", "-", "@"]) {
+        const cells = await exportAndParseCells(`${trigger}dangerous`, 5);
+        // The cell value starts with ' (single-quote), not the trigger
+        expect(cells[0].startsWith("'")).toBe(true);
+        expect(cells[0].startsWith(trigger)).toBe(false);
+        setupDomStubs(); // reset captured blob between iterations
+      }
+    });
+
+    it("a keyword that does NOT start with a trigger is not needlessly prefixed", async () => {
+      const cells = await exportAndParseCells("golf cart batteries", 3);
+      expect(cells[0]).toBe("golf cart batteries");
+      expect(cells[0].startsWith("'")).toBe(false);
+    });
+  });
 });
