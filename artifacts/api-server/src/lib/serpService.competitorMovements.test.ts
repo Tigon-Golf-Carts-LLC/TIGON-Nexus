@@ -300,3 +300,173 @@ describe("getCompetitorMovements — position improvement where we fully pass a 
     expect(gm.overtookPreviousPosition).toBe(3);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Lost-keyword ("movements" / keywordsLost) side
+// ---------------------------------------------------------------------------
+
+describe("getCompetitorMovements — lost keywords with a single snapshot", () => {
+  it("returns keywordsLost 0 and movements [] without throwing when there is only one snapshot date", async () => {
+    mockState.keywords = [{ ...KW1 }];
+    mockState.competitors = [{ domain: COMP, label: null }];
+    mockState.snapshots = [
+      snap("2024-01-01", KW1.id, WEBSITE.domain, 9),
+      snap("2024-01-01", KW1.id, COMP, 2),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.keywordsLost).toBe(0);
+    expect(result!.movements).toEqual([]);
+    expect(result!.byCompetitor).toEqual([]);
+    expect(result!.fromDate).toBe("2024-01-01");
+    expect(result!.toDate).toBe("2024-01-01");
+  });
+});
+
+describe("getCompetitorMovements — worsened rank without a competitor improving above us", () => {
+  it("excludes the keyword when our rank worsened but no competitor improved above us", async () => {
+    mockState.keywords = [{ ...KW1 }, { ...KW2 }];
+    mockState.competitors = [{ domain: COMP, label: null }];
+    mockState.snapshots = [
+      // KW1: we worsened 3 → 9; competitor improved 12 → 10 but is still BELOW us
+      snap(DATE_FROM, KW1.id, WEBSITE.domain, 3),
+      snap(DATE_FROM, KW1.id, COMP, 12),
+      snap(DATE_TO, KW1.id, WEBSITE.domain, 9),
+      snap(DATE_TO, KW1.id, COMP, 10),
+      // KW2: we worsened 4 → 8; competitor is above us (2) but did NOT improve (2 → 2)
+      snap(DATE_FROM, KW2.id, WEBSITE.domain, 4),
+      snap(DATE_FROM, KW2.id, COMP, 2),
+      snap(DATE_TO, KW2.id, WEBSITE.domain, 8),
+      snap(DATE_TO, KW2.id, COMP, 2),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.keywordsLost).toBe(0);
+    expect(result!.movements).toEqual([]);
+    expect(result!.byCompetitor).toEqual([]);
+  });
+});
+
+describe("getCompetitorMovements — worsened rank with a competitor improving above us", () => {
+  it("includes the keyword with the correct takenByDomain", async () => {
+    mockState.keywords = [{ ...KW1 }];
+    mockState.competitors = [{ domain: COMP, label: "Rival" }];
+    mockState.snapshots = [
+      // We worsened 3 → 9; competitor improved 7 → 2 and is now above us
+      snap(DATE_FROM, KW1.id, WEBSITE.domain, 3),
+      snap(DATE_FROM, KW1.id, COMP, 7),
+      snap(DATE_TO, KW1.id, WEBSITE.domain, 9),
+      snap(DATE_TO, KW1.id, COMP, 2),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.keywordsLost).toBe(1);
+    const m = result!.movements[0];
+    expect(m.keyword).toBe(KW1.keyword);
+    expect(m.ourPreviousPosition).toBe(3);
+    expect(m.ourCurrentPosition).toBe(9);
+    expect(m.delta).toBe(6); // positive = worsened
+    expect(m.takenByDomain).toBe(COMP);
+    expect(m.takenByLabel).toBe("Rival");
+    expect(m.takenByPreviousPosition).toBe(7);
+    expect(m.takenByCurrentPosition).toBe(2);
+  });
+
+  it("picks the best-ranked improving competitor when multiple qualify", async () => {
+    const COMP2 = "second-rival.com";
+    mockState.keywords = [{ ...KW1 }];
+    mockState.competitors = [
+      { domain: COMP, label: "Rival A" },
+      { domain: COMP2, label: "Rival B" },
+    ];
+    mockState.snapshots = [
+      // We worsened 5 → 12; COMP improved 8 → 2, COMP2 improved 9 → 4
+      snap(DATE_FROM, KW1.id, WEBSITE.domain, 5),
+      snap(DATE_FROM, KW1.id, COMP, 8),
+      snap(DATE_FROM, KW1.id, COMP2, 9),
+      snap(DATE_TO, KW1.id, WEBSITE.domain, 12),
+      snap(DATE_TO, KW1.id, COMP, 2),
+      snap(DATE_TO, KW1.id, COMP2, 4),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.keywordsLost).toBe(1);
+    expect(result!.movements[0].takenByDomain).toBe(COMP); // curr 2 < 4
+  });
+
+  it("attributes a keyword we dropped out of the rankings for (position null) to the improving competitor", async () => {
+    mockState.keywords = [{ ...KW1 }];
+    mockState.competitors = [{ domain: COMP, label: null }];
+    mockState.snapshots = [
+      // We fell out entirely (5 → null); competitor improved 9 → 3
+      snap(DATE_FROM, KW1.id, WEBSITE.domain, 5),
+      snap(DATE_FROM, KW1.id, COMP, 9),
+      snap(DATE_TO, KW1.id, WEBSITE.domain, null),
+      snap(DATE_TO, KW1.id, COMP, 3),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.keywordsLost).toBe(1);
+    const m = result!.movements[0];
+    expect(m.ourCurrentPosition).toBeNull();
+    expect(m.takenByDomain).toBe(COMP);
+  });
+});
+
+describe("getCompetitorMovements — byCompetitor aggregation", () => {
+  it("counts in byCompetitor match the movements list per domain", async () => {
+    const COMP2 = "second-rival.com";
+    const KW3 = { id: 12, keyword: "green widgets" } as const;
+    mockState.keywords = [{ ...KW1 }, { ...KW2 }, { ...KW3 }];
+    mockState.competitors = [
+      { domain: COMP, label: "Rival A" },
+      { domain: COMP2, label: "Rival B" },
+    ];
+    mockState.snapshots = [
+      // KW1: lost to COMP (we 3→9; COMP 7→2)
+      snap(DATE_FROM, KW1.id, WEBSITE.domain, 3),
+      snap(DATE_FROM, KW1.id, COMP, 7),
+      snap(DATE_TO, KW1.id, WEBSITE.domain, 9),
+      snap(DATE_TO, KW1.id, COMP, 2),
+      // KW2: lost to COMP (we 4→10; COMP 6→1)
+      snap(DATE_FROM, KW2.id, WEBSITE.domain, 4),
+      snap(DATE_FROM, KW2.id, COMP, 6),
+      snap(DATE_TO, KW2.id, WEBSITE.domain, 10),
+      snap(DATE_TO, KW2.id, COMP, 1),
+      // KW3: lost to COMP2 (we 2→8; COMP2 5→1)
+      snap(DATE_FROM, KW3.id, WEBSITE.domain, 2),
+      snap(DATE_FROM, KW3.id, COMP2, 5),
+      snap(DATE_TO, KW3.id, WEBSITE.domain, 8),
+      snap(DATE_TO, KW3.id, COMP2, 1),
+    ];
+
+    const result = await getCompetitorMovements(1, "week");
+
+    expect(result).not.toBeNull();
+    expect(result!.keywordsLost).toBe(3);
+    expect(result!.movements).toHaveLength(3);
+
+    // Recompute counts from the movements list and compare
+    const expected = new Map<string, number>();
+    for (const m of result!.movements) {
+      expected.set(m.takenByDomain, (expected.get(m.takenByDomain) ?? 0) + 1);
+    }
+    expect(result!.byCompetitor).toHaveLength(expected.size);
+    for (const row of result!.byCompetitor) {
+      expect(row.keywordsTaken).toBe(expected.get(row.domain));
+    }
+    // Sorted descending by keywordsTaken: COMP (2) first, COMP2 (1) second
+    expect(result!.byCompetitor[0]).toMatchObject({ domain: COMP, keywordsTaken: 2 });
+    expect(result!.byCompetitor[1]).toMatchObject({ domain: COMP2, keywordsTaken: 1 });
+  });
+});
