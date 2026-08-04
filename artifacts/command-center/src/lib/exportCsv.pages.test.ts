@@ -283,6 +283,87 @@ describe("TechnicalIssues export guard", () => {
       expect(dataLine).toContain("Broken Link");
     });
   });
+
+  describe("TechnicalIssues export guard — newline injection in Page URL and Detail", () => {
+    it("a pageUrl with \\n is quoted and does NOT split into extra rows", async () => {
+      const row: TechnicalIssueRow = {
+        ...sampleTechnicalIssue,
+        pageUrl: "https://example.com/page\ninjected",
+      };
+      exportToCsv("technical-issues", [row], technicalIssuesColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n");
+      // header + exactly 1 data row
+      expect(lines).toHaveLength(2);
+    });
+
+    it("a pageUrl with \\n is wrapped in double-quotes in the output", async () => {
+      const row: TechnicalIssueRow = {
+        ...sampleTechnicalIssue,
+        pageUrl: "https://example.com/page\ninjected",
+      };
+      exportToCsv("technical-issues", [row], technicalIssuesColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine).toContain('"https://example.com/page\ninjected"');
+    });
+
+    it("a pageUrl with \\r\\n is wrapped in double-quotes, preventing formula/row injection", async () => {
+      // RFC 4180: a quoted cell may contain CRLF; a real CSV parser won't split on it.
+      // Naive split("\r\n") *would* break inside the quoted cell, so we verify quoting
+      // rather than naively counting split lines — the quoting IS the guard.
+      const row: TechnicalIssueRow = {
+        ...sampleTechnicalIssue,
+        pageUrl: "https://example.com/page\r\ninjected",
+      };
+      exportToCsv("technical-issues", [row], technicalIssuesColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // The quoted URL must appear somewhere in the full CSV text
+      expect(csv).toContain('"https://example.com/page\r\ninjected"');
+    });
+
+    it("a pageUrl with \\r\\n is NOT emitted bare (unquoted) anywhere in the output", async () => {
+      const row: TechnicalIssueRow = {
+        ...sampleTechnicalIssue,
+        pageUrl: "https://example.com/page\r\ninjected",
+      };
+      exportToCsv("technical-issues", [row], technicalIssuesColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // The bare (unquoted) URL must NOT appear — every occurrence must be inside quotes
+      expect(csv).not.toContain(",https://example.com/page\r\ninjected,");
+      expect(csv).not.toContain(",https://example.com/page\r\ninjected\r\n");
+    });
+
+    it("a detail string with \\n is quoted and does NOT split into extra rows", async () => {
+      const row: TechnicalIssueRow = {
+        ...sampleTechnicalIssue,
+        detail: "Title tag is absent\ninjected second line",
+      };
+      exportToCsv("technical-issues", [row], technicalIssuesColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n");
+      expect(lines).toHaveLength(2);
+    });
+
+    it("total row count equals header + input rows when all URLs contain \\n", async () => {
+      const rows: TechnicalIssueRow[] = [
+        { ...sampleTechnicalIssue, pageUrl: "https://a.com/\nfoo" },
+        { ...sampleTechnicalIssue, pageUrl: "https://b.com/\nbar" },
+        { ...sampleTechnicalIssue, pageUrl: "https://c.com/\nbaz" },
+      ];
+      exportToCsv("technical-issues", rows, technicalIssuesColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n");
+      // header + 3 data rows
+      expect(lines).toHaveLength(1 + rows.length);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
