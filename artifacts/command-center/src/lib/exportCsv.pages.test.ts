@@ -958,6 +958,162 @@ describe("ShareOfVoice — handleExportSov export guard", () => {
       expect(cells[1]).toBe("");
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Newline injection — Domain and Label columns
+  //
+  // A domain or label containing \n or \r\n must be wrapped in double-quotes
+  // by escapeCell so it does NOT produce a phantom extra CSV row.
+  // Total row count must equal header + N regardless of domain/label content.
+  // ---------------------------------------------------------------------------
+  describe("newline injection safety in Domain and Label columns (\\n and \\r\\n)", () => {
+    it("a domain containing \\n is wrapped in double-quotes", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        domain: "tigongolfcarts.com\ninjected",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine).toContain('"tigongolfcarts.com\ninjected"');
+    });
+
+    it("a domain containing \\n does NOT split into extra rows", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        domain: "tigongolfcarts.com\ninjected",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + exactly 1 data row
+      expect(lines).toHaveLength(2);
+    });
+
+    it("a domain containing \\r\\n is wrapped in double-quotes", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        domain: "tigongolfcarts.com\r\ninjected",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      expect(csv).toContain('"tigongolfcarts.com\r\ninjected"');
+    });
+
+    it("a domain containing \\r\\n does NOT split into extra logical rows", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        domain: "tigongolfcarts.com\r\ninjected",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180-aware splitter — naive split("\r\n") would split inside
+      // the quoted cell and falsely report 3 lines.
+      const logicalRows = splitLogicalRows(csv);
+      // header + 1 data row = 2 logical rows
+      expect(logicalRows).toHaveLength(2);
+    });
+
+    it("column index is stable (Label at index 1, Is Us at index 2) after a \\n domain", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        domain: "tigongolfcarts.com\ninjected",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      // Domain, Label, Is Us, Share of Voice % → 4 cells
+      expect(cells).toHaveLength(4);
+      expect(cells[0]).toBe("tigongolfcarts.com\ninjected");
+      expect(cells[1]).toBe("Tigon Golf Carts");
+      expect(cells[2]).toBe("yes");
+    });
+
+    it("a label containing \\n is wrapped in double-quotes", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        label: "Tigon Golf\nCarts",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const dataLine = csv.split("\r\n")[1];
+      expect(dataLine).toContain('"Tigon Golf\nCarts"');
+    });
+
+    it("a label containing \\n does NOT split into extra rows", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        label: "Tigon Golf\nCarts",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + exactly 1 data row
+      expect(lines).toHaveLength(2);
+    });
+
+    it("a label containing \\r\\n is wrapped in double-quotes", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        label: "Tigon Golf\r\nCarts",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      expect(csv).toContain('"Tigon Golf\r\nCarts"');
+    });
+
+    it("a label containing \\r\\n does NOT split into extra logical rows", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        label: "Tigon Golf\r\nCarts",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180-aware splitter — naive split("\r\n") would split inside
+      // the quoted cell and falsely report 3 lines.
+      const logicalRows = splitLogicalRows(csv);
+      // header + 1 data row = 2 logical rows
+      expect(logicalRows).toHaveLength(2);
+    });
+
+    it("column index is stable (Is Us at index 2) after a \\n label", async () => {
+      const row: SovEntityRow = {
+        ...sampleSovEntity,
+        label: "Tigon Golf\nCarts",
+      };
+      exportToCsv("share-of-voice-example.com", [row], sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const cells = parseCsvRow(csv.split("\r\n")[1]);
+      // Domain, Label, Is Us, Share of Voice % → 4 cells
+      expect(cells).toHaveLength(4);
+      expect(cells[1]).toBe("Tigon Golf\nCarts");
+      expect(cells[2]).toBe("yes");
+    });
+
+    it("total row count equals header + N when multiple rows have \\n in domain or label", async () => {
+      const rows: SovEntityRow[] = [
+        { ...sampleSovEntity, domain: "tigon.com\nfoo" },
+        { ...sampleSovEntity, label: "Competitor\nX" },
+        { ...sampleSovEntity, domain: "plain.com" },
+      ];
+      exportToCsv("share-of-voice-example.com", rows, sovColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const lines = csv.split("\r\n").filter(Boolean);
+      // header + 3 data rows = 4 lines
+      expect(lines).toHaveLength(1 + rows.length);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
