@@ -114,6 +114,38 @@ router.post("/me/provision", async (req, res) => {
       return;
     }
 
+    // No row matches this Clerk ID — but the same (Clerk-verified) email may
+    // already exist from a previous Clerk user (e.g. Clerk instance change or
+    // a recreated account). Re-link that row to the new Clerk ID instead of
+    // inserting a duplicate, which would violate users_email_unique and lock
+    // the user out of all their data.
+    const byEmail = await db.query.usersTable.findFirst({
+      where: eq(usersTable.email, email),
+    });
+    if (byEmail) {
+      const [relinked] = await db
+        .update(usersTable)
+        .set({
+          clerkId: clerkUserId,
+          name: resolvedName ?? byEmail.name,
+          avatarUrl: resolvedAvatar ?? byEmail.avatarUrl,
+          ...(adminEmails.has(email) && byEmail.role !== "admin" ? { role: "admin" as const } : {}),
+        })
+        .where(eq(usersTable.id, byEmail.id))
+        .returning();
+
+      res.json({
+        id: relinked.id,
+        clerkId: relinked.clerkId,
+        email: relinked.email,
+        name: relinked.name,
+        avatarUrl: relinked.avatarUrl,
+        role: relinked.role,
+        createdAt: relinked.createdAt.toISOString(),
+      });
+      return;
+    }
+
     const allUsers = await db.select().from(usersTable).limit(1);
     const isFirstUser = allUsers.length === 0;
     const role = adminEmails.has(email.toLowerCase()) || isFirstUser ? "admin" : "viewer";

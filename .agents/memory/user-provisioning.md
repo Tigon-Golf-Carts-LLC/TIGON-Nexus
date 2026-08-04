@@ -22,3 +22,11 @@ Fix pattern: a **server-controlled allowlist** in the `ADMIN_EMAILS` env var (sh
 **Why:** Production DB is **read-only** to the agent (`executeSql({environment:"production"})` rejects writes), so role fixes in prod can't be done via SQL — they must be code/env-driven and applied by a **republish**, then take effect on the user's next sign-in (provision runs every session).
 
 **Security (critical):** `/me/provision` must derive email from Clerk server-side (`clerkClient.users.getUser(userId)` → primary `emailAddresses`), NOT from `req.body`. The body is client-controlled; using it for the domain check or allowlist/role decision lets any logged-in user forge an allowlisted email and self-provision as admin. Body may still supply non-privilege fields (name/avatar) as a fallback to Clerk values.
+
+# Clerk ID changes must re-link by email, not insert
+
+If no `usersTable` row matches the session's Clerk ID, `/me/provision` must first look up by (Clerk-verified) email and re-link that row's `clerkId` instead of inserting. A raw insert violates `users_email_unique`, 500s, and the user is then 403-locked out of everything — the app looks like "all data disappeared."
+
+**Why:** Clerk user IDs change when the Clerk instance changes or an account is recreated with the same email; the email is derived server-side from Clerk and domain-restricted, so re-linking by email is safe.
+
+**How to apply:** Provision flow order: lookup by clerkId → lookup by email (re-link + upgrade-only role) → insert. Any lockout report of "everything is gone" on the deployed app: check prod logs for a provision 500 before suspecting data loss.
