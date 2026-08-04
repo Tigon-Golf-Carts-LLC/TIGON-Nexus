@@ -3,7 +3,7 @@ import { db, syncJobsTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { writeAuditLog } from "../lib/auditLog";
-import { runCriticalChecks } from "../lib/alertService";
+import { runCriticalChecks, runSerpKeywordMovementAlerts } from "../lib/alertService";
 import {
   runGscIngestion,
   runGa4Ingestion,
@@ -93,7 +93,12 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
       // Real Google Search Console ingestion runs in the background; it updates
       // this job to running → completed and writes real metrics to the websites.
       void runGscIngestion({ jobId })
-        .then(() => runCriticalChecks({ triggeredBy: "sync", actor }))
+        .then(() =>
+          Promise.all([
+            runCriticalChecks({ triggeredBy: "sync", actor }),
+            runSerpKeywordMovementAlerts({ triggeredBy: "sync", actor }),
+          ]),
+        )
         .catch((err) => failJob(err, "GSC"));
     } else if (source === "google_analytics") {
       void runGa4Ingestion({ jobId }).catch((err) => failJob(err, "GA4"));
@@ -103,13 +108,16 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
       );
     } else if (source === "all") {
       // Run every wired real ingestion sequentially against this one job, then
-      // re-run critical checks. Each call flips the job back to running; the
-      // last to finish leaves it completed.
+      // re-run critical checks and keyword movement alerts. Each call flips the
+      // job back to running; the last to finish leaves it completed.
       void (async () => {
         await runGscIngestion({ jobId });
         await runGa4Ingestion({ jobId });
         await runCloudflareIngestion({ jobId });
-        await runCriticalChecks({ triggeredBy: "sync", actor });
+        await Promise.all([
+          runCriticalChecks({ triggeredBy: "sync", actor }),
+          runSerpKeywordMovementAlerts({ triggeredBy: "sync", actor }),
+        ]);
       })().catch((err) => failJob(err, "portfolio"));
     } else {
       // No live ingestion is wired for this source yet (Bing / Yandex).

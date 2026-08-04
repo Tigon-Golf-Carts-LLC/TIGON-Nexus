@@ -459,7 +459,9 @@ describe("getCompetitorMovements — byCompetitor aggregation", () => {
     // Recompute counts from the movements list and compare
     const expected = new Map<string, number>();
     for (const m of result!.movements) {
-      expected.set(m.takenByDomain, (expected.get(m.takenByDomain) ?? 0) + 1);
+      const domain = m.takenByDomain;
+      if (domain == null) continue;
+      expected.set(domain, (expected.get(domain) ?? 0) + 1);
     }
     expect(result!.byCompetitor).toHaveLength(expected.size);
     for (const row of result!.byCompetitor) {

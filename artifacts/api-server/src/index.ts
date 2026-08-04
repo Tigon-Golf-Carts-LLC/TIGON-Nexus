@@ -29,6 +29,7 @@ import {
   runAnomalyDetection,
   runCriticalChecks,
   runUptimeChecks,
+  runSerpKeywordMovementAlerts,
 } from "./lib/alertService";
 
 const rawPort = process.env["PORT"];
@@ -139,15 +140,19 @@ app.listen(port, (err) => {
   // Anomaly + critical alert detection: daily at 06:30 UTC (before the workday).
   // Anomaly detection uses a rolling, day-of-week-aware baseline over daily
   // metrics; critical checks scan connections/posts/merchant/traffic.
+  // Keyword movement alerts fire here too — the ISO-week dedupe key guarantees
+  // at most one alert per site per calendar week regardless of how often this
+  // cron fires.
   cron.schedule("30 6 * * *", () => {
     (async () => {
       await runAnomalyDetection({ triggeredBy: "schedule" });
       await runCriticalChecks({ triggeredBy: "schedule" });
+      await runSerpKeywordMovementAlerts({ triggeredBy: "schedule" });
     })().catch((err) => {
       logger.error({ err }, "Scheduled alert detection failed");
     });
   });
-  logger.info("Alert detection scheduled (daily 06:30)");
+  logger.info("Alert detection scheduled (daily 06:30) — includes keyword movement checks");
 
   // Uptime / SSL monitoring: every 5 minutes. Simulated deterministically per
   // 5-minute bucket (no live pinging of 400+ domains); resilient + self-pruning.

@@ -8,7 +8,9 @@ import {
   numeric,
   jsonb,
   pgEnum,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { usersTable } from "./users";
 import { websitesTable } from "./websites";
 import { createInsertSchema } from "drizzle-zod";
@@ -29,6 +31,7 @@ export const alertTypeEnum = pgEnum("alert_type", [
   "ssl_expiring",
   "negative_review",
   "backup_integrity",
+  "keyword_movement",
   "test",
 ]);
 
@@ -58,38 +61,52 @@ export const deliveryStatusEnum = pgEnum("delivery_status", [
   "failed",
 ]);
 
-export const alertsTable = pgTable("alerts", {
-  id: serial("id").primaryKey(),
-  type: alertTypeEnum("type").notNull(),
-  severity: alertSeverityEnum("severity").notNull(),
-  status: alertStatusEnum("status").notNull().default("open"),
-  websiteId: integer("website_id").references(() => websitesTable.id, {
-    onDelete: "set null",
-  }),
-  title: text("title").notNull(),
-  message: text("message").notNull(),
-  // Optional metric context for anomaly/traffic alerts.
-  metric: text("metric"),
-  value: numeric("value", { precision: 14, scale: 2 }),
-  baseline: numeric("baseline", { precision: 14, scale: 2 }),
-  deviation: numeric("deviation", { precision: 8, scale: 2 }),
-  // Free-form structured payload (e.g. failed platforms, ssl expiry date).
-  payload: jsonb("payload").$type<Record<string, unknown>>(),
-  // Dedup key: alerts with the same key in an open state are not re-created.
-  dedupeKey: text("dedupe_key"),
-  acknowledgedByUserId: integer("acknowledged_by_user_id").references(
-    () => usersTable.id,
-    { onDelete: "set null" },
-  ),
-  acknowledgedAt: timestamp("acknowledged_at"),
-  resolvedByUserId: integer("resolved_by_user_id").references(
-    () => usersTable.id,
-    { onDelete: "set null" },
-  ),
-  resolvedAt: timestamp("resolved_at"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+export const alertsTable = pgTable(
+  "alerts",
+  {
+    id: serial("id").primaryKey(),
+    type: alertTypeEnum("type").notNull(),
+    severity: alertSeverityEnum("severity").notNull(),
+    status: alertStatusEnum("status").notNull().default("open"),
+    websiteId: integer("website_id").references(() => websitesTable.id, {
+      onDelete: "set null",
+    }),
+    title: text("title").notNull(),
+    message: text("message").notNull(),
+    // Optional metric context for anomaly/traffic alerts.
+    metric: text("metric"),
+    value: numeric("value", { precision: 14, scale: 2 }),
+    baseline: numeric("baseline", { precision: 14, scale: 2 }),
+    deviation: numeric("deviation", { precision: 8, scale: 2 }),
+    // Free-form structured payload (e.g. failed platforms, ssl expiry date).
+    payload: jsonb("payload").$type<Record<string, unknown>>(),
+    // Dedup key: alerts with the same key in an open state are not re-created.
+    // For keyword_movement alerts a partial unique index enforces at-most-one
+    // per site per ISO week regardless of status (see index below).
+    dedupeKey: text("dedupe_key"),
+    acknowledgedByUserId: integer("acknowledged_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    acknowledgedAt: timestamp("acknowledged_at"),
+    resolvedByUserId: integer("resolved_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    resolvedAt: timestamp("resolved_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    // Partial unique index for keyword_movement alerts: enforces at-most-one
+    // per (site, ISO week) even across resolved/re-open cycles.  Other alert
+    // types can legitimately reuse the same dedupeKey after resolution, so the
+    // filter prevents the constraint from touching them.
+    uniqueIndex("keyword_movement_week_dedupe_idx")
+      .on(t.dedupeKey)
+      .where(sql`type = 'keyword_movement'`),
+  ],
+);
 
 export const insertAlertSchema = createInsertSchema(alertsTable).omit({
   id: true,

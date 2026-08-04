@@ -11,9 +11,11 @@ import {
   socialPostTargetsTable,
   syncJobsTable,
   appSettingsTable,
+  websiteSerpConfigTable,
   type NotificationPreference,
 } from "@workspace/db";
 import { and, eq, desc, gte, inArray, sql, ne, lt } from "drizzle-orm";
+import { getCompetitorMovements } from "./serpService";
 import { logger } from "./logger";
 import { writeAuditLog } from "./auditLog";
 import { decrypt } from "./crypto";
@@ -930,6 +932,177 @@ export async function fireTestAlert(input: {
 
   await fanoutDelivery(alert[0]);
   return alert[0];
+}
+
+// ── Weekly keyword movement alerts ───────────────────────────────────────────
+
+/** ISO-8601 year-week string (e.g. "2026-W31") for deduplication. */
+function isoWeek(date: Date): string {
+  // Use the Thursday-based ISO week: find the Thursday of the same week.
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dow = d.getUTCDay() || 7; // Mon=1 … Sun=7
+  d.setUTCDate(d.getUTCDate() + 4 - dow); // shift to Thursday
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+function fmtKeyword(kw: {
+  keyword: string;
+  ourPreviousPosition: number | null;
+  ourCurrentPosition: number | null;
+}): string {
+  const prev = kw.ourPreviousPosition ?? "?";
+  const curr = kw.ourCurrentPosition ?? "?";
+  return `"${kw.keyword}" (pos ${prev} → ${curr})`;
+}
+
+/**
+ * Fire a weekly `keyword_movement` alert for every site that has SERP tracking
+ * enabled and has keyword gains or losses this week.  Uses an ISO-week dedupe
+ * key so at most one alert fires per site per calendar week.
+ */
+export async function runSerpKeywordMovementAlerts(opts: {
+  triggeredBy: string;
+  actor?: { userId?: number | null; email?: string | null };
+}): Promise<number> {
+  const [job] = await db
+    .insert(syncJobsTable)
+    .values({ source: "serp_keyword_movement_alerts", status: "running", startedAt: new Date() })
+    .returning();
+
+  let created = 0;
+  try {
+    // Only fire for sites with SERP scheduling enabled — those are the sites
+    // actively tracked and most likely to have meaningful week-over-week data.
+    const configs = await db
+      .select({ websiteId: websiteSerpConfigTable.websiteId })
+      .from(websiteSerpConfigTable)
+      .where(eq(websiteSerpConfigTable.enabled, true));
+
+    const week = isoWeek(new Date());
+
+    for (const { websiteId } of configs) {
+      const dedupeKey = `keyword_movement:${websiteId}:${week}`;
+
+      const movements = await getCompetitorMovements(websiteId, "week");
+      if (!movements) continue;
+
+      const gained = movements.keywordsGained;
+      const lost = movements.keywordsLost;
+      // Skip if there is no movement worth alerting on.
+      if (gained === 0 && lost === 0) continue;
+
+      // Top 3 gained (most improved = most negative delta already sorted asc).
+      const topGained = movements.gainedMovements.slice(0, 3);
+      // Top 3 lost (highest positive delta = biggest drop, already sorted desc).
+      const topLost = movements.movements.slice(0, 3);
+
+      // Build a plain-text summary that fits in email/Slack body.
+      const lines: string[] = [
+        `Keywords this week for ${movements.domain}:`,
+        `  ▲ Gained: ${gained} keyword${gained !== 1 ? "s" : ""}`,
+        ...topGained.map((k) => `    • ${fmtKeyword(k)}`),
+        `  ▼ Lost: ${lost} keyword${lost !== 1 ? "s" : ""}`,
+        ...topLost.map((k) => `    • ${fmtKeyword(k)}`),
+        ``,
+        `Review Share of Voice and AI Insights for ${movements.domain} in the dashboard.`,
+      ];
+
+      const severity: Severity = lost >= 5 || gained === 0 ? "medium" : "info";
+      const title = `Keywords this week: ${gained} gained, ${lost} lost on ${movements.domain}`;
+
+      // Atomic insert: the partial unique index on (dedupe_key WHERE type =
+      // 'keyword_movement') guarantees at-most-one-per-site-per-week even under
+      // concurrent scheduled, manual, and sync-triggered runs. If a prior alert
+      // for this site+week already exists (open, acknowledged, or resolved), the
+      // conflict fires and `.returning()` returns an empty array — we skip.
+      const [newAlert] = await db
+        .insert(alertsTable)
+        .values({
+          type: "keyword_movement",
+          severity,
+          websiteId,
+          title,
+          message: lines.join("\n"),
+          metric: "keywords",
+          value: String(gained),
+          baseline: String(lost),
+          payload: {
+            week,
+            domain: movements.domain,
+            fromDate: movements.fromDate,
+            toDate: movements.toDate,
+            keywordsGained: gained,
+            keywordsLost: lost,
+            topGained: topGained.map((k) => ({
+              keyword: k.keyword,
+              previousPosition: k.ourPreviousPosition,
+              currentPosition: k.ourCurrentPosition,
+              delta: k.delta,
+              overtookDomain: k.overtookDomain,
+            })),
+            topLost: topLost.map((k) => ({
+              keyword: k.keyword,
+              previousPosition: k.ourPreviousPosition,
+              currentPosition: k.ourCurrentPosition,
+              delta: k.delta,
+              takenByDomain: k.takenByDomain,
+            })),
+          },
+          dedupeKey,
+        })
+        .onConflictDoNothing()
+        .returning();
+
+      if (!newAlert) continue; // index conflict: already fired this week
+
+      await writeAuditLog({
+        actorUserId: opts.actor?.userId ?? null,
+        actorEmail: opts.actor?.email ?? null,
+        action: "alert.created",
+        entityType: "alert",
+        entityId: newAlert.id,
+        summary: `${severity.toUpperCase()} alert: ${title}`,
+        metadata: { type: "keyword_movement", websiteId },
+      });
+
+      await fanoutDelivery(newAlert);
+      created++;
+    }
+
+    await db
+      .update(syncJobsTable)
+      .set({
+        status: "completed",
+        progress: 100,
+        completedAt: new Date(),
+        propertiesSynced: configs.length,
+        newPropertiesFound: created,
+      })
+      .where(eq(syncJobsTable.id, job.id));
+
+    await writeAuditLog({
+      actorUserId: opts.actor?.userId ?? null,
+      actorEmail: opts.actor?.email ?? null,
+      action: "alert.keyword_movement",
+      entityType: "sync_job",
+      entityId: job.id,
+      summary: `SERP keyword movement alerts (${opts.triggeredBy}): ${created} alert(s) across ${configs.length} site(s)`,
+      metadata: { triggeredBy: opts.triggeredBy, created, week },
+    });
+  } catch (err) {
+    logger.error({ err }, "SERP keyword movement alert run failed");
+    await db
+      .update(syncJobsTable)
+      .set({
+        status: "failed",
+        completedAt: new Date(),
+        errorMessage: err instanceof Error ? err.message : "Unknown error",
+      })
+      .where(eq(syncJobsTable.id, job.id));
+  }
+  return created;
 }
 
 /**
