@@ -580,8 +580,6 @@ export type CompetitorMovementsResponse = {
   period: "week" | "month";
   fromDate: string | null;
   toDate: string | null;
-  /** False when fewer than 2 snapshot dates exist — counts are not meaningful yet. */
-  hasHistory: boolean;
   keywordsLost: number;
   movements: {
     keyword: string;
@@ -594,17 +592,6 @@ export type CompetitorMovementsResponse = {
     takenByCurrentPosition: number | null;
   }[];
   byCompetitor: { domain: string; label: string | null; keywordsTaken: number }[];
-  keywordsGained: number;
-  gainedMovements: {
-    keyword: string;
-    ourPreviousPosition: number | null;
-    ourCurrentPosition: number | null;
-    delta: number;
-    overtookDomain: string | null;
-    overtookLabel: string | null;
-    overtookPreviousPosition: number | null;
-    overtookCurrentPosition: number | null;
-  }[];
 };
 
 export async function getCompetitorMovements(
@@ -634,12 +621,9 @@ export async function getCompetitorMovements(
       period,
       fromDate: dates[0] ?? null,
       toDate: dates[dates.length - 1] ?? null,
-      hasHistory: false,
       keywordsLost: 0,
       movements: [],
       byCompetitor: [],
-      keywordsGained: 0,
-      gainedMovements: [],
     };
   }
   const toDate = dates[dates.length - 1];
@@ -705,55 +689,15 @@ export async function getCompetitorMovements(
     }))
     .sort((a, b) => b.keywordsTaken - a.keywordsTaken);
 
-  // ── Gained keywords: our rank number went DOWN (improved) ────────────────
-  const gainedMovements: CompetitorMovementsResponse["gainedMovements"] = [];
-  for (const kw of keywords) {
-    const ourPrev = from.get(`${kw.id}|${usDomain}`) ?? null;
-    const ourCurr = to.get(`${kw.id}|${usDomain}`) ?? null;
-    const ourImproved = num(ourCurr) < num(ourPrev);
-    if (!ourImproved) continue;
-
-    // Find the highest-ranked competitor we overtook (was above us before, now below us)
-    let overtook: { domain: string; prev: number | null; curr: number | null } | null = null;
-    for (const cd of competitorDomains) {
-      const prev = from.get(`${kw.id}|${cd}`) ?? null;
-      const curr = to.get(`${kw.id}|${cd}`) ?? null;
-      // Competitor was previously ahead of us but we've now closed the gap or passed them
-      if (prev == null || ourPrev == null) continue;
-      if (num(prev) >= num(ourPrev)) continue; // was not ahead of us before
-      if (num(curr ?? 999) <= num(ourCurr ?? 999)) continue; // still ahead of or tied with us
-      // This competitor was ahead before and we've passed or matched them
-      if (!overtook || num(prev) < num(overtook.prev ?? 999)) {
-        overtook = { domain: cd, prev, curr };
-      }
-    }
-
-    gainedMovements.push({
-      keyword: keywordById.get(kw.id) ?? kw.keyword,
-      ourPreviousPosition: ourPrev,
-      ourCurrentPosition: ourCurr,
-      delta: num(ourCurr) - num(ourPrev), // negative = improved
-      overtookDomain: overtook?.domain ?? null,
-      overtookLabel: overtook ? (labelByDomain.get(overtook.domain) ?? null) : null,
-      overtookPreviousPosition: overtook?.prev ?? null,
-      overtookCurrentPosition: overtook?.curr ?? null,
-    });
-  }
-  // Sort by largest improvement first (most negative delta first)
-  gainedMovements.sort((a, b) => a.delta - b.delta);
-
   return {
     websiteId,
     domain: website.domain,
     period,
     fromDate,
     toDate,
-    hasHistory: true,
     keywordsLost: movements.length,
     movements,
     byCompetitor,
-    keywordsGained: gainedMovements.length,
-    gainedMovements,
   };
 }
 

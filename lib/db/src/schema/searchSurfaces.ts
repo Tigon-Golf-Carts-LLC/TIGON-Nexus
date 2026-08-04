@@ -5,7 +5,7 @@ import {
   integer,
   numeric,
   pgEnum,
-  uniqueIndex,
+  unique,
 } from "drizzle-orm/pg-core";
 import { websitesTable } from "./websites";
 import { createInsertSchema } from "drizzle-zod";
@@ -36,7 +36,7 @@ export const websiteSearchSurfacesTable = pgTable(
     presencePct: numeric("presence_pct", { precision: 5, scale: 2 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("website_surface_unique").on(t.websiteId, t.surface)],
+  (t) => [unique("website_surface_unique").on(t.websiteId, t.surface)],
 );
 
 export const insertSearchSurfaceSchema = createInsertSchema(websiteSearchSurfacesTable).omit({

@@ -50,7 +50,7 @@ export const websitePriorityKeywordsTable = pgTable(
     }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("website_keyword_unique").on(t.websiteId, t.keyword)],
+  (t) => [unique("website_keyword_unique").on(t.websiteId, t.keyword)],
 );
 
 export const insertPriorityKeywordSchema = createInsertSchema(
@@ -74,7 +74,7 @@ export const websiteCompetitorsTable = pgTable(
     }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("website_competitor_unique").on(t.websiteId, t.domain)],
+  (t) => [unique("website_competitor_unique").on(t.websiteId, t.domain)],
 );
 
 export const insertCompetitorSchema = createInsertSchema(
@@ -130,7 +130,7 @@ export const websiteSitemapsTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("website_sitemap_unique").on(t.websiteId, t.url),
+    unique("website_sitemap_unique").on(t.websiteId, t.url),
     index("website_sitemap_site_idx").on(t.websiteId),
   ],
 );
@@ -155,7 +155,7 @@ export const websitePagesTable = pgTable(
     crawledAt: timestamp("crawled_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("website_page_unique").on(t.websiteId, t.url),
+    unique("website_page_unique").on(t.websiteId, t.url),
     index("website_page_site_idx").on(t.websiteId),
     index("website_pages_sitemap_idx").on(t.sitemapId),
   ],
@@ -204,7 +204,7 @@ export const serpRankSnapshotsTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("serp_snapshot_unique").on(t.keywordId, t.entityDomain, t.snapshotDate),
+    unique("serp_snapshot_unique").on(t.keywordId, t.entityDomain, t.snapshotDate),
     index("serp_snapshot_site_date_idx").on(t.websiteId, t.snapshotDate),
   ],
 );
@@ -234,7 +234,7 @@ export const serpFeatureOwnershipTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("serp_feature_unique").on(t.keywordId, t.feature, t.snapshotDate),
+    unique("serp_feature_unique").on(t.keywordId, t.feature, t.snapshotDate),
     index("serp_feature_site_date_idx").on(t.websiteId, t.snapshotDate),
   ],
 );
@@ -353,7 +353,7 @@ export const websitePageFocusKeywordsTable = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("website_page_focus_unique").on(t.websiteId, t.url),
+    unique("website_page_focus_unique").on(t.websiteId, t.url),
     index("website_page_focus_site_idx").on(t.websiteId),
   ],
 );
@@ -418,7 +418,7 @@ export const competitorRankedKeywordsTable = pgTable(
     discoveredAt: timestamp("discovered_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("competitor_ranked_keyword_unique").on(t.competitorId, t.keyword),
+    unique("competitor_ranked_keyword_unique").on(t.competitorId, t.keyword),
     index("competitor_ranked_keyword_site_idx").on(t.websiteId),
   ],
 );

@@ -22,7 +22,6 @@ import {
   fireTestAlert,
   runAnomalyDetection,
   runCriticalChecks,
-  runSerpKeywordMovementAlerts,
   getUptimeSummary,
   SLACK_WEBHOOK_KEY,
 } from "../lib/alertService";
@@ -131,16 +130,12 @@ router.post("/alerts/test", requireAuth, requireAdmin, async (req, res) => {
 router.post("/alerts/run-detection", requireAuth, requireAdmin, async (req, res) => {
   try {
     const actor = { userId: req.userId, email: req.userEmail };
-    const [anomaliesFound, criticalFound, keywordMovementFound] = await Promise.all([
-      runAnomalyDetection({ triggeredBy: "manual", actor }),
-      runCriticalChecks({ triggeredBy: "manual", actor }),
-      runSerpKeywordMovementAlerts({ triggeredBy: "manual", actor }),
-    ]);
+    const anomaliesFound = await runAnomalyDetection({ triggeredBy: "manual", actor });
+    const criticalFound = await runCriticalChecks({ triggeredBy: "manual", actor });
     res.json({
       anomaliesFound,
       criticalFound,
-      keywordMovementFound,
-      alertsCreated: anomaliesFound + criticalFound + keywordMovementFound,
+      alertsCreated: anomaliesFound + criticalFound,
     });
   } catch (err) {
     req.log.error({ err }, "Failed to run alert detection");

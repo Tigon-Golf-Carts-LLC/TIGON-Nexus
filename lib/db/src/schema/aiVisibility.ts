@@ -6,7 +6,7 @@ import {
   integer,
   date,
   pgEnum,
-  uniqueIndex,
+  unique,
   index,
 } from "drizzle-orm/pg-core";
 import { websitesTable } from "./websites";
@@ -51,7 +51,7 @@ export const aiCrawlerActivityTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("ai_crawler_activity_unique").on(t.websiteId, t.bot, t.sampleDate),
+    unique("ai_crawler_activity_unique").on(t.websiteId, t.bot, t.sampleDate),
     index("ai_crawler_activity_site_date_idx").on(t.websiteId, t.sampleDate),
   ],
 );

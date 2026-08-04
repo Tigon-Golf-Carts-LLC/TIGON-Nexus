@@ -8,7 +8,7 @@ import {
   boolean,
   date,
   pgEnum,
-  uniqueIndex,
+  unique,
   index,
 } from "drizzle-orm/pg-core";
 import { websitesTable } from "./websites";
@@ -105,7 +105,7 @@ export const coreWebVitalsSamplesTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("cwv_sample_unique").on(t.websiteId, t.pageUrl, t.device, t.sampleDate),
+    unique("cwv_sample_unique").on(t.websiteId, t.pageUrl, t.device, t.sampleDate),
     index("cwv_sample_site_date_idx").on(t.websiteId, t.sampleDate),
   ],
 );
@@ -132,7 +132,7 @@ export const crawlFindingsTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("crawl_finding_unique").on(
+    unique("crawl_finding_unique").on(
       t.websiteId,
       t.crawlDate,
       t.issueType,
@@ -165,7 +165,7 @@ export const structuredDataFindingsTable = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("structured_data_unique").on(
+    unique("structured_data_unique").on(
       t.websiteId,
       t.crawlDate,
       t.pageUrl,

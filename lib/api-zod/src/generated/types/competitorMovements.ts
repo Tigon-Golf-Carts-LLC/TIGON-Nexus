@@ -8,7 +8,6 @@
 import type { CompetitorMovement } from './competitorMovement';
 import type { CompetitorMovementsPeriod } from './competitorMovementsPeriod';
 import type { CompetitorMovementSummary } from './competitorMovementSummary';
-import type { GainedKeyword } from './gainedKeyword';
 
 export interface CompetitorMovements {
   websiteId: number;
@@ -18,11 +17,7 @@ export interface CompetitorMovements {
   fromDate?: string | null;
   /** @nullable */
   toDate?: string | null;
-  /** False when fewer than 2 snapshot dates exist — counts are not meaningful yet. */
-  hasHistory: boolean;
   keywordsLost: number;
   movements: CompetitorMovement[];
   byCompetitor: CompetitorMovementSummary[];
-  keywordsGained: number;
-  gainedMovements: GainedKeyword[];
 }

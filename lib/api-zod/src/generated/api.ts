@@ -1025,7 +1025,6 @@ export const GetCompetitorMovementsResponse = zod.object({
   "period": zod.enum(['week', 'month']),
   "fromDate": zod.string().nullish(),
   "toDate": zod.string().nullish(),
-  "hasHistory": zod.boolean().describe('False when fewer than 2 snapshot dates exist — counts are not meaningful yet.'),
   "keywordsLost": zod.number(),
   "movements": zod.array(zod.object({
   "keyword": zod.string(),
@@ -1041,17 +1040,6 @@ export const GetCompetitorMovementsResponse = zod.object({
   "domain": zod.string(),
   "label": zod.string().nullish(),
   "keywordsTaken": zod.number()
-})),
-  "keywordsGained": zod.number(),
-  "gainedMovements": zod.array(zod.object({
-  "keyword": zod.string(),
-  "ourPreviousPosition": zod.number().nullable(),
-  "ourCurrentPosition": zod.number().nullable(),
-  "delta": zod.number(),
-  "overtookDomain": zod.string().nullish(),
-  "overtookLabel": zod.string().nullish(),
-  "overtookPreviousPosition": zod.number().nullish(),
-  "overtookCurrentPosition": zod.number().nullish()
 }))
 })
 

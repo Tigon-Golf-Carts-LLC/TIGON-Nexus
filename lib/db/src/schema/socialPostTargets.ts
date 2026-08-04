@@ -5,7 +5,7 @@ import {
   timestamp,
   integer,
   pgEnum,
-  uniqueIndex,
+  unique,
 } from "drizzle-orm/pg-core";
 import { socialPostsTable } from "./socialPosts";
 import { createInsertSchema } from "drizzle-zod";
@@ -39,7 +39,7 @@ export const socialPostTargetsTable = pgTable(
     errorMessage: text("error_message"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("post_platform_unique").on(t.postId, t.platform)],
+  (t) => [unique("post_platform_unique").on(t.postId, t.platform)],
 );
 
 export const insertSocialPostTargetSchema = createInsertSchema(
