@@ -34,7 +34,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target, Plus, PhoneCall, Pencil, Trash2, Loader2, ShoppingCart, NotebookPen, Save, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ArrowDownRight, ExternalLink, Star, ShieldAlert, Zap, Search, Youtube, ShoppingBag, CheckCircle2, XCircle, Clock, Target, Plus, PhoneCall, Pencil, Trash2, Loader2, ShoppingCart, NotebookPen, Save, X, AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -140,11 +140,11 @@ export default function WebsiteDetail() {
   const [mcSelectedConnectionId, setMcSelectedConnectionId] = useState<number | null>(null);
   const [mcSelectedAccountId, setMcSelectedAccountId] = useState<string>("");
 
-  const { data: ytChannels, isFetching: ytChannelsFetching } = useListYoutubeChannelsForConnection(
+  const { data: ytChannels, isFetching: ytChannelsFetching, isError: ytChannelsError } = useListYoutubeChannelsForConnection(
     ytSelectedConnectionId ?? 0,
     { query: { enabled: !!ytSelectedConnectionId, queryKey: getListYoutubeChannelsForConnectionQueryKey(ytSelectedConnectionId ?? 0) } }
   );
-  const { data: mcAccounts, isFetching: mcAccountsFetching } = useListMerchantAccountsForConnection(
+  const { data: mcAccounts, isFetching: mcAccountsFetching, isError: mcAccountsError } = useListMerchantAccountsForConnection(
     mcSelectedConnectionId ?? 0,
     { query: { enabled: !!mcSelectedConnectionId, queryKey: getListMerchantAccountsForConnectionQueryKey(mcSelectedConnectionId ?? 0) } }
   );
@@ -788,22 +788,29 @@ export default function WebsiteDetail() {
                       </SelectContent>
                     </Select>
                     {ytSelectedConnectionId && (
-                      <Select
-                        value={ytSelectedChannelId}
-                        onValueChange={setYtSelectedChannelId}
-                        disabled={ytChannelsFetching || !ytChannels}
-                      >
-                        <SelectTrigger className="h-8 text-sm">
-                          <SelectValue placeholder={ytChannelsFetching ? "Loading channels…" : "Select channel…"} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(ytChannels ?? []).map((ch) => (
-                            <SelectItem key={ch.id} value={ch.id}>
-                              {ch.title}{ch.subscriberCount ? ` (${ch.subscriberCount.toLocaleString()} subs)` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      ytChannelsError ? (
+                        <p className="text-xs text-destructive flex items-center gap-1">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          Token expired — <Link href="/connections?platform=youtube" className="underline">reconnect this account</Link> to pick a channel.
+                        </p>
+                      ) : (
+                        <Select
+                          value={ytSelectedChannelId}
+                          onValueChange={setYtSelectedChannelId}
+                          disabled={ytChannelsFetching || (!ytChannels && !ytChannelsError)}
+                        >
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue placeholder={ytChannelsFetching ? "Loading channels…" : "Select channel…"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(ytChannels ?? []).map((ch) => (
+                              <SelectItem key={ch.id} value={ch.id}>
+                                {ch.title}{ch.subscriberCount ? ` (${ch.subscriberCount.toLocaleString()} subs)` : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )
                     )}
                   </div>
                   <Button
@@ -1001,22 +1008,29 @@ export default function WebsiteDetail() {
                       </SelectContent>
                     </Select>
                     {mcSelectedConnectionId && (
-                      <Select
-                        value={mcSelectedAccountId}
-                        onValueChange={setMcSelectedAccountId}
-                        disabled={mcAccountsFetching || !mcAccounts}
-                      >
-                        <SelectTrigger className="h-8 text-sm">
-                          <SelectValue placeholder={mcAccountsFetching ? "Loading accounts…" : "Select Merchant Center ID…"} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(mcAccounts ?? []).map((a) => (
-                            <SelectItem key={a.id} value={a.id}>
-                              {a.id}{a.name ? ` — ${a.name}` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      mcAccountsError ? (
+                        <p className="text-xs text-destructive flex items-center gap-1">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          Token expired — <Link href="/connections?platform=merchant_center" className="underline">reconnect this account</Link> to pick a Merchant Center ID.
+                        </p>
+                      ) : (
+                        <Select
+                          value={mcSelectedAccountId}
+                          onValueChange={setMcSelectedAccountId}
+                          disabled={mcAccountsFetching || (!mcAccounts && !mcAccountsError)}
+                        >
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue placeholder={mcAccountsFetching ? "Loading accounts…" : "Select Merchant Center ID…"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(mcAccounts ?? []).map((a) => (
+                              <SelectItem key={a.id} value={a.id}>
+                                {a.id}{a.name ? ` — ${a.name}` : ""}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )
                     )}
                   </div>
                   <Button

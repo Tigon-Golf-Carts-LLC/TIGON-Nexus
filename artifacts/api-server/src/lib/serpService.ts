@@ -798,6 +798,14 @@ export async function buildCompetitorContext(
     overtakenBy:
       movements?.byCompetitor.map((c) => ({ domain: c.domain, keywordsTaken: c.keywordsTaken })) ??
       [],
+    // Full per-keyword breakdown so the AI can reference specific queries by name
+    lostKeywordsDetail: (movements?.movements ?? []).slice(0, 50).map((m) => ({
+      keyword: m.keyword,
+      takenBy: m.takenByDomain,
+      ourPreviousRank: m.ourPreviousPosition,
+      ourCurrentRank: m.ourCurrentPosition,
+      competitorCurrentRank: m.takenByCurrentPosition,
+    })),
   };
 }
 
