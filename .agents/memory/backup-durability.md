@@ -12,3 +12,8 @@ description: How real backups work (object storage + autoscale catch-up) and the
 - **Pre-publish safety:** Replit network isolation prevents direct `pg_dump` from dev → prod. Pre-publish procedure: (1) run `bash scripts/pre-publish-check.sh` (reads committed baseline JSON, requires operator PITR confirmation before exiting 0), (2) verify PITR window in Database pane, (3) publish. After publish, `ensureFreshBackup` runs immediately on startup (confirmed in dev logs).
 
 **How to apply:** any change touching backup_runs, the backup service, cron scheduling in prod, drizzle push failures, or the @workspace/db dist.
+
+## Schema drift check
+Startup drift check (api-server schemaDriftCheck) diffs all Drizzle pgTables vs information_schema and logs ERROR on missing tables/columns (additive-only; DB extras ignored).
+**Why:** backup_runs was missing 4 columns and integrity_check_runs didn't exist — writes silently dropped data.
+**Gotcha:** `pnpm run push` in lib/db can prompt interactively (e.g. unique constraint on populated serp_rank_snapshots offering TRUNCATE) — for additive-only fixes, apply plain `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` SQL via psql instead.

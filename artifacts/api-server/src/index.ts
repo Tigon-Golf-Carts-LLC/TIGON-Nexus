@@ -36,6 +36,7 @@ import {
   runStaleDataCheck,
   ensureIngestionAlertType,
 } from "./lib/ingestionWatchdog";
+import { runStartupSchemaDriftCheck } from "./lib/schemaDriftCheck";
 
 const rawPort = process.env["PORT"];
 
@@ -64,6 +65,13 @@ app.listen(port, (err) => {
   // would make every watchdog alert insert fail silently in production).
   ensureIngestionAlertType().catch((err) => {
     logger.error({ err }, "Failed to ensure ingestion_stalled alert type");
+  });
+
+  // Schema drift check: compare the canonical Drizzle schema against the live
+  // database and log loudly if any expected table/column is missing (the exact
+  // failure mode that silently broke backup_runs / integrity_check_runs).
+  runStartupSchemaDriftCheck().catch((err) => {
+    logger.error({ err }, "Startup schema drift check failed to run");
   });
 
   // Auto-discovery engine: re-scan connected accounts for newly added
