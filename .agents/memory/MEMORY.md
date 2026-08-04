@@ -20,4 +20,5 @@
 - [Sync job failure surfacing](sync-job-failure-surfacing.md) — finalizeSyncJob marks jobs failed (never raw "completed") & preserves prior failure across the shared "all" jobId; CF zone analytics needs token zone.analytics.read.
 - [No ErrorBoundary = silent white-screen](error-boundary.md) — a render error in any page blanks the WHOLE app (no boundary existed); standardized a route-level boundary inside AppLayout.
 - [Twilio Call Analytics](twilio-call-analytics.md) — REAL calls via @replit/connectors-sdk proxy (never raw creds/official SDK); graceful unavailable, never fabricate; buy-number is admin+confirm; separate from simulated CallRail.
+- [Prod DB replaced by dev copy](prod-data-loss-aug-2026.md) — republish reprovisioned prod DB from stale dev snapshot; OAuth tokens live only in prod; diagnose via microsecond-identical audit rows; fix via point-in-time restore.
 - [Prod→dev data copy](prod-to-dev-data-copy.md) — jsonb_populate_recordset + FK topo-sort + ON CONFLICT DO NOTHING; unescape doubled CSV quotes from executeSql output before JSON.parse; skip tables with live dev writers.
