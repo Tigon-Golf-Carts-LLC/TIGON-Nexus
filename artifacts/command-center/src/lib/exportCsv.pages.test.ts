@@ -2026,4 +2026,104 @@ describe("ShareOfVoice — handleExportRankings export guard (keyword-rankings g
       expect(cells[0].startsWith("'")).toBe(false);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Competitor header special characters
+  //
+  // handleExportRankings uses `e.label || e.domain` as the header for each
+  // competitor column. If that string contains a comma or double-quote it must
+  // be RFC 4180-quoted so it doesn't corrupt column boundaries.
+  //
+  // parseCsvRow is defined above in this describe block's scope and is reused
+  // here to verify round-trip correctness.
+  // ---------------------------------------------------------------------------
+  describe("competitor header special characters (comma, quote injection safety)", () => {
+    it("a competitor label containing a comma is quoted in the header row", async () => {
+      // Mirrors what handleExportRankings produces when e.label = "Acme, Golf Co"
+      const commaLabelColumns: CsvColumn<KeywordRankingRow>[] = [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        { header: "Acme, Golf Co", accessor: (r) => r.positions["competitora.com"] ?? "" },
+        { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+      ];
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], commaLabelColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      // The comma-containing label must be RFC 4180-quoted
+      expect(headerLine).toContain('"Acme, Golf Co"');
+    });
+
+    it("a competitor label containing a comma does not corrupt the header column count", async () => {
+      const commaLabelColumns: CsvColumn<KeywordRankingRow>[] = [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        { header: "Acme, Golf Co", accessor: (r) => r.positions["competitora.com"] ?? "" },
+        { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+      ];
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], commaLabelColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      // Use the RFC 4180 parser so the quoted cell is counted as one column
+      const headerCells = parseCsvRow(csv.split("\r\n")[0]);
+      // Keyword + "Acme, Golf Co" + Our Position = 3 columns
+      expect(headerCells).toHaveLength(3);
+      expect(headerCells[1]).toBe("Acme, Golf Co");
+      expect(headerCells[2]).toBe("Our Position");
+    });
+
+    it("Our Position header is still the last column when a competitor label has a comma", async () => {
+      const commaLabelColumns: CsvColumn<KeywordRankingRow>[] = [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        { header: "Acme, Golf Co", accessor: (r) => r.positions["competitora.com"] ?? "" },
+        { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+      ];
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], commaLabelColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerCells = parseCsvRow(csv.split("\r\n")[0]);
+      expect(headerCells[headerCells.length - 1]).toBe("Our Position");
+    });
+
+    it("a competitor label containing a double-quote is escaped (doubled) in the header", async () => {
+      // Mirrors what handleExportRankings produces when e.label = 'Acme "Golf" Co'
+      const quoteLabelColumns: CsvColumn<KeywordRankingRow>[] = [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        { header: 'Acme "Golf" Co', accessor: (r) => r.positions["competitora.com"] ?? "" },
+        { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+      ];
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], quoteLabelColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerLine = csv.split("\r\n")[0];
+      // Internal quotes must be doubled and the whole cell wrapped in quotes
+      expect(headerLine).toContain('"Acme ""Golf"" Co"');
+    });
+
+    it("a competitor label with a double-quote round-trips correctly via the CSV parser", async () => {
+      const quoteLabelColumns: CsvColumn<KeywordRankingRow>[] = [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        { header: 'Acme "Golf" Co', accessor: (r) => r.positions["competitora.com"] ?? "" },
+        { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+      ];
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], quoteLabelColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerCells = parseCsvRow(csv.split("\r\n")[0]);
+      // Keyword + 'Acme "Golf" Co' + Our Position = 3 columns
+      expect(headerCells).toHaveLength(3);
+      expect(headerCells[1]).toBe('Acme "Golf" Co');
+    });
+
+    it("Our Position header is still the last column when a competitor label has a double-quote", async () => {
+      const quoteLabelColumns: CsvColumn<KeywordRankingRow>[] = [
+        { header: "Keyword", accessor: (r) => r.keyword },
+        { header: 'Acme "Golf" Co', accessor: (r) => r.positions["competitora.com"] ?? "" },
+        { header: "Our Position", accessor: (r) => r.ourPosition ?? "" },
+      ];
+      exportToCsv("keyword-rankings-example.com", [sampleRankingRow], quoteLabelColumns);
+      const raw = await capturedBlob!.text();
+      const csv = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+      const headerCells = parseCsvRow(csv.split("\r\n")[0]);
+      expect(headerCells[headerCells.length - 1]).toBe("Our Position");
+    });
+  });
 });
