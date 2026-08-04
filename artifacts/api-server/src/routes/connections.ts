@@ -155,11 +155,18 @@ async function exchangeGoogle(
     }).toString(),
   });
   if (!tokenResp.ok) {
-    log.error(
-      { status: tokenResp.status, body: await tokenResp.text() },
-      "Google token exchange failed",
-    );
-    return { error: "token_exchange" };
+    const body = await tokenResp.text();
+    log.error({ status: tokenResp.status, body }, "Google token exchange failed");
+    // Surface Google's machine-readable error code (e.g. invalid_grant,
+    // redirect_uri_mismatch, invalid_client) so the UI can show WHY the
+    // provider rejected the exchange instead of a generic message.
+    let googleCode = "";
+    try {
+      googleCode = String((JSON.parse(body) as { error?: string }).error ?? "");
+    } catch {
+      /* non-JSON body — keep generic */
+    }
+    return { error: googleCode ? `token_exchange.${googleCode}` : "token_exchange" };
   }
   const tokens = (await tokenResp.json()) as {
     access_token?: string;

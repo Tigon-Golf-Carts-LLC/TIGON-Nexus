@@ -109,9 +109,30 @@ export default function Connections() {
         userinfo: "Connected, but we couldn't read your account profile from the provider. Please try again.",
         server_error: "Something went wrong during authorization. Please try again.",
       };
+      // token_exchange failures carry the provider's error code as a suffix
+      // (e.g. "token_exchange.invalid_grant") so we can say WHY it failed.
+      const providerCodeMessages: Record<string, string> = {
+        invalid_grant:
+          "The authorization code was stale or already used. Please try connecting again in one fresh attempt (no back button or retries of an old tab).",
+        redirect_uri_mismatch:
+          "The redirect URI isn't authorized for this OAuth client. Add this app's /api/connections/oauth/callback URL to the client's Authorized redirect URIs in the Google Cloud console.",
+        invalid_client:
+          "Google rejected the app's Client ID or secret. Re-check the values saved under Settings → Platform Credentials.",
+        unauthorized_client:
+          "This OAuth client isn't allowed to perform this authorization. Check the client type (should be Web application) in the Google Cloud console.",
+        access_denied: "The provider denied access for that account.",
+      };
+      let description =
+        messages[reason ?? ""] ?? "Something went wrong during authorization. Please try again.";
+      if (reason?.startsWith("token_exchange.")) {
+        const code = reason.slice("token_exchange.".length);
+        description =
+          providerCodeMessages[code] ??
+          `The provider rejected the authorization (error: ${code}). Double-check the OAuth credentials and redirect URI.`;
+      }
       toast({
         title: "Couldn't connect account",
-        description: messages[reason ?? ""] ?? "Something went wrong during authorization. Please try again.",
+        description,
         variant: "destructive",
       });
     }
