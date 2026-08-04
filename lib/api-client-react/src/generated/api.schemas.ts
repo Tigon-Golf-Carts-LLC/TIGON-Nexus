@@ -2995,6 +2995,11 @@ export interface BackupRun {
   trigger: string;
   /** @nullable */
   fileName?: string | null;
+  /**
+     * Durable object-storage copy of the dump (`/<bucket>/<object>`); null when the dump is local-only.
+     * @nullable
+     */
+  storagePath?: string | null;
   /** @nullable */
   sizeBytes?: number | null;
   /** @nullable */

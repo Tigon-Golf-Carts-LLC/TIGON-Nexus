@@ -32,6 +32,9 @@ export const backupRunsTable = pgTable(
     trigger: text("trigger").notNull().default("schedule"),
     fileName: text("file_name"),
     filePath: text("file_path"),
+    // Durable copy in object storage (`/<bucket>/<object>`); null when the
+    // dump only exists on the local (ephemeral) disk.
+    storagePath: text("storage_path"),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
     tableCount: integer("table_count"),
     verified: boolean("verified").notNull().default(false),

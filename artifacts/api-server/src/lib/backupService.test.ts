@@ -29,6 +29,8 @@ const execFileAsync = promisify(execFile);
 // real runBackup writes its .dump there instead of into the repo.
 const hoisted = vi.hoisted(() => {
   process.env.BACKUP_DIR = `/tmp/tigon-backup-run-test-${process.pid}-${Date.now()}`;
+  // Keep tests off the real object-storage bucket.
+  process.env.BACKUP_OBJECT_STORAGE = "off";
   return {
     store: { rows: [] as Record<string, unknown>[], nextId: 1 },
     state: {

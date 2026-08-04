@@ -7753,6 +7753,9 @@ components:
           type: string
         fileName:
           type: ["string", "null"]
+        storagePath:
+          type: ["string", "null"]
+          description: Durable object-storage copy of the dump (`/<bucket>/<object>`); null when the dump is local-only.
         sizeBytes:
           type: ["integer", "null"]
         tableCount:

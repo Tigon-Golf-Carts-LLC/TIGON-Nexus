@@ -21,6 +21,7 @@ import {
 import { runReviewsIngestion } from "./lib/reviewsService";
 import {
   runBackup,
+  ensureFreshBackup,
   runScheduledIntegrityCheck,
   getIntegrityCadence,
   shouldRunIntegrityCheckNow,
@@ -233,6 +234,22 @@ app.listen(port, (err) => {
     });
   });
   logger.info("Database backup scheduled (nightly 02:00)");
+
+  // Catch-up freshness check: autoscale instances only run while traffic
+  // arrives, so the fixed 02:00 slot can be slept through. On startup (i.e. as
+  // soon as any request wakes a new instance) and every hour thereafter, run a
+  // backup if the newest completed one is older than 24h.
+  setTimeout(() => {
+    ensureFreshBackup().catch((err) => {
+      logger.error({ err }, "Startup backup freshness check failed");
+    });
+  }, 15_000);
+  cron.schedule("10 * * * *", () => {
+    ensureFreshBackup().catch((err) => {
+      logger.error({ err }, "Hourly backup freshness check failed");
+    });
+  });
+  logger.info("Backup freshness catch-up scheduled (startup + hourly)");
 
   // Backup integrity check: fires daily at 03:00 UTC (after the nightly backup),
   // but the admin-configurable cadence (off/daily/weekly, default weekly) gates

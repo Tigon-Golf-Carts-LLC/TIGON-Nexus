@@ -12,6 +12,12 @@ import {
 } from "@workspace/db";
 import { and, count, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { writeAuditLog } from "./auditLog";
+import {
+  backupStorageEnabled,
+  deleteBackupFromStorage,
+  downloadBackupFromStorage,
+  uploadBackupToStorage,
+} from "./backupStorage";
 import { createAlert } from "./alertService";
 import { logger } from "./logger";
 
@@ -54,6 +60,16 @@ async function pruneOldBackups(): Promise<void> {
         await fs.unlink(row.filePath);
       } catch (err) {
         logger.warn({ err, file: row.filePath }, "Failed to unlink old backup");
+      }
+    }
+    if (row.storagePath) {
+      try {
+        await deleteBackupFromStorage(row.storagePath);
+      } catch (err) {
+        logger.warn(
+          { err, storagePath: row.storagePath },
+          "Failed to delete old backup from object storage",
+        );
       }
     }
   }
@@ -120,6 +136,31 @@ export async function runBackup(args: RunBackupArgs): Promise<BackupRun> {
       .split("\n")
       .filter((line) => line.includes("TABLE DATA")).length;
 
+    // Upload the verified dump to durable object storage. The local disk is
+    // ephemeral in production, so a backup that only exists locally is not
+    // real data insurance. A failed upload does NOT discard the (verified)
+    // local dump, but it raises a critical alert so it never fails silently.
+    let storagePath: string | null = null;
+    if (backupStorageEnabled()) {
+      try {
+        storagePath = await uploadBackupToStorage(filePath, fileName, stat.size);
+      } catch (uploadErr) {
+        logger.error({ err: uploadErr, id }, "Backup upload to object storage failed");
+        await createAlert({
+          type: "backup_integrity",
+          severity: "critical",
+          title: "Backup not stored durably",
+          message: `Backup #${id} was created and verified locally, but uploading it to object storage failed: ${uploadErr instanceof Error ? uploadErr.message : String(uploadErr)}. The dump only exists on ephemeral disk and will NOT survive a redeploy.`,
+          dedupeKey: "backup_storage_upload_failed",
+        });
+      }
+    } else {
+      logger.warn(
+        { id },
+        "Object storage not configured (PRIVATE_OBJECT_DIR unset or uploads disabled); backup is local-only",
+      );
+    }
+
     const now = new Date();
     const [updated] = await db
       .update(backupRunsTable)
@@ -127,6 +168,7 @@ export async function runBackup(args: RunBackupArgs): Promise<BackupRun> {
         status: "completed",
         sizeBytes: stat.size,
         tableCount,
+        storagePath,
         verified: true,
         verifiedAt: now,
         completedAt: now,
@@ -142,8 +184,8 @@ export async function runBackup(args: RunBackupArgs): Promise<BackupRun> {
       action: "backup.completed",
       entityType: "backup",
       entityId: id,
-      summary: `Database backup completed (${tableCount} tables, ${stat.size} bytes, ${args.trigger})`,
-      metadata: { fileName, trigger: args.trigger },
+      summary: `Database backup completed (${tableCount} tables, ${stat.size} bytes, ${args.trigger}${storagePath ? ", durable" : ", local-only"})`,
+      metadata: { fileName, trigger: args.trigger, storagePath },
     });
 
     return updated!;
@@ -180,6 +222,54 @@ export async function runBackup(args: RunBackupArgs): Promise<BackupRun> {
   }
 }
 
+// How stale the newest completed backup may be before the catch-up check
+// forces a fresh run (production autoscale instances sleep through the 02:00
+// cron when there is no traffic, so the fixed schedule alone is not enough).
+const MAX_BACKUP_AGE_MS = 24 * 60 * 60 * 1000;
+// Consider a "running" row started within this window as still in flight.
+const RUNNING_GRACE_MS = 15 * 60 * 1000;
+
+/**
+ * Run a backup if the newest completed one is older than 24h (or none exists)
+ * and no backup is currently in flight. Called on server startup and from an
+ * hourly cron tick, this guarantees at least one backup per active day even on
+ * autoscale, where the process may not be alive at the fixed 02:00 UTC slot.
+ */
+export async function ensureFreshBackup(): Promise<BackupRun | null> {
+  const [latestCompleted] = await db
+    .select()
+    .from(backupRunsTable)
+    .where(eq(backupRunsTable.status, "completed"))
+    .orderBy(desc(backupRunsTable.startedAt))
+    .limit(1);
+
+  const completedAt = latestCompleted?.completedAt
+    ? new Date(latestCompleted.completedAt).getTime()
+    : null;
+  if (completedAt !== null && Date.now() - completedAt < MAX_BACKUP_AGE_MS) {
+    return null; // fresh enough
+  }
+
+  const [running] = await db
+    .select()
+    .from(backupRunsTable)
+    .where(eq(backupRunsTable.status, "running"))
+    .orderBy(desc(backupRunsTable.startedAt))
+    .limit(1);
+  if (
+    running?.startedAt &&
+    Date.now() - new Date(running.startedAt).getTime() < RUNNING_GRACE_MS
+  ) {
+    return null; // another instance/tick is already on it
+  }
+
+  logger.info(
+    { lastCompletedAt: completedAt ? new Date(completedAt).toISOString() : null },
+    "No backup in the last 24h — running catch-up backup",
+  );
+  return runBackup({ trigger: "schedule" });
+}
+
 // ── Errors surfaced to route handlers ────────────────────────────────────────
 
 export class BackupError extends Error {
@@ -212,7 +302,29 @@ export async function getBackupFile(
   try {
     await fs.access(run.filePath);
   } catch {
-    throw new BackupError("Backup file is no longer on disk", 410);
+    // Local disk is ephemeral (autoscale instances). If a durable copy exists
+    // in object storage, re-materialize it on disk transparently.
+    if (run.storagePath && backupStorageEnabled()) {
+      try {
+        await fs.mkdir(path.dirname(run.filePath), { recursive: true });
+        await downloadBackupFromStorage(run.storagePath, run.filePath);
+        logger.info(
+          { id, storagePath: run.storagePath },
+          "Backup re-downloaded from object storage",
+        );
+      } catch (err) {
+        logger.error(
+          { err, id, storagePath: run.storagePath },
+          "Failed to download backup from object storage",
+        );
+        throw new BackupError(
+          "Backup file is not on disk and could not be fetched from object storage",
+          410,
+        );
+      }
+    } else {
+      throw new BackupError("Backup file is no longer on disk", 410);
+    }
   }
   return {
     run,

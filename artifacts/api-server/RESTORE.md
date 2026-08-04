@@ -9,8 +9,21 @@ for restoring one.
 - **Schedule:** nightly at 02:00 UTC (cron in `artifacts/api-server/src/index.ts`).
 - **On demand:** admins can trigger a run from **Historical Archive** (`/archive`)
   → "Run backup", or `POST /api/backups/run` (admin only).
+- **Catch-up (production):** the deployed app runs on autoscale, so the process may
+  be asleep at 02:00 UTC. On server startup and every hour (`:10`), a freshness
+  check (`ensureFreshBackup`) runs a backup whenever the newest completed one is
+  older than 24 hours — so any traffic that wakes the app guarantees a daily backup.
 - **Format:** PostgreSQL custom format (`pg_dump -Fc`), written to `BACKUP_DIR`
   (defaults to `<repo>/.backups`, gitignored). Override with the `BACKUP_DIR` env var.
+- **Durable storage:** every verified dump is also uploaded to the private App
+  Storage (object storage) bucket under `<PRIVATE_OBJECT_DIR>/backups/`, and the
+  object path is recorded in `backup_runs.storagePath`. The local `.backups`
+  directory is **ephemeral** in production (wiped on every new autoscale instance);
+  the object-storage copy is the real backup. If the upload fails, the run still
+  completes but raises a **critical** `backup_integrity` alert ("Backup not stored
+  durably") so it never fails silently. Download/verify/restore-check actions
+  transparently re-download the dump from object storage when it is missing from
+  local disk.
 - **Verification:** every backup is validated immediately after creation by running
   `pg_restore -l <file>` (lists the archive table of contents). A run is only marked
   `completed` + `verified` if the listing succeeds. The number of `TABLE DATA`
@@ -78,6 +91,35 @@ pg_restore --no-owner --no-privileges --clean --if-exists -d "$DATABASE_URL" "$F
 
 `--clean --if-exists` drops existing objects before recreating them. Take a fresh
 backup first (`POST /api/backups/run`) so you can roll forward again if needed.
+
+## Production restore procedure
+
+Production dumps live in the App Storage bucket (`backup_runs.storagePath`), so they
+survive redeploys and instance churn. To restore production data:
+
+1. **Get the dump.** Easiest: log into the production app as an admin →
+   **Historical Archive** (`/archive`) → Database backups → **Download** on the run
+   you want (this re-fetches the file from object storage automatically). Alternatively,
+   download the object directly from the Object Storage pane in the workspace
+   (`.private/backups/tigon-nexus-<timestamp>.dump`).
+2. **Verify it in a scratch DB first** (same steps as the scratch-database procedure
+   above, run from the workspace shell against the downloaded file).
+3. **Restore into production.** From the workspace shell, using the **production**
+   database URL (get it from the production database pane — never assume it equals
+   the dev `DATABASE_URL`):
+
+   ```bash
+   pg_restore --no-owner --no-privileges --clean --if-exists \
+     -d "$PROD_DATABASE_URL" tigon-nexus-<timestamp>.dump
+   ```
+
+4. Take a fresh backup afterwards (admin → Historical Archive → "Run backup") so you
+   can roll forward again if needed.
+
+> **Publishing caution:** republishing can reprovision the production database from
+> a development snapshot (this is exactly what caused the Aug 2026 data loss). Before
+> any republish, confirm a fresh, durable production backup exists in `backup_runs`
+> with a non-null `storagePath`.
 
 ## Notes
 

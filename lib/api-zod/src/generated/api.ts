@@ -3510,6 +3510,7 @@ export const GetBackupOverviewResponse = zod.object({
   "status": zod.enum(['running', 'completed', 'failed']),
   "trigger": zod.string(),
   "fileName": zod.string().nullish(),
+  "storagePath": zod.string().nullish().describe('Durable object-storage copy of the dump (`\/<bucket>\/<object>`); null when the dump is local-only.'),
   "sizeBytes": zod.number().nullish(),
   "tableCount": zod.number().nullish(),
   "verified": zod.boolean(),
