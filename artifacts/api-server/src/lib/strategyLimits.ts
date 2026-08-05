@@ -22,4 +22,10 @@ export const STRATEGY_LIMITS = {
   declineReasonChars: 300,
   completionKeywordChars: 120,
   completionStepChars: 200,
+  /** Max per-competitor strategy notes included. */
+  maxCompetitorNotes: 20,
+  /** Per-field truncation lengths for competitor notes (characters). */
+  competitorDomainChars: 200,
+  competitorLabelChars: 80,
+  competitorNoteChars: 1000,
 } as const;

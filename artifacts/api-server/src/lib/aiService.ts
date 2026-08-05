@@ -329,14 +329,16 @@ export function buildStrategyContextFromData(
     })),
     ...(competitorNotes.length > 0
       ? {
-          competitorNotes: competitorNotes.slice(0, 20).map((n) => ({
-            domain: n.domain.slice(0, 200),
-            ...(n.label ? { label: n.label.slice(0, 80) } : {}),
+          competitorNotes: competitorNotes.slice(0, STRATEGY_LIMITS.maxCompetitorNotes).map((n) => ({
+            domain: n.domain.slice(0, STRATEGY_LIMITS.competitorDomainChars),
+            ...(n.label
+              ? { label: n.label.slice(0, STRATEGY_LIMITS.competitorLabelChars) }
+              : {}),
             ...(n.notes
-              ? { notes: n.notes.replace(/\s+/g, " ").slice(0, 1000) }
+              ? { notes: n.notes.replace(/\s+/g, " ").slice(0, STRATEGY_LIMITS.competitorNoteChars) }
               : {}),
             ...(n.instructions
-              ? { instructions: n.instructions.replace(/\s+/g, " ").slice(0, 1000) }
+              ? { instructions: n.instructions.replace(/\s+/g, " ").slice(0, STRATEGY_LIMITS.competitorNoteChars) }
               : {}),
           })),
         }

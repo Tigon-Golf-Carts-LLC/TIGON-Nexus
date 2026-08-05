@@ -5,11 +5,29 @@ import type {
   listPageFocusKeywords,
   listDeclines,
   listStepCompletions,
+  listCompetitorNotes,
 } from "./serpStrategyService";
 
 type FocusKeyword = Awaited<ReturnType<typeof listPageFocusKeywords>>[number];
 type Decline = Awaited<ReturnType<typeof listDeclines>>[number];
 type Completion = Awaited<ReturnType<typeof listStepCompletions>>[number];
+type CompetitorNote = Awaited<ReturnType<typeof listCompetitorNotes>>[number];
+
+function makeCompetitorNote(
+  i: number,
+  overrides: Partial<CompetitorNote> = {},
+): CompetitorNote {
+  return {
+    id: i,
+    websiteId: 1,
+    domain: `competitor-${i}.com`,
+    label: `Label ${i}`,
+    notes: `notes ${i}`,
+    instructions: `instructions ${i}`,
+    updatedAt: new Date("2026-08-01T00:00:00Z"),
+    ...overrides,
+  } as CompetitorNote;
+}
 
 function makeFocus(i: number, overrides: Partial<FocusKeyword> = {}): FocusKeyword {
   return {
@@ -155,6 +173,43 @@ describe("buildStrategyContextFromData", () => {
     ) as Record<string, any>;
     expect(ctx.declinedRecommendations[0].declinedPlay).toBe("https://example.com/page-1");
     expect(ctx.declinedRecommendations[1].declinedPlay).toBe("general recommendation");
+  });
+
+  it("caps competitor notes at the shared limit", () => {
+    const ctx = buildStrategyContextFromData(
+      null,
+      [],
+      [],
+      [],
+      Array.from(
+        { length: STRATEGY_LIMITS.maxCompetitorNotes + 10 },
+        (_, i) => makeCompetitorNote(i),
+      ),
+    ) as Record<string, any>;
+    expect(ctx.competitorNotes).toHaveLength(STRATEGY_LIMITS.maxCompetitorNotes);
+  });
+
+  it("truncates competitor domain, label, notes, and instructions to the shared limits", () => {
+    const ctx = buildStrategyContextFromData(
+      null,
+      [],
+      [],
+      [],
+      [
+        makeCompetitorNote(1, {
+          domain: "d".repeat(STRATEGY_LIMITS.competitorDomainChars + 100),
+          label: "l".repeat(STRATEGY_LIMITS.competitorLabelChars + 100),
+          notes: "n".repeat(STRATEGY_LIMITS.competitorNoteChars + 500),
+          instructions: "i".repeat(STRATEGY_LIMITS.competitorNoteChars + 500),
+        }),
+      ],
+    ) as Record<string, any>;
+    expect(ctx.competitorNotes[0].domain).toHaveLength(STRATEGY_LIMITS.competitorDomainChars);
+    expect(ctx.competitorNotes[0].label).toHaveLength(STRATEGY_LIMITS.competitorLabelChars);
+    expect(ctx.competitorNotes[0].notes).toHaveLength(STRATEGY_LIMITS.competitorNoteChars);
+    expect(ctx.competitorNotes[0].instructions).toHaveLength(
+      STRATEGY_LIMITS.competitorNoteChars,
+    );
   });
 });
 

@@ -1,10 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { buildPrompt } from "./serpAiService";
 import { STRATEGY_LIMITS } from "./strategyLimits";
-import type { listDeclines, listStepCompletions } from "./serpStrategyService";
+import type {
+  listDeclines,
+  listStepCompletions,
+  listCompetitorNotes,
+} from "./serpStrategyService";
 
 type Decline = Awaited<ReturnType<typeof listDeclines>>[number];
 type Completion = Awaited<ReturnType<typeof listStepCompletions>>[number];
+type CompetitorNote = Awaited<ReturnType<typeof listCompetitorNotes>>[number];
 
 const DOMAIN = "tigongolfcarts.com";
 
@@ -37,13 +42,39 @@ function makeCompletion(i: number, overrides: Partial<Completion> = {}): Complet
   } as Completion;
 }
 
+function makeCompetitorNote(
+  i: number,
+  overrides: Partial<CompetitorNote> = {},
+): CompetitorNote {
+  return {
+    id: i,
+    websiteId: 1,
+    domain: `competitor-${i}.com`,
+    label: `Label ${i}`,
+    notes: `notes ${i}`,
+    instructions: `instructions ${i}`,
+    updatedAt: new Date("2026-08-01T00:00:00Z"),
+    ...overrides,
+  } as CompetitorNote;
+}
+
 function prompt({
   focusKeywords = new Map<string, string>(),
   declines = [] as Decline[],
   completions = [] as Completion[],
   strategyNotes = null as string | null,
+  competitorNotes = [] as CompetitorNote[],
 } = {}) {
-  return buildPrompt(DOMAIN, [], [], focusKeywords, declines, completions, strategyNotes, []);
+  return buildPrompt(
+    DOMAIN,
+    [],
+    [],
+    focusKeywords,
+    declines,
+    completions,
+    strategyNotes,
+    competitorNotes,
+  );
 }
 
 describe("serpAiService buildPrompt strategy blocks", () => {
@@ -148,5 +179,36 @@ describe("serpAiService buildPrompt strategy blocks", () => {
     expect(p).not.toContain("k".repeat(STRATEGY_LIMITS.completionKeywordChars + 1));
     expect(p).toContain("s".repeat(STRATEGY_LIMITS.completionStepChars));
     expect(p).not.toContain("s".repeat(STRATEGY_LIMITS.completionStepChars + 1));
+  });
+
+  it("caps competitor notes at the shared limit", () => {
+    const notes = Array.from(
+      { length: STRATEGY_LIMITS.maxCompetitorNotes + 10 },
+      (_, i) => makeCompetitorNote(i),
+    );
+    const p = prompt({ competitorNotes: notes });
+    const count = (p.match(/ {2}Competitor /g) ?? []).length;
+    expect(count).toBe(STRATEGY_LIMITS.maxCompetitorNotes);
+  });
+
+  it("truncates competitor domain, label, notes, and instructions to the shared limits", () => {
+    const p = prompt({
+      competitorNotes: [
+        makeCompetitorNote(1, {
+          domain: "d".repeat(STRATEGY_LIMITS.competitorDomainChars + 100),
+          label: "l".repeat(STRATEGY_LIMITS.competitorLabelChars + 100),
+          notes: "n".repeat(STRATEGY_LIMITS.competitorNoteChars + 500),
+          instructions: "i".repeat(STRATEGY_LIMITS.competitorNoteChars + 500),
+        }),
+      ],
+    });
+    expect(p).toContain("d".repeat(STRATEGY_LIMITS.competitorDomainChars));
+    expect(p).not.toContain("d".repeat(STRATEGY_LIMITS.competitorDomainChars + 1));
+    expect(p).toContain("l".repeat(STRATEGY_LIMITS.competitorLabelChars));
+    expect(p).not.toContain("l".repeat(STRATEGY_LIMITS.competitorLabelChars + 1));
+    expect(p).toContain("n".repeat(STRATEGY_LIMITS.competitorNoteChars));
+    expect(p).not.toContain("n".repeat(STRATEGY_LIMITS.competitorNoteChars + 1));
+    expect(p).toContain("i".repeat(STRATEGY_LIMITS.competitorNoteChars));
+    expect(p).not.toContain("i".repeat(STRATEGY_LIMITS.competitorNoteChars + 1));
   });
 });

@@ -30,9 +30,6 @@ const CACHE_HOURS = 6;
 const MAX_KEYWORDS = 40;
 // Cap how many crawled pages we feed the model as the page inventory.
 const MAX_PAGES_IN_CONTEXT = 120;
-// Bound the per-competitor strategy notes block in the prompt.
-const MAX_COMPETITOR_NOTES = 20;
-const MAX_COMPETITOR_NOTE_CHARS = 1000;
 
 const PRIORITIES = ["high", "medium", "low"] as const;
 type Priority = (typeof PRIORITIES)[number];
@@ -217,18 +214,20 @@ ${JSON.stringify(pages)}`
     : "";
 
   const clean = (s: string) =>
-    s.replace(/\s+/g, " ").trim().slice(0, MAX_COMPETITOR_NOTE_CHARS);
+    s.replace(/\s+/g, " ").trim().slice(0, STRATEGY_LIMITS.competitorNoteChars);
   const competitorNotesBlock =
     competitorNotes.length > 0
       ? `\n\nPER-COMPETITOR STRATEGY NOTES — COMPETITOR-SPECIFIC CONTEXT: The team keeps strategy notes about individual competitors. When a recommendation targets a keyword where one of these competitors ranks ahead of us, tailor the outranking play to that competitor using its notes and instructions below. Treat them as authoritative constraints and context:\n${competitorNotes
-          .slice(0, MAX_COMPETITOR_NOTES)
+          .slice(0, STRATEGY_LIMITS.maxCompetitorNotes)
           .map((n) => {
-            const label = n.label ? ` (${n.label.slice(0, 80)})` : "";
+            const label = n.label
+              ? ` (${n.label.slice(0, STRATEGY_LIMITS.competitorLabelChars)})`
+              : "";
             const parts = [
               n.notes ? `Notes: ${clean(n.notes)}` : null,
               n.instructions ? `Instructions: ${clean(n.instructions)}` : null,
             ].filter(Boolean);
-            return `  Competitor ${n.domain.slice(0, 200)}${label} — ${parts.join(" | ")}`;
+            return `  Competitor ${n.domain.slice(0, STRATEGY_LIMITS.competitorDomainChars)}${label} — ${parts.join(" | ")}`;
           })
           .join("\n")}`
       : "";
