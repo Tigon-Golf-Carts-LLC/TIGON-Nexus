@@ -5,6 +5,8 @@ import {
   serpRecommendationsTable,
   serpRecommendationStepCompletionsTable,
   websitesTable,
+  websiteCompetitorsTable,
+  competitorStrategyNotesTable,
   type PageFocusKeyword,
   type SerpRecommendationDecline,
   type SerpRecommendationStepCompletion,
@@ -88,6 +90,48 @@ export async function listStepCompletions(
     .from(serpRecommendationStepCompletionsTable)
     .where(eq(serpRecommendationStepCompletionsTable.websiteId, websiteId))
     .orderBy(desc(serpRecommendationStepCompletionsTable.completedAt));
+}
+
+// ── Competitor strategy notes ─────────────────────────────────────────────────
+
+export type CompetitorNoteContext = {
+  domain: string;
+  label: string | null;
+  notes: string | null;
+  instructions: string | null;
+};
+
+/**
+ * List per-competitor strategy notes for a website (joined to the competitor's
+ * domain/label), for AI prompt building. Rows where both notes and
+ * instructions are blank are dropped.
+ */
+export async function listCompetitorNotes(
+  websiteId: number,
+): Promise<CompetitorNoteContext[]> {
+  const rows = await db
+    .select({
+      domain: websiteCompetitorsTable.domain,
+      label: websiteCompetitorsTable.label,
+      notes: competitorStrategyNotesTable.notes,
+      instructions: competitorStrategyNotesTable.instructions,
+    })
+    .from(competitorStrategyNotesTable)
+    .innerJoin(
+      websiteCompetitorsTable,
+      eq(competitorStrategyNotesTable.competitorId, websiteCompetitorsTable.id),
+    )
+    .where(eq(competitorStrategyNotesTable.websiteId, websiteId))
+    .orderBy(asc(websiteCompetitorsTable.domain));
+
+  return rows
+    .map((r) => ({
+      domain: r.domain,
+      label: r.label,
+      notes: r.notes?.trim() || null,
+      instructions: r.instructions?.trim() || null,
+    }))
+    .filter((r) => r.notes !== null || r.instructions !== null);
 }
 
 // ── Declines ──────────────────────────────────────────────────────────────────

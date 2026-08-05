@@ -11,7 +11,12 @@ import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
 import { getKeywordRankings } from "./serpService";
 import { listWebsitePages } from "./sitemapService";
-import { getFocusKeywordsMap, listDeclines, listStepCompletions } from "./serpStrategyService";
+import {
+  getFocusKeywordsMap,
+  listDeclines,
+  listStepCompletions,
+  listCompetitorNotes,
+} from "./serpStrategyService";
 import { GenerationInProgressError, estimateCostUsd } from "./aiService";
 
 const MODEL = "claude-sonnet-4-6";
@@ -24,6 +29,9 @@ const CACHE_HOURS = 6;
 const MAX_KEYWORDS = 40;
 // Cap how many crawled pages we feed the model as the page inventory.
 const MAX_PAGES_IN_CONTEXT = 120;
+// Bound the per-competitor strategy notes block in the prompt.
+const MAX_COMPETITOR_NOTES = 20;
+const MAX_COMPETITOR_NOTE_CHARS = 1000;
 
 const PRIORITIES = ["high", "medium", "low"] as const;
 type Priority = (typeof PRIORITIES)[number];
@@ -65,6 +73,7 @@ async function buildSerpContext(
   declines: Awaited<ReturnType<typeof listDeclines>>;
   completions: Awaited<ReturnType<typeof listStepCompletions>>;
   strategyNotes: string | null;
+  competitorNotes: Awaited<ReturnType<typeof listCompetitorNotes>>;
 } | null> {
   const rankings = await getKeywordRankings(websiteId);
   if (!rankings || rankings.rows.length === 0) return null;
@@ -105,11 +114,12 @@ async function buildSerpContext(
     .slice(0, MAX_PAGES_IN_CONTEXT)
     .map((p) => ({ url: p.url, title: p.title }));
 
-  const [focusKeywords, declines, completions, website] = await Promise.all([
+  const [focusKeywords, declines, completions, website, competitorNotes] = await Promise.all([
     getFocusKeywordsMap(websiteId),
     listDeclines(websiteId),
     listStepCompletions(websiteId),
     db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) }),
+    listCompetitorNotes(websiteId),
   ]);
 
   return {
@@ -121,6 +131,7 @@ async function buildSerpContext(
     declines,
     completions,
     strategyNotes: website?.strategyNotes?.trim() || null,
+    competitorNotes,
   };
 }
 
@@ -175,6 +186,7 @@ export function buildPrompt(
   declines: Awaited<ReturnType<typeof listDeclines>>,
   completions: Awaited<ReturnType<typeof listStepCompletions>>,
   strategyNotes: string | null,
+  competitorNotes: Awaited<ReturnType<typeof listCompetitorNotes>>,
 ): string {
   const pageInventoryBlock =
     pages.length > 0
@@ -202,6 +214,23 @@ ${JSON.stringify(pages)}`
   const strategyNotesBlock = strategyNotes
     ? `\n\nTEAM STRATEGY NOTES — ANALYSIS CONTEXT: The team maintains these free-form strategy notes for this site. Treat them as authoritative business context and constraints — align every recommendation with them:\n${strategyNotes.slice(0, 4000)}`
     : "";
+
+  const clean = (s: string) =>
+    s.replace(/\s+/g, " ").trim().slice(0, MAX_COMPETITOR_NOTE_CHARS);
+  const competitorNotesBlock =
+    competitorNotes.length > 0
+      ? `\n\nPER-COMPETITOR STRATEGY NOTES — COMPETITOR-SPECIFIC CONTEXT: The team keeps strategy notes about individual competitors. When a recommendation targets a keyword where one of these competitors ranks ahead of us, tailor the outranking play to that competitor using its notes and instructions below. Treat them as authoritative constraints and context:\n${competitorNotes
+          .slice(0, MAX_COMPETITOR_NOTES)
+          .map((n) => {
+            const label = n.label ? ` (${n.label.slice(0, 80)})` : "";
+            const parts = [
+              n.notes ? `Notes: ${clean(n.notes)}` : null,
+              n.instructions ? `Instructions: ${clean(n.instructions)}` : null,
+            ].filter(Boolean);
+            return `  Competitor ${n.domain.slice(0, 200)}${label} — ${parts.join(" | ")}`;
+          })
+          .join("\n")}`
+      : "";
 
   return `You are a senior SEO strategist for Tigon Golf Carts, working on the site "${domain}". Below is live Google SERP data (pulled from DataForSEO) for our priority keywords: our current organic position, each named competitor's position, the best-ranked competitor, and which SERP features (AI overview, featured snippet, etc.) are present and who owns them. A position of null means not ranking in the top 100.
 
@@ -254,7 +283,7 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
   ]
 }
 
-Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${focusKeywordsBlock}${declinesBlock}${completionsBlock}${strategyNotesBlock}
+Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${focusKeywordsBlock}${declinesBlock}${completionsBlock}${strategyNotesBlock}${competitorNotesBlock}
 
 DATA:
 ${JSON.stringify({ domain, keywords })}`;
@@ -518,6 +547,7 @@ export async function generateSerpRecommendations(
       context.declines,
       context.completions,
       context.strategyNotes,
+      context.competitorNotes,
     );
     const knownPageUrls = new Set(context.pages.map((p) => p.url));
     const message = await anthropic.messages.create({
