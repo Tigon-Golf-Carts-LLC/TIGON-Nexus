@@ -50,8 +50,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Tooltip as UiTooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Search,
   Download,
+  HelpCircle,
   ArrowUp,
   ArrowDown,
   Globe,
@@ -79,6 +85,7 @@ import {
   Cell,
 } from "recharts";
 import { exportToCsv } from "@/lib/exportCsv";
+import { lastFullSyncCompletedAt, unmatchedAfterFullSync } from "@/lib/assetSyncHint";
 import { useToast } from "@/hooks/use-toast";
 
 type SortKey =
@@ -212,15 +219,24 @@ export default function DigitalAssets() {
     },
   );
 
-  // Poll sync jobs only while a per-row sync is pending, and resolve each row
-  // from its job's real outcome (completed vs failed) rather than guessing.
+  // Sync jobs serve two purposes: resolving pending per-row syncs from their
+  // job's real outcome (completed vs failed), and explaining why an asset is
+  // still "new" after a finished sync. Always fetch; only poll while a
+  // per-row sync is pending.
   const { data: syncJobs = [] } = useGetSyncStatus({
     query: {
       queryKey: getGetSyncStatusQueryKey(),
-      refetchInterval: 5000,
-      enabled: syncingRows.size > 0,
+      refetchInterval: syncingRows.size > 0 ? 5000 : undefined,
     },
   });
+
+  // Latest SUCCESSFUL full-portfolio sync (source "all"). Only that run pulls
+  // every wired connected source, so only it is evidence that a still-"new"
+  // asset matched no Search Console / Analytics / Cloudflare property.
+  const fullSyncCompletedAt = useMemo(
+    () => lastFullSyncCompletedAt(syncJobs),
+    [syncJobs],
+  );
 
   const runDiscovery = useRunDiscovery();
   const triggerSync = useTriggerSync();
@@ -1147,6 +1163,23 @@ export default function DigitalAssets() {
                             <Loader2 className="h-3 w-3 animate-spin" />
                             syncing
                           </Badge>
+                        ) : unmatchedAfterFullSync(site, fullSyncCompletedAt) ? (
+                          <UiTooltip>
+                            <TooltipTrigger asChild>
+                              <span className="inline-flex items-center gap-1 cursor-help">
+                                <Badge variant="secondary">{site.dataStatus}</Badge>
+                                <HelpCircle className="h-3.5 w-3.5 text-muted-foreground" aria-label="Why is this still new?" />
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-[280px]">
+                              A full sync completed after this asset was added, but none of
+                              your connected data sources (Search Console, Analytics,
+                              Cloudflare) returned data for {site.domain}. This usually means
+                              the domain isn't registered as a property in Search Console —
+                              add it there (or connect the account that owns it), then sync
+                              again.
+                            </TooltipContent>
+                          </UiTooltip>
                         ) : (
                           <Badge variant={site.dataStatus === "synced" ? "default" : "secondary"}>
                             {site.dataStatus}
