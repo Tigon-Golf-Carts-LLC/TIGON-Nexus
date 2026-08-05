@@ -615,10 +615,18 @@ export async function generateSerpRecommendations(
           insightCount: rawRankings.length + rawSnippets.length + rawAiOverviews.length,
           triggeredBy: `${triggeredBy}:serp`,
           // Transparency: record what strategy context the AI saw for this run.
+          // Counts are capped at the STRATEGY_LIMITS the prompt builder applies,
+          // so the line reflects what the model was actually shown.
           contextSummary: {
-            focusKeywords: context.focusKeywords.size,
-            declinedPlays: context.declines.length,
-            completedSteps: context.completions.length,
+            focusKeywords: Math.min(
+              context.focusKeywords.size,
+              STRATEGY_LIMITS.maxFocusKeywords,
+            ),
+            declinedPlays: Math.min(context.declines.length, STRATEGY_LIMITS.maxDeclines),
+            completedSteps: Math.min(
+              context.completions.length,
+              STRATEGY_LIMITS.maxCompletions,
+            ),
             hasStrategyNotes: context.strategyNotes != null,
           },
         })
