@@ -10,6 +10,7 @@ import {
   aiDigestsTable,
   type AiInsight,
   type AiActionStep,
+  type AiRunContextSummary,
   type AiInsightMetricSnapshot,
   type Website,
 } from "@workspace/db";
@@ -192,7 +193,9 @@ async function buildPortfolioContext(): Promise<Record<string, unknown>> {
   };
 }
 
-async function buildSiteContext(websiteId: number): Promise<Record<string, unknown> | null> {
+async function buildSiteContext(
+  websiteId: number,
+): Promise<{ context: Record<string, unknown>; contextSummary: AiRunContextSummary } | null> {
   const website = await db.query.websitesTable.findFirst({
     where: eq(websitesTable.id, websiteId),
   });
@@ -222,14 +225,17 @@ async function buildSiteContext(websiteId: number): Promise<Record<string, unkno
   const technical = await buildTechnicalContext(websiteId);
   const aiVisibility = await buildAiVisibilityContext(websiteId);
   const changeLog = await buildAnnotationContext(websiteId);
-  const strategy = await buildStrategyContext(websiteId, website.strategyNotes);
+  const { strategy, summary: contextSummary } = await buildStrategyContext(
+    websiteId,
+    website.strategyNotes,
+  );
 
   const firstHalf = daily.slice(14);
   const secondHalf = daily.slice(0, 14);
   const sum = (rows: typeof daily, key: "clicks" | "impressions") =>
     rows.reduce((s, r) => s + (r[key] ?? 0), 0);
 
-  return {
+  const context = {
     site: {
       domain: website.domain,
       healthScore: website.healthScore,
@@ -269,6 +275,7 @@ async function buildSiteContext(websiteId: number): Promise<Record<string, unkno
     ...(changeLog.length > 0 ? { changeLog } : {}),
     ...(strategy ? { strategy } : {}),
   };
+  return { context, contextSummary };
 }
 
 // Strategy Notes context: completed tasks, focus keywords, declined
@@ -277,18 +284,32 @@ async function buildSiteContext(websiteId: number): Promise<Record<string, unkno
 async function buildStrategyContext(
   websiteId: number,
   teamNotes: string | null,
-): Promise<Record<string, unknown> | null> {
+): Promise<{ strategy: Record<string, unknown> | null; summary: AiRunContextSummary }> {
   const [focusKeywords, declines, completions, competitorNotes] = await Promise.all([
     listPageFocusKeywords(websiteId),
     listDeclines(websiteId),
     listStepCompletions(websiteId),
     listCompetitorNotes(websiteId),
   ]);
-  return buildStrategyContextFromData(teamNotes, focusKeywords, declines, completions, competitorNotes);
+  return {
+    strategy: buildStrategyContextFromData(teamNotes, focusKeywords, declines, completions, competitorNotes),
+    summary: buildContextSummaryFromData(teamNotes, focusKeywords, declines, completions),
+  };
 }
 
-// Pure assembly of the strategy block (exported for unit tests): applies the
-// size caps and truncation rules that keep the prompt bounded.
+export function buildContextSummaryFromData(
+  teamNotes: string | null,
+  focusKeywords: Awaited<ReturnType<typeof listPageFocusKeywords>>,
+  declines: Awaited<ReturnType<typeof listDeclines>>,
+  completions: Awaited<ReturnType<typeof listStepCompletions>>,
+): AiRunContextSummary {
+  return {
+    focusKeywords: Math.min(focusKeywords.length, STRATEGY_LIMITS.maxFocusKeywords),
+    declinedPlays: Math.min(declines.length, STRATEGY_LIMITS.maxDeclines),
+    completedSteps: Math.min(completions.length, STRATEGY_LIMITS.maxCompletions),
+    hasStrategyNotes: (teamNotes?.trim() ?? "") !== "",
+  };
+}
 export function buildStrategyContextFromData(
   teamNotes: string | null,
   focusKeywords: Awaited<ReturnType<typeof listPageFocusKeywords>>,
@@ -505,10 +526,24 @@ export async function generateInsights(
   insightsInFlight.add(lockKey);
 
   try {
-    const context =
-      scope === "portfolio" ? await buildPortfolioContext() : await buildSiteContext(websiteId!);
-    if (!context) {
-      throw new Error("Website not found");
+    let context: Record<string, unknown>;
+    // What the AI knew for this run. Portfolio runs don't include strategy
+    // context, so their summary honestly records zero strategy inputs.
+    let contextSummary: AiRunContextSummary = {
+      focusKeywords: 0,
+      declinedPlays: 0,
+      completedSteps: 0,
+      hasStrategyNotes: false,
+    };
+    if (scope === "portfolio") {
+      context = await buildPortfolioContext();
+    } else {
+      const built = await buildSiteContext(websiteId!);
+      if (!built) {
+        throw new Error("Website not found");
+      }
+      context = built.context;
+      contextSummary = built.contextSummary;
     }
 
     const prompt = buildPrompt(scope, context);
@@ -538,6 +573,8 @@ export async function generateInsights(
         costUsd: costUsd.toFixed(6),
         insightCount: raw.length,
         triggeredBy,
+        // Transparency: record what strategy context the AI saw for this run.
+        contextSummary,
       })
       .returning();
 

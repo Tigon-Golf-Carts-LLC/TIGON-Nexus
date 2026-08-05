@@ -60,6 +60,7 @@ function formatRun(r: typeof aiRunsTable.$inferSelect) {
     costUsd: Number(r.costUsd),
     insightCount: r.insightCount,
     triggeredBy: r.triggeredBy,
+    contextSummary: r.contextSummary ?? null,
     createdAt: r.createdAt.toISOString(),
   };
 }

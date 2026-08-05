@@ -38,6 +38,7 @@ export * from './aiRobotsFindingFileType';
 export * from './aiRobotsFindingSeverity';
 export * from './aiRobotsFindingStatus';
 export * from './aiRun';
+export * from './aiRunContextSummary';
 export * from './aiRunOrNull';
 export * from './aiTopPage';
 export * from './aiUsage';

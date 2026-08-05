@@ -5435,9 +5435,26 @@ components:
           type: integer
         triggeredBy:
           type: string
+        contextSummary:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/AiRunContextSummary"
         createdAt:
           type: string
           format: date-time
+
+    AiRunContextSummary:
+      type: object
+      required: [focusKeywords, declinedPlays, completedSteps, hasStrategyNotes]
+      properties:
+        focusKeywords:
+          type: integer
+        declinedPlays:
+          type: integer
+        completedSteps:
+          type: integer
+        hasStrategyNotes:
+          type: boolean
 
     GenerateAiInsightsResult:
       type: object

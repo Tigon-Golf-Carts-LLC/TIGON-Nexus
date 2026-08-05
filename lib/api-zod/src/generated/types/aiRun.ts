@@ -5,6 +5,7 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { AiRunContextSummary } from './aiRunContextSummary';
 
 export interface AiRun {
   id: number;
@@ -17,5 +18,6 @@ export interface AiRun {
   costUsd: number;
   insightCount: number;
   triggeredBy: string;
+  contextSummary?: null | AiRunContextSummary;
   createdAt: Date;
 }

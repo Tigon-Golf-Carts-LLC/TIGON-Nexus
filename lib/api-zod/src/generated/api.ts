@@ -2574,6 +2574,12 @@ export const GetLastAiRunResponse = zod.union([zod.object({
   "costUsd": zod.number(),
   "insightCount": zod.number(),
   "triggeredBy": zod.string(),
+  "contextSummary": zod.union([zod.null(),zod.object({
+  "focusKeywords": zod.number(),
+  "declinedPlays": zod.number(),
+  "completedSteps": zod.number(),
+  "hasStrategyNotes": zod.boolean()
+})]).optional(),
   "createdAt": zod.coerce.date()
 }),zod.null()])
 
@@ -2619,6 +2625,12 @@ export const GenerateAiInsightsResponse = zod.object({
   "costUsd": zod.number(),
   "insightCount": zod.number(),
   "triggeredBy": zod.string(),
+  "contextSummary": zod.union([zod.null(),zod.object({
+  "focusKeywords": zod.number(),
+  "declinedPlays": zod.number(),
+  "completedSteps": zod.number(),
+  "hasStrategyNotes": zod.boolean()
+})]).optional(),
   "createdAt": zod.coerce.date()
 }),zod.null()]),
   "cached": zod.boolean()
@@ -2774,6 +2786,12 @@ export const GetAiUsageResponse = zod.object({
   "costUsd": zod.number(),
   "insightCount": zod.number(),
   "triggeredBy": zod.string(),
+  "contextSummary": zod.union([zod.null(),zod.object({
+  "focusKeywords": zod.number(),
+  "declinedPlays": zod.number(),
+  "completedSteps": zod.number(),
+  "hasStrategyNotes": zod.boolean()
+})]).optional(),
   "createdAt": zod.coerce.date()
 }))
 })

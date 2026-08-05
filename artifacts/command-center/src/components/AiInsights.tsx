@@ -148,6 +148,17 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
               <span>Not analyzed yet — run an analysis to get started</span>
             )}
           </div>
+          {lastRun?.contextSummary && (
+            <p className="text-xs text-muted-foreground" data-testid="text-context-summary">
+              Generated using {lastRun.contextSummary.focusKeywords} focus keyword
+              {lastRun.contextSummary.focusKeywords === 1 ? "" : "s"},{" "}
+              {lastRun.contextSummary.declinedPlays} declined play
+              {lastRun.contextSummary.declinedPlays === 1 ? "" : "s"},{" "}
+              {lastRun.contextSummary.completedSteps} completed task
+              {lastRun.contextSummary.completedSteps === 1 ? "" : "s"}
+              {lastRun.contextSummary.hasStrategyNotes ? ", and your strategy notes" : ""}.
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
           {filter === "active" && insights && insights.length > 0 && (

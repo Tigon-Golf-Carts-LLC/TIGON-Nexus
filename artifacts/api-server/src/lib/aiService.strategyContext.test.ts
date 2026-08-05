@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildPrompt, buildStrategyContextFromData } from "./aiService";
+import { buildPrompt, buildStrategyContextFromData, buildContextSummaryFromData } from "./aiService";
 import { STRATEGY_LIMITS } from "./strategyLimits";
 import type {
   listPageFocusKeywords,
@@ -210,6 +210,33 @@ describe("buildStrategyContextFromData", () => {
     expect(ctx.competitorNotes[0].instructions).toHaveLength(
       STRATEGY_LIMITS.competitorNoteChars,
     );
+  });
+});
+
+describe("buildContextSummaryFromData", () => {
+  it("caps recorded counts at the STRATEGY_LIMITS actually sent to the model", () => {
+    const focus = Array.from({ length: STRATEGY_LIMITS.maxFocusKeywords + 50 }, (_, i) => makeFocus(i));
+    const declines = Array.from({ length: STRATEGY_LIMITS.maxDeclines + 15 }, (_, i) => makeDecline(i));
+    const completions = Array.from({ length: STRATEGY_LIMITS.maxCompletions + 20 }, (_, i) =>
+      makeCompletion(i),
+    );
+    const summary = buildContextSummaryFromData("notes", focus, declines, completions);
+    expect(summary).toEqual({
+      focusKeywords: STRATEGY_LIMITS.maxFocusKeywords,
+      declinedPlays: STRATEGY_LIMITS.maxDeclines,
+      completedSteps: STRATEGY_LIMITS.maxCompletions,
+      hasStrategyNotes: true,
+    });
+  });
+
+  it("records exact counts when under the caps and detects absent notes", () => {
+    const summary = buildContextSummaryFromData("   ", [makeFocus(1)], [], [makeCompletion(1), makeCompletion(2)]);
+    expect(summary).toEqual({
+      focusKeywords: 1,
+      declinedPlays: 0,
+      completedSteps: 2,
+      hasStrategyNotes: false,
+    });
   });
 });
 

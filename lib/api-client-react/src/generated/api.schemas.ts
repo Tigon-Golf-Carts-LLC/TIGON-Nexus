@@ -1140,6 +1140,13 @@ export interface GenerateAiInsightsInput {
   force?: boolean;
 }
 
+export interface AiRunContextSummary {
+  focusKeywords: number;
+  declinedPlays: number;
+  completedSteps: number;
+  hasStrategyNotes: boolean;
+}
+
 export interface AiRun {
   id: number;
   scope: string;
@@ -1151,6 +1158,7 @@ export interface AiRun {
   costUsd: number;
   insightCount: number;
   triggeredBy: string;
+  contextSummary?: null | AiRunContextSummary;
   createdAt: string;
 }
 
