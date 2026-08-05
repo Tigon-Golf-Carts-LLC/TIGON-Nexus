@@ -18,6 +18,7 @@ import {
   listCompetitorNotes,
 } from "./serpStrategyService";
 import { GenerationInProgressError, estimateCostUsd } from "./aiService";
+import { STRATEGY_LIMITS } from "./strategyLimits";
 
 const MODEL = "claude-sonnet-4-6";
 // Detailed action plans for up to MAX_KEYWORDS recommendations overflow an 8K
@@ -198,21 +199,21 @@ ${JSON.stringify(pages)}`
 
   const focusKeywordsBlock =
     focusKeywords.size > 0
-      ? `\n\nFOCUS KEYWORDS — PAGE OWNERSHIP CONSTRAINTS: The following pages have a focus keyword locked by the team. You MUST NOT change the primary topic or title intent of these pages away from their locked focus keyword. For these pages, only recommend ADDING content (new sections, FAQ entries, structured data, internal links) that REINFORCES the locked focus keyword — not replacing the page's current focus:\n${[...focusKeywords.entries()].slice(0, 100).map(([url, kw]) => `  ${url.slice(0, 300)} → locked focus keyword: "${kw.slice(0, 120)}"`).join("\n")}`
+      ? `\n\nFOCUS KEYWORDS — PAGE OWNERSHIP CONSTRAINTS: The following pages have a focus keyword locked by the team. You MUST NOT change the primary topic or title intent of these pages away from their locked focus keyword. For these pages, only recommend ADDING content (new sections, FAQ entries, structured data, internal links) that REINFORCES the locked focus keyword — not replacing the page's current focus:\n${[...focusKeywords.entries()].slice(0, STRATEGY_LIMITS.maxFocusKeywords).map(([url, kw]) => `  ${url.slice(0, STRATEGY_LIMITS.focusUrlChars)} → locked focus keyword: "${kw.slice(0, STRATEGY_LIMITS.focusKeywordChars)}"`).join("\n")}`
       : "";
 
   const declinesBlock =
     declines.length > 0
-      ? `\n\nPREVIOUSLY DECLINED RECOMMENDATIONS — DO NOT REPEAT THESE PLAYS: The team declined the following approaches. For each keyword listed, you MUST produce a DIFFERENT strategy that avoids the declined approach and explicitly respects the stated reason. These keywords are still priorities — take a fresh angle:\n${declines.slice(0, 30).map((d) => `  Keyword: "${d.keyword.slice(0, 120)}" | Declined: ${(d.suggestedTitle ?? d.targetPageUrl ?? "general recommendation").slice(0, 200)} | Reason: ${d.reason.replace(/\n/g, " ").slice(0, 300)}`).join("\n")}`
+      ? `\n\nPREVIOUSLY DECLINED RECOMMENDATIONS — DO NOT REPEAT THESE PLAYS: The team declined the following approaches. For each keyword listed, you MUST produce a DIFFERENT strategy that avoids the declined approach and explicitly respects the stated reason. These keywords are still priorities — take a fresh angle:\n${declines.slice(0, STRATEGY_LIMITS.maxDeclines).map((d) => `  Keyword: "${d.keyword.slice(0, STRATEGY_LIMITS.declineKeywordChars)}" | Declined: ${(d.suggestedTitle ?? d.targetPageUrl ?? "general recommendation").slice(0, STRATEGY_LIMITS.declinePlayChars)} | Reason: ${d.reason.replace(/\n/g, " ").slice(0, STRATEGY_LIMITS.declineReasonChars)}`).join("\n")}`
       : "";
 
   const completionsBlock =
     completions.length > 0
-      ? `\n\nCOMPLETED WORK LOG — DO NOT RE-RECOMMEND THESE STEPS: The team has already executed the following action steps. You MUST NOT recommend the same tactical execution again for these keywords. Instead, build on top of the completed work — recommend the NEXT move (e.g. if a page was created, recommend strengthening or promoting it; if a title was updated, recommend content depth or internal links):\n${completions.slice(0, 40).map((c) => `  [${c.completedAt.toISOString().slice(0, 10)}] Keyword: "${c.keyword.slice(0, 120)}" | Done (${c.actionType ?? "update"}): ${c.stepText.replace(/\n/g, " ").slice(0, 200)}`).join("\n")}`
+      ? `\n\nCOMPLETED WORK LOG — DO NOT RE-RECOMMEND THESE STEPS: The team has already executed the following action steps. You MUST NOT recommend the same tactical execution again for these keywords. Instead, build on top of the completed work — recommend the NEXT move (e.g. if a page was created, recommend strengthening or promoting it; if a title was updated, recommend content depth or internal links):\n${completions.slice(0, STRATEGY_LIMITS.maxCompletions).map((c) => `  [${c.completedAt.toISOString().slice(0, 10)}] Keyword: "${c.keyword.slice(0, STRATEGY_LIMITS.completionKeywordChars)}" | Done (${c.actionType ?? "update"}): ${c.stepText.replace(/\n/g, " ").slice(0, STRATEGY_LIMITS.completionStepChars)}`).join("\n")}`
       : "";
 
   const strategyNotesBlock = strategyNotes
-    ? `\n\nTEAM STRATEGY NOTES — ANALYSIS CONTEXT: The team maintains these free-form strategy notes for this site. Treat them as authoritative business context and constraints — align every recommendation with them:\n${strategyNotes.slice(0, 4000)}`
+    ? `\n\nTEAM STRATEGY NOTES — ANALYSIS CONTEXT: The team maintains these free-form strategy notes for this site. Treat them as authoritative business context and constraints — align every recommendation with them:\n${strategyNotes.slice(0, STRATEGY_LIMITS.maxNotesChars)}`
     : "";
 
   const clean = (s: string) =>

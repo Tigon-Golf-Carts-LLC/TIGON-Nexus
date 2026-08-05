@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildPrompt } from "./serpAiService";
+import { STRATEGY_LIMITS } from "./strategyLimits";
 import type { listDeclines, listStepCompletions } from "./serpStrategyService";
 
 type Decline = Awaited<ReturnType<typeof listDeclines>>[number];
@@ -42,7 +43,7 @@ function prompt({
   completions = [] as Completion[],
   strategyNotes = null as string | null,
 } = {}) {
-  return buildPrompt(DOMAIN, [], [], focusKeywords, declines, completions, strategyNotes);
+  return buildPrompt(DOMAIN, [], [], focusKeywords, declines, completions, strategyNotes, []);
 }
 
 describe("serpAiService buildPrompt strategy blocks", () => {
@@ -69,33 +70,38 @@ describe("serpAiService buildPrompt strategy blocks", () => {
     expect(p).toContain("Focus on used inventory.");
   });
 
-  it("caps focus keywords at 100 entries", () => {
+  it("caps focus keywords at the shared limit", () => {
     const map = new Map<string, string>();
-    for (let i = 0; i < 150; i++) map.set(`https://example.com/p-${i}`, `kw ${i}`);
+    for (let i = 0; i < STRATEGY_LIMITS.maxFocusKeywords + 50; i++)
+      map.set(`https://example.com/p-${i}`, `kw ${i}`);
     const p = prompt({ focusKeywords: map });
     const count = (p.match(/locked focus keyword:/g) ?? []).length;
-    expect(count).toBe(100);
+    expect(count).toBe(STRATEGY_LIMITS.maxFocusKeywords);
   });
 
-  it("caps declines at 30 entries", () => {
-    const declines = Array.from({ length: 45 }, (_, i) => makeDecline(i));
+  it("caps declines at the shared limit", () => {
+    const declines = Array.from({ length: STRATEGY_LIMITS.maxDeclines + 15 }, (_, i) =>
+      makeDecline(i),
+    );
     const p = prompt({ declines });
     const count = (p.match(/\| Declined: /g) ?? []).length;
-    expect(count).toBe(30);
+    expect(count).toBe(STRATEGY_LIMITS.maxDeclines);
   });
 
-  it("caps completions at 40 entries", () => {
-    const completions = Array.from({ length: 60 }, (_, i) => makeCompletion(i));
+  it("caps completions at the shared limit", () => {
+    const completions = Array.from({ length: STRATEGY_LIMITS.maxCompletions + 20 }, (_, i) =>
+      makeCompletion(i),
+    );
     const p = prompt({ completions });
     const count = (p.match(/\| Done \(/g) ?? []).length;
-    expect(count).toBe(40);
+    expect(count).toBe(STRATEGY_LIMITS.maxCompletions);
   });
 
-  it("truncates strategy notes to 4000 characters", () => {
-    const notes = "N".repeat(6000);
+  it("truncates strategy notes to the shared notes cap", () => {
+    const notes = "N".repeat(STRATEGY_LIMITS.maxNotesChars + 2000);
     const p = prompt({ strategyNotes: notes });
-    expect(p).toContain("N".repeat(4000));
-    expect(p).not.toContain("N".repeat(4001));
+    expect(p).toContain("N".repeat(STRATEGY_LIMITS.maxNotesChars));
+    expect(p).not.toContain("N".repeat(STRATEGY_LIMITS.maxNotesChars + 1));
   });
 
   it("truncates long decline reasons, keywords, and titles", () => {
@@ -108,12 +114,12 @@ describe("serpAiService buildPrompt strategy blocks", () => {
         }),
       ],
     });
-    expect(p).toContain("K".repeat(120));
-    expect(p).not.toContain("K".repeat(121));
-    expect(p).toContain("T".repeat(200));
-    expect(p).not.toContain("T".repeat(201));
-    expect(p).toContain("R".repeat(300));
-    expect(p).not.toContain("R".repeat(301));
+    expect(p).toContain("K".repeat(STRATEGY_LIMITS.declineKeywordChars));
+    expect(p).not.toContain("K".repeat(STRATEGY_LIMITS.declineKeywordChars + 1));
+    expect(p).toContain("T".repeat(STRATEGY_LIMITS.declinePlayChars));
+    expect(p).not.toContain("T".repeat(STRATEGY_LIMITS.declinePlayChars + 1));
+    expect(p).toContain("R".repeat(STRATEGY_LIMITS.declineReasonChars));
+    expect(p).not.toContain("R".repeat(STRATEGY_LIMITS.declineReasonChars + 1));
   });
 
   it("flattens newlines in decline reasons and completion steps", () => {
@@ -128,19 +134,19 @@ describe("serpAiService buildPrompt strategy blocks", () => {
   it("truncates long focus-keyword URLs and keywords", () => {
     const url = `https://example.com/${"u".repeat(400)}`;
     const p = prompt({ focusKeywords: new Map([[url, "w".repeat(200)]]) });
-    expect(p).toContain(url.slice(0, 300));
-    expect(p).not.toContain(url.slice(0, 301));
-    expect(p).toContain("w".repeat(120));
-    expect(p).not.toContain("w".repeat(121));
+    expect(p).toContain(url.slice(0, STRATEGY_LIMITS.focusUrlChars));
+    expect(p).not.toContain(url.slice(0, STRATEGY_LIMITS.focusUrlChars + 1));
+    expect(p).toContain("w".repeat(STRATEGY_LIMITS.focusKeywordChars));
+    expect(p).not.toContain("w".repeat(STRATEGY_LIMITS.focusKeywordChars + 1));
   });
 
   it("truncates long completion step text and keywords", () => {
     const p = prompt({
       completions: [makeCompletion(1, { keyword: "k".repeat(200), stepText: "s".repeat(400) })],
     });
-    expect(p).toContain("k".repeat(120));
-    expect(p).not.toContain("k".repeat(121));
-    expect(p).toContain("s".repeat(200));
-    expect(p).not.toContain("s".repeat(201));
+    expect(p).toContain("k".repeat(STRATEGY_LIMITS.completionKeywordChars));
+    expect(p).not.toContain("k".repeat(STRATEGY_LIMITS.completionKeywordChars + 1));
+    expect(p).toContain("s".repeat(STRATEGY_LIMITS.completionStepChars));
+    expect(p).not.toContain("s".repeat(STRATEGY_LIMITS.completionStepChars + 1));
   });
 });

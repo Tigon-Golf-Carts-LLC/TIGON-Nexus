@@ -28,6 +28,7 @@ import {
   listStepCompletions,
   listCompetitorNotes,
 } from "./serpStrategyService";
+import { STRATEGY_LIMITS } from "./strategyLimits";
 
 const MODEL = "claude-sonnet-4-6";
 const MAX_TOKENS = 8192;
@@ -283,7 +284,7 @@ async function buildStrategyContext(
     listStepCompletions(websiteId),
     listCompetitorNotes(websiteId),
   ]);
-  return buildStrategyContextFromData(teamNotes, focusKeywords, declines, completions);
+  return buildStrategyContextFromData(teamNotes, focusKeywords, declines, completions, competitorNotes);
 }
 
 // Pure assembly of the strategy block (exported for unit tests): applies the
@@ -293,6 +294,7 @@ export function buildStrategyContextFromData(
   focusKeywords: Awaited<ReturnType<typeof listPageFocusKeywords>>,
   declines: Awaited<ReturnType<typeof listDeclines>>,
   completions: Awaited<ReturnType<typeof listStepCompletions>>,
+  competitorNotes: Awaited<ReturnType<typeof listCompetitorNotes>> = [],
 ): Record<string, unknown> | null {
   const notes = teamNotes?.trim() || null;
   if (
@@ -305,20 +307,23 @@ export function buildStrategyContextFromData(
     return null;
   }
   return {
-    ...(notes ? { teamNotes: notes.slice(0, 4000) } : {}),
-    focusKeywords: focusKeywords.slice(0, 100).map((f) => ({
-      url: f.url.slice(0, 300),
-      focusKeyword: f.focusKeyword.slice(0, 120),
+    ...(notes ? { teamNotes: notes.slice(0, STRATEGY_LIMITS.maxNotesChars) } : {}),
+    focusKeywords: focusKeywords.slice(0, STRATEGY_LIMITS.maxFocusKeywords).map((f) => ({
+      url: f.url.slice(0, STRATEGY_LIMITS.focusUrlChars),
+      focusKeyword: f.focusKeyword.slice(0, STRATEGY_LIMITS.focusKeywordChars),
     })),
-    declinedRecommendations: declines.slice(0, 30).map((d) => ({
-      keyword: d.keyword.slice(0, 120),
-      declinedPlay: (d.suggestedTitle ?? d.targetPageUrl ?? "general recommendation").slice(0, 200),
-      reason: d.reason.replace(/\n/g, " ").slice(0, 300),
+    declinedRecommendations: declines.slice(0, STRATEGY_LIMITS.maxDeclines).map((d) => ({
+      keyword: d.keyword.slice(0, STRATEGY_LIMITS.declineKeywordChars),
+      declinedPlay: (d.suggestedTitle ?? d.targetPageUrl ?? "general recommendation").slice(
+        0,
+        STRATEGY_LIMITS.declinePlayChars,
+      ),
+      reason: d.reason.replace(/\n/g, " ").slice(0, STRATEGY_LIMITS.declineReasonChars),
       date: d.declinedAt.toISOString().slice(0, 10),
     })),
-    completedWork: completions.slice(0, 40).map((c) => ({
-      keyword: c.keyword.slice(0, 120),
-      step: c.stepText.replace(/\n/g, " ").slice(0, 200),
+    completedWork: completions.slice(0, STRATEGY_LIMITS.maxCompletions).map((c) => ({
+      keyword: c.keyword.slice(0, STRATEGY_LIMITS.completionKeywordChars),
+      step: c.stepText.replace(/\n/g, " ").slice(0, STRATEGY_LIMITS.completionStepChars),
       actionType: c.actionType ?? "update",
       date: c.completedAt.toISOString().slice(0, 10),
     })),

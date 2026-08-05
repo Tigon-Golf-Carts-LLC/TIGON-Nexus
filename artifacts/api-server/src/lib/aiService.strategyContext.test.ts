@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildPrompt, buildStrategyContextFromData } from "./aiService";
+import { STRATEGY_LIMITS } from "./strategyLimits";
 import type {
   listPageFocusKeywords,
   listDeclines,
@@ -87,24 +88,26 @@ describe("buildStrategyContextFromData", () => {
     });
   });
 
-  it("truncates teamNotes to 4000 chars and trims whitespace", () => {
-    const ctx = buildStrategyContextFromData(`  ${"N".repeat(6000)}  `, [], [], []) as Record<
-      string,
-      any
-    >;
-    expect(ctx.teamNotes).toHaveLength(4000);
+  it("truncates teamNotes to the shared notes cap and trims whitespace", () => {
+    const ctx = buildStrategyContextFromData(
+      `  ${"N".repeat(STRATEGY_LIMITS.maxNotesChars + 2000)}  `,
+      [],
+      [],
+      [],
+    ) as Record<string, any>;
+    expect(ctx.teamNotes).toHaveLength(STRATEGY_LIMITS.maxNotesChars);
   });
 
-  it("caps focus keywords at 100, declines at 30, completions at 40", () => {
+  it("caps focus keywords, declines, and completions at the shared limits", () => {
     const ctx = buildStrategyContextFromData(
       null,
-      Array.from({ length: 150 }, (_, i) => makeFocus(i)),
-      Array.from({ length: 45 }, (_, i) => makeDecline(i)),
-      Array.from({ length: 60 }, (_, i) => makeCompletion(i)),
+      Array.from({ length: STRATEGY_LIMITS.maxFocusKeywords + 50 }, (_, i) => makeFocus(i)),
+      Array.from({ length: STRATEGY_LIMITS.maxDeclines + 15 }, (_, i) => makeDecline(i)),
+      Array.from({ length: STRATEGY_LIMITS.maxCompletions + 20 }, (_, i) => makeCompletion(i)),
     ) as Record<string, any>;
-    expect(ctx.focusKeywords).toHaveLength(100);
-    expect(ctx.declinedRecommendations).toHaveLength(30);
-    expect(ctx.completedWork).toHaveLength(40);
+    expect(ctx.focusKeywords).toHaveLength(STRATEGY_LIMITS.maxFocusKeywords);
+    expect(ctx.declinedRecommendations).toHaveLength(STRATEGY_LIMITS.maxDeclines);
+    expect(ctx.completedWork).toHaveLength(STRATEGY_LIMITS.maxCompletions);
   });
 
   it("truncates long user-entered fields", () => {
@@ -120,13 +123,13 @@ describe("buildStrategyContextFromData", () => {
       ],
       [makeCompletion(1, { keyword: "c".repeat(300), stepText: "s".repeat(500) })],
     ) as Record<string, any>;
-    expect(ctx.focusKeywords[0].url).toHaveLength(300);
-    expect(ctx.focusKeywords[0].focusKeyword).toHaveLength(120);
-    expect(ctx.declinedRecommendations[0].keyword).toHaveLength(120);
-    expect(ctx.declinedRecommendations[0].declinedPlay).toHaveLength(200);
-    expect(ctx.declinedRecommendations[0].reason).toHaveLength(300);
-    expect(ctx.completedWork[0].keyword).toHaveLength(120);
-    expect(ctx.completedWork[0].step).toHaveLength(200);
+    expect(ctx.focusKeywords[0].url).toHaveLength(STRATEGY_LIMITS.focusUrlChars);
+    expect(ctx.focusKeywords[0].focusKeyword).toHaveLength(STRATEGY_LIMITS.focusKeywordChars);
+    expect(ctx.declinedRecommendations[0].keyword).toHaveLength(STRATEGY_LIMITS.declineKeywordChars);
+    expect(ctx.declinedRecommendations[0].declinedPlay).toHaveLength(STRATEGY_LIMITS.declinePlayChars);
+    expect(ctx.declinedRecommendations[0].reason).toHaveLength(STRATEGY_LIMITS.declineReasonChars);
+    expect(ctx.completedWork[0].keyword).toHaveLength(STRATEGY_LIMITS.completionKeywordChars);
+    expect(ctx.completedWork[0].step).toHaveLength(STRATEGY_LIMITS.completionStepChars);
   });
 
   it("flattens newlines in decline reasons and completion steps", () => {
