@@ -836,7 +836,11 @@ export const ListGlobalCompetitorsResponseItem = zod.object({
   "url": zod.string(),
   "location": zod.string().nullable(),
   "state": zod.string().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "trackedOn": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "websiteName": zod.string()
+})).describe('Websites that already track this competitor\'s domain')
 })
 export const ListGlobalCompetitorsResponse = zod.array(ListGlobalCompetitorsResponseItem)
 
@@ -933,7 +937,11 @@ export const UpdateGlobalCompetitorResponse = zod.object({
   "url": zod.string(),
   "location": zod.string().nullable(),
   "state": zod.string().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "trackedOn": zod.array(zod.object({
+  "websiteId": zod.number(),
+  "websiteName": zod.string()
+})).describe('Websites that already track this competitor\'s domain')
 })
 
 

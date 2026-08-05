@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { db, globalCompetitorsTable, type GlobalCompetitor } from "@workspace/db";
+import {
+  db,
+  globalCompetitorsTable,
+  websiteCompetitorsTable,
+  websitesTable,
+  type GlobalCompetitor,
+} from "@workspace/db";
 import { asc, eq } from "drizzle-orm";
 import { requireAuth, requireAnalyst } from "../middlewares/requireAuth";
 import {
@@ -11,7 +17,44 @@ import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
-function formatCompetitor(c: GlobalCompetitor) {
+type TrackedSite = { websiteId: number; websiteName: string };
+
+// Same hostname normalization used by the "add from directory" bulk flow, so the
+// tracked-on join matches exactly what that flow writes into website_competitors.
+function hostnameFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return url.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+  }
+}
+
+// Map of competitor domain -> websites that track it (via website_competitors).
+async function loadTrackedSitesByDomain(): Promise<Map<string, TrackedSite[]>> {
+  const rows = await db
+    .select({
+      domain: websiteCompetitorsTable.domain,
+      websiteId: websitesTable.id,
+      displayName: websitesTable.displayName,
+      websiteDomain: websitesTable.domain,
+    })
+    .from(websiteCompetitorsTable)
+    .innerJoin(websitesTable, eq(websiteCompetitorsTable.websiteId, websitesTable.id));
+
+  const byDomain = new Map<string, TrackedSite[]>();
+  for (const row of rows) {
+    const key = row.domain.toLowerCase();
+    const list = byDomain.get(key) ?? [];
+    if (!list.some((s) => s.websiteId === row.websiteId)) {
+      list.push({ websiteId: row.websiteId, websiteName: row.displayName ?? row.websiteDomain });
+    }
+    byDomain.set(key, list);
+  }
+  return byDomain;
+}
+
+function formatCompetitor(c: GlobalCompetitor, trackedByDomain?: Map<string, TrackedSite[]>) {
+  const trackedOn = trackedByDomain?.get(hostnameFromUrl(c.url)) ?? [];
   return {
     id: c.id,
     name: c.name,
@@ -19,6 +62,7 @@ function formatCompetitor(c: GlobalCompetitor) {
     location: c.location ?? null,
     state: c.state ?? null,
     createdAt: c.createdAt.toISOString(),
+    trackedOn,
   };
 }
 
@@ -35,7 +79,8 @@ router.get("/global-competitors", requireAuth, async (req, res) => {
       .select()
       .from(globalCompetitorsTable)
       .orderBy(asc(globalCompetitorsTable.name));
-    res.json(rows.map(formatCompetitor));
+    const trackedByDomain = await loadTrackedSitesByDomain();
+    res.json(rows.map((c) => formatCompetitor(c, trackedByDomain)));
   } catch (err) {
     req.log.error({ err }, "Failed to list global competitors");
     res.status(500).json({ error: "Internal server error" });
@@ -72,7 +117,7 @@ router.post("/global-competitors", requireAuth, requireAnalyst, async (req, res)
       metadata: { name: created.name, url: created.url, state: created.state },
     });
 
-    res.status(201).json(formatCompetitor(created));
+    res.status(201).json(formatCompetitor(created, await loadTrackedSitesByDomain()));
   } catch (err) {
     req.log.error({ err }, "Failed to add global competitor");
     res.status(500).json({ error: "Internal server error" });
@@ -200,7 +245,7 @@ router.patch(
         metadata: { patch: parsed.data },
       });
 
-      res.json(formatCompetitor(updated));
+      res.json(formatCompetitor(updated, await loadTrackedSitesByDomain()));
     } catch (err) {
       req.log.error({ err }, "Failed to update global competitor");
       res.status(500).json({ error: "Internal server error" });

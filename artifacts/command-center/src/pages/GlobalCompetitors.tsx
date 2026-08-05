@@ -35,6 +35,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Pencil, Trash2, ExternalLink, Search, Swords, Upload } from "lucide-react";
@@ -176,6 +178,7 @@ export default function GlobalCompetitors() {
       location: (c) => c.location,
       state: (c) => c.state,
       createdAt: (c) => c.createdAt,
+      trackedOn: (c) => c.trackedOn.length,
     },
     { initialKey: "name" },
   );
@@ -388,6 +391,7 @@ export default function GlobalCompetitors() {
                   <SortableHeader label="Website" sortKey="url" activeKey={sortKey} dir={sortDir} onSort={toggleSort} />
                   <SortableHeader label="Location" sortKey="location" activeKey={sortKey} dir={sortDir} onSort={toggleSort} />
                   <SortableHeader label="State" sortKey="state" activeKey={sortKey} dir={sortDir} onSort={toggleSort} />
+                  <SortableHeader label="Tracked on" sortKey="trackedOn" activeKey={sortKey} dir={sortDir} onSort={toggleSort} />
                   <SortableHeader label="Added" sortKey="createdAt" activeKey={sortKey} dir={sortDir} onSort={toggleSort} />
                   {canEdit && <TableHead className="w-[90px]" />}
                 </TableRow>
@@ -409,6 +413,24 @@ export default function GlobalCompetitors() {
                     </TableCell>
                     <TableCell>{c.location || <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell>{c.state || <span className="text-muted-foreground">—</span>}</TableCell>
+                    <TableCell>
+                      {c.trackedOn.length === 0 ? (
+                        <span className="text-muted-foreground text-sm">Not tracked</span>
+                      ) : (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Badge variant="secondary" className="cursor-default">
+                              {c.trackedOn.length} {c.trackedOn.length === 1 ? "site" : "sites"}
+                            </Badge>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <div className="max-w-[260px]">
+                              {c.trackedOn.map((s) => s.websiteName).join(", ")}
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </TableCell>
                     <TableCell className="text-muted-foreground text-sm">
                       {new Date(c.createdAt).toLocaleDateString()}
                     </TableCell>

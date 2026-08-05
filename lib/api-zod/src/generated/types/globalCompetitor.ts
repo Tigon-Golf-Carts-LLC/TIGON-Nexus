@@ -5,6 +5,7 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { GlobalCompetitorTrackedSite } from './globalCompetitorTrackedSite';
 
 export interface GlobalCompetitor {
   id: number;
@@ -15,4 +16,6 @@ export interface GlobalCompetitor {
   /** @nullable */
   state: string | null;
   createdAt: Date;
+  /** Websites that already track this competitor's domain */
+  trackedOn: GlobalCompetitorTrackedSite[];
 }

@@ -6010,7 +6010,7 @@ components:
 
     GlobalCompetitor:
       type: object
-      required: [id, name, url, location, state, createdAt]
+      required: [id, name, url, location, state, createdAt, trackedOn]
       properties:
         id:
           type: integer
@@ -6025,6 +6025,20 @@ components:
         createdAt:
           type: string
           format: date-time
+        trackedOn:
+          type: array
+          description: Websites that already track this competitor's domain
+          items:
+            $ref: "#/components/schemas/GlobalCompetitorTrackedSite"
+
+    GlobalCompetitorTrackedSite:
+      type: object
+      required: [websiteId, websiteName]
+      properties:
+        websiteId:
+          type: integer
+        websiteName:
+          type: string
 
     GlobalCompetitorInput:
       type: object

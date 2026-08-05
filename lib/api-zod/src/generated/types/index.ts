@@ -166,6 +166,7 @@ export * from './globalCompetitorInput';
 export * from './globalCompetitorsImportInput';
 export * from './globalCompetitorsImportInputRowsItem';
 export * from './globalCompetitorsImportResult';
+export * from './globalCompetitorTrackedSite';
 export * from './globalCompetitorUpdate';
 export * from './healthStatus';
 export * from './integrityCadence';

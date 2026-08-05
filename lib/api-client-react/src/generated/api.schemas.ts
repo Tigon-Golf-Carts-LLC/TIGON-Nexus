@@ -1588,6 +1588,11 @@ export interface PriorityKeyword {
   createdAt: string;
 }
 
+export interface GlobalCompetitorTrackedSite {
+  websiteId: number;
+  websiteName: string;
+}
+
 export interface GlobalCompetitor {
   id: number;
   name: string;
@@ -1597,6 +1602,8 @@ export interface GlobalCompetitor {
   /** @nullable */
   state: string | null;
   createdAt: string;
+  /** Websites that already track this competitor's domain */
+  trackedOn: GlobalCompetitorTrackedSite[];
 }
 
 export interface GlobalCompetitorInput {
