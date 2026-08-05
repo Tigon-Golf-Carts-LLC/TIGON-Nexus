@@ -23,6 +23,9 @@ const hoisted = vi.hoisted(() => ({
   // Rows returned by the "existing competitors" select ({ url } projection).
   existing: [] as { url: string }[],
   inserted: [] as Record<string, unknown>[],
+  // Hostnames the fake DB treats as already present at insert time — simulates
+  // a concurrent import winning the race (onConflictDoNothing drops the row).
+  conflictHostnames: new Set<string>(),
   nextId: 100,
 }));
 
@@ -38,22 +41,29 @@ vi.mock("@workspace/db", () => {
       }),
     }),
     insert: (_table: unknown) => ({
-      values: (vals: Record<string, unknown>[] | Record<string, unknown>) => ({
-        returning: async (): Promise<CompetitorRow[]> => {
+      values: (vals: Record<string, unknown>[] | Record<string, unknown>) => {
+        const returning = async (): Promise<CompetitorRow[]> => {
           const list = Array.isArray(vals) ? vals : [vals];
-          return list.map((v) => {
-            hoisted.inserted.push(v);
-            return {
-              id: hoisted.nextId++,
-              name: String(v.name),
-              url: String(v.url),
-              location: (v.location as string | null) ?? null,
-              state: (v.state as string | null) ?? null,
-              createdAt: new Date("2026-08-05T00:00:00Z"),
-            };
-          });
-        },
-      }),
+          return list
+            .filter((v) => !hoisted.conflictHostnames.has(String(v.hostname)))
+            .map((v) => {
+              hoisted.inserted.push(v);
+              return {
+                id: hoisted.nextId++,
+                name: String(v.name),
+                url: String(v.url),
+                hostname: String(v.hostname),
+                location: (v.location as string | null) ?? null,
+                state: (v.state as string | null) ?? null,
+                createdAt: new Date("2026-08-05T00:00:00Z"),
+              };
+            });
+        };
+        return {
+          returning,
+          onConflictDoNothing: (_target?: unknown) => ({ returning }),
+        };
+      },
     }),
     update: () => ({ set: () => ({ where: () => ({ returning: async () => [] }) }) }),
     delete: () => ({ where: () => ({ returning: async () => [] }) }),
@@ -109,6 +119,7 @@ async function startServer(): Promise<string> {
 beforeEach(async () => {
   hoisted.existing = [];
   hoisted.inserted = [];
+  hoisted.conflictHostnames = new Set();
   writeAuditLog.mockClear();
   baseUrl = await startServer();
 });
@@ -202,6 +213,24 @@ describe("POST /global-competitors/import", () => {
     expect(nothing.body.added).toBe(0);
     expect(hoisted.inserted).toHaveLength(0);
     expect(writeAuditLog).not.toHaveBeenCalled();
+  });
+
+  it("reports rows dropped by the DB unique index (concurrent import race) as skipped", async () => {
+    // Neither hostname is visible to the pre-insert read, but a concurrent
+    // import wins the race for raced.com — the DB drops it via
+    // onConflictDoNothing and it must show up as skipped, not added.
+    hoisted.conflictHostnames = new Set(["raced.com"]);
+    const { body } = await post([
+      { name: "Raced", url: "https://raced.com" },
+      { name: "Fresh", url: "https://fresh.com" },
+    ]);
+    expect(body).toEqual({ added: 1, skipped: 1, skippedHostnames: ["raced.com"] });
+    expect(hoisted.inserted.map((r) => r.name)).toEqual(["Fresh"]);
+  });
+
+  it("stores the normalized hostname on inserted rows", async () => {
+    await post([{ name: "Alpha", url: "https://WWW.Alpha.com/page" }]);
+    expect(hoisted.inserted[0].hostname).toBe("alpha.com");
   });
 
   it("rejects a malformed body with 400", async () => {

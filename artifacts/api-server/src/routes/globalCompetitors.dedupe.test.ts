@@ -11,6 +11,9 @@ import type { AddressInfo } from "node:net";
 const hoisted = vi.hoisted(() => ({
   existing: [] as { url: string }[],
   inserted: [] as Record<string, unknown>[],
+  // Hostnames the fake DB treats as already present at insert time — simulates
+  // a concurrent add winning the race (onConflictDoNothing returns no row).
+  conflictHostnames: new Set<string>(),
   nextId: 100,
 }));
 
@@ -25,8 +28,9 @@ vi.mock("@workspace/db", () => {
       }),
     }),
     insert: (_table: unknown) => ({
-      values: (vals: Record<string, unknown>) => ({
-        returning: async () => {
+      values: (vals: Record<string, unknown>) => {
+        const returning = async () => {
+          if (hoisted.conflictHostnames.has(String(vals.hostname))) return [];
           const row = {
             id: hoisted.nextId++,
             createdAt: new Date("2026-08-05T00:00:00Z"),
@@ -36,8 +40,12 @@ vi.mock("@workspace/db", () => {
           };
           hoisted.inserted.push(row);
           return [row];
-        },
-      }),
+        };
+        return {
+          returning,
+          onConflictDoNothing: (_target?: unknown) => ({ returning }),
+        };
+      },
     }),
     update: () => ({ set: () => ({ where: () => ({ returning: async () => [] }) }) }),
     delete: () => ({ where: () => Promise.resolve() }),
@@ -68,9 +76,26 @@ import globalCompetitorsRouter from "./globalCompetitors";
 let baseUrl: string;
 let server: ReturnType<express.Express["listen"]>;
 
+describe("POST /global-competitors — insert race", () => {
+  it("returns 409 when the DB unique index drops the row (concurrent add race)", async () => {
+    // The pre-insert read sees nothing, but a concurrent request inserts the
+    // same hostname first — onConflictDoNothing returns no row, so the route
+    // must answer 409 instead of pretending it was created.
+    hoisted.conflictHostnames = new Set(["racedcarts.com"]);
+    const res = await fetch(`${baseUrl}/global-competitors`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Raced Carts", url: "https://racedcarts.com" }),
+    });
+    expect(res.status).toBe(409);
+    expect(hoisted.inserted).toHaveLength(0);
+  });
+});
+
 beforeEach(async () => {
   hoisted.existing = [];
   hoisted.inserted = [];
+  hoisted.conflictHostnames = new Set();
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {

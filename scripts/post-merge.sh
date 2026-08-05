@@ -4,4 +4,7 @@ set -e
 # interactive prompt like "remove modules dir?" would otherwise abort setup).
 export CI=true
 pnpm install --frozen-lockfile
+# Backfill migrations that must run BEFORE drizzle push (push cannot add a
+# NOT NULL column or a unique index to a populated table non-interactively).
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migrations/global-competitors-hostname.sql
 pnpm --filter db push-force

@@ -113,16 +113,28 @@ router.post("/global-competitors", requireAuth, requireAnalyst, async (req, res)
       return;
     }
 
+    // The DB-level unique index on hostname is the real guard: if another
+    // request inserts the same business between our read check and this
+    // insert, onConflictDoNothing returns no row and we report the 409.
     const [created] = await db
       .insert(globalCompetitorsTable)
       .values({
         name: name.trim(),
         url: normalizeUrl(url),
+        hostname: host,
         location: location?.trim() || null,
         state: state?.trim() || null,
         createdByUserId: req.userId ?? null,
       })
+      .onConflictDoNothing({ target: globalCompetitorsTable.hostname })
       .returning();
+
+    if (!created) {
+      res.status(409).json({
+        error: `A competitor with the website "${host}" is already in the directory`,
+      });
+      return;
+    }
 
     await writeAuditLog({
       actorUserId: req.userId ?? null,
@@ -184,6 +196,7 @@ router.post("/global-competitors/import", requireAuth, requireAnalyst, async (re
       toInsert.push({
         name: row.name.trim(),
         url: normalizeUrl(row.url),
+        hostname: host,
         location: row.location?.trim() || null,
         state: row.state?.trim() || null,
         createdByUserId: req.userId ?? null,
@@ -192,8 +205,23 @@ router.post("/global-competitors/import", requireAuth, requireAnalyst, async (re
 
     let added = 0;
     if (toInsert.length > 0) {
-      const created = await db.insert(globalCompetitorsTable).values(toInsert).returning();
+      // onConflictDoNothing + the unique hostname index closes the race where
+      // a concurrent import or manual add inserts a hostname after our read
+      // check above — conflicting rows are dropped by the DB and reported as
+      // skipped instead of duplicated or blowing up the whole batch.
+      const created = await db
+        .insert(globalCompetitorsTable)
+        .values(toInsert)
+        .onConflictDoNothing({ target: globalCompetitorsTable.hostname })
+        .returning();
       added = created.length;
+
+      if (added < toInsert.length) {
+        const insertedHosts = new Set(created.map((c) => c.hostname));
+        for (const row of toInsert) {
+          if (!insertedHosts.has(row.hostname)) skippedHostnames.push(row.hostname);
+        }
+      }
 
       await writeAuditLog({
         actorUserId: req.userId ?? null,
@@ -242,7 +270,16 @@ router.patch(
         updatedAt: new Date(),
       };
       if (parsed.data.name !== undefined) patch.name = parsed.data.name.trim();
-      if (parsed.data.url !== undefined) patch.url = normalizeUrl(parsed.data.url);
+      if (parsed.data.url !== undefined) {
+        // Keep the dedupe hostname column in sync with the edited URL.
+        const host = hostnameOf(parsed.data.url);
+        if (!host) {
+          res.status(400).json({ error: "Invalid website URL" });
+          return;
+        }
+        patch.url = normalizeUrl(parsed.data.url);
+        patch.hostname = host;
+      }
       if (parsed.data.location !== undefined) patch.location = parsed.data.location?.trim() || null;
       if (parsed.data.state !== undefined) patch.state = parsed.data.state?.trim() || null;
 
@@ -264,6 +301,13 @@ router.patch(
 
       res.json(formatCompetitor(updated, await loadTrackedSitesByDomain()));
     } catch (err) {
+      // Unique hostname index: editing a URL into another entry's hostname.
+      if ((err as { code?: string })?.code === "23505") {
+        res.status(409).json({
+          error: "A competitor with that website is already in the directory",
+        });
+        return;
+      }
       req.log.error({ err }, "Failed to update global competitor");
       res.status(500).json({ error: "Internal server error" });
     }

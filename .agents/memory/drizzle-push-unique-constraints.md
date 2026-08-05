@@ -12,3 +12,4 @@ description: Why drizzle-kit push prompts interactively about unique constraints
 - Table-level `unique("name")` that keeps re-prompting even when the constraint exists: convert schema to `uniqueIndex("name")` and swap the DB constraint for a same-name unique index (drop constraint + create unique index).
 - Post-merge script needs `export CI=true` (pnpm prompts abort on no TTY otherwise).
 - Verify with `CI=true pnpm --filter db push-force </dev/null` → must end with "Changes applied"/no prompt.
+- Adding a NOT NULL column + unique index to a populated table: push can't do it non-interactively. Pattern: idempotent `DO $$` SQL file in `scripts/migrations/` run via psql in post-merge BEFORE push (add nullable col → backfill → dedupe keep-first → SET NOT NULL → CREATE UNIQUE INDEX IF NOT EXISTS), so push then sees no diff.
