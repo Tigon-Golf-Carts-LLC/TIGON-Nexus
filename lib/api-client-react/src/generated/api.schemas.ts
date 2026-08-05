@@ -2079,6 +2079,13 @@ export interface SerpRecommendation {
   createdAt: string;
 }
 
+export interface SerpRunContextSummary {
+  focusKeywords: number;
+  declinedPlays: number;
+  completedSteps: number;
+  hasStrategyNotes: boolean;
+}
+
 export interface SerpRecommendationRun {
   id: number;
   /** @nullable */
@@ -2088,6 +2095,7 @@ export interface SerpRecommendationRun {
   outputTokens?: number;
   costUsd: number;
   triggeredBy?: string;
+  contextSummary?: null | SerpRunContextSummary;
   createdAt: string;
 }
 

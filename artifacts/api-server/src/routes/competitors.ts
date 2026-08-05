@@ -1101,6 +1101,7 @@ function formatSerpRun(r: NonNullable<Awaited<ReturnType<typeof latestSerpRun>>>
     outputTokens: r.outputTokens,
     costUsd: Number(r.costUsd),
     triggeredBy: r.triggeredBy,
+    contextSummary: r.contextSummary ?? null,
     createdAt: r.createdAt.toISOString(),
   };
 }

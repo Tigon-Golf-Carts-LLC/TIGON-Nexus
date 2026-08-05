@@ -2442,6 +2442,21 @@ export default function ShareOfVoice() {
                 ? ` · last run ${format(parseISO(recommendations.run.createdAt), "MMM d, yyyy h:mm a")}`
                 : ""}
             </CardDescription>
+            {recommendations?.run?.contextSummary && (
+              <p className="text-xs text-muted-foreground" data-testid="text-run-context-summary">
+                Generated using{" "}
+                {recommendations.run.contextSummary.focusKeywords} focus keyword
+                {recommendations.run.contextSummary.focusKeywords === 1 ? "" : "s"},{" "}
+                {recommendations.run.contextSummary.declinedPlays} declined play
+                {recommendations.run.contextSummary.declinedPlays === 1 ? "" : "s"},{" "}
+                {recommendations.run.contextSummary.completedSteps} completed task
+                {recommendations.run.contextSummary.completedSteps === 1 ? "" : "s"}
+                {recommendations.run.contextSummary.hasStrategyNotes
+                  ? ", and your team's strategy notes"
+                  : " — no strategy notes were saved at the time"}
+                .
+              </p>
+            )}
           </div>
           {canEdit && (
             <Button

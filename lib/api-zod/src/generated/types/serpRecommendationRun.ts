@@ -5,6 +5,7 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { SerpRunContextSummary } from './serpRunContextSummary';
 
 export interface SerpRecommendationRun {
   id: number;
@@ -15,5 +16,6 @@ export interface SerpRecommendationRun {
   outputTokens?: number;
   costUsd: number;
   triggeredBy?: string;
+  contextSummary?: null | SerpRunContextSummary;
   createdAt: string;
 }

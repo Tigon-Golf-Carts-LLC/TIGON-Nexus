@@ -310,6 +310,7 @@ export * from './serpRecommendations';
 export * from './serpRecommendationsGenerateResult';
 export * from './serpRecommendationStep';
 export * from './serpRecommendationStepActionType';
+export * from './serpRunContextSummary';
 export * from './serpStrategyNotes';
 export * from './serpTrackingRunResult';
 export * from './shareOfVoice';

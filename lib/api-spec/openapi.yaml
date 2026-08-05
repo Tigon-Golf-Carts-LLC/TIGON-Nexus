@@ -6719,8 +6719,25 @@ components:
           type: number
         triggeredBy:
           type: string
+        contextSummary:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/SerpRunContextSummary"
         createdAt:
           type: string
+
+    SerpRunContextSummary:
+      type: object
+      required: [focusKeywords, declinedPlays, completedSteps, hasStrategyNotes]
+      properties:
+        focusKeywords:
+          type: integer
+        declinedPlays:
+          type: integer
+        completedSteps:
+          type: integer
+        hasStrategyNotes:
+          type: boolean
 
     SerpRecommendations:
       type: object

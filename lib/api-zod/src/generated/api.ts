@@ -1468,6 +1468,12 @@ export const GetSerpRecommendationsResponse = zod.object({
   "outputTokens": zod.number().optional(),
   "costUsd": zod.number(),
   "triggeredBy": zod.string().optional(),
+  "contextSummary": zod.union([zod.null(),zod.object({
+  "focusKeywords": zod.number(),
+  "declinedPlays": zod.number(),
+  "completedSteps": zod.number(),
+  "hasStrategyNotes": zod.boolean()
+})]).optional(),
   "createdAt": zod.string()
 })])
 })
@@ -1517,6 +1523,12 @@ export const GenerateSerpRecommendationsResponse = zod.object({
   "outputTokens": zod.number().optional(),
   "costUsd": zod.number(),
   "triggeredBy": zod.string().optional(),
+  "contextSummary": zod.union([zod.null(),zod.object({
+  "focusKeywords": zod.number(),
+  "declinedPlays": zod.number(),
+  "completedSteps": zod.number(),
+  "hasStrategyNotes": zod.boolean()
+})]).optional(),
   "createdAt": zod.string()
 })]),
   "cached": zod.boolean()

@@ -41,6 +41,16 @@ export const aiInsightPriorityEnum = pgEnum("ai_insight_priority", [
   "low",
 ]);
 
+// Snapshot of the strategy-context inputs available to the AI when a run was
+// generated. Stored on ai_runs so the UI can show "Generated using N focus
+// keywords, N declined plays, N completed tasks…" transparency for the run.
+export type AiRunContextSummary = {
+  focusKeywords: number;
+  declinedPlays: number;
+  completedSteps: number;
+  hasStrategyNotes: boolean;
+};
+
 export type AiActionStep = {
   step: string;
   detail: string;
@@ -70,6 +80,9 @@ export const aiRunsTable = pgTable("ai_runs", {
   costUsd: numeric("cost_usd", { precision: 10, scale: 6 }).notNull().default("0"),
   insightCount: integer("insight_count").notNull().default(0),
   triggeredBy: text("triggered_by").notNull().default("manual"),
+  // What the AI knew when it generated this run (strategy-context counts).
+  // Null for runs recorded before this column existed.
+  contextSummary: jsonb("context_summary").$type<AiRunContextSummary | null>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

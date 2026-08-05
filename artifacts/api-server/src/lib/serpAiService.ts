@@ -584,6 +584,13 @@ export async function generateSerpRecommendations(
           costUsd: costUsd.toFixed(6),
           insightCount: rawRankings.length + rawSnippets.length + rawAiOverviews.length,
           triggeredBy: `${triggeredBy}:serp`,
+          // Transparency: record what strategy context the AI saw for this run.
+          contextSummary: {
+            focusKeywords: context.focusKeywords.size,
+            declinedPlays: context.declines.length,
+            completedSteps: context.completions.length,
+            hasStrategyNotes: context.strategyNotes != null,
+          },
         })
         .returning();
 
