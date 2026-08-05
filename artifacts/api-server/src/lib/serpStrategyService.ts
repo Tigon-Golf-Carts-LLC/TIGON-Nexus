@@ -74,6 +74,22 @@ export async function setPageFocusKeyword(
   return row ?? null;
 }
 
+// ── Completed steps ───────────────────────────────────────────────────────────
+
+/**
+ * List all checked-off action steps for a website, newest first. Fed into AI
+ * generation so completed work is never re-recommended.
+ */
+export async function listStepCompletions(
+  websiteId: number,
+): Promise<SerpRecommendationStepCompletion[]> {
+  return db
+    .select()
+    .from(serpRecommendationStepCompletionsTable)
+    .where(eq(serpRecommendationStepCompletionsTable.websiteId, websiteId))
+    .orderBy(desc(serpRecommendationStepCompletionsTable.completedAt));
+}
+
 // ── Declines ──────────────────────────────────────────────────────────────────
 
 /**
@@ -228,11 +244,7 @@ export async function buildStrategyNotesMarkdown(websiteId: number): Promise<str
     db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) }),
     listPageFocusKeywords(websiteId),
     listDeclines(websiteId),
-    db
-      .select()
-      .from(serpRecommendationStepCompletionsTable)
-      .where(eq(serpRecommendationStepCompletionsTable.websiteId, websiteId))
-      .orderBy(desc(serpRecommendationStepCompletionsTable.completedAt)),
+    listStepCompletions(websiteId),
   ]);
 
   const domain = website?.domain ?? `website #${websiteId}`;

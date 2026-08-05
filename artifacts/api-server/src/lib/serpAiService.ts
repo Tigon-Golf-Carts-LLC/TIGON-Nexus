@@ -11,7 +11,7 @@ import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
 import { getKeywordRankings } from "./serpService";
 import { listWebsitePages } from "./sitemapService";
-import { getFocusKeywordsMap, listDeclines } from "./serpStrategyService";
+import { getFocusKeywordsMap, listDeclines, listStepCompletions } from "./serpStrategyService";
 import { GenerationInProgressError, estimateCostUsd } from "./aiService";
 
 const MODEL = "claude-sonnet-4-6";
@@ -63,6 +63,8 @@ async function buildSerpContext(
   keywordIdByText: Map<string, number>;
   focusKeywords: Map<string, string>;
   declines: Awaited<ReturnType<typeof listDeclines>>;
+  completions: Awaited<ReturnType<typeof listStepCompletions>>;
+  strategyNotes: string | null;
 } | null> {
   const rankings = await getKeywordRankings(websiteId);
   if (!rankings || rankings.rows.length === 0) return null;
@@ -103,12 +105,23 @@ async function buildSerpContext(
     .slice(0, MAX_PAGES_IN_CONTEXT)
     .map((p) => ({ url: p.url, title: p.title }));
 
-  const [focusKeywords, declines] = await Promise.all([
+  const [focusKeywords, declines, completions, website] = await Promise.all([
     getFocusKeywordsMap(websiteId),
     listDeclines(websiteId),
+    listStepCompletions(websiteId),
+    db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) }),
   ]);
 
-  return { domain: rankings.domain, keywords, pages, keywordIdByText, focusKeywords, declines };
+  return {
+    domain: rankings.domain,
+    keywords,
+    pages,
+    keywordIdByText,
+    focusKeywords,
+    declines,
+    completions,
+    strategyNotes: website?.strategyNotes?.trim() || null,
+  };
 }
 
 // ── Prompt + parsing ─────────────────────────────────────────────────────────
@@ -160,6 +173,8 @@ function buildPrompt(
   pages: PageContext[],
   focusKeywords: Map<string, string>,
   declines: Awaited<ReturnType<typeof listDeclines>>,
+  completions: Awaited<ReturnType<typeof listStepCompletions>>,
+  strategyNotes: string | null,
 ): string {
   const pageInventoryBlock =
     pages.length > 0
@@ -171,13 +186,22 @@ ${JSON.stringify(pages)}`
 
   const focusKeywordsBlock =
     focusKeywords.size > 0
-      ? `\n\nFOCUS KEYWORDS — PAGE OWNERSHIP CONSTRAINTS: The following pages have a focus keyword locked by the team. You MUST NOT change the primary topic or title intent of these pages away from their locked focus keyword. For these pages, only recommend ADDING content (new sections, FAQ entries, structured data, internal links) that REINFORCES the locked focus keyword — not replacing the page's current focus:\n${[...focusKeywords.entries()].map(([url, kw]) => `  ${url} → locked focus keyword: "${kw}"`).join("\n")}`
+      ? `\n\nFOCUS KEYWORDS — PAGE OWNERSHIP CONSTRAINTS: The following pages have a focus keyword locked by the team. You MUST NOT change the primary topic or title intent of these pages away from their locked focus keyword. For these pages, only recommend ADDING content (new sections, FAQ entries, structured data, internal links) that REINFORCES the locked focus keyword — not replacing the page's current focus:\n${[...focusKeywords.entries()].slice(0, 100).map(([url, kw]) => `  ${url.slice(0, 300)} → locked focus keyword: "${kw.slice(0, 120)}"`).join("\n")}`
       : "";
 
   const declinesBlock =
     declines.length > 0
-      ? `\n\nPREVIOUSLY DECLINED RECOMMENDATIONS — DO NOT REPEAT THESE PLAYS: The team declined the following approaches. For each keyword listed, you MUST produce a DIFFERENT strategy that avoids the declined approach and explicitly respects the stated reason. These keywords are still priorities — take a fresh angle:\n${declines.slice(0, 30).map((d) => `  Keyword: "${d.keyword}" | Declined: ${d.suggestedTitle ?? d.targetPageUrl ?? "general recommendation"} | Reason: ${d.reason}`).join("\n")}`
+      ? `\n\nPREVIOUSLY DECLINED RECOMMENDATIONS — DO NOT REPEAT THESE PLAYS: The team declined the following approaches. For each keyword listed, you MUST produce a DIFFERENT strategy that avoids the declined approach and explicitly respects the stated reason. These keywords are still priorities — take a fresh angle:\n${declines.slice(0, 30).map((d) => `  Keyword: "${d.keyword.slice(0, 120)}" | Declined: ${(d.suggestedTitle ?? d.targetPageUrl ?? "general recommendation").slice(0, 200)} | Reason: ${d.reason.replace(/\n/g, " ").slice(0, 300)}`).join("\n")}`
       : "";
+
+  const completionsBlock =
+    completions.length > 0
+      ? `\n\nCOMPLETED WORK LOG — DO NOT RE-RECOMMEND THESE STEPS: The team has already executed the following action steps. You MUST NOT recommend the same tactical execution again for these keywords. Instead, build on top of the completed work — recommend the NEXT move (e.g. if a page was created, recommend strengthening or promoting it; if a title was updated, recommend content depth or internal links):\n${completions.slice(0, 40).map((c) => `  [${c.completedAt.toISOString().slice(0, 10)}] Keyword: "${c.keyword.slice(0, 120)}" | Done (${c.actionType ?? "update"}): ${c.stepText.replace(/\n/g, " ").slice(0, 200)}`).join("\n")}`
+      : "";
+
+  const strategyNotesBlock = strategyNotes
+    ? `\n\nTEAM STRATEGY NOTES — ANALYSIS CONTEXT: The team maintains these free-form strategy notes for this site. Treat them as authoritative business context and constraints — align every recommendation with them:\n${strategyNotes.slice(0, 4000)}`
+    : "";
 
   return `You are a senior SEO strategist for Tigon Golf Carts, working on the site "${domain}". Below is live Google SERP data (pulled from DataForSEO) for our priority keywords: our current organic position, each named competitor's position, the best-ranked competitor, and which SERP features (AI overview, featured snippet, etc.) are present and who owns them. A position of null means not ranking in the top 100.
 
@@ -230,7 +254,7 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
   ]
 }
 
-Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${focusKeywordsBlock}${declinesBlock}
+Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${focusKeywordsBlock}${declinesBlock}${completionsBlock}${strategyNotesBlock}
 
 DATA:
 ${JSON.stringify({ domain, keywords })}`;
@@ -486,7 +510,15 @@ export async function generateSerpRecommendations(
       throw new NoSerpDataError();
     }
 
-    const prompt = buildPrompt(context.domain, context.keywords, context.pages, context.focusKeywords, context.declines);
+    const prompt = buildPrompt(
+      context.domain,
+      context.keywords,
+      context.pages,
+      context.focusKeywords,
+      context.declines,
+      context.completions,
+      context.strategyNotes,
+    );
     const knownPageUrls = new Set(context.pages.map((p) => p.url));
     const message = await anthropic.messages.create({
       model: MODEL,
