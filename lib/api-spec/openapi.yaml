@@ -480,6 +480,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/Website"
 
+  /websites/{websiteId}/mark-seen:
+    patch:
+      operationId: markWebsiteSeen
+      tags: [websites]
+      summary: Replace the "New — Unreviewed" tag with "Seen" once the asset has been opened
+      parameters:
+        - name: websiteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+
   /websites/{websiteId}/metrics:
     get:
       operationId: getWebsiteMetrics

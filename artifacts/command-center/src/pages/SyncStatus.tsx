@@ -136,10 +136,12 @@ export default function SyncStatus() {
           <h1 className="text-3xl font-bold tracking-tight">Sync Status</h1>
           <p className="text-muted-foreground mt-2">Monitor background jobs, data ingestion, and API quotas.</p>
         </div>
-        <Button onClick={() => handleTrigger("all")} disabled={triggerSync.isPending || isSyncing}>
-          <Play className="h-4 w-4 mr-2" />
-          Trigger Full Sync
-        </Button>
+        {isAdmin && (
+          <Button onClick={() => handleTrigger("all")} disabled={triggerSync.isPending || isSyncing}>
+            <Play className="h-4 w-4 mr-2" />
+            Trigger Full Sync
+          </Button>
+        )}
       </div>
 
       <Card>

@@ -481,6 +481,60 @@ export const ToggleWebsiteStarResponse = zod.object({
 
 
 /**
+ * @summary Replace the "New — Unreviewed" tag with "Seen" once the asset has been opened
+ */
+export const MarkWebsiteSeenParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+export const MarkWebsiteSeenResponse = zod.object({
+  "id": zod.number(),
+  "domain": zod.string(),
+  "displayName": zod.string().nullish(),
+  "starred": zod.boolean(),
+  "healthScore": zod.number().describe('0-100 health score'),
+  "dataStatus": zod.enum(['synced', 'syncing', 'error', 'pending', 'new']),
+  "clicks7d": zod.number(),
+  "impressions7d": zod.number(),
+  "ctr7d": zod.number().describe('Click-through rate as a percentage'),
+  "avgPosition7d": zod.number(),
+  "sessions7d": zod.number().nullish(),
+  "clicksChange": zod.number().describe('Percentage change vs previous period'),
+  "impressionsChange": zod.number(),
+  "sessionsChange": zod.number().nullish(),
+  "lastSynced": zod.coerce.date().nullish(),
+  "tags": zod.array(zod.string()).optional(),
+  "gscPropertyUrl": zod.string().nullish(),
+  "ga4PropertyId": zod.string().nullish(),
+  "bingSiteUrl": zod.string().nullish(),
+  "yandexHostId": zod.string().nullish(),
+  "bingClicks7d": zod.number().nullish(),
+  "bingImpressions7d": zod.number().nullish(),
+  "yandexClicks7d": zod.number().nullish(),
+  "yandexImpressions7d": zod.number().nullish(),
+  "cfRequests7d": zod.number().nullish(),
+  "cfThreatsBlocked7d": zod.number().nullish(),
+  "cfCachePercent": zod.number().nullish(),
+  "cfBotPercent": zod.number().nullish(),
+  "youtubeChannelId": zod.string().nullish(),
+  "ytSubscribers": zod.number().nullish(),
+  "ytViews28d": zod.number().nullish(),
+  "ytWatchHours28d": zod.number().nullish(),
+  "ytVideos": zod.number().nullish(),
+  "merchantCenterId": zod.string().nullish(),
+  "mcProductsActive": zod.number().nullish(),
+  "mcProductsDisapproved": zod.number().nullish(),
+  "mcProductsPending": zod.number().nullish(),
+  "twilioPhoneNumber": zod.string().nullish().describe('E.164 phone number assigned to this asset for Twilio call tracking'),
+  "strategyNotes": zod.string().nullish().describe('Free-form strategy notes written by the team for this asset'),
+  "instructions": zod.string().nullish().describe('Specific instructions for the team to follow for this asset'),
+  "mcShoppingClicks7d": zod.number().nullish(),
+  "mcShoppingImpressions7d": zod.number().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Get time-series metrics for a website (last 28 days by default)
  */
 export const GetWebsiteMetricsParams = zod.object({

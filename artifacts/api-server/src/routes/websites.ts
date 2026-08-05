@@ -279,6 +279,44 @@ router.patch("/websites/:websiteId/star", requireAuth, async (req, res) => {
   }
 });
 
+// Opening an asset's detail page marks it as seen: the discovery engine tags
+// new domains "New — Unreviewed"; the first visit swaps that for "Seen".
+// Idempotent — sites without the tag are returned unchanged.
+router.patch("/websites/:websiteId/mark-seen", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.params.websiteId);
+
+    const website = await db.query.websitesTable.findFirst({
+      where: eq(websitesTable.id, websiteId),
+    });
+
+    if (!website) {
+      res.status(404).json({ error: "Website not found" });
+      return;
+    }
+
+    const tags = website.tags ?? [];
+    if (!tags.includes("New — Unreviewed")) {
+      res.json(formatWebsite(website));
+      return;
+    }
+
+    const nextTags = tags.filter((t) => t !== "New — Unreviewed");
+    if (!nextTags.includes("Seen")) nextTags.push("Seen");
+
+    const [updated] = await db
+      .update(websitesTable)
+      .set({ tags: nextTags, updatedAt: new Date() })
+      .where(eq(websitesTable.id, websiteId))
+      .returning();
+
+    res.json(formatWebsite(updated));
+  } catch (err) {
+    req.log.error({ err }, "Failed to mark website seen");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/websites/:websiteId/metrics", requireAuth, async (req, res) => {
   try {
     const websiteId = Number(req.params.websiteId);

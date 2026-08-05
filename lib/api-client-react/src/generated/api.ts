@@ -1687,6 +1687,76 @@ export const useToggleWebsiteStar = <TError = ErrorType<unknown>,
       return useMutation(getToggleWebsiteStarMutationOptions(options));
     }
 
+export const getMarkWebsiteSeenUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/mark-seen`
+}
+
+/**
+ * @summary Replace the "New — Unreviewed" tag with "Seen" once the asset has been opened
+ */
+export const markWebsiteSeen = async (websiteId: number, options?: RequestInit): Promise<Website> => {
+
+  return customFetch<Website>(getMarkWebsiteSeenUrl(websiteId),
+  {
+    ...options,
+    method: 'PATCH'
+
+
+  }
+);}
+
+
+
+
+export const getMarkWebsiteSeenMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markWebsiteSeen>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markWebsiteSeen>>, TError,{websiteId: number}, TContext> => {
+
+const mutationKey = ['markWebsiteSeen'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markWebsiteSeen>>, {websiteId: number}> = (props) => {
+          const {websiteId} = props ?? {};
+
+          return  markWebsiteSeen(websiteId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkWebsiteSeenMutationResult = NonNullable<Awaited<ReturnType<typeof markWebsiteSeen>>>
+
+    export type MarkWebsiteSeenMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Replace the "New — Unreviewed" tag with "Seen" once the asset has been opened
+ */
+export const useMarkWebsiteSeen = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markWebsiteSeen>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markWebsiteSeen>>,
+        TError,
+        {websiteId: number},
+        TContext
+      > => {
+      return useMutation(getMarkWebsiteSeenMutationOptions(options));
+    }
+
 export const getGetWebsiteMetricsUrl = (websiteId: number,) => {
 
 

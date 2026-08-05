@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { 
   useGetWebsite, 
@@ -14,6 +14,8 @@ import {
   useGetWebsiteMerchant,
   getGetWebsiteMerchantQueryKey,
   useToggleWebsiteStar,
+  useMarkWebsiteSeen,
+  getListWebsitesQueryKey,
   useSetTwilioNumber,
   useGetMe,
   useListConnections,
@@ -79,6 +81,24 @@ export default function WebsiteDetail() {
   const { data: detail, isLoading: isLoadingWebsite } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) }
   });
+
+  // Opening an asset counts as seeing it: swap the "New — Unreviewed" tag for
+  // "Seen" the first time the detail page loads with that tag present.
+  const markSeen = useMarkWebsiteSeen();
+  const detailTags = detail?.website?.tags;
+  useEffect(() => {
+    if (!id || !detailTags?.includes("New — Unreviewed") || markSeen.isPending) return;
+    markSeen.mutate(
+      { websiteId: id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetWebsiteQueryKey(id) });
+          queryClient.invalidateQueries({ queryKey: getListWebsitesQueryKey() });
+        },
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, detailTags]);
 
   const { data: metrics, isLoading: isLoadingMetrics } = useGetWebsiteMetrics(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteMetricsQueryKey(id) }

@@ -11,6 +11,7 @@ import {
   useMarkAssetReviewed,
   useClearAssetReview,
   useMarkAssetsReviewedBulk,
+  useTriggerSync,
   type Website,
 } from "@workspace/api-client-react";
 import { gscHealth, HealthCell } from "@/components/HealthCell";
@@ -58,6 +59,7 @@ import {
   Activity,
   ShieldCheck,
   Radar,
+  RefreshCw,
   Trash2,
   Loader2,
   AlertTriangle,
@@ -192,6 +194,7 @@ export default function DigitalAssets() {
   });
 
   const runDiscovery = useRunDiscovery();
+  const triggerSync = useTriggerSync();
   const deleteWebsite = useDeleteWebsite();
 
   const { data: assetReviews = [] } = useListAssetReviews();
@@ -410,6 +413,31 @@ export default function DigitalAssets() {
 
   const clearSelection = () => setSelectedIds(new Set());
 
+  const handleSyncAll = () => {
+    triggerSync.mutate(
+      { data: { source: "all" } },
+      {
+        onSuccess: () => {
+          // Refresh statuses periodically-ish: an immediate invalidate picks up
+          // any fast updates; the rest arrive as the user revisits/refetches.
+          setTimeout(() => invalidateAssets(), 30_000);
+          toast({
+            title: "Sync started",
+            description:
+              "Pulling fresh data from Search Console, Analytics, and Cloudflare for every asset. Statuses will flip to \"synced\" as each site's data arrives — check back in a few minutes.",
+          });
+        },
+        onError: (err: unknown) => {
+          toast({
+            title: "Could not start sync",
+            description: err instanceof Error ? err.message : "Please try again.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
+
   const handleDiscover = () => {
     runDiscovery.mutate(undefined, {
       onSuccess: (result) => {
@@ -499,14 +527,28 @@ export default function DigitalAssets() {
           </p>
         </div>
         {isAdmin && (
-          <Button onClick={handleDiscover} disabled={runDiscovery.isPending}>
-            {runDiscovery.isPending ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Radar className="h-4 w-4 mr-2" />
-            )}
-            Discover from accounts
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={handleSyncAll}
+              disabled={triggerSync.isPending}
+            >
+              {triggerSync.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4 mr-2" />
+              )}
+              Sync all
+            </Button>
+            <Button onClick={handleDiscover} disabled={runDiscovery.isPending}>
+              {runDiscovery.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Radar className="h-4 w-4 mr-2" />
+              )}
+              Discover from accounts
+            </Button>
+          </div>
         )}
       </div>
 

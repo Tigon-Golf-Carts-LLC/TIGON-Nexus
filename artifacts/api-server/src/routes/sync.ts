@@ -45,6 +45,12 @@ router.get("/sync/status", requireAuth, async (req, res) => {
 
 router.post("/sync/trigger", requireAuth, async (req, res) => {
   try {
+    // Cost control: manual syncs hit external provider APIs (GSC, GA4,
+    // Cloudflare) portfolio-wide, so only admins may trigger them.
+    if (req.userRole !== "admin") {
+      res.status(403).json({ error: "Admin access required to trigger a sync" });
+      return;
+    }
     const { source } = req.body as { source: string; connectionId?: number };
 
     const validSources = ["google_search_console", "google_analytics", "cloudflare", "bing", "yandex", "all"];
