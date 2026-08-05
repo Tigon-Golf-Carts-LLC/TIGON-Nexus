@@ -277,6 +277,17 @@ async function buildStrategyContext(
     listDeclines(websiteId),
     listStepCompletions(websiteId),
   ]);
+  return buildStrategyContextFromData(teamNotes, focusKeywords, declines, completions);
+}
+
+// Pure assembly of the strategy block (exported for unit tests): applies the
+// size caps and truncation rules that keep the prompt bounded.
+export function buildStrategyContextFromData(
+  teamNotes: string | null,
+  focusKeywords: Awaited<ReturnType<typeof listPageFocusKeywords>>,
+  declines: Awaited<ReturnType<typeof listDeclines>>,
+  completions: Awaited<ReturnType<typeof listStepCompletions>>,
+): Record<string, unknown> | null {
   const notes = teamNotes?.trim() || null;
   if (!notes && focusKeywords.length === 0 && declines.length === 0 && completions.length === 0) {
     return null;
@@ -313,7 +324,7 @@ type RawInsight = {
   actionPlan?: Array<{ step?: string; detail?: string; expectedImpact?: string }>;
 };
 
-function buildPrompt(scope: Scope, context: Record<string, unknown>): string {
+export function buildPrompt(scope: Scope, context: Record<string, unknown>): string {
   const focus =
     scope === "portfolio"
       ? "the entire portfolio of websites, looking for cross-site patterns, trends, and the highest-leverage opportunities across all properties"

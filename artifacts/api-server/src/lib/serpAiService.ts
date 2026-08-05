@@ -167,7 +167,7 @@ export function resolveActionType(step: {
   return "update";
 }
 
-function buildPrompt(
+export function buildPrompt(
   domain: string,
   keywords: KeywordContext[],
   pages: PageContext[],
