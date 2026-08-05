@@ -24,4 +24,5 @@
 - [Prod DB replaced by dev copy](prod-data-loss-aug-2026.md) — republish reprovisioned prod DB from stale dev snapshot; OAuth tokens live only in prod; diagnose via microsecond-identical audit rows; fix via point-in-time restore.
 - [Ingestion watchdog](ingestion-watchdog.md) — zero-work runs alert only when work was DUE (not just configured); dedupe key omits date so open alerts don't re-fire; per-site try/catch is required or one failure hides the outage.
 - [Drizzle push & unique constraints](drizzle-push-unique-constraints.md) — push matches uniques by NAME and prompts on populated tables even with --force; rename `_key`→`_unique` or use uniqueIndex.
+- [SERP endpoint performance](serp-page-performance.md) — never load full snapshot history into Node (aggregate/date-filter in SQL); gzip middleware must exclude streamed CSV/downloads.
 - [Prod→dev data copy](prod-to-dev-data-copy.md) — jsonb_populate_recordset + FK topo-sort + ON CONFLICT DO NOTHING; unescape doubled CSV quotes from executeSql output before JSON.parse; skip tables with live dev writers.

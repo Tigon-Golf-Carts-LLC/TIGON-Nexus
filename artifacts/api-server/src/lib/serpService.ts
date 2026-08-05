@@ -423,20 +423,30 @@ export async function getShareOfVoice(websiteId: number): Promise<ShareOfVoiceRe
   const trackedEntities = [usDomain, ...competitorDomains];
   const keywordCount = keywords.length;
 
-  const snapshots = await db
-    .select()
+  // Aggregate in SQL — loading every historical snapshot row into memory made
+  // this endpoint scale linearly with history size (multi-second at ~66k rows).
+  const counts = await db
+    .select({
+      snapshotDate: serpRankSnapshotsTable.snapshotDate,
+      entityDomain: serpRankSnapshotsTable.entityDomain,
+      count: sql<number>`count(*)::int`,
+    })
     .from(serpRankSnapshotsTable)
-    .where(eq(serpRankSnapshotsTable.websiteId, websiteId))
-    .orderBy(asc(serpRankSnapshotsTable.snapshotDate));
+    .where(
+      and(
+        eq(serpRankSnapshotsTable.websiteId, websiteId),
+        inArray(serpRankSnapshotsTable.entityDomain, trackedEntities),
+        sql`${serpRankSnapshotsTable.position} <= ${TOP_N}`,
+      ),
+    )
+    .groupBy(serpRankSnapshotsTable.snapshotDate, serpRankSnapshotsTable.entityDomain);
 
   // date -> entityDomain -> count of keywords in top N
   const byDate = new Map<string, Map<string, number>>();
-  for (const s of snapshots) {
-    if (!trackedEntities.includes(s.entityDomain)) continue;
-    if (s.position == null || s.position > TOP_N) continue;
-    const m = byDate.get(s.snapshotDate) ?? new Map<string, number>();
-    m.set(s.entityDomain, (m.get(s.entityDomain) ?? 0) + 1);
-    byDate.set(s.snapshotDate, m);
+  for (const row of counts) {
+    const m = byDate.get(row.snapshotDate) ?? new Map<string, number>();
+    m.set(row.entityDomain, row.count);
+    byDate.set(row.snapshotDate, m);
   }
 
   const dates = [...byDate.keys()].sort();
@@ -505,28 +515,46 @@ export async function getKeywordRankings(
     })),
   ];
 
-  const snapshots = await db
-    .select()
+  // Only the latest snapshot date matters here — find it in SQL instead of
+  // loading the entire history (which grows without bound) into memory.
+  const [snapMax] = await db
+    .select({ d: sql<string | null>`max(${serpRankSnapshotsTable.snapshotDate})` })
     .from(serpRankSnapshotsTable)
-    .where(eq(serpRankSnapshotsTable.websiteId, websiteId))
-    .orderBy(asc(serpRankSnapshotsTable.snapshotDate));
-
-  const featureRows = await db
-    .select()
+    .where(eq(serpRankSnapshotsTable.websiteId, websiteId));
+  const [featMax] = await db
+    .select({ d: sql<string | null>`max(${serpFeatureOwnershipTable.snapshotDate})` })
     .from(serpFeatureOwnershipTable)
-    .where(eq(serpFeatureOwnershipTable.websiteId, websiteId))
-    .orderBy(asc(serpFeatureOwnershipTable.snapshotDate));
+    .where(eq(serpFeatureOwnershipTable.websiteId, websiteId));
+  const candidates = [snapMax?.d, featMax?.d].filter((d): d is string => d != null).sort();
+  const latestDate = candidates.length ? candidates[candidates.length - 1] : null;
 
-  const allDates = [
-    ...snapshots.map((s) => s.snapshotDate),
-    ...featureRows.map((f) => f.snapshotDate),
-  ].sort();
-  const latestDate = allDates.length ? allDates[allDates.length - 1] : null;
+  const snapshots = latestDate
+    ? await db
+        .select()
+        .from(serpRankSnapshotsTable)
+        .where(
+          and(
+            eq(serpRankSnapshotsTable.websiteId, websiteId),
+            eq(serpRankSnapshotsTable.snapshotDate, latestDate),
+          ),
+        )
+    : [];
+
+  const featureRows = latestDate
+    ? await db
+        .select()
+        .from(serpFeatureOwnershipTable)
+        .where(
+          and(
+            eq(serpFeatureOwnershipTable.websiteId, websiteId),
+            eq(serpFeatureOwnershipTable.snapshotDate, latestDate),
+          ),
+        )
+    : [];
 
   // keywordId -> entityDomain -> position (latest snapshot only)
   const posByKeyword = new Map<number, Map<string, number | null>>();
   for (const s of snapshots) {
-    if (latestDate && s.snapshotDate !== latestDate) continue;
     const m = posByKeyword.get(s.keywordId) ?? new Map<string, number | null>();
     m.set(s.entityDomain, s.position);
     posByKeyword.set(s.keywordId, m);
@@ -535,7 +563,6 @@ export async function getKeywordRankings(
   // keywordId -> feature -> ownerDomain (latest snapshot only)
   const featByKeyword = new Map<number, Record<string, string | null>>();
   for (const f of featureRows) {
-    if (latestDate && f.snapshotDate !== latestDate) continue;
     const rec = featByKeyword.get(f.keywordId) ?? {};
     rec[f.feature] = f.ownerDomain;
     featByKeyword.set(f.keywordId, rec);
@@ -608,13 +635,15 @@ export async function getCompetitorMovements(
   );
   const keywordById = new Map(keywords.map((k) => [k.id, k.keyword]));
 
-  const snapshots = await db
-    .select()
+  // Only two snapshot dates are ever compared — find the available dates in
+  // SQL, then load rows for just those dates instead of the whole history.
+  const dateRows = await db
+    .selectDistinct({ date: serpRankSnapshotsTable.snapshotDate })
     .from(serpRankSnapshotsTable)
     .where(eq(serpRankSnapshotsTable.websiteId, websiteId))
     .orderBy(asc(serpRankSnapshotsTable.snapshotDate));
 
-  const dates = [...new Set(snapshots.map((s) => s.snapshotDate))].sort();
+  const dates = dateRows.map((r) => r.date);
   if (dates.length < 2) {
     return {
       websiteId,
@@ -632,6 +661,16 @@ export async function getCompetitorMovements(
   const cutoff = dayNumber(toDate) - periodDays;
   // closest snapshot date at/earlier than the cutoff, else the earliest available
   const fromDate = [...dates].reverse().find((d) => dayNumber(d) <= cutoff) ?? dates[0];
+
+  const snapshots = await db
+    .select()
+    .from(serpRankSnapshotsTable)
+    .where(
+      and(
+        eq(serpRankSnapshotsTable.websiteId, websiteId),
+        inArray(serpRankSnapshotsTable.snapshotDate, [fromDate, toDate]),
+      ),
+    );
 
   // (keywordId, entityDomain) -> position, per date
   const posAt = (date: string) => {

@@ -1,4 +1,5 @@
 import express, { type Express } from "express";
+import compression from "compression";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
@@ -36,6 +37,22 @@ app.use(
 );
 
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
+
+// Gzip responses — the ranking/keyword endpoints return large JSON payloads
+// (tens of thousands of rows) that compress ~10x, which matters most on the
+// deployed site where responses cross the public internet. File downloads and
+// streamed CSV exports are excluded so they keep flushing progressively.
+app.use(
+  compression({
+    filter: (req, res) => {
+      const disposition = String(res.getHeader("Content-Disposition") ?? "");
+      if (disposition.toLowerCase().includes("attachment")) return false;
+      const type = String(res.getHeader("Content-Type") ?? "");
+      if (/text\/csv|application\/octet-stream/i.test(type)) return false;
+      return compression.filter(req, res);
+    },
+  }),
+);
 
 app.use(cors({ credentials: true, origin: true }));
 // 5mb: bulk keyword imports can carry up to 10,000 keywords in one request.
