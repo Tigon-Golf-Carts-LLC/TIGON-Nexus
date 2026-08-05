@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetMe,
@@ -7,6 +7,7 @@ import {
   useAddGlobalCompetitor,
   useUpdateGlobalCompetitor,
   useDeleteGlobalCompetitor,
+  useImportGlobalCompetitors,
   type GlobalCompetitor,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,10 +36,93 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, ExternalLink, Search, Swords } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Plus, Pencil, Trash2, ExternalLink, Search, Swords, Upload } from "lucide-react";
 
 type FormState = { name: string; url: string; location: string; state: string };
 const emptyForm: FormState = { name: "", url: "", location: "", state: "" };
+
+type CsvRow = { name: string; url: string; location: string | null; state: string | null };
+
+// Minimal RFC-4180 CSV parser (quoted fields, doubled quotes, CRLF).
+function parseCsvCells(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      cell = "";
+      rows.push(row);
+      row = [];
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((c) => c.trim() !== ""));
+}
+
+// Parse CSV text into competitor rows. Columns: name,url,location,state.
+// A header row (first cell "name") is detected and skipped; header order is
+// respected when present, otherwise positional order is assumed.
+function parseCompetitorCsv(text: string): { rows: CsvRow[]; badLines: number } {
+  const cells = parseCsvCells(text);
+  if (cells.length === 0) return { rows: [], badLines: 0 };
+
+  let colIndex = { name: 0, url: 1, location: 2, state: 3 };
+  let dataRows = cells;
+  const first = cells[0].map((c) => c.trim().toLowerCase());
+  if (first.includes("name") && first.includes("url")) {
+    colIndex = {
+      name: first.indexOf("name"),
+      url: first.indexOf("url"),
+      location: first.indexOf("location"),
+      state: first.indexOf("state"),
+    };
+    dataRows = cells.slice(1);
+  }
+
+  const rows: CsvRow[] = [];
+  let badLines = 0;
+  for (const r of dataRows) {
+    const name = (r[colIndex.name] ?? "").trim();
+    const url = (r[colIndex.url] ?? "").trim();
+    if (!name || !url) {
+      badLines++;
+      continue;
+    }
+    rows.push({
+      name,
+      url,
+      location: colIndex.location >= 0 ? (r[colIndex.location] ?? "").trim() || null : null,
+      state: colIndex.state >= 0 ? (r[colIndex.state] ?? "").trim() || null : null,
+    });
+  }
+  return { rows, badLines };
+}
 
 export default function GlobalCompetitors() {
   const queryClient = useQueryClient();
@@ -60,6 +144,10 @@ export default function GlobalCompetitors() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [deletingCompetitor, setDeletingCompetitor] = useState<GlobalCompetitor | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const importCompetitors = useImportGlobalCompetitors();
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: getListGlobalCompetitorsQueryKey() });
@@ -162,6 +250,54 @@ export default function GlobalCompetitors() {
 
   const saving = addCompetitor.isPending || updateCompetitor.isPending;
 
+  const handleFileUpload = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setImportText(String(reader.result ?? ""));
+    reader.onerror = () =>
+      toast({ title: "Could not read file", description: file.name, variant: "destructive" });
+    reader.readAsText(file);
+  };
+
+  const importPreview = parseCompetitorCsv(importText);
+
+  const handleImport = () => {
+    const { rows, badLines } = importPreview;
+    if (rows.length === 0) {
+      toast({
+        title: "Nothing to import",
+        description: "No rows with both a name and a URL were found.",
+        variant: "destructive",
+      });
+      return;
+    }
+    importCompetitors.mutate(
+      { data: { rows } },
+      {
+        onSuccess: (result) => {
+          invalidate();
+          setImportOpen(false);
+          setImportText("");
+          const parts = [
+            `${result.added} added`,
+            `${result.skipped + badLines} skipped`,
+          ];
+          const dupes = result.skippedHostnames.slice(0, 5).join(", ");
+          toast({
+            title: "Import complete",
+            description:
+              parts.join(", ") +
+              (result.skippedHostnames.length
+                ? ` — duplicates: ${dupes}${result.skippedHostnames.length > 5 ? "…" : ""}`
+                : ""),
+          });
+        },
+        onError: (err) =>
+          toast({ title: "Import failed", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -174,9 +310,14 @@ export default function GlobalCompetitors() {
           </p>
         </div>
         {canEdit && (
-          <Button onClick={openAdd}>
-            <Plus className="h-4 w-4 mr-1.5" /> Add competitor
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload className="h-4 w-4 mr-1.5" /> Import CSV
+            </Button>
+            <Button onClick={openAdd}>
+              <Plus className="h-4 w-4 mr-1.5" /> Add competitor
+            </Button>
+          </div>
         )}
       </div>
 
@@ -346,6 +487,71 @@ export default function GlobalCompetitors() {
             </Button>
             <Button onClick={handleSave} disabled={!form.name.trim() || !form.url.trim() || saving}>
               {saving ? "Saving…" : editingId === null ? "Add competitor" : "Save changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Import CSV dialog */}
+      <Dialog
+        open={importOpen}
+        onOpenChange={(open) => {
+          setImportOpen(open);
+          if (!open) setImportText("");
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Import competitors from CSV</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <p className="text-sm text-muted-foreground">
+              Columns: <code className="text-xs">name,url,location,state</code> (location and state
+              optional; a header row is detected automatically). Competitors whose website hostname
+              is already in the directory are skipped.
+            </p>
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv,text/plain"
+                className="hidden"
+                onChange={(e) => {
+                  handleFileUpload(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                <Upload className="h-3.5 w-3.5 mr-1.5" /> Upload CSV file
+              </Button>
+            </div>
+            <Textarea
+              placeholder={"Or paste CSV here, e.g.\nCoastal Carts,coastalcarts.com,Ocean City,NJ"}
+              className="min-h-[180px] font-mono text-xs"
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+            />
+            {importText.trim() && (
+              <p className="text-xs text-muted-foreground">
+                {importPreview.rows.length.toLocaleString()} row
+                {importPreview.rows.length !== 1 ? "s" : ""} ready to import
+                {importPreview.badLines > 0
+                  ? ` · ${importPreview.badLines} line${importPreview.badLines !== 1 ? "s" : ""} missing name or URL will be skipped`
+                  : ""}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setImportOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleImport}
+              disabled={importPreview.rows.length === 0 || importCompetitors.isPending}
+            >
+              {importCompetitors.isPending
+                ? "Importing…"
+                : `Import ${importPreview.rows.length > 0 ? importPreview.rows.length.toLocaleString() + " " : ""}competitor${importPreview.rows.length !== 1 ? "s" : ""}`}
             </Button>
           </DialogFooter>
         </DialogContent>

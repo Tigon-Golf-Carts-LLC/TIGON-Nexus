@@ -92,6 +92,8 @@ import type {
   GlobalCompetitor,
   GlobalCompetitorInput,
   GlobalCompetitorUpdate,
+  GlobalCompetitorsImportInput,
+  GlobalCompetitorsImportResult,
   HealthStatus,
   IntegrityHistoryList,
   IntegrityScheduleResult,
@@ -2947,6 +2949,77 @@ export const useAddGlobalCompetitor = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAddGlobalCompetitorMutationOptions(options));
+    }
+
+export const getImportGlobalCompetitorsUrl = () => {
+
+
+
+
+  return `/api/global-competitors/import`
+}
+
+/**
+ * @summary Bulk-import competitors into the global directory from parsed CSV rows (admin/analyst only)
+ */
+export const importGlobalCompetitors = async (globalCompetitorsImportInput: GlobalCompetitorsImportInput, options?: RequestInit): Promise<GlobalCompetitorsImportResult> => {
+
+  return customFetch<GlobalCompetitorsImportResult>(getImportGlobalCompetitorsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      globalCompetitorsImportInput,)
+  }
+);}
+
+
+
+
+export const getImportGlobalCompetitorsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importGlobalCompetitors>>, TError,{data: BodyType<GlobalCompetitorsImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importGlobalCompetitors>>, TError,{data: BodyType<GlobalCompetitorsImportInput>}, TContext> => {
+
+const mutationKey = ['importGlobalCompetitors'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importGlobalCompetitors>>, {data: BodyType<GlobalCompetitorsImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  importGlobalCompetitors(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportGlobalCompetitorsMutationResult = NonNullable<Awaited<ReturnType<typeof importGlobalCompetitors>>>
+    export type ImportGlobalCompetitorsMutationBody = BodyType<GlobalCompetitorsImportInput>
+    export type ImportGlobalCompetitorsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bulk-import competitors into the global directory from parsed CSV rows (admin/analyst only)
+ */
+export const useImportGlobalCompetitors = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importGlobalCompetitors>>, TError,{data: BodyType<GlobalCompetitorsImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importGlobalCompetitors>>,
+        TError,
+        {data: BodyType<GlobalCompetitorsImportInput>},
+        TContext
+      > => {
+      return useMutation(getImportGlobalCompetitorsMutationOptions(options));
     }
 
 export const getAddCompetitorsFromDirectoryUrl = (websiteId: number,) => {

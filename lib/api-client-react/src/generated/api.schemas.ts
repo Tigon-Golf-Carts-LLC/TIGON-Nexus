@@ -1621,6 +1621,31 @@ export interface GlobalCompetitorUpdate {
   state?: string | null;
 }
 
+export type GlobalCompetitorsImportInputRowsItem = {
+  /** @minLength 1 */
+  name: string;
+  /** @minLength 1 */
+  url: string;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  state?: string | null;
+};
+
+export interface GlobalCompetitorsImportInput {
+  /**
+     * @minItems 1
+     * @maxItems 10000
+     */
+  rows: GlobalCompetitorsImportInputRowsItem[];
+}
+
+export interface GlobalCompetitorsImportResult {
+  added: number;
+  skipped: number;
+  skippedHostnames: string[];
+}
+
 export interface CompetitorsFromDirectoryInput {
   /** @minItems 1 */
   states: string[];

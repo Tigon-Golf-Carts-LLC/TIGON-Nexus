@@ -857,6 +857,31 @@ export const AddGlobalCompetitorBody = zod.object({
 
 
 /**
+ * @summary Bulk-import competitors into the global directory from parsed CSV rows (admin/analyst only)
+ */
+
+
+export const importGlobalCompetitorsBodyRowsMax = 10000;
+
+
+
+export const ImportGlobalCompetitorsBody = zod.object({
+  "rows": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "url": zod.string().min(1),
+  "location": zod.string().nullish(),
+  "state": zod.string().nullish()
+})).min(1).max(importGlobalCompetitorsBodyRowsMax)
+})
+
+export const ImportGlobalCompetitorsResponse = zod.object({
+  "added": zod.number(),
+  "skipped": zod.number(),
+  "skippedHostnames": zod.array(zod.string())
+})
+
+
+/**
  * @summary Add all global-directory competitors in the given states to a website (admin/analyst only)
  */
 export const AddCompetitorsFromDirectoryParams = zod.object({

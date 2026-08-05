@@ -2,7 +2,11 @@ import { Router } from "express";
 import { db, globalCompetitorsTable, type GlobalCompetitor } from "@workspace/db";
 import { asc, eq } from "drizzle-orm";
 import { requireAuth, requireAnalyst } from "../middlewares/requireAuth";
-import { AddGlobalCompetitorBody, UpdateGlobalCompetitorBody } from "@workspace/api-zod";
+import {
+  AddGlobalCompetitorBody,
+  UpdateGlobalCompetitorBody,
+  ImportGlobalCompetitorsBody,
+} from "@workspace/api-zod";
 import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
@@ -71,6 +75,82 @@ router.post("/global-competitors", requireAuth, requireAnalyst, async (req, res)
     res.status(201).json(formatCompetitor(created));
   } catch (err) {
     req.log.error({ err }, "Failed to add global competitor");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Extract a comparable hostname ("https://www.Example.com/x" → "example.com")
+// so duplicate detection matches the same business regardless of URL formatting.
+function hostnameOf(url: string): string | null {
+  try {
+    const host = new URL(normalizeUrl(url)).hostname.toLowerCase();
+    return host.replace(/^www\./, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+router.post("/global-competitors/import", requireAuth, requireAnalyst, async (req, res) => {
+  try {
+    const parsed = ImportGlobalCompetitorsBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+      return;
+    }
+
+    const existing = await db
+      .select({ url: globalCompetitorsTable.url })
+      .from(globalCompetitorsTable);
+    const seen = new Set(
+      existing.map((r) => hostnameOf(r.url)).filter((h): h is string => !!h),
+    );
+
+    const skippedHostnames: string[] = [];
+    let invalid = 0;
+    const toInsert: (typeof globalCompetitorsTable.$inferInsert)[] = [];
+    for (const row of parsed.data.rows) {
+      const host = hostnameOf(row.url);
+      if (!row.name.trim() || !host) {
+        invalid++;
+        continue;
+      }
+      if (seen.has(host)) {
+        skippedHostnames.push(host);
+        continue;
+      }
+      seen.add(host);
+      toInsert.push({
+        name: row.name.trim(),
+        url: normalizeUrl(row.url),
+        location: row.location?.trim() || null,
+        state: row.state?.trim() || null,
+        createdByUserId: req.userId ?? null,
+      });
+    }
+
+    let added = 0;
+    if (toInsert.length > 0) {
+      const created = await db.insert(globalCompetitorsTable).values(toInsert).returning();
+      added = created.length;
+
+      await writeAuditLog({
+        actorUserId: req.userId ?? null,
+        actorEmail: req.userEmail ?? null,
+        action: "global_competitor.import",
+        entityType: "global_competitor",
+        entityId: null,
+        summary: `Imported ${added} global competitor${added !== 1 ? "s" : ""} from CSV (${skippedHostnames.length + invalid} skipped)`,
+        metadata: { added, skippedDuplicates: skippedHostnames.length, skippedInvalid: invalid },
+      });
+    }
+
+    res.json({
+      added,
+      skipped: skippedHostnames.length + invalid,
+      skippedHostnames,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to import global competitors");
     res.status(500).json({ error: "Internal server error" });
   }
 });
