@@ -4593,6 +4593,9 @@ components:
             ]
         connectionId:
           type: ["integer", "null"]
+        websiteId:
+          type: ["integer", "null"]
+          description: Scope the sync to a single website (by id) instead of the whole portfolio.
 
     # ── Breakdowns ─────────────────────────────────────────────────────────
 

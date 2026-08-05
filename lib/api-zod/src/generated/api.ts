@@ -2739,7 +2739,8 @@ export const GetAiUsageResponse = zod.object({
  */
 export const TriggerSyncBody = zod.object({
   "source": zod.enum(['google_search_console', 'google_analytics', 'cloudflare', 'bing', 'yandex', 'all']),
-  "connectionId": zod.number().nullish()
+  "connectionId": zod.number().nullish(),
+  "websiteId": zod.number().nullish().describe('Scope the sync to a single website (by id) instead of the whole portfolio.')
 })
 
 

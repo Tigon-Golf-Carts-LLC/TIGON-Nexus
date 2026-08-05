@@ -11,4 +11,9 @@ export interface SyncTriggerInput {
   source: SyncTriggerInputSource;
   /** @nullable */
   connectionId?: number | null;
+  /**
+     * Scope the sync to a single website (by id) instead of the whole portfolio.
+     * @nullable
+     */
+  websiteId?: number | null;
 }

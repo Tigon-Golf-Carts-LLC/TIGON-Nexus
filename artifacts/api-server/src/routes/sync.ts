@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, syncJobsTable } from "@workspace/db";
+import { db, syncJobsTable, websitesTable } from "@workspace/db";
 import { desc, eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { writeAuditLog } from "../lib/auditLog";
@@ -51,13 +51,35 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
       res.status(403).json({ error: "Admin access required to trigger a sync" });
       return;
     }
-    const { source } = req.body as { source: string; connectionId?: number };
+    const { source, websiteId: rawWebsiteId } = req.body as {
+      source: string;
+      connectionId?: number;
+      websiteId?: number | null;
+    };
 
     const validSources = ["google_search_console", "google_analytics", "cloudflare", "bing", "yandex", "all"];
     if (!validSources.includes(source)) {
       res.status(400).json({ error: "Invalid source" });
       return;
     }
+
+    // Optional single-website scope (per-row sync from the Assets page).
+    let website: typeof websitesTable.$inferSelect | undefined;
+    if (rawWebsiteId != null) {
+      if (!Number.isInteger(rawWebsiteId)) {
+        res.status(400).json({ error: "Invalid websiteId" });
+        return;
+      }
+      [website] = await db
+        .select()
+        .from(websitesTable)
+        .where(eq(websitesTable.id, rawWebsiteId));
+      if (!website) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+    }
+    const websiteId = website?.id;
 
     const [job] = await db
       .insert(syncJobsTable)
@@ -74,8 +96,10 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
       action: "sync.triggered",
       entityType: "sync_job",
       entityId: job.id,
-      summary: `Triggered manual sync for ${source.replace(/_/g, " ")}`,
-      metadata: { source },
+      summary: website
+        ? `Triggered manual sync for ${website.domain} (${source.replace(/_/g, " ")})`
+        : `Triggered manual sync for ${source.replace(/_/g, " ")}`,
+      metadata: { source, ...(websiteId != null ? { websiteId } : {}) },
     });
 
     const jobId = job.id;
@@ -98,24 +122,41 @@ router.post("/sync/trigger", requireAuth, async (req, res) => {
     if (source === "google_search_console") {
       // Real Google Search Console ingestion runs in the background; it updates
       // this job to running → completed and writes real metrics to the websites.
-      void runGscIngestion({ jobId })
+      void runGscIngestion({ jobId, websiteId })
         .then(() => runCriticalChecks({ triggeredBy: "sync", actor }))
         .catch((err) => failJob(err, "GSC"));
     } else if (source === "google_analytics") {
-      void runGa4Ingestion({ jobId }).catch((err) => failJob(err, "GA4"));
+      void runGa4Ingestion({ jobId, websiteId }).catch((err) => failJob(err, "GA4"));
     } else if (source === "cloudflare") {
-      void runCloudflareIngestion({ jobId }).catch((err) =>
+      void runCloudflareIngestion({ jobId, websiteId }).catch((err) =>
         failJob(err, "Cloudflare"),
       );
     } else if (source === "all") {
       // Run every wired real ingestion sequentially against this one job, then
       // re-run critical checks. Each call flips the job back to running; the
-      // last to finish leaves it completed.
+      // last to finish leaves it completed. When scoped to a single website,
+      // each ingestion only touches that site.
+      const scopedDomain = website?.domain;
       void (async () => {
-        await runGscIngestion({ jobId });
-        await runGa4Ingestion({ jobId });
-        await runCloudflareIngestion({ jobId });
+        const gsc = await runGscIngestion({ jobId, websiteId });
+        const ga4 = await runGa4Ingestion({ jobId, websiteId });
+        const cf = await runCloudflareIngestion({ jobId, websiteId });
         await runCriticalChecks({ triggeredBy: "sync", actor });
+        // Single-site sync that matched nothing anywhere: surface it honestly
+        // instead of leaving a silently "completed" job and a stale row.
+        if (
+          websiteId != null &&
+          gsc.sitesSynced + ga4.sitesSynced + cf.sitesSynced === 0
+        ) {
+          await db
+            .update(syncJobsTable)
+            .set({
+              status: "failed",
+              errorMessage: `No connected data source (Search Console, GA4, Cloudflare) matched ${scopedDomain}. Check that a connection covering this domain exists.`,
+              completedAt: new Date(),
+            })
+            .where(eq(syncJobsTable.id, jobId));
+        }
       })().catch((err) => failJob(err, "portfolio"));
     } else {
       // No live ingestion is wired for this source yet (Bing / Yandex).

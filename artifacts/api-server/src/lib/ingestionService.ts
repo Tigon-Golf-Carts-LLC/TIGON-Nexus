@@ -336,6 +336,8 @@ function describeCloudflareZoneFailure(
 
 export async function runGscIngestion(opts?: {
   jobId?: number;
+  /** Scope the run to a single website id (per-row sync). */
+  websiteId?: number;
 }): Promise<GscIngestionResult> {
   let jobId = opts?.jobId;
   if (jobId === undefined) {
@@ -362,7 +364,11 @@ export async function runGscIngestion(opts?: {
       inArray(connectionsTable.platform, ["google", "google_search_console"]),
     );
 
-  const websites = await db.select().from(websitesTable);
+  const allWebsites = await db.select().from(websitesTable);
+  const websites =
+    opts?.websiteId != null
+      ? allWebsites.filter((w) => w.id === opts.websiteId)
+      : allWebsites;
   const byDomain = new Map(
     websites.map((w) => [normalizeDomain(w.domain), w]),
   );
@@ -431,7 +437,9 @@ export async function runGscIngestion(opts?: {
 
   // Watchdog: connections are configured but the run synced nothing —
   // ingestion silently stopped (broken tokens, vanished websites, etc).
-  await alertZeroWorkRun({
+  // Skipped for single-site runs: one site legitimately having no matching
+  // GSC property is not a portfolio-wide outage signal.
+  if (opts?.websiteId == null) await alertZeroWorkRun({
     source: "gsc_ingestion",
     configuredCount: connections.length,
     processedCount: sitesSynced,
@@ -641,6 +649,8 @@ export interface Ga4IngestionResult {
  */
 export async function runGa4Ingestion(opts?: {
   jobId?: number;
+  /** Scope the run to a single website id (per-row sync). */
+  websiteId?: number;
 }): Promise<Ga4IngestionResult> {
   let jobId = opts?.jobId;
   if (jobId === undefined) {
@@ -665,7 +675,11 @@ export async function runGa4Ingestion(opts?: {
     .from(connectionsTable)
     .where(inArray(connectionsTable.platform, ["google", "google_analytics"]));
 
-  const websites = await db.select().from(websitesTable);
+  const allWebsites = await db.select().from(websitesTable);
+  const websites =
+    opts?.websiteId != null
+      ? allWebsites.filter((w) => w.id === opts.websiteId)
+      : allWebsites;
   const byDomain = new Map(websites.map((w) => [normalizeDomain(w.domain), w]));
 
   const processed = new Set<number>();
@@ -882,6 +896,8 @@ export interface CloudflareIngestionResult {
  */
 export async function runCloudflareIngestion(opts?: {
   jobId?: number;
+  /** Scope the run to a single website id (per-row sync). */
+  websiteId?: number;
 }): Promise<CloudflareIngestionResult> {
   let jobId = opts?.jobId;
   if (jobId === undefined) {
@@ -906,7 +922,11 @@ export async function runCloudflareIngestion(opts?: {
     .from(connectionsTable)
     .where(eq(connectionsTable.platform, "cloudflare"));
 
-  const websites = await db.select().from(websitesTable);
+  const allWebsites = await db.select().from(websitesTable);
+  const websites =
+    opts?.websiteId != null
+      ? allWebsites.filter((w) => w.id === opts.websiteId)
+      : allWebsites;
   const byDomain = new Map(websites.map((w) => [normalizeDomain(w.domain), w]));
 
   const processed = new Set<number>();

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
   useListWebsites,
@@ -12,6 +12,8 @@ import {
   useClearAssetReview,
   useMarkAssetsReviewedBulk,
   useTriggerSync,
+  useGetSyncStatus,
+  getGetSyncStatusQueryKey,
   type Website,
 } from "@workspace/api-client-react";
 import { gscHealth, HealthCell } from "@/components/HealthCell";
@@ -187,10 +189,37 @@ export default function DigitalAssets() {
       ? sortBy
       : undefined;
 
-  const { data: websites = [], isLoading } = useListWebsites({
-    search: search || undefined,
-    sortBy: serverSortBy,
-    sortDir,
+  // Rows with an in-flight single-site sync: websiteId → its sync job id.
+  const [syncingRows, setSyncingRows] = useState<Map<number, number>>(new Map());
+
+  const { data: websites = [], isLoading } = useListWebsites(
+    {
+      search: search || undefined,
+      sortBy: serverSortBy,
+      sortDir,
+    },
+    // While any per-row sync is running, refresh the table so status chips and
+    // metrics flip over as soon as the fresh data lands.
+    {
+      query: {
+        queryKey: getListWebsitesQueryKey({
+          search: search || undefined,
+          sortBy: serverSortBy,
+          sortDir,
+        }),
+        refetchInterval: syncingRows.size > 0 ? 5000 : undefined,
+      },
+    },
+  );
+
+  // Poll sync jobs only while a per-row sync is pending, and resolve each row
+  // from its job's real outcome (completed vs failed) rather than guessing.
+  const { data: syncJobs = [] } = useGetSyncStatus({
+    query: {
+      queryKey: getGetSyncStatusQueryKey(),
+      refetchInterval: 5000,
+      enabled: syncingRows.size > 0,
+    },
   });
 
   const runDiscovery = useRunDiscovery();
@@ -412,6 +441,60 @@ export default function DigitalAssets() {
   };
 
   const clearSelection = () => setSelectedIds(new Set());
+
+  // Resolve pending per-row syncs from their job's real outcome.
+  useEffect(() => {
+    if (syncingRows.size === 0) return;
+    const done: Array<{ websiteId: number; failed: boolean; error: string | null }> = [];
+    for (const [websiteId, jobId] of syncingRows) {
+      const job = syncJobs.find((j) => j.id === jobId);
+      if (!job || (job.status !== "completed" && job.status !== "failed")) continue;
+      done.push({ websiteId, failed: job.status === "failed", error: job.errorMessage ?? null });
+    }
+    if (done.length === 0) return;
+    setSyncingRows((prev) => {
+      const next = new Map(prev);
+      for (const d of done) next.delete(d.websiteId);
+      return next;
+    });
+    invalidateAssets();
+    for (const d of done) {
+      const domain = websites.find((w) => w.id === d.websiteId)?.domain ?? "site";
+      if (d.failed) {
+        toast({
+          title: `Sync failed for ${domain}`,
+          description: d.error ?? "See the Sync Status page for details.",
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: `${domain} synced`, description: "Fresh data has arrived for this asset." });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncJobs, syncingRows]);
+
+  const handleSyncOne = (site: Website) => {
+    triggerSync.mutate(
+      { data: { source: "all", websiteId: site.id } },
+      {
+        onSuccess: (job) => {
+          setSyncingRows((prev) => new Map(prev).set(site.id, job.id));
+          toast({
+            title: `Syncing ${site.domain}`,
+            description:
+              "Pulling fresh Search Console, Analytics, and Cloudflare data for just this asset.",
+          });
+        },
+        onError: (err: unknown) => {
+          toast({
+            title: "Could not start sync",
+            description: err instanceof Error ? err.message : "Please try again.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
+  };
 
   const handleSyncAll = () => {
     triggerSync.mutate(
@@ -1059,9 +1142,16 @@ export default function DigitalAssets() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={site.dataStatus === "synced" ? "default" : "secondary"}>
-                          {site.dataStatus}
-                        </Badge>
+                        {syncingRows.has(site.id) ? (
+                          <Badge variant="secondary" className="gap-1">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            syncing
+                          </Badge>
+                        ) : (
+                          <Badge variant={site.dataStatus === "synced" ? "default" : "secondary"}>
+                            {site.dataStatus}
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell className="text-right">
                         <HealthCell site={site} />
@@ -1074,15 +1164,32 @@ export default function DigitalAssets() {
                       <TableCell className="text-right">{site.avgPosition7d?.toFixed(1) ?? "-"}</TableCell>
                       {isAdmin && (
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                            onClick={() => setDeleteTarget(site)}
-                            aria-label={`Delete ${site.domain}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              onClick={() => handleSyncOne(site)}
+                              disabled={syncingRows.has(site.id) || triggerSync.isPending}
+                              aria-label={`Sync ${site.domain}`}
+                              title={`Sync ${site.domain}`}
+                            >
+                              {syncingRows.has(site.id) ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <RefreshCw className="h-4 w-4" />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDeleteTarget(site)}
+                              aria-label={`Delete ${site.domain}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </TableCell>
                       )}
                     </TableRow>
