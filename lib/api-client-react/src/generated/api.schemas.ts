@@ -1583,6 +1583,66 @@ export interface PriorityKeyword {
   createdAt: string;
 }
 
+export interface GlobalCompetitor {
+  id: number;
+  name: string;
+  url: string;
+  /** @nullable */
+  location: string | null;
+  /** @nullable */
+  state: string | null;
+  createdAt: string;
+}
+
+export interface GlobalCompetitorInput {
+  /** @minLength 1 */
+  name: string;
+  /** @minLength 1 */
+  url: string;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  state?: string | null;
+}
+
+export interface GlobalCompetitorUpdate {
+  /** @minLength 1 */
+  name?: string;
+  /** @minLength 1 */
+  url?: string;
+  /** @nullable */
+  location?: string | null;
+  /** @nullable */
+  state?: string | null;
+}
+
+export interface CompetitorsFromDirectoryInput {
+  /** @minItems 1 */
+  states: string[];
+}
+
+export interface Competitor {
+  id: number;
+  websiteId: number;
+  domain: string;
+  /** @nullable */
+  label?: string | null;
+  createdAt: string;
+}
+
+export interface CompetitorsFromDirectoryResult {
+  added: number;
+  skipped: number;
+  competitors: Competitor[];
+}
+
+export interface PriorityKeywordPage {
+  keywords: PriorityKeyword[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export type KeywordInputSource = typeof KeywordInputSource[keyof typeof KeywordInputSource];
 
 
@@ -1600,7 +1660,7 @@ export interface KeywordInput {
 export interface BulkKeywordsInput {
   /**
      * @minItems 1
-     * @maxItems 500
+     * @maxItems 10000
      */
   keywords: string[];
 }
@@ -1609,15 +1669,6 @@ export interface BulkKeywordsResult {
   added: number;
   skipped: number;
   keywords: PriorityKeyword[];
-}
-
-export interface Competitor {
-  id: number;
-  websiteId: number;
-  domain: string;
-  /** @nullable */
-  label?: string | null;
-  createdAt: string;
 }
 
 export interface CompetitorInput {
@@ -3178,6 +3229,39 @@ export type LinkMerchantCenter200 = {
   websiteId: number;
   merchantCenterId: string;
 };
+
+export type SearchPriorityKeywordsParams = {
+websiteId: number;
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+pageSize?: number;
+search?: string;
+sortBy?: SearchPriorityKeywordsSortBy;
+sortDir?: SearchPriorityKeywordsSortDir;
+};
+
+export type SearchPriorityKeywordsSortBy = typeof SearchPriorityKeywordsSortBy[keyof typeof SearchPriorityKeywordsSortBy];
+
+
+export const SearchPriorityKeywordsSortBy = {
+  keyword: 'keyword',
+  createdAt: 'createdAt',
+  source: 'source',
+} as const;
+
+export type SearchPriorityKeywordsSortDir = typeof SearchPriorityKeywordsSortDir[keyof typeof SearchPriorityKeywordsSortDir];
+
+
+export const SearchPriorityKeywordsSortDir = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
 
 export type ListTechnicalIssuesParams = {
 severity?: ListTechnicalIssuesSeverity;

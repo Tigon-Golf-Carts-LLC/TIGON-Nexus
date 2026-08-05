@@ -7,8 +7,13 @@ import {
   getGetSerpConfigQueryKey,
   useUpdateSerpConfig,
   useRunSerpTrackingForSite,
-  useListPriorityKeywords,
+  useSearchPriorityKeywords,
+  getSearchPriorityKeywordsQueryKey,
+  listPriorityKeywords,
   getListPriorityKeywordsQueryKey,
+  useListGlobalCompetitors,
+  getListGlobalCompetitorsQueryKey,
+  useAddCompetitorsFromDirectory,
   useAddPriorityKeyword,
   useBulkAddPriorityKeywords,
   useDeletePriorityKeyword,
@@ -54,6 +59,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -174,6 +180,8 @@ export default function ShareOfVoice() {
     return () => observers.forEach((o) => o.disconnect());
   }, []);
   const [newCompetitorDomain, setNewCompetitorDomain] = useState("");
+  const [directoryStates, setDirectoryStates] = useState<Set<string>>(new Set());
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const [newCompetitorLabel, setNewCompetitorLabel] = useState("");
   const [confirmScanOpen, setConfirmScanOpen] = useState(false);
   const [pendingSchedule, setPendingSchedule] = useState<
@@ -208,9 +216,57 @@ export default function ShareOfVoice() {
     query: { enabled: !!id, queryKey: getGetSerpConfigQueryKey(id) },
   });
 
-  const { data: keywords } = useListPriorityKeywords(id, {
-    query: { enabled: !!id, queryKey: getListPriorityKeywordsQueryKey(id) },
+  // Priority Keywords list is server-paginated so sites tracking tens of
+  // thousands of keywords never pull the whole list into the browser.
+  const [kwPage, setKwPage] = useState(1);
+  const [isExportingKeywords, setIsExportingKeywords] = useState(false);
+  const [kwSearch, setKwSearch] = useState("");
+  const [kwSort, setKwSort] = useState<"keyword-asc" | "keyword-desc" | "newest" | "oldest">("keyword-asc");
+  const KW_PAGE_SIZE = 50;
+  const kwParams = {
+    websiteId: id,
+    page: kwPage,
+    pageSize: KW_PAGE_SIZE,
+    ...(kwSearch.trim() ? { search: kwSearch.trim() } : {}),
+    sortBy: (kwSort.startsWith("keyword") ? "keyword" : "createdAt") as "keyword" | "createdAt",
+    sortDir: (kwSort === "keyword-desc" || kwSort === "newest" ? "desc" : "asc") as "asc" | "desc",
+  };
+  const { data: keywordPage, isFetching: isFetchingKeywords } = useSearchPriorityKeywords(kwParams, {
+    query: {
+      enabled: !!id,
+      queryKey: getSearchPriorityKeywordsQueryKey(kwParams),
+      placeholderData: (prev) => prev,
+    },
   });
+  const keywords = keywordPage?.keywords;
+  const keywordTotal = keywordPage?.total ?? 0;
+  const kwTotalPages = Math.max(1, Math.ceil(keywordTotal / KW_PAGE_SIZE));
+  // Clamp the page when it falls out of range (e.g. deleting the only row on
+  // the last page) so the card never strands on an empty page.
+  useEffect(() => {
+    if (keywordPage && kwPage > kwTotalPages) setKwPage(kwTotalPages);
+  }, [keywordPage, kwPage, kwTotalPages]);
+
+  // Global competitor directory — used to bulk-add competitors by state.
+  const { data: globalCompetitors } = useListGlobalCompetitors({
+    query: { queryKey: getListGlobalCompetitorsQueryKey() },
+  });
+  const addFromDirectory = useAddCompetitorsFromDirectory();
+  // Group states case-insensitively (the API matches them that way too) so
+  // "NJ" and "nj" collapse into one option with a combined count.
+  const directoryStateOptions = Array.from(
+    (globalCompetitors ?? []).reduce((map, c) => {
+      const s = c.state?.trim();
+      if (!s) return map;
+      const key = s.toLowerCase();
+      const entry = map.get(key);
+      if (entry) entry.count += 1;
+      else map.set(key, { state: s.toUpperCase(), count: 1 });
+      return map;
+    }, new Map<string, { state: string; count: number }>()),
+  )
+    .map(([, v]) => v)
+    .sort((a, b) => a.state.localeCompare(b.state));
 
   const { data: competitors } = useListCompetitors(id, {
     query: { enabled: !!id, queryKey: getListCompetitorsQueryKey(id) },
@@ -355,6 +411,8 @@ export default function ShareOfVoice() {
     queryClient.invalidateQueries({ queryKey: getGetKeywordRankingsQueryKey(id) });
   };
   const invalidateKeywords = () => {
+    // No-params key prefix-matches every page/search/sort combination.
+    queryClient.invalidateQueries({ queryKey: getSearchPriorityKeywordsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListPriorityKeywordsQueryKey(id) });
     invalidateConfig();
     invalidateAnalytics();
@@ -836,8 +894,15 @@ export default function ShareOfVoice() {
           setPromoteValue("");
           toast({ title: "Keyword added", description: trimmed });
         },
-        onError: (err) =>
-          toast({ title: "Failed to add keyword", description: err.message, variant: "destructive" }),
+        onError: (err) => {
+          if (err.status === 409) {
+            // Only the current page of keywords is loaded client-side, so a
+            // duplicate on another page surfaces here — keep it friendly.
+            toast({ title: "Already tracked", description: `"${trimmed}" is already in your priority keywords.` });
+          } else {
+            toast({ title: "Failed to add keyword", description: err.message, variant: "destructive" });
+          }
+        },
         onSettled: () =>
           setAddingKeywords((prev) => {
             const next = new Set(prev);
@@ -872,14 +937,23 @@ export default function ShareOfVoice() {
     );
   };
 
-  const handleExportKeywords = () => {
-    const downloaded = exportToCsv(`priority-keywords-${id}.csv`, keywords ?? [], [
-      { header: "Keyword", accessor: (k) => k.keyword },
-      { header: "Source", accessor: (k) => k.source },
-      { header: "Added At", accessor: (k) => k.createdAt },
-    ]);
-    if (!downloaded) {
-      toast({ title: "Nothing to export", description: "No priority keywords to export.", variant: "destructive" });
+  const handleExportKeywords = async () => {
+    // The card only holds one page, so fetch the full list just for export.
+    setIsExportingKeywords(true);
+    try {
+      const all = await listPriorityKeywords(id);
+      const downloaded = exportToCsv(`priority-keywords-${id}.csv`, all, [
+        { header: "Keyword", accessor: (k) => k.keyword },
+        { header: "Source", accessor: (k) => k.source },
+        { header: "Added At", accessor: (k) => k.createdAt },
+      ]);
+      if (!downloaded) {
+        toast({ title: "Nothing to export", description: "No priority keywords to export.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Export failed", description: "Could not load the full keyword list. Please try again.", variant: "destructive" });
+    } finally {
+      setIsExportingKeywords(false);
     }
   };
 
@@ -911,6 +985,30 @@ export default function ShareOfVoice() {
         },
         onError: (err) =>
           toast({ title: "Failed to add competitor", description: err.message, variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleAddFromDirectory = () => {
+    const states = Array.from(directoryStates);
+    if (states.length === 0) return;
+    addFromDirectory.mutate(
+      { websiteId: id, data: { states } },
+      {
+        onSuccess: (result) => {
+          invalidateCompetitors();
+          setDirectoryOpen(false);
+          setDirectoryStates(new Set());
+          toast({
+            title: result.added > 0 ? "Competitors added" : "Nothing to add",
+            description:
+              result.added > 0
+                ? `Added ${result.added} competitor${result.added !== 1 ? "s" : ""}${result.skipped > 0 ? ` · ${result.skipped} already tracked or skipped` : ""}.`
+                : "Every directory competitor in those states is already tracked here.",
+          });
+        },
+        onError: (err) =>
+          toast({ title: "Failed to add from directory", description: err.message, variant: "destructive" }),
       },
     );
   };
@@ -1238,16 +1336,16 @@ export default function ShareOfVoice() {
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Target className="h-5 w-5" /> Priority Keywords
-                  {keywords?.length ? (
-                    <span className="text-sm font-normal text-muted-foreground">({keywords.length})</span>
+                  {keywordTotal > 0 ? (
+                    <span className="text-sm font-normal text-muted-foreground">({keywordTotal.toLocaleString()})</span>
                   ) : null}
                 </CardTitle>
                 <CardDescription className="mt-1">Keywords tracked for share-of-voice analysis.</CardDescription>
               </div>
               <div className="flex items-center gap-2 shrink-0 pt-0.5">
-                {keywords !== undefined ? (
-                  <Button variant="outline" size="sm" onClick={handleExportKeywords}>
-                    <Download className="h-3.5 w-3.5 mr-1.5" /> Export CSV
+                {keywordPage !== undefined ? (
+                  <Button variant="outline" size="sm" onClick={handleExportKeywords} disabled={isExportingKeywords}>
+                    <Download className="h-3.5 w-3.5 mr-1.5" /> {isExportingKeywords ? "Exporting…" : "Export CSV"}
                   </Button>
                 ) : null}
                 {canEdit && (
@@ -1300,6 +1398,37 @@ export default function ShareOfVoice() {
                 )}
               </div>
             )}
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="pl-8"
+                  placeholder="Search keywords…"
+                  value={kwSearch}
+                  onChange={(e) => {
+                    setKwSearch(e.target.value);
+                    setKwPage(1);
+                  }}
+                />
+              </div>
+              <Select
+                value={kwSort}
+                onValueChange={(v) => {
+                  setKwSort(v as typeof kwSort);
+                  setKwPage(1);
+                }}
+              >
+                <SelectTrigger className="w-[150px] shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="keyword-asc">Keyword A–Z</SelectItem>
+                  <SelectItem value="keyword-desc">Keyword Z–A</SelectItem>
+                  <SelectItem value="newest">Newest first</SelectItem>
+                  <SelectItem value="oldest">Oldest first</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2">
               {keywords?.length ? (
                 keywords.map((k) => (
@@ -1326,9 +1455,37 @@ export default function ShareOfVoice() {
                   </div>
                 ))
               ) : (
-                <p className="text-sm text-muted-foreground py-4 text-center">No keywords tracked yet.</p>
+                <p className="text-sm text-muted-foreground py-4 text-center">
+                  {kwSearch.trim() ? "No keywords match your search." : "No keywords tracked yet."}
+                </p>
               )}
             </div>
+            {keywordTotal > KW_PAGE_SIZE && (
+              <div className="flex items-center justify-between pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Page {kwPage.toLocaleString()} of {kwTotalPages.toLocaleString()} · {keywordTotal.toLocaleString()} keyword{keywordTotal !== 1 ? "s" : ""}
+                  {isFetchingKeywords ? " · loading…" : ""}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={kwPage <= 1}
+                    onClick={() => setKwPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={kwPage >= kwTotalPages}
+                    onClick={() => setKwPage((p) => Math.min(kwTotalPages, p + 1))}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -1361,6 +1518,53 @@ export default function ShareOfVoice() {
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
+            )}
+            {canEdit && directoryStateOptions.length > 0 && (
+              <Popover open={directoryOpen} onOpenChange={setDirectoryOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="w-full sm:w-auto">
+                    <Users className="h-3.5 w-3.5 mr-1.5" /> Add from directory by state
+                    {directoryStates.size > 0 ? ` (${directoryStates.size})` : ""}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64" align="start">
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium">Pick one or more states</p>
+                    <div className="space-y-2 max-h-56 overflow-y-auto">
+                      {directoryStateOptions.map(({ state, count }) => (
+                        <label key={state} className="flex items-center gap-2 text-sm cursor-pointer">
+                          <Checkbox
+                            checked={directoryStates.has(state)}
+                            onCheckedChange={(checked) =>
+                              setDirectoryStates((prev) => {
+                                const next = new Set(prev);
+                                if (checked) next.add(state);
+                                else next.delete(state);
+                                return next;
+                              })
+                            }
+                          />
+                          <span className="flex-1">{state}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {count} competitor{count !== 1 ? "s" : ""}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    <Button
+                      className="w-full"
+                      size="sm"
+                      onClick={handleAddFromDirectory}
+                      disabled={directoryStates.size === 0 || addFromDirectory.isPending}
+                    >
+                      {addFromDirectory.isPending ? "Adding…" : "Add all in selected states"}
+                    </Button>
+                    <p className="text-xs text-muted-foreground">
+                      Adds every competitor from your global Competitors directory in those states. Already-tracked domains are skipped.
+                    </p>
+                  </div>
+                </PopoverContent>
+              </Popover>
             )}
             <div className="space-y-2">
               {competitors?.length ? (
@@ -2771,7 +2975,7 @@ export default function ShareOfVoice() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              Paste your keywords below — one per line, or comma-separated. Duplicates are automatically skipped. Up to 2,000 keywords per import.
+              Paste your keywords below — one per line, or comma-separated. Duplicates are automatically skipped. Up to 10,000 keywords per import.
             </p>
             <Textarea
               rows={12}
@@ -2782,11 +2986,11 @@ export default function ShareOfVoice() {
             />
             {bulkImportText.trim() && (() => {
               const kwCount = bulkImportText.split(/[\n,]+/).map((k) => k.trim()).filter(Boolean).length;
-              const overLimit = kwCount > 2000;
+              const overLimit = kwCount > 10000;
               return (
                 <p className={`text-xs ${overLimit ? "text-destructive font-medium" : "text-muted-foreground"}`}>
                   {kwCount.toLocaleString()} keyword{kwCount !== 1 ? "s" : ""} detected
-                  {overLimit && ` — please trim to 2,000 or fewer`}
+                  {overLimit && ` — please trim to 10,000 or fewer`}
                 </p>
               );
             })()}
@@ -2800,7 +3004,7 @@ export default function ShareOfVoice() {
               disabled={
                 !bulkImportText.trim() ||
                 bulkAddKeywords.isPending ||
-                bulkImportText.split(/[\n,]+/).map((k) => k.trim()).filter(Boolean).length > 2000
+                bulkImportText.split(/[\n,]+/).map((k) => k.trim()).filter(Boolean).length > 10000
               }
             >
               {bulkAddKeywords.isPending ? "Importing…" : "Import Keywords"}

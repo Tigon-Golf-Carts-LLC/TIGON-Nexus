@@ -35,3 +35,9 @@ SERP queries default to nationwide US (location_code 2840, en). There is no per-
 Separate from SoV tracking: a manual, per-competitor "Discover keywords" action fetches the competitor's FULL ranked-keyword list (not just our tracked keywords) via DataForSEO Labs Ranked Keywords, so users can find gap keywords they don't track yet.
 **Why:** the original Competitor Keyword Breakdown only showed overlap with our own tracked list — it couldn't reveal opportunities we hadn't thought to track.
 **How to apply:** manual button trigger only (never automatic/scheduled) since it's a bigger one-shot metered spend per click (task cost + per-result cost, default limit 250 keywords/competitor); always cost-confirm before calling, and write to the same kind of cost ledger pattern as `serp_runs`. Results are upserted per (competitorId, keyword) and flagged `isTracked` against the site's own priority-keyword list so the UI can badge "Tracked" vs "Gap opportunity".
+
+## Priority keywords at 30k scale (Aug 2026)
+- List rendering uses a server-paginated endpoint (`GET /priority-keywords`, all query params — deliberately NO path param, to dodge the orval TS2308 params-name collision). Old full-list endpoint kept only for on-demand CSV export.
+- Bulk import cap is 10,000/request; express.json limit raised to 5mb to fit it. Bulk dedupe must be case-insensitive AND in-batch (DB unique is case-sensitive).
+- Client only holds one 50-row page, so duplicate detection is server-authoritative: single-add 409 is surfaced as a friendly "Already tracked" toast, and promote options are best-effort filtered.
+- Page state must clamp when total shrinks (delete last row on last page) or the card strands on an empty page.

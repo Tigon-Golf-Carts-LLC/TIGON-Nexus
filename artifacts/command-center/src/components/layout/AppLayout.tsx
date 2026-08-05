@@ -32,7 +32,8 @@ import {
   Star,
   FileBarChart,
   PhoneCall,
-  Rocket
+  Rocket,
+  Swords
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -103,6 +104,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/assets">
                         <Layers />
                         <span>Digital Assets</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/competitors"}>
+                      <Link href="/competitors">
+                        <Swords />
+                        <span>Competitors</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

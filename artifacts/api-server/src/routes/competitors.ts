@@ -4,6 +4,7 @@ import {
   websitesTable,
   websitePriorityKeywordsTable,
   websiteCompetitorsTable,
+  globalCompetitorsTable,
   competitorStrategyNotesTable,
   usersTable,
   serpRecommendationsTable,
@@ -12,9 +13,14 @@ import {
   type Competitor,
   type SerpRecommendationStepCompletion,
 } from "@workspace/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { requireAuth, requireAnalyst } from "../middlewares/requireAuth";
-import { AddPriorityKeywordBody, AddCompetitorBody, UpdateSerpConfigBody } from "@workspace/api-zod";
+import {
+  AddPriorityKeywordBody,
+  AddCompetitorBody,
+  AddCompetitorsFromDirectoryBody,
+  UpdateSerpConfigBody,
+} from "@workspace/api-zod";
 import { writeAuditLog } from "../lib/auditLog";
 import {
   getSerpConfigWithCost,
@@ -99,6 +105,63 @@ router.get("/websites/:websiteId/keywords", requireAuth, async (req, res) => {
   }
 });
 
+// Paginated/sortable/searchable variant used by the Priority Keywords card so
+// portfolios with tens of thousands of tracked keywords stay fast: the page
+// only ever fetches one page of rows plus a count, never the full list.
+router.get("/priority-keywords", requireAuth, async (req, res) => {
+  try {
+    const websiteId = Number(req.query.websiteId);
+    if (!Number.isInteger(websiteId) || websiteId <= 0) {
+      res.status(400).json({ error: "websiteId is required" });
+      return;
+    }
+
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const pageSize = Math.min(200, Math.max(1, Number(req.query.pageSize) || 50));
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const sortBy = ["keyword", "createdAt", "source"].includes(String(req.query.sortBy))
+      ? (String(req.query.sortBy) as "keyword" | "createdAt" | "source")
+      : "keyword";
+    const sortDir = req.query.sortDir === "desc" ? "desc" : "asc";
+
+    const conditions = [eq(websitePriorityKeywordsTable.websiteId, websiteId)];
+    if (search) {
+      // Escape LIKE wildcards so a literal "%" in the search box behaves.
+      const escaped = search.replace(/[\\%_]/g, (c) => `\\${c}`);
+      conditions.push(ilike(websitePriorityKeywordsTable.keyword, `%${escaped}%`));
+    }
+    const where = and(...conditions);
+
+    const sortColumn = {
+      keyword: websitePriorityKeywordsTable.keyword,
+      createdAt: websitePriorityKeywordsTable.createdAt,
+      source: websitePriorityKeywordsTable.source,
+    }[sortBy];
+    const orderPrimary = sortDir === "desc" ? desc(sortColumn) : asc(sortColumn);
+
+    const [rows, [{ total }]] = await Promise.all([
+      db
+        .select()
+        .from(websitePriorityKeywordsTable)
+        .where(where)
+        // Secondary sort by id keeps pagination stable when the primary
+        // column has ties (e.g. many keywords added in the same batch).
+        .orderBy(orderPrimary, asc(websitePriorityKeywordsTable.id))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(websitePriorityKeywordsTable)
+        .where(where),
+    ]);
+
+    res.json({ keywords: rows.map(formatKeyword), total, page, pageSize });
+  } catch (err) {
+    req.log.error({ err }, "Failed to search priority keywords");
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/websites/:websiteId/keywords", requireAuth, requireAnalyst, async (req, res) => {
   try {
     const websiteId = Number(req.params.websiteId);
@@ -118,11 +181,19 @@ router.post("/websites/:websiteId/keywords", requireAuth, requireAnalyst, async 
       return;
     }
 
-    const siteKeywords = await db
-      .select()
+    // Targeted duplicate check — never load the whole keyword list (sites can
+    // track tens of thousands of keywords).
+    const [dupe] = await db
+      .select({ id: websitePriorityKeywordsTable.id })
       .from(websitePriorityKeywordsTable)
-      .where(eq(websitePriorityKeywordsTable.websiteId, websiteId));
-    if (siteKeywords.some((k) => k.keyword.toLowerCase() === keyword.toLowerCase())) {
+      .where(
+        and(
+          eq(websitePriorityKeywordsTable.websiteId, websiteId),
+          sql`lower(${websitePriorityKeywordsTable.keyword}) = lower(${keyword})`,
+        ),
+      )
+      .limit(1);
+    if (dupe) {
       res.status(409).json({ error: "Keyword already tracked" });
       return;
     }
@@ -171,8 +242,8 @@ router.post("/websites/:websiteId/keywords/bulk", requireAuth, requireAnalyst, a
       res.status(400).json({ error: "keywords must be a non-empty array" });
       return;
     }
-    if (raw.keywords.length > 2000) {
-      res.status(400).json({ error: "Maximum 2000 keywords per bulk import" });
+    if (raw.keywords.length > 10000) {
+      res.status(400).json({ error: "Maximum 10,000 keywords per bulk import" });
       return;
     }
 
@@ -185,16 +256,28 @@ router.post("/websites/:websiteId/keywords/bulk", requireAuth, requireAnalyst, a
       return;
     }
 
+    // Only pull the keyword column for the dedupe pass — the table can hold
+    // tens of thousands of rows per site.
     const existing = await db
-      .select()
+      .select({ keyword: websitePriorityKeywordsTable.keyword })
       .from(websitePriorityKeywordsTable)
       .where(eq(websitePriorityKeywordsTable.websiteId, websiteId));
 
-    const existingSet = new Set(existing.map((k) => k.keyword.toLowerCase()));
-    const toInsert = incoming.filter((k) => !existingSet.has(k.toLowerCase()));
+    // Dedupe against BOTH pre-existing rows and earlier values in this same
+    // batch (case-insensitively) — the DB unique constraint is case-sensitive,
+    // so without this an import containing "Golf Cart" and "golf cart" would
+    // insert both.
+    const seen = new Set(existing.map((k) => k.keyword.toLowerCase()));
+    const toInsert: string[] = [];
+    for (const k of incoming) {
+      const lower = k.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      toInsert.push(k);
+    }
     const skipped = incoming.length - toInsert.length;
 
-    let created: (typeof existing)[number][] = [];
+    let created: (typeof websitePriorityKeywordsTable.$inferSelect)[] = [];
     if (toInsert.length > 0) {
       created = await db
         .insert(websitePriorityKeywordsTable)
@@ -346,6 +429,107 @@ router.post("/websites/:websiteId/competitors", requireAuth, requireAnalyst, asy
     res.status(500).json({ error: "Internal server error" });
   }
 });
+
+// Bulk-add every global-directory competitor in the selected state(s) as a
+// named competitor for this website. Domains are derived from the directory
+// URLs and deduped (case-insensitively) against already-tracked competitors.
+router.post(
+  "/websites/:websiteId/competitors/from-directory",
+  requireAuth,
+  requireAnalyst,
+  async (req, res) => {
+    try {
+      const websiteId = Number(req.params.websiteId);
+      const website = await findWebsite(websiteId);
+      if (!website) {
+        res.status(404).json({ error: "Website not found" });
+        return;
+      }
+
+      const parsed = AddCompetitorsFromDirectoryBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+        return;
+      }
+      const wantedStates = new Set(
+        parsed.data.states.map((s) => s.trim().toLowerCase()).filter(Boolean),
+      );
+      if (wantedStates.size === 0) {
+        res.status(400).json({ error: "At least one state is required" });
+        return;
+      }
+
+      const directory = await db.select().from(globalCompetitorsTable);
+      const candidates = directory.filter(
+        (c) => c.state && wantedStates.has(c.state.trim().toLowerCase()),
+      );
+
+      const existing = await db
+        .select({ domain: websiteCompetitorsTable.domain })
+        .from(websiteCompetitorsTable)
+        .where(eq(websiteCompetitorsTable.websiteId, websiteId));
+      const existingDomains = new Set(existing.map((c) => c.domain.toLowerCase()));
+
+      const toInsert: { domain: string; label: string | null }[] = [];
+      let skipped = 0;
+      for (const c of candidates) {
+        let domain = "";
+        try {
+          domain = new URL(c.url).hostname.toLowerCase();
+        } catch {
+          domain = c.url.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+        }
+        if (!domain || existingDomains.has(domain)) {
+          skipped++;
+          continue;
+        }
+        existingDomains.add(domain); // dedupe within the batch too
+        toInsert.push({ domain, label: c.name || null });
+      }
+
+      let created: Competitor[] = [];
+      if (toInsert.length > 0) {
+        created = await db
+          .insert(websiteCompetitorsTable)
+          .values(
+            toInsert.map((c) => ({
+              websiteId,
+              domain: c.domain,
+              label: c.label,
+              createdByUserId: req.userId ?? null,
+            })),
+          )
+          .onConflictDoNothing()
+          .returning();
+
+        // A concurrent add can make onConflictDoNothing swallow rows — count
+        // those as skipped so the reported numbers stay honest.
+        skipped += toInsert.length - created.length;
+
+        await ensureSerpConfig(websiteId, req.userId ?? null);
+
+        await writeAuditLog({
+          actorUserId: req.userId ?? null,
+          actorEmail: req.userEmail ?? null,
+          action: "competitor.bulk_add_from_directory",
+          entityType: "website",
+          entityId: websiteId,
+          summary: `Added ${created.length} competitor${created.length !== 1 ? "s" : ""} from the directory (${parsed.data.states.join(", ")}) to ${website.domain}`,
+          metadata: { states: parsed.data.states, added: created.length, skipped },
+        });
+      }
+
+      res.json({
+        added: created.length,
+        skipped,
+        competitors: created.map(formatCompetitor),
+      });
+    } catch (err) {
+      req.log.error({ err }, "Failed to add competitors from directory");
+      res.status(500).json({ error: "Internal server error" });
+    }
+  },
+);
 
 router.delete(
   "/websites/:websiteId/competitors/:competitorId",

@@ -15,6 +15,7 @@ import Dashboard from "@/pages/Dashboard";
 import DigitalAssets from "@/pages/DigitalAssets";
 import WebsiteDetail from "@/pages/WebsiteDetail";
 import ShareOfVoice from "@/pages/ShareOfVoice";
+import GlobalCompetitors from "@/pages/GlobalCompetitors";
 import Connections from "@/pages/Connections";
 import SearchSurfaces from "@/pages/SearchSurfaces";
 import Discoveries from "@/pages/Discoveries";
@@ -239,6 +240,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/reviews"><ProtectedRoute component={LocalReputation} /></Route>
           <Route path="/archive"><ProtectedRoute component={DataArchive} /></Route>
           <Route path="/search-surfaces"><ProtectedRoute component={SearchSurfaces} /></Route>
+          <Route path="/competitors"><ProtectedRoute component={GlobalCompetitors} /></Route>
           <Route path="/websites/:id/competitors"><ProtectedRoute component={ShareOfVoice} /></Route>
           <Route path="/websites/:id"><ProtectedRoute component={WebsiteDetail} /></Route>
           <Route path="/connections"><ProtectedRoute component={Connections} /></Route>

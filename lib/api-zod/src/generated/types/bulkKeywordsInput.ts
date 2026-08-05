@@ -9,7 +9,7 @@
 export interface BulkKeywordsInput {
   /**
      * @minItems 1
-     * @maxItems 500
+     * @maxItems 10000
      */
   keywords: string[];
 }

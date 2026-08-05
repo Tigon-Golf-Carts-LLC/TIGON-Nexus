@@ -828,6 +828,130 @@ export const AddPriorityKeywordBody = zod.object({
 
 
 /**
+ * @summary List the portfolio-wide competitor directory
+ */
+export const ListGlobalCompetitorsResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "location": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListGlobalCompetitorsResponse = zod.array(ListGlobalCompetitorsResponseItem)
+
+
+/**
+ * @summary Add a competitor to the global directory (admin/analyst only)
+ */
+
+
+
+
+export const AddGlobalCompetitorBody = zod.object({
+  "name": zod.string().min(1),
+  "url": zod.string().min(1),
+  "location": zod.string().nullish(),
+  "state": zod.string().nullish()
+})
+
+
+/**
+ * @summary Add all global-directory competitors in the given states to a website (admin/analyst only)
+ */
+export const AddCompetitorsFromDirectoryParams = zod.object({
+  "websiteId": zod.coerce.number()
+})
+
+
+
+
+
+export const AddCompetitorsFromDirectoryBody = zod.object({
+  "states": zod.array(zod.string().min(1)).min(1)
+})
+
+export const AddCompetitorsFromDirectoryResponse = zod.object({
+  "added": zod.number(),
+  "skipped": zod.number(),
+  "competitors": zod.array(zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "domain": zod.string(),
+  "label": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Update a global competitor (admin/analyst only)
+ */
+export const UpdateGlobalCompetitorParams = zod.object({
+  "competitorId": zod.coerce.number()
+})
+
+
+
+
+
+export const UpdateGlobalCompetitorBody = zod.object({
+  "name": zod.string().min(1).optional(),
+  "url": zod.string().min(1).optional(),
+  "location": zod.string().nullish(),
+  "state": zod.string().nullish()
+})
+
+export const UpdateGlobalCompetitorResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "location": zod.string().nullable(),
+  "state": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Remove a global competitor (admin/analyst only)
+ */
+export const DeleteGlobalCompetitorParams = zod.object({
+  "competitorId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Paginated, sortable, searchable priority keywords for a website
+ */
+
+export const searchPriorityKeywordsQueryPageSizeMax = 200;
+
+
+
+export const SearchPriorityKeywordsQueryParams = zod.object({
+  "websiteId": zod.coerce.number(),
+  "page": zod.coerce.number().min(1).optional(),
+  "pageSize": zod.coerce.number().min(1).max(searchPriorityKeywordsQueryPageSizeMax).optional(),
+  "search": zod.coerce.string().optional(),
+  "sortBy": zod.enum(['keyword', 'createdAt', 'source']).optional(),
+  "sortDir": zod.enum(['asc', 'desc']).optional()
+})
+
+export const SearchPriorityKeywordsResponse = zod.object({
+  "keywords": zod.array(zod.object({
+  "id": zod.number(),
+  "websiteId": zod.number(),
+  "keyword": zod.string(),
+  "source": zod.enum(['manual', 'promoted']),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "page": zod.number(),
+  "pageSize": zod.number()
+})
+
+
+/**
  * @summary Bulk-add priority keywords to a website (admin/analyst only)
  */
 export const BulkAddPriorityKeywordsParams = zod.object({
@@ -835,7 +959,7 @@ export const BulkAddPriorityKeywordsParams = zod.object({
 })
 
 
-export const bulkAddPriorityKeywordsBodyKeywordsMax = 500;
+export const bulkAddPriorityKeywordsBodyKeywordsMax = 10000;
 
 
 

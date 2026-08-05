@@ -18,6 +18,7 @@ export * from "./auditLogs";
 export * from "./dataSources";
 export * from "./mcp";
 export * from "./competitors";
+export * from "./globalCompetitors";
 export * from "./alerts";
 export * from "./technicalSeo";
 export * from "./aiVisibility";

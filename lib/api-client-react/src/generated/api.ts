@@ -59,6 +59,8 @@ import type {
   CompetitorKeywordProfile,
   CompetitorMovements,
   CompetitorStrategyNote,
+  CompetitorsFromDirectoryInput,
+  CompetitorsFromDirectoryResult,
   CompletedWorkItem,
   ConnectedApp,
   Connection,
@@ -87,6 +89,9 @@ import type {
   GetLocalReputationParams,
   GetMarketingReportParams,
   GetPaidPerformanceParams,
+  GlobalCompetitor,
+  GlobalCompetitorInput,
+  GlobalCompetitorUpdate,
   HealthStatus,
   IntegrityHistoryList,
   IntegrityScheduleResult,
@@ -126,6 +131,7 @@ import type {
   PortfolioSummary,
   PrioritiesReport,
   PriorityKeyword,
+  PriorityKeywordPage,
   RecommendationStepCompletion,
   ReconnectConnection422,
   RegenerateAttribution200,
@@ -140,6 +146,7 @@ import type {
   ReviewsRunResult,
   RunBackupResult,
   ScheduledIntegrityResult,
+  SearchPriorityKeywordsParams,
   SearchQuery,
   SearchTwilioNumbersParams,
   SerpConfig,
@@ -2793,6 +2800,452 @@ export const useAddPriorityKeyword = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getAddPriorityKeywordMutationOptions(options));
     }
+
+export const getListGlobalCompetitorsUrl = () => {
+
+
+
+
+  return `/api/global-competitors`
+}
+
+/**
+ * @summary List the portfolio-wide competitor directory
+ */
+export const listGlobalCompetitors = async ( options?: RequestInit): Promise<GlobalCompetitor[]> => {
+
+  return customFetch<GlobalCompetitor[]>(getListGlobalCompetitorsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGlobalCompetitorsQueryKey = () => {
+    return [
+    `/api/global-competitors`
+    ] as const;
+    }
+
+
+export const getListGlobalCompetitorsQueryOptions = <TData = Awaited<ReturnType<typeof listGlobalCompetitors>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGlobalCompetitors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGlobalCompetitorsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGlobalCompetitors>>> = ({ signal }) => listGlobalCompetitors({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGlobalCompetitors>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListGlobalCompetitorsQueryResult = NonNullable<Awaited<ReturnType<typeof listGlobalCompetitors>>>
+export type ListGlobalCompetitorsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the portfolio-wide competitor directory
+ */
+
+export function useListGlobalCompetitors<TData = Awaited<ReturnType<typeof listGlobalCompetitors>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGlobalCompetitors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListGlobalCompetitorsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAddGlobalCompetitorUrl = () => {
+
+
+
+
+  return `/api/global-competitors`
+}
+
+/**
+ * @summary Add a competitor to the global directory (admin/analyst only)
+ */
+export const addGlobalCompetitor = async (globalCompetitorInput: GlobalCompetitorInput, options?: RequestInit): Promise<GlobalCompetitor> => {
+
+  return customFetch<GlobalCompetitor>(getAddGlobalCompetitorUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      globalCompetitorInput,)
+  }
+);}
+
+
+
+
+export const getAddGlobalCompetitorMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext> => {
+
+const mutationKey = ['addGlobalCompetitor'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addGlobalCompetitor>>, {data: BodyType<GlobalCompetitorInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addGlobalCompetitor(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddGlobalCompetitorMutationResult = NonNullable<Awaited<ReturnType<typeof addGlobalCompetitor>>>
+    export type AddGlobalCompetitorMutationBody = BodyType<GlobalCompetitorInput>
+    export type AddGlobalCompetitorMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a competitor to the global directory (admin/analyst only)
+ */
+export const useAddGlobalCompetitor = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addGlobalCompetitor>>,
+        TError,
+        {data: BodyType<GlobalCompetitorInput>},
+        TContext
+      > => {
+      return useMutation(getAddGlobalCompetitorMutationOptions(options));
+    }
+
+export const getAddCompetitorsFromDirectoryUrl = (websiteId: number,) => {
+
+
+
+
+  return `/api/websites/${websiteId}/competitors/from-directory`
+}
+
+/**
+ * @summary Add all global-directory competitors in the given states to a website (admin/analyst only)
+ */
+export const addCompetitorsFromDirectory = async (websiteId: number,
+    competitorsFromDirectoryInput: CompetitorsFromDirectoryInput, options?: RequestInit): Promise<CompetitorsFromDirectoryResult> => {
+
+  return customFetch<CompetitorsFromDirectoryResult>(getAddCompetitorsFromDirectoryUrl(websiteId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      competitorsFromDirectoryInput,)
+  }
+);}
+
+
+
+
+export const getAddCompetitorsFromDirectoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>, TError,{websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>, TError,{websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>}, TContext> => {
+
+const mutationKey = ['addCompetitorsFromDirectory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>, {websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>}> = (props) => {
+          const {websiteId,data} = props ?? {};
+
+          return  addCompetitorsFromDirectory(websiteId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCompetitorsFromDirectoryMutationResult = NonNullable<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>>
+    export type AddCompetitorsFromDirectoryMutationBody = BodyType<CompetitorsFromDirectoryInput>
+    export type AddCompetitorsFromDirectoryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add all global-directory competitors in the given states to a website (admin/analyst only)
+ */
+export const useAddCompetitorsFromDirectory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>, TError,{websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCompetitorsFromDirectory>>,
+        TError,
+        {websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>},
+        TContext
+      > => {
+      return useMutation(getAddCompetitorsFromDirectoryMutationOptions(options));
+    }
+
+export const getUpdateGlobalCompetitorUrl = (competitorId: number,) => {
+
+
+
+
+  return `/api/global-competitors/${competitorId}`
+}
+
+/**
+ * @summary Update a global competitor (admin/analyst only)
+ */
+export const updateGlobalCompetitor = async (competitorId: number,
+    globalCompetitorUpdate: GlobalCompetitorUpdate, options?: RequestInit): Promise<GlobalCompetitor> => {
+
+  return customFetch<GlobalCompetitor>(getUpdateGlobalCompetitorUrl(competitorId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      globalCompetitorUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateGlobalCompetitorMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGlobalCompetitor>>, TError,{competitorId: number;data: BodyType<GlobalCompetitorUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGlobalCompetitor>>, TError,{competitorId: number;data: BodyType<GlobalCompetitorUpdate>}, TContext> => {
+
+const mutationKey = ['updateGlobalCompetitor'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGlobalCompetitor>>, {competitorId: number;data: BodyType<GlobalCompetitorUpdate>}> = (props) => {
+          const {competitorId,data} = props ?? {};
+
+          return  updateGlobalCompetitor(competitorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGlobalCompetitorMutationResult = NonNullable<Awaited<ReturnType<typeof updateGlobalCompetitor>>>
+    export type UpdateGlobalCompetitorMutationBody = BodyType<GlobalCompetitorUpdate>
+    export type UpdateGlobalCompetitorMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a global competitor (admin/analyst only)
+ */
+export const useUpdateGlobalCompetitor = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGlobalCompetitor>>, TError,{competitorId: number;data: BodyType<GlobalCompetitorUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateGlobalCompetitor>>,
+        TError,
+        {competitorId: number;data: BodyType<GlobalCompetitorUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateGlobalCompetitorMutationOptions(options));
+    }
+
+export const getDeleteGlobalCompetitorUrl = (competitorId: number,) => {
+
+
+
+
+  return `/api/global-competitors/${competitorId}`
+}
+
+/**
+ * @summary Remove a global competitor (admin/analyst only)
+ */
+export const deleteGlobalCompetitor = async (competitorId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteGlobalCompetitorUrl(competitorId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteGlobalCompetitorMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGlobalCompetitor>>, TError,{competitorId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteGlobalCompetitor>>, TError,{competitorId: number}, TContext> => {
+
+const mutationKey = ['deleteGlobalCompetitor'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGlobalCompetitor>>, {competitorId: number}> = (props) => {
+          const {competitorId} = props ?? {};
+
+          return  deleteGlobalCompetitor(competitorId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteGlobalCompetitorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGlobalCompetitor>>>
+
+    export type DeleteGlobalCompetitorMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Remove a global competitor (admin/analyst only)
+ */
+export const useDeleteGlobalCompetitor = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGlobalCompetitor>>, TError,{competitorId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteGlobalCompetitor>>,
+        TError,
+        {competitorId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteGlobalCompetitorMutationOptions(options));
+    }
+
+export const getSearchPriorityKeywordsUrl = (params: SearchPriorityKeywordsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/priority-keywords?${stringifiedParams}` : `/api/priority-keywords`
+}
+
+/**
+ * @summary Paginated, sortable, searchable priority keywords for a website
+ */
+export const searchPriorityKeywords = async (params: SearchPriorityKeywordsParams, options?: RequestInit): Promise<PriorityKeywordPage> => {
+
+  return customFetch<PriorityKeywordPage>(getSearchPriorityKeywordsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchPriorityKeywordsQueryKey = (params?: SearchPriorityKeywordsParams,) => {
+    return [
+    `/api/priority-keywords`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchPriorityKeywordsQueryOptions = <TData = Awaited<ReturnType<typeof searchPriorityKeywords>>, TError = ErrorType<unknown>>(params: SearchPriorityKeywordsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchPriorityKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchPriorityKeywordsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchPriorityKeywords>>> = ({ signal }) => searchPriorityKeywords(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchPriorityKeywords>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type SearchPriorityKeywordsQueryResult = NonNullable<Awaited<ReturnType<typeof searchPriorityKeywords>>>
+export type SearchPriorityKeywordsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Paginated, sortable, searchable priority keywords for a website
+ */
+
+export function useSearchPriorityKeywords<TData = Awaited<ReturnType<typeof searchPriorityKeywords>>, TError = ErrorType<unknown>>(
+ params: SearchPriorityKeywordsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof searchPriorityKeywords>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getSearchPriorityKeywordsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getBulkAddPriorityKeywordsUrl = (websiteId: number,) => {
 
