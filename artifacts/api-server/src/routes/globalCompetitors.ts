@@ -96,6 +96,23 @@ router.post("/global-competitors", requireAuth, requireAnalyst, async (req, res)
     }
     const { name, url, location, state } = parsed.data;
 
+    // Same hostname-based dedupe as the CSV import: "https://www.X.com" and
+    // "x.com" are the same business, so block a second copy with a clear 409.
+    const host = hostnameOf(url);
+    if (!host) {
+      res.status(400).json({ error: "Invalid website URL" });
+      return;
+    }
+    const existingUrls = await db
+      .select({ url: globalCompetitorsTable.url })
+      .from(globalCompetitorsTable);
+    if (existingUrls.some((r) => hostnameOf(r.url) === host)) {
+      res.status(409).json({
+        error: `A competitor with the website "${host}" is already in the directory`,
+      });
+      return;
+    }
+
     const [created] = await db
       .insert(globalCompetitorsTable)
       .values({

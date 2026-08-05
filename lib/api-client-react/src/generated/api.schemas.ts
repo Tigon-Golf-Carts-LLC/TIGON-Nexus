@@ -3267,6 +3267,9 @@ export type LinkMerchantCenter200 = {
   merchantCenterId: string;
 };
 
+export type AddGlobalCompetitor409 = {
+  error: string;
+};
 export type SearchPriorityKeywordsParams = {
 websiteId: number;
 /**
@@ -3611,4 +3614,3 @@ export type CreateReplitProject422 = {
 export type DeleteReplitProject200 = {
   ok: boolean;
 };
-

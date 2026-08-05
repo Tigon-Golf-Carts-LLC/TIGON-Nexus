@@ -213,8 +213,15 @@ export default function GlobalCompetitors() {
             setDialogOpen(false);
             toast({ title: "Competitor added", description: data.name });
           },
-          onError: (err) =>
-            toast({ title: "Failed to add competitor", description: err.message, variant: "destructive" }),
+          onError: (err) => {
+            const apiError = (err as { status?: number; data?: { error?: string } | null }) ?? {};
+            const isDuplicate = apiError.status === 409;
+            toast({
+              title: isDuplicate ? "Already in the directory" : "Failed to add competitor",
+              description: apiError.data?.error ?? err.message,
+              variant: "destructive",
+            });
+          },
         },
       );
     } else {

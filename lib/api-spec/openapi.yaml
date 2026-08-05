@@ -818,6 +818,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GlobalCompetitor"
+        "409":
+          description: A competitor with the same website hostname already exists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
 
   /global-competitors/import:
     post:

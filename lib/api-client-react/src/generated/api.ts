@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddGlobalCompetitor409,
   AddSitemapRequest,
   AiAssistInput,
   AiAssistResult,
@@ -2906,7 +2907,7 @@ export const addGlobalCompetitor = async (globalCompetitorInput: GlobalCompetito
 
 
 
-export const getAddGlobalCompetitorMutationOptions = <TError = ErrorType<unknown>,
+export const getAddGlobalCompetitorMutationOptions = <TError = ErrorType<AddGlobalCompetitor409>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext> => {
 
@@ -2935,12 +2936,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type AddGlobalCompetitorMutationResult = NonNullable<Awaited<ReturnType<typeof addGlobalCompetitor>>>
     export type AddGlobalCompetitorMutationBody = BodyType<GlobalCompetitorInput>
-    export type AddGlobalCompetitorMutationError = ErrorType<unknown>
+    export type AddGlobalCompetitorMutationError = ErrorType<AddGlobalCompetitor409>
 
     /**
  * @summary Add a competitor to the global directory (admin/analyst only)
  */
-export const useAddGlobalCompetitor = <TError = ErrorType<unknown>,
+export const useAddGlobalCompetitor = <TError = ErrorType<AddGlobalCompetitor409>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof addGlobalCompetitor>>,

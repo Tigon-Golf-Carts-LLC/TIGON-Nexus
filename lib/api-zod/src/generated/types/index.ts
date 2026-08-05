@@ -8,6 +8,7 @@
 
 export * from './adAccountSummary';
 export * from './adCampaignSummary';
+export * from './addGlobalCompetitor409';
 export * from './addSitemapRequest';
 export * from './aiActionStep';
 export * from './aiAssistInput';
