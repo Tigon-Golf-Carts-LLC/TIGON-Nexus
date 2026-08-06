@@ -87,6 +87,7 @@ import {
 import { exportToCsv } from "@/lib/exportCsv";
 import { lastFullSyncCompletedAt, unmatchedAfterFullSync } from "@/lib/assetSyncHint";
 import { useToast } from "@/hooks/use-toast";
+import { websitePath } from "@/lib/websiteSlug";
 
 type SortKey =
   | "domain"
@@ -946,7 +947,7 @@ export default function DigitalAssets() {
                     return (
                       <TableRow key={site.id}>
                         <TableCell className="font-medium">
-                          <Link href={`/websites/${site.id}`} className="hover:underline">
+                          <Link href={websitePath(site.id, site.domain)} className="hover:underline">
                             {site.domain}
                           </Link>
                         </TableCell>
@@ -1140,7 +1141,7 @@ export default function DigitalAssets() {
                         />
                       </TableCell>
                       <TableCell className="font-medium">
-                        <Link href={`/websites/${site.id}`} className="hover:underline">
+                        <Link href={websitePath(site.id, site.domain)} className="hover:underline">
                           {site.domain}
                         </Link>
                       </TableCell>

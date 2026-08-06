@@ -26,6 +26,7 @@ import { Wrench, RefreshCw, Download, ExternalLink, ArrowUpDown } from "lucide-r
 import { format, parseISO } from "date-fns";
 import { exportToCsv } from "@/lib/exportCsv";
 import { useToast } from "@/hooks/use-toast";
+import { websitePath } from "@/lib/websiteSlug";
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -226,7 +227,7 @@ export default function TechnicalIssues() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Link href={`/websites/${issue.websiteId}`} className="font-medium text-primary hover:underline inline-flex items-center gap-1">
+                      <Link href={websitePath(issue.websiteId, issue.domain)} className="font-medium text-primary hover:underline inline-flex items-center gap-1">
                         {issue.domain} <ExternalLink className="h-3 w-3" />
                       </Link>
                     </TableCell>

@@ -21,6 +21,7 @@ import { AiInsights } from "@/components/AiInsights";
 import { gscHealth, HealthCell } from "@/components/HealthCell";
 import { exportToCsv } from "@/lib/exportCsv";
 import { useToast } from "@/hooks/use-toast";
+import { websitePath } from "@/lib/websiteSlug";
 
 export default function Dashboard() {
   const { toast } = useToast();
@@ -201,7 +202,7 @@ export default function Dashboard() {
                 {movers?.gainers?.map(site => (
                   <div key={site.websiteId} className="flex items-center justify-between">
                     <div>
-                      <Link href={`/websites/${site.websiteId}`} className="font-medium hover:underline">
+                      <Link href={websitePath(site.websiteId, site.domain)} className="font-medium hover:underline">
                         {site.domain}
                       </Link>
                       <div className="text-xs text-muted-foreground">{site.clicks7d} clicks</div>
@@ -229,7 +230,7 @@ export default function Dashboard() {
                 {movers?.losers?.map(site => (
                   <div key={site.websiteId} className="flex items-center justify-between">
                     <div>
-                      <Link href={`/websites/${site.websiteId}`} className="font-medium hover:underline">
+                      <Link href={websitePath(site.websiteId, site.domain)} className="font-medium hover:underline">
                         {site.domain}
                       </Link>
                       <div className="text-xs text-muted-foreground">{site.clicks7d} clicks</div>
@@ -330,7 +331,7 @@ export default function Dashboard() {
                         </Button>
                       </TableCell>
                       <TableCell className="font-medium">
-                        <Link href={`/websites/${site.id}`} className="hover:underline">
+                        <Link href={websitePath(site.id, site.domain)} className="hover:underline">
                           {site.domain}
                         </Link>
                       </TableCell>

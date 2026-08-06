@@ -49,6 +49,7 @@ import {
 import { format, parseISO } from "date-fns";
 import { exportToCsv } from "@/lib/exportCsv";
 import { useToast } from "@/hooks/use-toast";
+import { websitePath } from "@/lib/websiteSlug";
 
 type Period = "7d" | "30d" | "90d" | "all";
 type StatusFilter = "all" | "unanswered" | "answered" | "negative";
@@ -484,7 +485,7 @@ export default function LocalReputation() {
                   </div>
                   {l.websiteId != null && l.domain && (
                     <Link
-                      href={`/websites/${l.websiteId}`}
+                      href={websitePath(l.websiteId, l.domain)}
                       className="text-xs text-primary hover:underline inline-flex items-center gap-1"
                     >
                       {l.domain} <ExternalLink className="h-3 w-3" />

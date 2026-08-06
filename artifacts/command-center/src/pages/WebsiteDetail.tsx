@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useParams } from "wouter";
 import { 
   useGetWebsite, 
   getGetWebsiteQueryKey,
@@ -47,6 +46,7 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tool
 import { useListAnnotations, getListAnnotationsQueryKey } from "@workspace/api-client-react";
 import { AnnotationsTimeline } from "@/components/AnnotationsTimeline";
 import { annotationMarkers } from "@/lib/annotationMarkers";
+import { useWebsiteRouteId, websitePath } from "@/lib/websiteSlug";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
@@ -71,14 +71,13 @@ function formatRankingUrl(raw: string): string {
 }
 
 export default function WebsiteDetail() {
-  const params = useParams();
-  const id = Number(params.id);
+  const { id, notFound: assetNotFound } = useWebsiteRouteId();
   const queryClient = useQueryClient();
 
   const [period, setPeriod] = useState<7 | 28>(7);
   const [showYoy, setShowYoy] = useState(false);
 
-  const { data: detail, isLoading: isLoadingWebsite } = useGetWebsite(id, {
+  const { data: detail, isLoading: isLoadingWebsite, isError: isWebsiteError } = useGetWebsite(id, {
     query: { enabled: !!id, queryKey: getGetWebsiteQueryKey(id) }
   });
 
@@ -298,7 +297,11 @@ export default function WebsiteDetail() {
     { initialKey: "clicks", initialDir: "desc" },
   );
 
-  if (isLoadingWebsite) {
+  if (assetNotFound) {
+    return <div className="text-center py-12 text-muted-foreground">Website not found</div>;
+  }
+
+  if (isLoadingWebsite || (!isWebsiteError && !detail)) {
     return <div className="space-y-6"><Skeleton className="h-10 w-[300px]" /><Skeleton className="h-[400px] w-full" /></div>;
   }
 
@@ -379,7 +382,7 @@ export default function WebsiteDetail() {
           </div>
         </div>
         <div className="flex items-center gap-4">
-          <Link href={`/websites/${id}/competitors`}>
+          <Link href={websitePath(id, website.domain, "competitors")}>
             <Button variant="outline" size="sm">
               <Target className="h-4 w-4 mr-2" /> Share of Voice
             </Button>

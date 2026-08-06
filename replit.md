@@ -44,7 +44,7 @@ More architecture decisions and gotchas: [docs/architecture.md](docs/architectur
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- **Global rule — asset URLs & downloads:** every asset (website) is addressed by a readable slug (domain with protocol/www stripped, dots→dashes, trailing `-com` dropped; e.g. `affordablegolfcartservice.com` → `/websites/affordablegolfcartservice`, `alpha.net` → `/websites/alpha-net`), and every downloaded file for an asset must start with the asset slug. Use `websitePath()` / `assetFileName()` / `useWebsiteRouteId()` from `artifacts/command-center/src/lib/websiteSlug.ts` — never a raw `/websites/${id}` template or an id-only filename. Old numeric URLs still resolve.
 
 ## Pointers
 

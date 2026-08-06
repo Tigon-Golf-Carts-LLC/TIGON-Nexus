@@ -82,6 +82,7 @@ import { SiMeta, SiX, SiYoutube } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa6";
 import { format, parseISO } from "date-fns";
 import { Link } from "wouter";
+import { websitePath } from "@/lib/websiteSlug";
 
 // ─── Platform config ───────────────────────────────────────────────────────
 const PLATFORMS = [
@@ -495,7 +496,7 @@ export default function Publisher() {
                 </Badge>
               ))}
             </div>
-            <Link href={`/websites/${selectedAsset.id}`}>
+            <Link href={websitePath(selectedAsset.id, selectedAsset.domain)}>
               <Button variant="outline" size="sm">View asset</Button>
             </Link>
           </CardContent>

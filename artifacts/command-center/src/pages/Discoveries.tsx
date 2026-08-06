@@ -27,6 +27,7 @@ import {
 import { SiGooglesearchconsole, SiCloudflare } from "react-icons/si";
 import { format, parseISO } from "date-fns";
 import { Link } from "wouter";
+import { websitePath } from "@/lib/websiteSlug";
 
 type DiscoveryStatus = "new" | "reviewed" | "dismissed" | "merged";
 
@@ -189,7 +190,7 @@ function DiscoveryCard({
                 )}
 
                 {/* Link to asset */}
-                <Link href={`/websites/${asset.id}`}>
+                <Link href={websitePath(asset.id, discovery.domain)}>
                   <Button variant="ghost" size="sm" className="h-7 px-2 text-xs -ml-1">
                     <ExternalLink className="h-3 w-3 mr-1" />
                     View asset

@@ -36,6 +36,7 @@ import { exportToCsv } from "@/lib/exportCsv";
 import { useToast } from "@/hooks/use-toast";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
+import { websitePath } from "@/lib/websiteSlug";
 
 type Period = "7d" | "30d" | "90d" | "all";
 
@@ -389,7 +390,7 @@ export default function PaidChannels() {
                     <TableCell>
                       {c.websiteId != null ? (
                         <Link
-                          href={`/websites/${c.websiteId}`}
+                          href={websitePath(c.websiteId, c.domain)}
                           className="text-primary hover:underline inline-flex items-center gap-1"
                         >
                           {c.domain} <ExternalLink className="h-3 w-3" />

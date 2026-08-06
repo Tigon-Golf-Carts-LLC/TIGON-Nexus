@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "wouter";
+import { Link } from "wouter";
 import {
   useGetWebsite,
   getGetWebsiteQueryKey,
@@ -123,6 +123,7 @@ import { format, parseISO } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/exportCsv";
+import { useWebsiteRouteId, websitePath, assetFileName } from "@/lib/websiteSlug";
 import { useSortableTable } from "@/hooks/useSortableTable";
 import { SortableHeader } from "@/components/SortableHeader";
 
@@ -148,8 +149,7 @@ const SOV_SECTIONS = [
 ] as const;
 
 export default function ShareOfVoice() {
-  const params = useParams();
-  const id = Number(params.id);
+  const { id, isResolving: isResolvingAsset, notFound: assetNotFound } = useWebsiteRouteId();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -637,7 +637,7 @@ export default function ShareOfVoice() {
     const label =
       activeCompetitorBreakdown.competitor.label || activeCompetitorBreakdown.competitor.domain;
     const downloaded = exportToCsv(
-      `${website?.domain ?? "site"}-vs-${activeCompetitorBreakdown.competitor.domain}-${competitorView}`,
+      assetFileName(website?.domain, `vs-${activeCompetitorBreakdown.competitor.domain}-${competitorView}`, id),
       filteredCompetitorRows,
       [
         { header: "Keyword", accessor: (r: CompetitorKeywordRow) => r.keyword },
@@ -655,7 +655,7 @@ export default function ShareOfVoice() {
   const handleExportProfileKeywords = () => {
     if (!activeCompetitorBreakdown) return;
     const downloaded = exportToCsv(
-      `${website?.domain ?? "site"}-vs-${activeCompetitorBreakdown.competitor.domain}-full-keyword-profile`,
+      assetFileName(website?.domain, `vs-${activeCompetitorBreakdown.competitor.domain}-full-keyword-profile`, id),
       filteredProfileRows,
       [
         { header: "Keyword", accessor: (r) => r.keyword },
@@ -681,7 +681,11 @@ export default function ShareOfVoice() {
     }
   }, [config?.sitemapUrl, sitemapDirty]);
 
-  if (isLoadingConfig) {
+  if (assetNotFound) {
+    return <div className="text-center py-12 text-muted-foreground">Website not found</div>;
+  }
+
+  if (isLoadingConfig || isResolvingAsset) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-[300px]" />
@@ -942,7 +946,7 @@ export default function ShareOfVoice() {
     setIsExportingKeywords(true);
     try {
       const all = await listPriorityKeywords(id);
-      const downloaded = exportToCsv(`priority-keywords-${id}.csv`, all, [
+      const downloaded = exportToCsv(assetFileName(website?.domain, "priority-keywords", id), all, [
         { header: "Keyword", accessor: (k) => k.keyword },
         { header: "Source", accessor: (k) => k.source },
         { header: "Added At", accessor: (k) => k.createdAt },
@@ -1044,7 +1048,7 @@ export default function ShareOfVoice() {
 
   const handleExportSov = () => {
     const downloaded = exportToCsv(
-      `share-of-voice-${website?.domain ?? id}`,
+      assetFileName(website?.domain, "share-of-voice", id),
       sovEntities,
       [
         { header: "Domain", accessor: (e) => e.domain },
@@ -1061,7 +1065,7 @@ export default function ShareOfVoice() {
   const handleExportRankings = () => {
     const competitorEntities = (rankings?.entities ?? []).filter((e) => !e.isUs);
     const downloaded = exportToCsv(
-      `keyword-rankings-${website?.domain ?? id}`,
+      assetFileName(website?.domain, "keyword-rankings", id),
       rankingRows,
       [
         { header: "Keyword", accessor: (r) => r.keyword },
@@ -1079,7 +1083,7 @@ export default function ShareOfVoice() {
 
   const handleExportMovements = () => {
     const downloaded = exportToCsv(
-      `competitor-movements-${period}-${website?.domain ?? id}`,
+      assetFileName(website?.domain, `competitor-movements-${period}`, id),
       movements?.movements ?? [],
       [
         { header: "Keyword", accessor: (m) => m.keyword },
@@ -1125,7 +1129,7 @@ export default function ShareOfVoice() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Link href={`/websites/${id}`} className="text-muted-foreground hover:text-foreground">
+          <Link href={websitePath(id, website?.domain)} className="text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-6 w-6" />
           </Link>
           <div>
@@ -2768,7 +2772,7 @@ export default function ShareOfVoice() {
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement("a");
                     a.href = url;
-                    a.download = `seo-strategy-${id}.md`;
+                    a.download = `${assetFileName(website?.domain, "seo-strategy", id)}.md`;
                     a.click();
                     URL.revokeObjectURL(url);
                   }}
