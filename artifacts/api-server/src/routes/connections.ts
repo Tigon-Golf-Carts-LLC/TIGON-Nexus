@@ -11,6 +11,7 @@ import {
   randomUrlToken,
   pkceChallengeS256,
 } from "../lib/crypto";
+import { getValidGoogleAccessToken } from "../lib/googleAuth";
 import { writeAuditLog } from "../lib/auditLog";
 import { logConnectionAnnotation } from "../lib/annotationService";
 
@@ -1023,7 +1024,7 @@ router.get("/connections/:connectionId/youtube-channels", requireAuth, async (re
       return;
     }
 
-    const accessToken = decrypt(connection.accessTokenEncrypted);
+    const accessToken = await getValidGoogleAccessToken(connection);
     const resp = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true&maxResults=50",
       { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -1069,7 +1070,7 @@ router.get("/connections/:connectionId/merchant-accounts", requireAuth, async (r
       return;
     }
 
-    const accessToken = decrypt(connection.accessTokenEncrypted);
+    const accessToken = await getValidGoogleAccessToken(connection);
     const resp = await fetch(
       "https://www.googleapis.com/content/v2.1/accounts/authinfo",
       { headers: { Authorization: `Bearer ${accessToken}` } },

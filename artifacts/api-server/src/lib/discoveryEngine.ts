@@ -9,6 +9,7 @@ import { eq, inArray } from "drizzle-orm";
 import { decrypt } from "./crypto";
 import { logger } from "./logger";
 import { logDiscoveryAnnotation } from "./annotationService";
+import { getValidGoogleAccessToken } from "./googleAuth";
 
 export interface DiscoveryResult {
   discovered: number;
@@ -81,19 +82,22 @@ async function fetchCloudflareZones(apiToken: string): Promise<string[]> {
 async function discoverFromConnection(
   connection: typeof connectionsTable.$inferSelect,
 ): Promise<string[]> {
-  let accessToken: string;
-  try {
-    accessToken = decrypt(connection.accessTokenEncrypted);
-  } catch {
-    throw new Error("Stored credential could not be decrypted");
-  }
-
   switch (connection.platform) {
     case "google":
     case "google_search_console":
-      return fetchGoogleSearchConsoleSites(accessToken);
-    case "cloudflare":
+      // Google tokens expire hourly — always go through the refresh helper.
+      return fetchGoogleSearchConsoleSites(
+        await getValidGoogleAccessToken(connection),
+      );
+    case "cloudflare": {
+      let accessToken: string;
+      try {
+        accessToken = decrypt(connection.accessTokenEncrypted);
+      } catch {
+        throw new Error("Stored credential could not be decrypted");
+      }
       return fetchCloudflareZones(accessToken);
+    }
     default:
       // Platforms without a discovery integration yet are skipped.
       return [];

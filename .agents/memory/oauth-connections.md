@@ -102,6 +102,12 @@ There are two connect mechanisms, picked by the platform's `type`:
 
 ## Gotchas
 
+- **Every Google API call site must go through `getValidGoogleAccessToken`**
+  (lib/googleAuth.ts) — Google access tokens expire hourly. Discovery engine +
+  YouTube/Merchant Center routes once used the raw stored token and 401'd on
+  every run, making connections look permanently broken. Only Cloudflare/token
+  platforms may decrypt the stored token directly.
+
 - `redirect_uri` must be byte-identical between initiate and callback; both
   derive it from `x-forwarded-host`/`x-forwarded-proto`. It must also be
   registered in the Google Cloud console as
