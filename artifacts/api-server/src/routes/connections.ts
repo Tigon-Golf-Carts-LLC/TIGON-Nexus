@@ -11,7 +11,11 @@ import {
   randomUrlToken,
   pkceChallengeS256,
 } from "../lib/crypto";
-import { getValidGoogleAccessToken } from "../lib/googleAuth";
+import {
+  getValidGoogleAccessToken,
+  GoogleTokenRefreshError,
+  flagConnectionRefreshError,
+} from "../lib/googleAuth";
 import { writeAuditLog } from "../lib/auditLog";
 import { logConnectionAnnotation } from "../lib/annotationService";
 
@@ -1024,7 +1028,25 @@ router.get("/connections/:connectionId/youtube-channels", requireAuth, async (re
       return;
     }
 
-    const accessToken = await getValidGoogleAccessToken(connection);
+    let accessToken: string;
+    try {
+      accessToken = await getValidGoogleAccessToken(connection);
+    } catch (err) {
+      if (err instanceof GoogleTokenRefreshError) {
+        req.log.warn({ err, connectionId }, "YouTube connection token refresh failed — flagging as errored");
+        await flagConnectionRefreshError(
+          connectionId,
+          "Google authorization has expired or been revoked. Please reconnect this account.",
+        );
+        res.status(502).json({
+          error:
+            "Your Google authorization has expired or been revoked. Please reconnect this YouTube account from the Connections page.",
+          reconnect: true,
+        });
+        return;
+      }
+      throw err;
+    }
     const resp = await fetch(
       "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true&maxResults=50",
       { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -1070,7 +1092,25 @@ router.get("/connections/:connectionId/merchant-accounts", requireAuth, async (r
       return;
     }
 
-    const accessToken = await getValidGoogleAccessToken(connection);
+    let accessToken: string;
+    try {
+      accessToken = await getValidGoogleAccessToken(connection);
+    } catch (err) {
+      if (err instanceof GoogleTokenRefreshError) {
+        req.log.warn({ err, connectionId }, "Merchant Center connection token refresh failed — flagging as errored");
+        await flagConnectionRefreshError(
+          connectionId,
+          "Google authorization has expired or been revoked. Please reconnect this account.",
+        );
+        res.status(502).json({
+          error:
+            "Your Google authorization has expired or been revoked. Please reconnect this Merchant Center account from the Connections page.",
+          reconnect: true,
+        });
+        return;
+      }
+      throw err;
+    }
     const resp = await fetch(
       "https://www.googleapis.com/content/v2.1/accounts/authinfo",
       { headers: { Authorization: `Bearer ${accessToken}` } },

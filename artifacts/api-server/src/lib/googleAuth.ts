@@ -3,6 +3,38 @@ import { eq } from "drizzle-orm";
 import { decrypt, encrypt } from "./crypto";
 import { logger } from "./logger";
 
+/**
+ * Sentinel error class thrown by getValidGoogleAccessToken when the refresh
+ * token is revoked or Google rejects the refresh request. Callers can
+ * `instanceof`-check this to distinguish a "needs reconnect" failure from
+ * other unexpected errors.
+ */
+export class GoogleTokenRefreshError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GoogleTokenRefreshError";
+  }
+}
+
+/**
+ * Mark a connection row as errored (status="errored", errorMessage set) so the
+ * Connections page can show a "Reconnect" prompt. Safe to call fire-and-forget
+ * from a route handler — errors are logged but not re-thrown.
+ */
+export async function flagConnectionRefreshError(
+  connectionId: number,
+  errorMessage: string,
+): Promise<void> {
+  try {
+    await db
+      .update(connectionsTable)
+      .set({ status: "error", errorMessage, updatedAt: new Date() })
+      .where(eq(connectionsTable.id, connectionId));
+  } catch (err) {
+    logger.error({ err, connectionId }, "Failed to flag connection as errored");
+  }
+}
+
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 // Refresh a little before the token actually expires so a long-running
 // ingestion pass doesn't have a call fail mid-flight on a borderline token.
@@ -63,7 +95,7 @@ export async function getValidGoogleAccessToken(
       { status: resp.status, connectionId: connection.id },
       "Google token refresh failed",
     );
-    throw new Error(`Google token refresh failed (${resp.status})`);
+    throw new GoogleTokenRefreshError(`Google token refresh failed (${resp.status})`);
   }
 
   const tokens = (await resp.json()) as {
@@ -71,7 +103,7 @@ export async function getValidGoogleAccessToken(
     expires_in?: number;
   };
   if (!tokens.access_token) {
-    throw new Error("Google token refresh returned no access token");
+    throw new GoogleTokenRefreshError("Google token refresh returned no access token");
   }
 
   const newExpiry = tokens.expires_in
