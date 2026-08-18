@@ -8,7 +8,11 @@ import {
   syncJobsTable,
 } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
-import { getValidGoogleAccessToken } from "./googleAuth";
+import {
+  getValidGoogleAccessToken,
+  GoogleTokenRefreshError,
+  flagConnectionRefreshError,
+} from "./googleAuth";
 import { decrypt } from "./crypto";
 import { logger } from "./logger";
 import { syncSurfacesForSite } from "./searchSurfaceService";
@@ -414,15 +418,26 @@ export async function runGscIngestion(opts?: {
         .where(eq(connectionsTable.id, connection.id));
     } catch (err) {
       failed += 1;
-      const message = err instanceof Error ? err.message : "Ingestion failed";
-      logger.warn(
-        { err, connectionId: connection.id },
-        "GSC ingestion failed for connection",
-      );
-      await db
-        .update(connectionsTable)
-        .set({ status: "error", errorMessage: message })
-        .where(eq(connectionsTable.id, connection.id));
+      if (err instanceof GoogleTokenRefreshError) {
+        logger.warn(
+          { err, connectionId: connection.id },
+          "GSC ingestion: Google token expired or revoked — connection needs reconnecting",
+        );
+        await flagConnectionRefreshError(
+          connection.id,
+          "Google token expired or was revoked. Reconnect this account from the Connections page.",
+        );
+      } else {
+        const message = err instanceof Error ? err.message : "Ingestion failed";
+        logger.warn(
+          { err, connectionId: connection.id },
+          "GSC ingestion failed for connection",
+        );
+        await db
+          .update(connectionsTable)
+          .set({ status: "error", errorMessage: message })
+          .where(eq(connectionsTable.id, connection.id));
+      }
     }
   }
 
@@ -718,15 +733,27 @@ export async function runGa4Ingestion(opts?: {
         .where(eq(connectionsTable.id, connection.id));
     } catch (err) {
       failed += 1;
-      const message = err instanceof Error ? err.message : "GA4 ingestion failed";
-      logger.warn(
-        { err, connectionId: connection.id },
-        "GA4 ingestion failed for connection",
-      );
-      await db
-        .update(connectionsTable)
-        .set({ status: "error", errorMessage: message })
-        .where(eq(connectionsTable.id, connection.id));
+      if (err instanceof GoogleTokenRefreshError) {
+        logger.warn(
+          { err, connectionId: connection.id },
+          "GA4 ingestion: Google token expired or revoked — connection needs reconnecting",
+        );
+        await flagConnectionRefreshError(
+          connection.id,
+          "Google token expired or was revoked. Reconnect this account from the Connections page.",
+        );
+      } else {
+        const message =
+          err instanceof Error ? err.message : "GA4 ingestion failed";
+        logger.warn(
+          { err, connectionId: connection.id },
+          "GA4 ingestion failed for connection",
+        );
+        await db
+          .update(connectionsTable)
+          .set({ status: "error", errorMessage: message })
+          .where(eq(connectionsTable.id, connection.id));
+      }
     }
   }
 
