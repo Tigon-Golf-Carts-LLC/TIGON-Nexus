@@ -9,7 +9,7 @@ import { eq, inArray } from "drizzle-orm";
 import { decrypt } from "./crypto";
 import { logger } from "./logger";
 import { logDiscoveryAnnotation } from "./annotationService";
-import { getValidGoogleAccessToken } from "./googleAuth";
+import { getValidGoogleAccessToken, GoogleTokenRefreshError, flagConnectionRefreshError } from "./googleAuth";
 
 export interface DiscoveryResult {
   discovered: number;
@@ -179,12 +179,22 @@ export async function runDiscovery(): Promise<DiscoveryResult> {
         .where(eq(connectionsTable.id, connection.id));
     } catch (err) {
       failedConnections += 1;
-      const message = err instanceof Error ? err.message : "Discovery failed";
-      logger.warn({ err, connectionId: connection.id }, "Discovery scan failed for connection");
-      await db
-        .update(connectionsTable)
-        .set({ status: "error", errorMessage: message })
-        .where(eq(connectionsTable.id, connection.id));
+      if (err instanceof GoogleTokenRefreshError) {
+        const msg =
+          "Google access token expired or was revoked. Reconnect this account to resume discovery.";
+        logger.warn(
+          { err, connectionId: connection.id },
+          "Google token refresh failed during discovery scan",
+        );
+        await flagConnectionRefreshError(connection.id, msg);
+      } else {
+        const message = err instanceof Error ? err.message : "Discovery failed";
+        logger.warn({ err, connectionId: connection.id }, "Discovery scan failed for connection");
+        await db
+          .update(connectionsTable)
+          .set({ status: "error", errorMessage: message })
+          .where(eq(connectionsTable.id, connection.id));
+      }
     }
   }
 
