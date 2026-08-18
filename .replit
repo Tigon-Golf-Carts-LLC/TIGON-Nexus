@@ -18,7 +18,7 @@ integrations = ["twilio:1.0.0"]
 
 [postMerge]
 path = "scripts/post-merge.sh"
-timeoutMs = 120000
+timeoutMs = 300000
 
 [[ports]]
 localPort = 8080
