@@ -58,7 +58,32 @@ function makeCompetitorNote(
   } as CompetitorNote;
 }
 
+type KeywordCtx = Parameters<typeof buildPrompt>[1][number];
+type KeywordIndexEntry = Parameters<typeof buildPrompt>[2][number];
+type PreviousRec = Parameters<typeof buildPrompt>[3][number];
+
+function makeKeyword(kw: string, pos: number | null = null): KeywordCtx {
+  return {
+    keyword: kw,
+    ourPosition: pos,
+    bestCompetitor: pos !== null ? { domain: "rival.com", position: Math.max(1, pos - 3) } : null,
+    competitors: [],
+    serpFeatures: [],
+  };
+}
+
+function makeIndexEntry(kw: string, pos: number | null = null): KeywordIndexEntry {
+  return {
+    keyword: kw,
+    ourPosition: pos,
+    bestCompetitorPosition: pos !== null ? Math.max(1, pos - 3) : null,
+  };
+}
+
 function prompt({
+  keywords = [] as KeywordCtx[],
+  keywordIndex = [] as KeywordIndexEntry[],
+  previousRecs = [] as PreviousRec[],
   focusKeywords = new Map<string, string>(),
   declines = [] as Decline[],
   completions = [] as Completion[],
@@ -67,9 +92,9 @@ function prompt({
 } = {}) {
   return buildPrompt(
     DOMAIN,
-    [],
-    [],
-    [],
+    keywords,
+    keywordIndex,
+    previousRecs,
     [],
     focusKeywords,
     declines,
@@ -79,6 +104,148 @@ function prompt({
   );
 }
 
+// ── FULL KEYWORD INDEX block ──────────────────────────────────────────────────
+describe("serpAiService buildPrompt — FULL KEYWORD INDEX block", () => {
+  it("omits the dedicated index block when keywordIndex is not longer than the detailed keywords array", () => {
+    const kws = [makeKeyword("golf carts", 8), makeKeyword("golf cart rental", 15)];
+    const idx = kws.map((k) => makeIndexEntry(k.keyword, k.ourPosition));
+    // Same length → no extra landscape coverage → no dedicated index block.
+    // Note: the static CONTENT HUBS section references "FULL KEYWORD INDEX" as a phrase;
+    // use the unique block-header text to detect the dedicated data block.
+    const p = prompt({ keywords: kws, keywordIndex: idx });
+    expect(p).not.toContain("FULL KEYWORD INDEX — COMPLETE TRACKED LANDSCAPE");
+  });
+
+  it("includes the block when keywordIndex is longer than the detailed keywords array", () => {
+    const kws = [makeKeyword("golf carts", 8)];
+    const idx = [makeIndexEntry("golf carts", 8), makeIndexEntry("lithium golf cart battery", null)];
+    const p = prompt({ keywords: kws, keywordIndex: idx });
+    expect(p).toContain("FULL KEYWORD INDEX — COMPLETE TRACKED LANDSCAPE");
+    expect(p).toContain("lithium golf cart battery");
+  });
+
+  it("also includes the block when keywords is empty but keywordIndex is non-empty", () => {
+    const idx = [makeIndexEntry("club car", 20)];
+    const p = prompt({ keywords: [], keywordIndex: idx });
+    expect(p).toContain("FULL KEYWORD INDEX — COMPLETE TRACKED LANDSCAPE");
+    expect(p).toContain("club car");
+  });
+
+  it("serializes all index entries so gap/cluster analysis can use them", () => {
+    const idx = Array.from({ length: 10 }, (_, i) =>
+      makeIndexEntry(`keyword-${i}`, i % 3 === 0 ? null : i + 1),
+    );
+    // Only one detailed keyword so index is longer → dedicated block appears
+    const p = prompt({ keywords: [makeKeyword(idx[0].keyword, 5)], keywordIndex: idx });
+    expect(p).toContain("FULL KEYWORD INDEX — COMPLETE TRACKED LANDSCAPE");
+    for (const entry of idx) {
+      expect(p).toContain(entry.keyword);
+    }
+  });
+
+  it("serializes up to STRATEGY_LIMITS.maxKeywordIndex entries without loss", () => {
+    const idx = Array.from({ length: STRATEGY_LIMITS.maxKeywordIndex }, (_, i) =>
+      makeIndexEntry(`kw-index-${i}`, i % 5 === 0 ? null : i + 1),
+    );
+    const p = prompt({ keywords: [], keywordIndex: idx });
+    expect(p).toContain("FULL KEYWORD INDEX — COMPLETE TRACKED LANDSCAPE");
+    // Spot-check first, middle, and last entries
+    expect(p).toContain("kw-index-0");
+    expect(p).toContain(`kw-index-${Math.floor(STRATEGY_LIMITS.maxKeywordIndex / 2)}`);
+    expect(p).toContain(`kw-index-${STRATEGY_LIMITS.maxKeywordIndex - 1}`);
+  });
+
+  it("instructs the model to target any keyword from the index verbatim", () => {
+    const idx = [makeIndexEntry("golf carts", 8), makeIndexEntry("extra keyword", null)];
+    const p = prompt({ keywords: [makeKeyword("golf carts", 8)], keywordIndex: idx });
+    expect(p).toContain('set "keyword" to it exactly as written');
+  });
+});
+
+// ── PREVIOUS RECOMMENDATION BATCH block ──────────────────────────────────────
+describe("serpAiService buildPrompt — PREVIOUS RECOMMENDATION BATCH block", () => {
+  it("omits the block when previousRecs is empty", () => {
+    const p = prompt({ previousRecs: [] });
+    expect(p).not.toContain("PREVIOUS RECOMMENDATION BATCH");
+  });
+
+  it("includes the block with the DO NOT REPEAT header when previousRecs is non-empty", () => {
+    const recs: PreviousRec[] = [
+      {
+        keyword: "golf cart rental",
+        recommendationType: "ranking",
+        play: "Update the rental landing page H1 to target 'golf cart rental near me'",
+      },
+    ];
+    const p = prompt({ previousRecs: recs });
+    expect(p).toContain("PREVIOUS RECOMMENDATION BATCH — DO NOT REPEAT");
+    expect(p).toContain('"golf cart rental"');
+    expect(p).toContain("[ranking]");
+    expect(p).toContain("Update the rental landing page H1");
+  });
+
+  it("formats each entry as [type] keyword — prior play: …", () => {
+    const recs: PreviousRec[] = [
+      { keyword: "used golf carts", recommendationType: "featured_snippet", play: "Add FAQ schema" },
+      { keyword: "lithium battery", recommendationType: "ai_overview", play: "Build E-E-A-T page" },
+    ];
+    const p = prompt({ previousRecs: recs });
+    expect(p).toContain('[featured_snippet] "used golf carts" — prior play: Add FAQ schema');
+    expect(p).toContain('[ai_overview] "lithium battery" — prior play: Build E-E-A-T page');
+  });
+
+  it("includes all previousRecs entries passed to buildPrompt (slicing is upstream's job)", () => {
+    // buildPrompt itself does not apply a cap — the caller (buildSerpContext) does.
+    // Verify every entry makes it through.
+    const recs: PreviousRec[] = Array.from({ length: 5 }, (_, i) => ({
+      keyword: `keyword-${i}`,
+      recommendationType: "ranking",
+      play: `play ${i}`,
+    }));
+    const p = prompt({ previousRecs: recs });
+    for (const rec of recs) {
+      expect(p).toContain(`"${rec.keyword}"`);
+      expect(p).toContain(rec.play);
+    }
+  });
+
+  it("uses the DO NOT REPEAT constraint language to drive fresh generation", () => {
+    const recs: PreviousRec[] = [
+      { keyword: "golf carts", recommendationType: "ranking", play: "Rewrite homepage H1" },
+    ];
+    const p = prompt({ previousRecs: recs });
+    // Confirm the anti-repetition language is present so the model knows to diverge.
+    expect(p).toContain("MATERIALLY DIFFERENT");
+    expect(p).toContain("will be rejected");
+  });
+});
+
+// ── CONTENT HUBS & CLUSTERS section ──────────────────────────────────────────
+describe("serpAiService buildPrompt — CONTENT HUBS & CLUSTERS section", () => {
+  it("always includes the CONTENT HUBS & CLUSTERS mandatory analysis section", () => {
+    const p = prompt();
+    expect(p).toContain("CONTENT HUBS & CLUSTERS — MANDATORY ANALYSIS");
+  });
+
+  it("instructs hub/cluster analysis even when keyword index is empty", () => {
+    const p = buildPrompt(DOMAIN, [], [], [], [], new Map(), [], [], null, []);
+    expect(p).toContain("CONTENT HUBS & CLUSTERS — MANDATORY ANALYSIS");
+    expect(p).toContain("topical clusters");
+    expect(p).toContain("hub page");
+  });
+
+  it("references the FULL KEYWORD INDEX in the cluster section when the index is present", () => {
+    const kws = [makeKeyword("golf carts", 8)];
+    const idx = [makeIndexEntry("golf carts", 8), makeIndexEntry("club car", 12)];
+    const p = prompt({ keywords: kws, keywordIndex: idx });
+    // The cluster section explicitly mentions the full keyword index
+    expect(p).toContain("FULL KEYWORD INDEX");
+    // The hubs section instructs the model to use the full index for grouping
+    expect(p).toContain("using the FULL KEYWORD INDEX when provided");
+  });
+});
+
+// ── Strategy blocks (existing suite) ─────────────────────────────────────────
 describe("serpAiService buildPrompt strategy blocks", () => {
   it("adds no strategy blocks when all inputs are empty", () => {
     const p = prompt();
