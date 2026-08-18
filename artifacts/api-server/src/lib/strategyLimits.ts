@@ -28,4 +28,9 @@ export const STRATEGY_LIMITS = {
   competitorDomainChars: 200,
   competitorLabelChars: 80,
   competitorNoteChars: 1000,
+  /** Max keywords in the compact full-landscape index sent to the SERP prompt. */
+  maxKeywordIndex: 400,
+  /** Max previous-batch recommendations replayed to the model for freshness. */
+  maxPreviousRecs: 60,
+  previousRecPlayChars: 200,
 } as const;

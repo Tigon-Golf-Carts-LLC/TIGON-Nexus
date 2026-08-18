@@ -60,11 +60,33 @@ type KeywordContext = {
 
 type PageContext = { url: string; title: string | null };
 
+// Compact one-line-per-keyword index covering the FULL tracked landscape (not
+// just the detailed top-N) so the model can do gap/cluster analysis cheaply.
+type KeywordIndexEntry = {
+  keyword: string;
+  ourPosition: number | null;
+  bestCompetitorPosition: number | null;
+};
+
+// Lightweight snapshot of the current recommendation batch, replayed to the
+// model so a regenerate produces genuinely NEW plays instead of the same ones.
+type PreviousRec = {
+  keyword: string;
+  recommendationType: string;
+  play: string;
+};
+
 async function buildSerpContext(
   websiteId: number,
 ): Promise<{
   domain: string;
   keywords: KeywordContext[];
+  keywordIndex: KeywordIndexEntry[];
+  ctxByKeyword: Map<
+    string,
+    { ourPosition: number | null; bestCompetitor: { domain: string; position: number } | null }
+  >;
+  previousRecs: PreviousRec[];
   pages: PageContext[];
   keywordIdByText: Map<string, number>;
   focusKeywords: Map<string, string>;
@@ -90,8 +112,33 @@ async function buildSerpContext(
     return pb - pa;
   });
 
-  const keywords: KeywordContext[] = ranked.slice(0, MAX_KEYWORDS).map((r) => {
+  // Every tracked keyword is addressable by the model (id + position context),
+  // even those outside the detailed top-N slice.
+  const ctxByKeyword = new Map<
+    string,
+    { ourPosition: number | null; bestCompetitor: { domain: string; position: number } | null }
+  >();
+  for (const r of rankings.rows) {
     keywordIdByText.set(r.keyword, r.keywordId);
+    ctxByKeyword.set(r.keyword, {
+      ourPosition: r.ourPosition,
+      bestCompetitor: r.bestCompetitor
+        ? { domain: r.bestCompetitor.domain, position: r.bestCompetitor.position }
+        : null,
+    });
+  }
+
+  const keywordIndex: KeywordIndexEntry[] = ranked
+    .slice(0, STRATEGY_LIMITS.maxKeywordIndex)
+    .map((r) => ({
+      // Keep the keyword text EXACT (no truncation) — the model echoes it back
+      // and the insert filter matches it verbatim against ctxByKeyword.
+      keyword: r.keyword,
+      ourPosition: r.ourPosition,
+      bestCompetitorPosition: r.bestCompetitor?.position ?? null,
+    }));
+
+  const keywords: KeywordContext[] = ranked.slice(0, MAX_KEYWORDS).map((r) => {
     return {
       keyword: r.keyword,
       ourPosition: r.ourPosition,
@@ -112,17 +159,32 @@ async function buildSerpContext(
     .slice(0, MAX_PAGES_IN_CONTEXT)
     .map((p) => ({ url: p.url, title: p.title }));
 
-  const [focusKeywords, declines, completions, website, competitorNotes] = await Promise.all([
-    getFocusKeywordsMap(websiteId),
-    listDeclines(websiteId),
-    listStepCompletions(websiteId),
-    db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) }),
-    listCompetitorNotes(websiteId),
-  ]);
+  const [focusKeywords, declines, completions, website, competitorNotes, existingRecs] =
+    await Promise.all([
+      getFocusKeywordsMap(websiteId),
+      listDeclines(websiteId),
+      listStepCompletions(websiteId),
+      db.query.websitesTable.findFirst({ where: eq(websitesTable.id, websiteId) }),
+      listCompetitorNotes(websiteId),
+      listSerpRecommendations(websiteId),
+    ]);
+
+  const previousRecs: PreviousRec[] = existingRecs
+    .slice(0, STRATEGY_LIMITS.maxPreviousRecs)
+    .map((r) => ({
+      keyword: r.keyword.slice(0, 120),
+      recommendationType: r.recommendationType,
+      play: (r.suggestedTitle ?? r.summary ?? "")
+        .replace(/\s+/g, " ")
+        .slice(0, STRATEGY_LIMITS.previousRecPlayChars),
+    }));
 
   return {
     domain: rankings.domain,
     keywords,
+    keywordIndex,
+    ctxByKeyword,
+    previousRecs,
     pages,
     keywordIdByText,
     focusKeywords,
@@ -179,6 +241,8 @@ export function resolveActionType(step: {
 export function buildPrompt(
   domain: string,
   keywords: KeywordContext[],
+  keywordIndex: KeywordIndexEntry[],
+  previousRecs: PreviousRec[],
   pages: PageContext[],
   focusKeywords: Map<string, string>,
   declines: Awaited<ReturnType<typeof listDeclines>>,
@@ -186,6 +250,16 @@ export function buildPrompt(
   strategyNotes: string | null,
   competitorNotes: Awaited<ReturnType<typeof listCompetitorNotes>>,
 ): string {
+  const keywordIndexBlock =
+    keywordIndex.length > keywords.length
+      ? `\n\nFULL KEYWORD INDEX — COMPLETE TRACKED LANDSCAPE: Beyond the detailed SERP data below, here is the COMPLETE list of tracked keywords for this site with our current position and the best competitor's position (null = not ranking in the top 100). Use this full landscape for gap and cluster analysis: keywords where our position is null and a competitor ranks are pages we likely NEED TO BUILD. You may target ANY keyword from this index in your recommendations (set "keyword" to it exactly as written), not only the detailed ones:\n${JSON.stringify(keywordIndex)}`
+      : "";
+
+  const previousRecsBlock =
+    previousRecs.length > 0
+      ? `\n\nPREVIOUS RECOMMENDATION BATCH — DO NOT REPEAT: The team has already seen the following recommendations. This regeneration MUST deliver fresh value: do NOT reproduce the same play for the same keyword. For each keyword below, either (a) skip it in favor of other keywords from the FULL KEYWORD INDEX that were not covered last time, or (b) propose a MATERIALLY DIFFERENT play (different target page, different tactic, different SERP feature). A batch that substantially repeats these will be rejected:\n${previousRecs.map((p) => `  [${p.recommendationType}] "${p.keyword}" — prior play: ${p.play}`).join("\n")}`
+      : "";
+
   const pageInventoryBlock =
     pages.length > 0
       ? `\n\nPAGE INVENTORY: Below is the list of existing pages on "${domain}" (crawled from its sitemap), each with its URL and current page title. For EACH recommendation you must pick the single MOST relevant EXISTING page from this inventory as the page to update for that keyword — set "targetPageUrl" to that exact URL (copied verbatim from the inventory, never invented). Also set "suggestedTitle" to an improved, SEO-optimized <title> for that page targeting the keyword. If, and only if, no existing page is a reasonable match for a keyword, set "targetPageUrl" to null and use "suggestedTitle" to propose the title for a NEW page that should be created.
@@ -236,7 +310,9 @@ ${JSON.stringify(pages)}`
 
 For each keyword, produce a concrete, keyword-specific recommendation for how to OUTRANK the competitors and move our SERP position up. Ground every recommendation in the actual positions and SERP features provided — reference where we stand versus the specific competitor ahead of us. Focus on the highest-leverage opportunities: keywords where we trail a competitor, are stuck just outside the top spots, or are missing from owned SERP features.
 
-Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.${pageInventoryBlock}
+Tactics to consider (only when supported by the data): content depth/intent match to beat the page ranking above us, local pack / Google Business optimization when local_pack is present, internal linking and topical authority, title/meta CTR improvements for striking-distance positions, and schema/structured data for rich-result eligibility.${keywordIndexBlock}${pageInventoryBlock}
+
+CONTENT HUBS & CLUSTERS — MANDATORY ANALYSIS: Group the keywords (using the FULL KEYWORD INDEX when provided) into topical clusters (e.g. by product line, service, location, or buyer question). Cross-reference each cluster against the PAGE INVENTORY: where a cluster has several keywords but no dedicated hub page (a pillar page that targets the cluster's head term and links to supporting pages), recommend CREATING that hub page, and where supporting cluster pages are missing (especially keywords where we rank null but a competitor ranks), recommend creating them and internally linking them to the hub. Express these as normal recommendations: pick the cluster's head keyword as "keyword", set "targetPageUrl" to null when the hub/supporting page doesn't exist yet, name the cluster in the "summary" (e.g. 'Hub play for the "lithium batteries" cluster: ...'), and use "create" action steps for the new pages plus "update" steps for internal links from existing pages.
 
 For each keyword return: "keyword" (must exactly match one of the input keywords), "priority" ("high" | "medium" | "low" — higher when the gap is larger or the keyword is high-value and winnable), "summary" (1-2 sentences on the opportunity and the move, grounded in the numbers), "targetPageUrl" (the exact URL of the existing page to update, copied from the PAGE INVENTORY, or null when no existing page fits), "suggestedTitle" (the SEO-optimized page title to use — only set this when THIS keyword is the primary focus of that page; see ONE-URL-ONE-H1 RULE below), and "actionPlan": an ordered list of concrete steps. Each step has "actionType" (EXACTLY "create" if the step produces a brand-new page or asset that does not yet exist, or "update" if it modifies/improves an existing page or asset), "step" (a short imperative that MUST begin with the word "Create" or "Update" matching the actionType), "detail" (how to do it for this keyword), and "expectedImpact" (what rank/visibility change it should drive). Every single step must have an actionType of "create" or "update" and a "step" string starting with that exact word — never use any other leading verb.
 
@@ -283,7 +359,7 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
   ]
 }
 
-Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${focusKeywordsBlock}${declinesBlock}${completionsBlock}${strategyNotesBlock}${competitorNotesBlock}
+Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${previousRecsBlock}${focusKeywordsBlock}${declinesBlock}${completionsBlock}${strategyNotesBlock}${competitorNotesBlock}
 
 DATA:
 ${JSON.stringify({ domain, keywords })}`;
@@ -542,6 +618,8 @@ export async function generateSerpRecommendations(
     const prompt = buildPrompt(
       context.domain,
       context.keywords,
+      context.keywordIndex,
+      context.previousRecs,
       context.pages,
       context.focusKeywords,
       context.declines,
@@ -568,7 +646,9 @@ export async function generateSerpRecommendations(
     const costUsd = estimateCostUsd(inputTokens, outputTokens);
 
     // Resolve current positions per keyword so each row carries a SERP snapshot.
-    const ctxByKeyword = new Map(context.keywords.map((k) => [k.keyword, k]));
+    // Covers EVERY tracked keyword (not just the detailed slice) so the model
+    // can target any keyword from the full index.
+    const ctxByKeyword = context.ctxByKeyword;
 
     const buildRow = (r: RawRecommendation, recType: string, runId: number) => {
       const ctx = ctxByKeyword.get(r.keyword);

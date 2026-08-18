@@ -69,6 +69,8 @@ function prompt({
     DOMAIN,
     [],
     [],
+    [],
+    [],
     focusKeywords,
     declines,
     completions,
