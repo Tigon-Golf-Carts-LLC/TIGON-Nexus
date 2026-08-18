@@ -26,4 +26,5 @@
 - [Drizzle push & unique constraints](drizzle-push-unique-constraints.md) — push matches uniques by NAME and prompts on populated tables even with --force; rename `_key`→`_unique` or use uniqueIndex.
 - [SERP endpoint performance](serp-page-performance.md) — never load full snapshot history into Node (aggregate/date-filter in SQL); gzip middleware must exclude streamed CSV/downloads.
 - [Stale @workspace/db declarations](stale-db-declarations.md) — "no exported member" from @workspace/db after schema edits = stale dist .d.ts; run `npx tsc -b lib/db`; mocked tests hide the break.
+- [SERP AI rec freshness](serp-ai-recommendations.md) — repeats were max_tokens truncation (check ai_runs.output_tokens==cap); batch cap + previous-batch dedupe BEFORE H1 lock, URL compared as persisted.
 - [Prod→dev data copy](prod-to-dev-data-copy.md) — jsonb_populate_recordset + FK topo-sort + ON CONFLICT DO NOTHING; unescape doubled CSV quotes from executeSql output before JSON.parse; skip tables with live dev writers.

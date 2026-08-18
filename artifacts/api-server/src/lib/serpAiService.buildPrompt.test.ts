@@ -174,6 +174,7 @@ describe("serpAiService buildPrompt — PREVIOUS RECOMMENDATION BATCH block", ()
       {
         keyword: "golf cart rental",
         recommendationType: "ranking",
+        targetPageUrl: null,
         play: "Update the rental landing page H1 to target 'golf cart rental near me'",
       },
     ];
@@ -186,8 +187,8 @@ describe("serpAiService buildPrompt — PREVIOUS RECOMMENDATION BATCH block", ()
 
   it("formats each entry as [type] keyword — prior play: …", () => {
     const recs: PreviousRec[] = [
-      { keyword: "used golf carts", recommendationType: "featured_snippet", play: "Add FAQ schema" },
-      { keyword: "lithium battery", recommendationType: "ai_overview", play: "Build E-E-A-T page" },
+      { keyword: "used golf carts", recommendationType: "featured_snippet", targetPageUrl: null, play: "Add FAQ schema" },
+      { keyword: "lithium battery", recommendationType: "ai_overview", targetPageUrl: null, play: "Build E-E-A-T page" },
     ];
     const p = prompt({ previousRecs: recs });
     expect(p).toContain('[featured_snippet] "used golf carts" — prior play: Add FAQ schema');
@@ -200,6 +201,7 @@ describe("serpAiService buildPrompt — PREVIOUS RECOMMENDATION BATCH block", ()
     const recs: PreviousRec[] = Array.from({ length: 5 }, (_, i) => ({
       keyword: `keyword-${i}`,
       recommendationType: "ranking",
+      targetPageUrl: null,
       play: `play ${i}`,
     }));
     const p = prompt({ previousRecs: recs });
@@ -211,7 +213,7 @@ describe("serpAiService buildPrompt — PREVIOUS RECOMMENDATION BATCH block", ()
 
   it("uses the DO NOT REPEAT constraint language to drive fresh generation", () => {
     const recs: PreviousRec[] = [
-      { keyword: "golf carts", recommendationType: "ranking", play: "Rewrite homepage H1" },
+      { keyword: "golf carts", recommendationType: "ranking", targetPageUrl: null, play: "Rewrite homepage H1" },
     ];
     const p = prompt({ previousRecs: recs });
     // Confirm the anti-repetition language is present so the model knows to diverge.

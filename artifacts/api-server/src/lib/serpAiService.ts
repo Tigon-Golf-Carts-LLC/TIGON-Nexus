@@ -73,6 +73,7 @@ type KeywordIndexEntry = {
 type PreviousRec = {
   keyword: string;
   recommendationType: string;
+  targetPageUrl: string | null;
   play: string;
 };
 
@@ -174,6 +175,7 @@ async function buildSerpContext(
     .map((r) => ({
       keyword: r.keyword.slice(0, 120),
       recommendationType: r.recommendationType,
+      targetPageUrl: r.targetPageUrl ?? null,
       play: (r.suggestedTitle ?? r.summary ?? "")
         .replace(/\s+/g, " ")
         .slice(0, STRATEGY_LIMITS.previousRecPlayChars),
@@ -358,6 +360,8 @@ Respond with ONLY a JSON object, no markdown fences, of the exact shape:
     }
   ]
 }
+
+BATCH SIZE — HARD LIMIT: Return AT MOST 15 entries in "recommendations" (plus up to 5 each in the two opportunity arrays). Do NOT try to cover every keyword — pick the 15 highest-impact plays for THIS run and finish the JSON completely. When a do-not-repeat list of prior plays appears below, strongly prefer keywords and plays NOT covered in it, so each batch rotates through fresh parts of the keyword landscape.
 
 Cover the keywords where we have the most to gain (those where we trail or are unranked first). Do not invent positions, competitors, features, or page URLs beyond what is provided.${previousRecsBlock}${focusKeywordsBlock}${declinesBlock}${completionsBlock}${strategyNotesBlock}${competitorNotesBlock}
 
@@ -638,7 +642,44 @@ export async function generateSerpRecommendations(
     const text = block && block.type === "text" ? block.text : "";
     const { rankings: rawRankings, snippets: rawSnippets, aiOverviews: rawAiOverviews } = parseAiResponse(text);
 
+    // Deterministic freshness backstop: even if the model ignores the
+    // "do not repeat" instruction, drop any play that duplicates the previous
+    // batch (same keyword + same rec type + same target page). Skipped when it
+    // would empty the batch entirely (better a repeat than nothing). Runs
+    // BEFORE the H1 lock so a dropped repeat can't claim a URL and strip the
+    // title play from a surviving fresh recommendation.
+    const dupeKey = (keyword: string, type: string, url: string | null | undefined) =>
+      `${keyword.slice(0, 120).trim().toLowerCase()}|${type}|${(url ?? "").trim().toLowerCase()}`;
+    const previousKeys = new Set(
+      context.previousRecs.map((p) => dupeKey(p.keyword, p.recommendationType, p.targetPageUrl)),
+    );
+    // Compare on the URL that would actually be persisted: buildRow nulls out
+    // any URL not present in the page inventory, so dedupe must do the same.
+    const effectiveUrl = (u: unknown) =>
+      typeof u === "string" && knownPageUrls.has(u) ? u : null;
+    const dropRepeats = (rows: RawRecommendation[], type: string) =>
+      rows.filter((r) => !previousKeys.has(dupeKey(r.keyword, type, effectiveUrl(r.targetPageUrl))));
+    const freshRankings = dropRepeats(rawRankings, "ranking");
+    const freshSnippets = dropRepeats(rawSnippets, "featured_snippet");
+    const freshAiOverviews = dropRepeats(rawAiOverviews, "ai_overview");
+    const totalFresh = freshRankings.length + freshSnippets.length + freshAiOverviews.length;
+    if (totalFresh > 0) {
+      const dropped =
+        rawRankings.length + rawSnippets.length + rawAiOverviews.length - totalFresh;
+      if (dropped > 0) {
+        logger.info({ dropped }, "SERP AI: dropped repeat recommendations from previous batch");
+      }
+      rawRankings.length = 0;
+      rawRankings.push(...freshRankings);
+      rawSnippets.length = 0;
+      rawSnippets.push(...freshSnippets);
+      rawAiOverviews.length = 0;
+      rawAiOverviews.push(...freshAiOverviews);
+    }
+
     // Hard backstop: ensure each URL's H1/title is only changed by one keyword.
+    // Runs AFTER dedupe so URL claims are only assigned among rows that will
+    // actually be inserted.
     enforceUrlH1Lock(rawRankings, rawSnippets, rawAiOverviews);
 
     const inputTokens = message.usage?.input_tokens ?? 0;
