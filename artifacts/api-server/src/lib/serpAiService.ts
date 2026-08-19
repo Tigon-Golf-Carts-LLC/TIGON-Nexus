@@ -308,7 +308,11 @@ ${JSON.stringify(pages)}`
           .join("\n")}`
       : "";
 
+  const currentYear = new Date().getFullYear();
+
   return `You are a senior SEO strategist for Tigon Golf Carts, working on the site "${domain}". Below is live Google SERP data (pulled from DataForSEO) for our priority keywords: our current organic position, each named competitor's position, the best-ranked competitor, and which SERP features (AI overview, featured snippet, etc.) are present and who owns them. A position of null means not ranking in the top 100.
+
+CURRENT DATE RULE — TODAY'S YEAR IS ${currentYear}: Every recommendation must use ${currentYear} whenever it refers to the current year, including proposed page titles, headings, content outlines, and action steps. Never write 2025 (or any other past year) as if it were current. Only mention a past year when the supplied site/competitor data specifically requires a historical comparison; otherwise omit the year rather than guessing.
 
 For each keyword, produce a concrete, keyword-specific recommendation for how to OUTRANK the competitors and move our SERP position up. Ground every recommendation in the actual positions and SERP features provided — reference where we stand versus the specific competitor ahead of us. Focus on the highest-leverage opportunities: keywords where we trail a competitor, are stuck just outside the top spots, or are missing from owned SERP features.
 

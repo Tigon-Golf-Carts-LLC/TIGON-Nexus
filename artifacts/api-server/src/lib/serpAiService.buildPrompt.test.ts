@@ -104,6 +104,17 @@ function prompt({
   );
 }
 
+describe("serpAiService buildPrompt — current year rule", () => {
+  it("instructs the model to use the server's current year", () => {
+    const currentYear = new Date().getFullYear();
+    const p = prompt();
+
+    expect(p).toContain(`TODAY'S YEAR IS ${currentYear}`);
+    expect(p).toContain(`must use ${currentYear} whenever it refers to the current year`);
+    expect(p).toContain("Never write 2025");
+  });
+});
+
 // ── FULL KEYWORD INDEX block ──────────────────────────────────────────────────
 describe("serpAiService buildPrompt — FULL KEYWORD INDEX block", () => {
   it("omits the dedicated index block when keywordIndex is not longer than the detailed keywords array", () => {
