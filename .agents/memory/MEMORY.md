@@ -29,3 +29,4 @@
 - [Stale @workspace/db declarations](stale-db-declarations.md) — "no exported member" from @workspace/db after schema edits = stale dist .d.ts; run `npx tsc -b lib/db`; mocked tests hide the break.
 - [SERP AI rec freshness](serp-ai-recommendations.md) — repeats were max_tokens truncation (check ai_runs.output_tokens==cap); batch cap + previous-batch dedupe BEFORE H1 lock, URL compared as persisted.
 - [Prod→dev data copy](prod-to-dev-data-copy.md) — jsonb_populate_recordset + FK topo-sort + ON CONFLICT DO NOTHING; unescape doubled CSV quotes from executeSql output before JSON.parse; skip tables with live dev writers.
+- [GEO output ownership](geo-output-ownership.md) — absence from one database does not prove an orphan in shared storage; destructive reconciliation requires confirmed isolation.

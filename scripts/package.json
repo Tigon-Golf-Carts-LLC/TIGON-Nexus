@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "geo:reconcile": "tsx ../artifacts/api-server/src/jobs/reconcileGeoOutputs.ts",
     "hello": "tsx ./src/hello.ts",
     "seed:phase4": "tsx ./src/seedPhase4.ts",
     "seed:phase5": "tsx ./src/seedPhase5.ts",
