@@ -77,7 +77,9 @@ Retain OpenClaw separately rather than using its multi-panel UI on that page.
 the console should focus on the GUI reacting while hearing and speaking.
 
 **How to apply:** Keep microphone activation opt-in, animate actual input and
-output audio, and make spoken replies configurable from Settings.
+output audio, and make spoken replies configurable from Settings. The user
+also explicitly requested tapping the console orb to start a voice command;
+keep that direct activation alongside the labeled voice controls.
 
 **Why:** They explicitly want both engines, not a replacement of the working
 assistant or a visual-only imitation of OpenClaw.

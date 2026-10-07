@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Model } from "vosk-browser";
 import { nexusFetch, useCreateNexusConversation, useSendNexusMessage } from "@/lib/nexus";
 import { Button } from "@/components/ui/button";
@@ -6,8 +6,10 @@ import { Link, useLocation } from "wouter";
 import { useVoicePrefs } from "@/lib/voicePrefs";
 
 type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "error";
-export default function VoiceConsole({ conversationId, onConversationCreated, compact: _compact }: {
+export interface VoiceConsoleControls { startListening: () => void }
+export default function VoiceConsole({ conversationId, onConversationCreated, compact: _compact, controlsRef }: {
   conversationId: string | null; onConversationCreated: (id: string) => void; compact?: boolean;
+  controlsRef?: Ref<VoiceConsoleControls>;
 }) {
   const [state, setState] = useState<State>("idle");
   const [error, setError] = useState("");
@@ -222,6 +224,11 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
       setError(e instanceof Error ? e.message : "Microphone or local model unavailable.");
     }
   };
+  useImperativeHandle(controlsRef, () => ({
+    startListening: () => {
+      if (stateRef.current === "idle" || stateRef.current === "error") void start(false);
+    },
+  }));
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2">
       {playbackBlocked && <Button size="sm" onClick={() => {
