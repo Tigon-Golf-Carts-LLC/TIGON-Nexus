@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Maximize2, Plus, Orbit } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useActiveConversation, useNexusConversation } from "@/lib/nexus";
 import NexusChat from "./NexusChat";
 import NexusOrb from "./NexusOrb";
@@ -9,7 +9,7 @@ import "./nexus-console.css";
 
 /** Header assistant button and its on-demand conversation panel. */
 export default function NexusDock() {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useActiveConversation();
   const conv = useNexusConversation(activeId);
@@ -21,9 +21,9 @@ export default function NexusDock() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
       <button
         type="button"
+        onClick={() => navigate("/nexus/console")}
         aria-label="Open NEXUS assistant"
         data-testid="button-open-nexus-dock"
         className="mr-3 inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-primary/40 px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -31,7 +31,6 @@ export default function NexusDock() {
         <Orbit className="h-4 w-4" aria-hidden="true" />
         <span>NEXUS</span>
       </button>
-      </SheetTrigger>
         <SheetContent side="right" data-nexus-dock="" className="nx-console flex h-dvh w-full flex-col gap-0 border-l border-[hsl(186_60%_40%/0.4)] p-0 sm:h-full sm:max-w-md">
           <SheetHeader className="shrink-0 border-b border-[hsl(186_60%_40%/0.3)] px-4 py-3 text-left">
             <div className="flex items-center gap-3 pr-6">

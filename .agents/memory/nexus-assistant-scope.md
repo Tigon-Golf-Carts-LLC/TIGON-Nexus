@@ -7,10 +7,12 @@ The assistant is named **NEXUS**, not Jarvis. It belongs inside TIGON Nexus,
 with voice interaction, a login destination choice between assistant and
 dashboard, and access throughout the authenticated system.
 
-Use a top-header NEXUS button, not a floating right-side launcher.
+Use a top-header NEXUS button that navigates directly to /nexus/console,
+not a floating right-side launcher or a side-panel trigger.
 
 **Why:** The user explicitly requested removing the floating control and
-putting its entry point in the header instead.
+putting its entry point in the header instead, then explicitly specified
+/nexus/console as its destination.
 
 **How to apply:** Keep assistant access available without covering page content.
 
