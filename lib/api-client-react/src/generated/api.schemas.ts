@@ -17,7 +17,8 @@ export const NexusGeoInputProvider = {
 } as const;
 
 export interface NexusGeoInput {
-  websiteId: number;
+  targetUrl?: string;
+  websiteId?: number;
   mode: string;
   provider: NexusGeoInputProvider;
   skillId?: number;
@@ -3285,6 +3286,7 @@ export interface ScheduledIntegrityResult {
 
 export type ListGeoRunsParams = {
 websiteId?: number;
+targetUrl?: string;
 };
 
 export type ReconnectConnection422 = {

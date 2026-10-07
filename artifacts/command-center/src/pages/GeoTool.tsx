@@ -8,6 +8,7 @@ import {
 import { Orbit, Play, Globe, AlertTriangle, RefreshCw, History, Lock, FileCode2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -40,13 +41,16 @@ export default function GeoTool() {
   const websitesQ = useListWebsites();
   const websites = useMemo(() => websitesQ.data ?? [], [websitesQ.data]);
   const site = websites.find((w) => w.id === websiteId);
+  const targetUrl = new URLSearchParams(search).get("targetUrl") || "";
+  const [urlInput, setUrlInput] = useState(targetUrl);
+  const runFilter = websiteId ? { websiteId } : { targetUrl };
 
   const configQ = useGetGeoConfig();
   const config = useMemo(() => toConfig(configQ.data), [configQ.data]);
   const modes = useMemo(() => (config?.modes ?? []).filter((m) => m !== "skill"), [config]);
 
-  const runsQ = useListGeoRuns(websiteId ? { websiteId } : undefined, {
-    query: { enabled: !!websiteId, queryKey: getListGeoRunsQueryKey(websiteId ? { websiteId } : undefined) },
+  const runsQ = useListGeoRuns(runFilter, {
+    query: { enabled: !!websiteId || !!targetUrl, queryKey: getListGeoRunsQueryKey(runFilter) },
   });
   const runs = useMemo(
     () => list(runsQ.data, toRun).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -74,13 +78,28 @@ export default function GeoTool() {
   const createRun = useCreateGeoRun();
   const selected = runs.find((r) => r.id === selectedRunId) ?? runs[0] ?? null;
   const providerOk = config?.providers.find((p) => p.id === provider)?.available ?? false;
+  const commandUrl = site?.domain
+    ? (/^https?:\/\//i.test(site.domain) ? site.domain : `https://${site.domain}`)
+    : targetUrl;
+  const commandFor = (selectedMode: string) =>
+    `/geo ${selectedMode}${selectedMode === "report-pdf" ? "" : ` ${commandUrl}`}`;
+  const startCommand = (selectedMode: string) => {
+    if (!canRun || createRun.isPending) return;
+    if (!commandUrl || !providerOk) {
+      toast({ title: "Choose a website and an available AI provider first", variant: "destructive" });
+      return;
+    }
+    setMode(selectedMode);
+    setLastError(null);
+    setConfirmOpen(true);
+  };
 
   const execute = () => {
-    if (!websiteId) return;
+    if (!websiteId && !targetUrl) return;
     setConfirmOpen(false);
     setLastError(null);
     createRun.mutate(
-      { data: { websiteId, mode, provider, instructions: instructions.trim() || undefined, confirmCost: true, confirmExternalSearchCost: externalEnabled } },
+      { data: { ...runFilter, mode, provider, instructions: instructions.trim() || undefined, confirmCost: true, confirmExternalSearchCost: externalEnabled } },
       {
         onSuccess: (res) => {
           const run = toRun(res);
@@ -92,7 +111,7 @@ export default function GeoTool() {
           setLastError(msg);
           toast({ title: "GEO run failed", description: msg, variant: "destructive" });
         },
-        onSettled: () => { qc.invalidateQueries({ queryKey: getListGeoRunsQueryKey({ websiteId }) }); },
+        onSettled: () => { qc.invalidateQueries({ queryKey: getListGeoRunsQueryKey(runFilter) }); },
       },
     );
   };
@@ -109,7 +128,7 @@ export default function GeoTool() {
             Audit how AI answer engines read, cite and recommend each storefront — next to your existing SEO data.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/skills" className="inline-flex items-center gap-1.5 rounded border border-border px-3 py-1.5 text-sm hover:bg-muted">
             <FileCode2 className="h-4 w-4" /> Skills library
           </Link>
@@ -126,6 +145,19 @@ export default function GeoTool() {
               </Select>
             )}
           </div>
+          <form className="flex gap-2" onSubmit={(e) => {
+            e.preventDefault();
+            try {
+              const url = new URL(/^https?:\/\//i.test(urlInput.trim()) ? urlInput.trim() : `https://${urlInput.trim()}`);
+              if (!["http:", "https:"].includes(url.protocol) || !url.hostname.includes(".") || url.username || url.password) throw new Error();
+              setLocation(`/geo?targetUrl=${encodeURIComponent(url.href)}`);
+              setSelectedRunId(null); setLastError(null);
+            } catch { toast({ title: "Enter a valid public website URL", variant: "destructive" }); }
+          }}>
+            <Input aria-label="Scan any website URL" placeholder="Or enter any website URL" value={urlInput} onChange={(e) => setUrlInput(e.target.value)} required className="w-60" />
+            <Button type="submit" variant="outline" disabled={createRun.isPending}>Use URL</Button>
+          </form>
+          {targetUrl && <p className="w-full text-sm text-muted-foreground">External scan: {targetUrl} — not added to your assets.</p>}
         </div>
       </header>
 
@@ -141,7 +173,7 @@ export default function GeoTool() {
         </div>
       )}
 
-      {!websiteId ? (
+      {!websiteId && !targetUrl ? (
         <div className="flex flex-col items-center rounded-md border border-dashed border-border bg-card px-6 py-16 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10"><Globe className="h-6 w-6 text-primary" /></div>
           <h2 className="mt-4 text-lg font-semibold">Pick a storefront to audit</h2>
@@ -149,13 +181,14 @@ export default function GeoTool() {
             Every GEO run is scoped to one website. Choose one above, or launch from the GEO button on any Digital Assets row.
           </p>
         </div>
-      ) : websitesQ.isSuccess && !site ? (
+      ) : websiteId && websitesQ.isSuccess && !site ? (
         <div className="rounded border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">Website #{websiteId} was not found in your portfolio.</div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
           <section className="space-y-5">
             <div className="rounded-md border border-border bg-card p-4">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Mode</h2>
+              <p className="mt-2 text-xs text-muted-foreground">Click a command to run it for this website. Confirm the cost to start.</p>
               {configQ.isLoading ? (
                 <div className="mt-3 grid grid-cols-2 gap-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
               ) : modes.length === 0 ? (
@@ -166,16 +199,23 @@ export default function GeoTool() {
                     <button
                       key={m}
                       type="button"
-                      disabled={!canRun || createRun.isPending}
-                      onClick={() => setMode(m)}
+                      disabled={!canRun || createRun.isPending || !providerOk}
+                      onClick={() => startCommand(m)}
+                      title={`Run ${commandFor(m)}`}
+                      aria-label={`Run ${commandFor(m)}`}
                       className={`rounded border px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${mode === m ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}
                     >
                       <span className="block text-sm font-medium">{modeLabel(m)}</span>
+                      <code className="my-1 block text-[10px] text-primary">/geo {m}</code>
                       <span className="block text-[11px] leading-tight text-muted-foreground">{MODE_HINTS[m] ?? m}</span>
                     </button>
                   ))}
                 </div>
               )}
+              <div className="mt-3 rounded border border-border bg-background p-2 text-xs">
+                <code className="break-all text-primary">{commandFor(mode)}</code>
+                <p className="mt-2 text-muted-foreground">Runs inside Nexus, not a Claude Code terminal. Full audit runs the toolkit’s five specialist reviews in parallel, followed by a combined report. Report (PDF) is currently print-to-PDF; the toolkit’s charted PDF generator still requires working hosted execution.</p>
+              </div>
             </div>
 
             <div className="space-y-4 rounded-md border border-border bg-card p-4">
@@ -251,7 +291,7 @@ export default function GeoTool() {
                     <Button size="sm" variant="outline" onClick={() => runsQ.refetch()}>Retry</Button>
                   </div>
                 ) : selected ? (
-                  <ReportPanel run={selected} domain={site?.domain} />
+                  <ReportPanel run={selected} domain={site?.domain ?? targetUrl} />
                 ) : (
                   <div className="rounded-md border border-dashed border-border bg-card px-6 py-14 text-center">
                     <Orbit className="mx-auto h-8 w-8 text-primary/60" />
@@ -279,7 +319,7 @@ export default function GeoTool() {
         onConfirm={execute}
         isScript={false}
         provider={provider}
-        summary={`${modeLabel(mode)} on ${site?.domain ?? "selected site"} using ${PROVIDER_LABELS[provider]}. ${externalEnabled ? `External searches: up to ${config?.externalSearch?.maxQueries} queries, estimated $${config?.externalSearch?.estimatedCostUsd.toFixed(2)} additional DataForSEO charges, plus AI report charges. No automatic retries. Actual provider costs will be saved with the report.` : "No paid external searches."}`}
+        summary={`${commandFor(mode)} — ${modeLabel(mode)} on ${site?.domain ?? targetUrl} using ${PROVIDER_LABELS[provider]}. ${mode === "audit" ? "Full audit makes six AI requests: five parallel specialist reviews and one combined report. " : ""}${externalEnabled ? `External searches: up to ${config?.externalSearch?.maxQueries} queries, estimated $${config?.externalSearch?.estimatedCostUsd.toFixed(2)} additional DataForSEO charges, plus AI report charges. No automatic retries. Actual provider costs will be saved with the report.` : "No paid external searches."}`}
       />
     </div>
   );

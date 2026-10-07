@@ -7,9 +7,19 @@ Integrate the uploaded GEO toolkit into TIGON Nexus, not a separate product. GEO
 
 The user explicitly selected instruction files AND executable scripts, with the comment "all".
 
+External-site GEO scans must work without enrolling the target in the Nexus asset portfolio. Keep existing portfolio assets and original functions intact when extending GEO.
+
+**Why:** The user explicitly requested scanning any website next to the portfolio selector, while preserving all existing assets.
+
 The user chose Claude, ChatGPT/OpenAI, and Gemini rather than E2B. Keep hosted script execution separate from text generation: Claude's hosted sandbox has no internet and only its installed runtimes/libraries. Network-dependent upstream utilities cannot be treated as fully installed or successfully executed merely because their source is imported.
 
 **Why:** The uploaded toolkit was designed for Claude Code with local Python utilities, not a web-server runtime; direct installation would not reproduce those capabilities safely.
+
+After merging concurrent GEO changes, verify each CRUD route's actual database operation, not only compilation.
+
+**Why:** A merge replaced both upload and edit operations with delete-style updates while leaving valid TypeScript; another moved run-scoped work to module scope and prevented API startup.
+
+**How to apply:** Check upload creates, edit preserves visibility, delete affects only the selected file, and completed reports remain completed.
 
 **Why:** An instruction-only library would not meet the requested product scope.
 

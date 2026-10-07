@@ -8,4 +8,5 @@
 
 export type ListGeoRunsParams = {
 websiteId?: number;
+targetUrl?: string;
 };

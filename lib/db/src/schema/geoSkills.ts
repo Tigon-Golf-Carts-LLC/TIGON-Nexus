@@ -17,7 +17,8 @@ export const nexusSkillsTable = pgTable("nexus_skills", {
 
 export const geoRunsTable = pgTable("geo_runs", {
   id: serial("id").primaryKey(),
-  websiteId: integer("website_id").references(() => websitesTable.id, { onDelete: "cascade" }).notNull(),
+  websiteId: integer("website_id").references(() => websitesTable.id, { onDelete: "cascade" }),
+  targetUrl: text("target_url"),
   mode: text("mode").notNull(),
   provider: text("provider").notNull(),
   status: text("status").notNull(),

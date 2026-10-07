@@ -8,7 +8,8 @@
 import type { NexusGeoInputProvider } from './nexusGeoInputProvider';
 
 export interface NexusGeoInput {
-  websiteId: number;
+  targetUrl?: string;
+  websiteId?: number;
   mode: string;
   provider: NexusGeoInputProvider;
   skillId?: number;

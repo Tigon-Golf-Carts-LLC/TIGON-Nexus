@@ -50,10 +50,10 @@ export type GeoExternalEvidence = {
 };
 
 // Use the same connection-time SSRF guard as the sitemap crawler.
-export async function collectGeoEvidence(websiteId: number, domain: string) {
+export async function collectGeoEvidence(websiteId: number | null, domain: string) {
   const origin = new URL(/^https?:\/\//i.test(domain) ? domain : `https://${domain}`).origin;
   const host = new URL(origin).hostname;
-  const inventory = await listWebsitePages(websiteId);
+  const inventory = websiteId ? await listWebsitePages(websiteId) : [];
   const urls = [...new Set([origin, ...inventory.map((p) => p.url)])].filter((u) => {
     try { return new URL(u).hostname.replace(/^www\./, "") === host.replace(/^www\./, ""); }
     catch { return false; }

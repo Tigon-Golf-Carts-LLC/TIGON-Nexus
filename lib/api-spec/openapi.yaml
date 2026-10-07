@@ -82,6 +82,7 @@ paths:
       operationId: listGeoRuns
       parameters:
         - { name: websiteId, in: query, schema: { type: integer } }
+        - { name: targetUrl, in: query, schema: { type: string } }
       responses:
         "200":
           description: Saved site-specific runs
@@ -3895,8 +3896,9 @@ components:
       additionalProperties: true
     NexusGeoInput:
       type: object
-      required: [websiteId, mode, provider]
+      required: [mode, provider]
       properties:
+        targetUrl: { type: string }
         websiteId: { type: integer }
         mode: { type: string }
         provider: { type: string, enum: [claude, openai, gemini] }
