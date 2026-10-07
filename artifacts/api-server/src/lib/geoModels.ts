@@ -4,6 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { logger } from "./logger";
 import { toolkitPackage, toolkitRunner } from "./geoToolkit";
+import { readToolkitBrand } from "./nexusSkills";
 import { saveGeoOutput, deleteGeoOutput, type GeoOutput } from "./geoOutputs";
 
 export type GeoProvider = "claude" | "openai" | "gemini";
@@ -46,7 +47,7 @@ export async function generateGeoText(provider: GeoProvider, prompt: string) {
 export type ScriptResult = { report: string; commands: { stdout: string; stderr: string; returnCode: number }[]; outputs: GeoOutput[] };
 
 export async function executeHostedSkill(filename: string, source: string, evidence: unknown, instructions: string, bundledKey?: string | null): Promise<ScriptResult> {
-  const pkg = bundledKey ? toolkitPackage(bundledKey) : null;
+  const pkg = bundledKey ? toolkitPackage(bundledKey, await readToolkitBrand()) : null;
   if (pkg) { filename = "nexus-runner.py"; source = toolkitRunner; }
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Direct Anthropic API key is required for hosted execution");
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, baseURL: "https://api.anthropic.com", timeout: 240000, maxRetries: 2 });
@@ -146,11 +147,15 @@ export async function executeHostedSkill(filename: string, source: string, evide
         outputs.push(await saveGeoOutput(meta.filename, Buffer.concat(chunks)));
       }
       if (pkg) {
-        const required = ["result.json", "LICENSE.txt", ...(pkg.entry.endsWith("llmstxt_generator.py") ? ["llms.txt", "llms-full.txt"] : [])];
+        const required = ["result.json", "LICENSE.txt", "report.html", ...(pkg.entry.endsWith("llmstxt_generator.py") ? ["llms.txt", "llms-full.txt"] : []),
+          ...(pkg.entry === "white-label/brand_config.py" ? ["brand.json"] : [])];
         if (required.some((name) => !outputs.some((f) => f.name === name))) throw new Error("Hosted execution did not return all required toolkit output files.");
       }
       succeeded = true;
-      return { report, commands, outputs };
+      const brandNote = pkg
+        ? `**Brand configuration used:** ${pkg.brand.source} · SHA-256 \`${pkg.brand.revision}\`\n\nAgency branding is applied to the downloadable HTML report and, for the llms generator, its agency-attribution section. Site identity and upstream source are preserved.\n\n`
+        : "";
+      return { report: brandNote + report, commands, outputs };
     }
     throw new Error("Hosted execution exceeded the maximum continuation count.");
   } finally {

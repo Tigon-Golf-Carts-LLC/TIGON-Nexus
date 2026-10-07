@@ -102,6 +102,41 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/NexusGeoPayload" }
+  /skills/brand-config:
+    get:
+      operationId: getToolkitBrand
+      tags: [Skills]
+      responses:
+        "200":
+          description: Active brand overrides, or null for the bundled example
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolkitBrandState"
+    put:
+      operationId: saveToolkitBrand
+      tags: [Skills]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolkitBrandInput"
+      responses:
+        "200":
+          description: Saved validated brand configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolkitBrandState"
+        "400":
+          description: Invalid brand configuration
+    delete:
+      operationId: resetToolkitBrand
+      tags: [Skills]
+      responses:
+        "204":
+          description: Restored bundled example for future runs
   /skills:
     get:
       operationId: listNexusSkills
@@ -3891,6 +3926,24 @@ paths:
 
 components:
   schemas:
+    ToolkitBrandInput:
+      type: object
+      required: [configJson]
+      properties:
+        configJson:
+          type: string
+          maxLength: 16000
+    ToolkitBrandState:
+      type: object
+      required: [configJson, source, revision]
+      properties:
+        configJson:
+          type: string
+        source:
+          type: string
+          enum: [agency, bundled-example]
+        revision:
+          type: string
     NexusGeoPayload:
       type: object
       additionalProperties: true

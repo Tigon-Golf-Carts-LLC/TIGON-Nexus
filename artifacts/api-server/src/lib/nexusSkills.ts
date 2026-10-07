@@ -3,6 +3,33 @@ import { db, nexusSkillsTable, type SkillAssignment } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { storageClient } from "./backupStorage";
 import bundle from "./geoBundle.json";
+import { parseBrand, brandState, type BrandConfig } from "./toolkitBrand";
+
+function brandFile() {
+  const base = process.env.PRIVATE_OBJECT_DIR?.replace(/\/$/, "");
+  if (!base) throw new Error("Private App Storage is not configured");
+  return storedFile(`${base}/nexus-skills/agency-brand.json`);
+}
+
+export async function readToolkitBrand() {
+  try {
+    const [bytes] = await brandFile().download();
+    return brandState(parseBrand(bytes.toString("utf8")));
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return brandState();
+    throw error; // Storage/validation failures must not silently use example branding.
+  }
+}
+
+export async function saveToolkitBrand(config: BrandConfig) {
+  const state = brandState(config);
+  await brandFile().save(state.configJson, { resumable: false, contentType: "application/json" });
+  return state;
+}
+
+export async function resetToolkitBrand() {
+  await brandFile().delete({ ignoreNotFound: true });
+}
 
 export function skillKind(filename: string): "script" | "instruction" | "reference" {
   if (/\.(py|js|ts|sh)$/i.test(filename)) return "script";

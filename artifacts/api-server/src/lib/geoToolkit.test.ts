@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import bundle from "./geoBundle.json";
 import { toolkitPackage, toolkitRunner, toolkitSupport } from "./geoToolkit";
+import { brandState, parseBrand } from "./toolkitBrand";
 
 const origin = "https://example.com";
 const html = `<html><head><title>Fixture Company</title><meta name="description" content="Fixture description"></head><body>
@@ -19,10 +20,10 @@ const evidence = { origin, snapshots: {
   [`${origin}/sitemap.xml`]: snap("<urlset><url><loc>https://example.com/about</loc></url></urlset>"),
 } };
 
-function run(key: string, input = evidence) {
+function run(key: string, input = evidence, brand = brandState()) {
   const dir = mkdtempSync(join(tmpdir(), "geo-toolkit-test-"));
   try {
-    writeFileSync(join(dir, "nexus-package.json"), JSON.stringify(toolkitPackage(key)));
+    writeFileSync(join(dir, "nexus-package.json"), JSON.stringify(toolkitPackage(key, brand)));
     writeFileSync(join(dir, "nexus-evidence.json"), JSON.stringify(input));
     // Development tests execute only checked-in sources, never uploaded content.
     // Strip credentials and hard-fail any accidental socket connection.
@@ -38,12 +39,55 @@ function run(key: string, input = evidence) {
     return {
       status: child.status, stderr: child.stderr,
       result: JSON.parse(readFileSync(join(output, "result.json"), "utf8")),
+      report: readFileSync(join(output, "report.html"), "utf8"),
       llms: key.endsWith("llmstxt_generator.py") ? readFileSync(join(output, "llms.txt"), "utf8") : "",
+      llmsFull: key.endsWith("llmstxt_generator.py") ? readFileSync(join(output, "llms-full.txt"), "utf8") : "",
     };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 describe("bundled utility audit and real offline execution", () => {
+  it("applies changed branding to generated reports and both llms deliverables without replacing site identity", () => {
+    const first = brandState({ name: "Agency One", colors: { primary: "#123456" } });
+    const second = brandState({ name: "Agency Two <script>alert(1)</script>", colors: { primary: "#ABCDEF" } });
+    const a = run("scripts/llmstxt_generator.py", evidence, first);
+    const b = run("scripts/llmstxt_generator.py", evidence, second);
+    expect(a.status, a.stderr).toBe(0);
+    expect(b.status, b.stderr).toBe(0);
+    expect(a.report).toContain("Agency One");
+    expect(a.report).toContain("#123456");
+    expect(b.report).toContain("#ABCDEF");
+    expect(b.report).not.toContain("<script>");
+    expect(a.report).not.toBe(b.report);
+    for (const text of [a.llms, a.llmsFull]) {
+      expect(text).toContain("# Fixture Company");
+      expect(text).toContain("## Prepared by");
+      expect(text).toContain("Agency One");
+    }
+    expect(b.llms).toContain("Agency Two");
+    expect(b.llms).not.toContain("Agency One");
+    expect(b.result.brand_config.revision).toBe(second.revision);
+  });
+  it("loads agency overrides, merges defaults, and records exact config without modifying upstream", () => {
+    const brand = brandState(parseBrand('{"name":"Fixture Agency","colors":{"primary":"#123456"}}'));
+    const result = run("white-label/brand_config.py", evidence, brand);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.result.result.name).toBe("Fixture Agency");
+    expect(result.result.result.colors.primary).toBe("#123456");
+    expect(result.result.result.colors.bg_deep).toBe("#0A0A0F");
+    expect(result.report).toContain("Fixture Agency");
+    expect(result.report).toContain("#123456");
+    expect(result.result.brand_config).toMatchObject({ source: "agency", revision: brand.revision });
+    const pkg = toolkitPackage("white-label/brand_config.py", brand);
+    for (const file of bundle.filter((f) => f.path.startsWith("white-label/"))) expect(pkg.files).toContainEqual(file);
+    expect(run("white-label/brand_config.py").result.brand_config.source).toBe("bundled-example");
+  });
+  it("rejects malformed JSON, invalid types, unsafe keys and invalid colors", () => {
+    for (const value of ['{', '[]', '{"name":4}', '{"colors":{"primary":"red"}}', '{"extra":true}', '{"__proto__":{}}', '{"name":""}']) {
+      expect(() => parseBrand(value)).toThrow();
+    }
+    expect(parseBrand('{"phone":""}')).toEqual({ phone: "" });
+  });
   it("classifies every bundled executable; rejects unsupported entry points", () => {
     const scripts = bundle.filter((f) => f.path.endsWith(".py"));
     expect(scripts).toHaveLength(7);

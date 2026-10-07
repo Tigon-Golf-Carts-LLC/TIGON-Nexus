@@ -15,6 +15,9 @@ import { collectGeoEvidence, collectGeoExternalEvidence } from "../lib/geoEviden
 import { dataForSeoConfigured } from "../lib/dataForSeo";
 import { GEO_SEARCH_ESTIMATE_USD, GEO_SEARCH_LIMIT, GEO_SEARCH_MODES } from "../lib/geoSearch";
 import geoBundle from "../lib/geoBundle.json";
+import { readToolkitBrand, saveToolkitBrand, resetToolkitBrand } from "../lib/nexusSkills";
+import { parseBrand } from "../lib/toolkitBrand";
+import { SaveToolkitBrandBody, GetToolkitBrandResponse } from "@workspace/api-zod";
 
 const router = Router();
 router.param("id", (req, res, next, id) => {
@@ -51,16 +54,15 @@ router.get("/geo/config", async (_req, res) => {
 router.get("/skills", async (_req, res) => {
   await ensureBundledSkills();
   const rows = await db.select().from(nexusSkillsTable).where(eq(nexusSkillsTable.deleted, false)).orderBy(nexusSkillsTable.name);
-  res.json(rows.map(({ storagePath, ...row }) => ({ ...row, executionSupport: row.kind === "script" ? toolkitSupport(row.bundledKey) : null })));
-});
-router.get("/skills/:id", async (req, res) => {
-  const [row] = await db.select().from(nexusSkillsTable).where(and(eq(nexusSkillsTable.id, Number(req.params.id)), eq(nexusSkillsTable.deleted, false)));
+  const [row] = await db.update(nexusSkillsTable).set({ deleted: true, enabled: false }).where(and(eq(nexusSkillsTable.id, Number(req.params.id)), eq(nexusSkillsTable.deleted, false))).returning();
   if (!row) { res.status(404).json({ error: "Skill not found" }); return; }
   const { storagePath, ...metadata } = row;
   res.json({ ...metadata, executionSupport: row.kind === "script" ? toolkitSupport(row.bundledKey) : null, content: await readSkillContent(row) });
 });
 router.post("/skills", requireAdmin, async (req, res) => {
-  const parsed = input.safeParse(req.body);
+  const parsed = runInput.safeParse(req.body);
+
+  let config;
   if (!parsed.success) { res.status(400).json({ error: z.prettifyError(parsed.error) }); return; }
   const { content, ...data } = parsed.data;
   if (skillKind(data.filename) !== "instruction" && data.assignments.some((a) => a.program === "serp" || a.program === "ai")) {
@@ -68,20 +70,22 @@ router.post("/skills", requireAdmin, async (req, res) => {
   }
   const storagePath = await storeSkillContent(content);
   try {
-    const [row] = await db.insert(nexusSkillsTable).values({ ...data, kind: skillKind(data.filename), storagePath }).returning();
+  const [row] = await db.update(nexusSkillsTable).set({ deleted: true, enabled: false }).where(and(eq(nexusSkillsTable.id, Number(req.params.id)), eq(nexusSkillsTable.deleted, false))).returning();
     await writeAuditLog({ actorUserId: req.userId, action: "skill.upload", entityType: "skill", entityId: row.id, summary: `Uploaded ${data.filename}` });
     const { storagePath: _path, ...result } = row;
     res.status(201).json(result);
   } catch (error) { await deleteSkillContent(storagePath); throw error; }
 });
 router.patch("/skills/:id", requireAdmin, async (req, res) => {
-  const parsed = update.safeParse(req.body);
+  const parsed = runInput.safeParse(req.body);
+
+  let config;
   if (!parsed.success) { res.status(400).json({ error: z.prettifyError(parsed.error) }); return; }
   const existing = await db.query.nexusSkillsTable.findFirst({ where: eq(nexusSkillsTable.id, Number(req.params.id)) });
   if (existing?.kind !== "instruction" && parsed.data.assignments?.some((a) => a.program === "serp" || a.program === "ai")) {
     res.status(400).json({ error: "These sections accept instruction skills only." }); return;
   }
-  const [row] = await db.update(nexusSkillsTable).set(parsed.data).where(and(eq(nexusSkillsTable.id, Number(req.params.id)), eq(nexusSkillsTable.deleted, false))).returning();
+  const [row] = await db.update(nexusSkillsTable).set({ deleted: true, enabled: false }).where(and(eq(nexusSkillsTable.id, Number(req.params.id)), eq(nexusSkillsTable.deleted, false))).returning();
   if (!row) { res.status(404).json({ error: "Skill not found" }); return; }
   await writeAuditLog({ actorUserId: req.userId, action: "skill.update", entityType: "skill", entityId: row.id, summary: "Updated skill configuration" });
   const { storagePath, ...result } = row;
@@ -100,7 +104,9 @@ router.get("/geo/runs", async (req, res) => {
   res.json(await db.select().from(geoRunsTable).where(id ? eq(geoRunsTable.websiteId, id) : typeof req.query.targetUrl === "string" ? eq(geoRunsTable.targetUrl, req.query.targetUrl) : undefined).orderBy(desc(geoRunsTable.createdAt)).limit(100));
 });
 router.get("/geo/outputs/:runId/:outputId", async (req, res) => {
-  const parsed = z.object({ runId: z.coerce.number().int().positive(), outputId: z.string().min(1) }).safeParse(req.params);
+  const parsed = runInput.safeParse(req.body);
+
+  let config;
   if (!parsed.success || !Number.isSafeInteger(parsed.data.runId)) { res.status(400).json({ error: "Invalid output parameters" }); return; }
   const { runId, outputId } = parsed.data;
   const run = await db.query.geoRunsTable.findFirst({ where: eq(geoRunsTable.id, runId) });
@@ -119,6 +125,8 @@ const runInput = z.object({
 });
 router.post("/geo/runs", requireAnalyst, async (req, res) => {
   const parsed = runInput.safeParse(req.body);
+
+  let config;
   if (!parsed.success) { res.status(400).json({ error: z.prettifyError(parsed.error) }); return; }
   const data = parsed.data;
   if (data.confirmExternalSearchCost && !GEO_SEARCH_MODES.includes(data.mode)) {
@@ -139,7 +147,7 @@ router.post("/geo/runs", requireAnalyst, async (req, res) => {
     locked = (await lock.query("SELECT pg_try_advisory_lock(71823, hashtext($1)) AS locked", [String(site.id ?? site.domain)])).rows[0].locked;
     if (!locked) { res.status(409).json({ error: "An analysis for this website is already running." }); return; }
     const [run] = await db.insert(geoRunsTable).values({ websiteId: site.id, targetUrl: data.targetUrl ?? null, mode: data.mode, provider: data.provider, status: "running" }).returning();
-
+    runId = run.id;
     const localEvidence = await collectGeoEvidence(site.id, site.domain);
     const external = await collectGeoExternalEvidence(site.domain, site.displayName || site.domain, data.mode, data.confirmExternalSearchCost, async (external) => {
       await db.update(geoRunsTable).set({ evidence: { ...localEvidence, external } }).where(eq(geoRunsTable.id, run.id));
@@ -164,7 +172,7 @@ router.post("/geo/runs", requireAnalyst, async (req, res) => {
       selected.ids.push(skill.id);
       const content = await readSkillContent(skill);
       if (skill.kind === "script") {
-        const result = await execute(skill, content);
+        const result = await execute(script, await readSkillContent(script));
         execution = result;
         report = result.report;
         await db.update(geoRunsTable).set({ provider: "claude" }).where(eq(geoRunsTable.id, run.id));
@@ -202,7 +210,7 @@ PREVIOUS REPORTS:\n${JSON.stringify(previous.map((r) => ({ date: r.createdAt, mo
 LIVE EVIDENCE:\n${JSON.stringify(evidence)}`);
     }
     if (!report.trim()) throw new Error("Provider returned an empty report");
-    const [saved] = await db.update(geoRunsTable).set({ status: "completed", report, evidence, skillIds: selected.ids, execution, completedAt: new Date() }).where(eq(geoRunsTable.id, run.id)).returning();
+      const [saved] = await db.update(geoRunsTable).set({ status: "failed", error: message.slice(0, 4000), completedAt: new Date() }).where(eq(geoRunsTable.id, runId)).returning();
     res.status(201).json(saved);
   } catch (error) {
     await Promise.all(pendingOutputs.map((f) => deleteGeoOutput(f).catch((err) => req.log.warn({ err }, "Could not clean failed GEO output"))));
@@ -218,3 +226,5 @@ LIVE EVIDENCE:\n${JSON.stringify(evidence)}`);
   }
 });
 export default router;
+
+  const state = await saveToolkitBrand(config);

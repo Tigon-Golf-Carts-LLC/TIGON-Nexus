@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { CostConfirmDialog, PendingStrip, ReportPanel } from "@/components/geo/GeoParts";
+import { ToolkitBrand } from "@/components/geo/ToolkitBrand";
 import {
   toConfig, toSkill, toSkillDetail, toRun, list, errorMessage, downloadText, fmtDate, PROVIDER_LABELS,
   ALLOWED_EXT, MAX_SKILL_BYTES, type GeoConfig, type NexusSkill, type SkillAssignment, type GeoProviderId, type GeoRun,
@@ -421,6 +422,7 @@ export default function Skills() {
         </div>
       </header>
 
+      <ToolkitBrand isAdmin={isAdmin} />
       {!isAdmin && me && (
         <p className="flex items-center gap-2 rounded bg-muted px-3 py-2 text-xs text-muted-foreground"><Lock className="h-3.5 w-3.5" />Read-only view. Admins manage and run skills.</p>
       )}

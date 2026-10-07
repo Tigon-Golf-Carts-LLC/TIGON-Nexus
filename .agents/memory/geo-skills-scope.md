@@ -43,3 +43,12 @@ GEO citation evidence must be engine-specific. A Google AI Overview citation can
 **Why:** The toolkit combines platform-readiness recommendations and citation research, which can otherwise make a live page analysis look like measured AI visibility.
 
 **How to apply:** Keep unconnected engines explicitly unavailable. Brand search snippets are discovery leads, not verified official accounts, sentiment, audience size, or grounds for a composite authority score.
+
+Agency branding should be integrated through explicit generator inputs, not global
+text substitutions over toolkit output or edits to upstream sources.
+
+**Why:** The requested white-label work preserves upstream defaults/source. A config
+loader returning brand values is not evidence that every upstream generator applies them.
+
+**How to apply:** Describe the loader's scope honestly; adding branding to other
+generators requires a separate integration that preserves original sources and licenses.

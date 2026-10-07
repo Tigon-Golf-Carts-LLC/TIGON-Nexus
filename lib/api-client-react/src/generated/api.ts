@@ -185,6 +185,8 @@ import type {
   TechnicalHealth,
   TechnicalIssue,
   TokenConnectInput,
+  ToolkitBrandInput,
+  ToolkitBrandState,
   TwilioAvailableNumbers,
   TwilioNumberInput,
   TwilioNumberResult,
@@ -514,6 +516,206 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateGeoRunMutationOptions(options));
+    }
+
+export const getGetToolkitBrandUrl = () => {
+
+
+
+
+  return `/api/skills/brand-config`
+}
+
+export const getToolkitBrand = async ( options?: RequestInit): Promise<ToolkitBrandState> => {
+
+  return customFetch<ToolkitBrandState>(getGetToolkitBrandUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetToolkitBrandQueryKey = () => {
+    return [
+    `/api/skills/brand-config`
+    ] as const;
+    }
+
+
+export const getGetToolkitBrandQueryOptions = <TData = Awaited<ReturnType<typeof getToolkitBrand>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getToolkitBrand>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetToolkitBrandQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getToolkitBrand>>> = ({ signal }) => getToolkitBrand({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getToolkitBrand>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetToolkitBrandQueryResult = NonNullable<Awaited<ReturnType<typeof getToolkitBrand>>>
+export type GetToolkitBrandQueryError = ErrorType<unknown>
+
+
+
+export function useGetToolkitBrand<TData = Awaited<ReturnType<typeof getToolkitBrand>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getToolkitBrand>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetToolkitBrandQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSaveToolkitBrandUrl = () => {
+
+
+
+
+  return `/api/skills/brand-config`
+}
+
+export const saveToolkitBrand = async (toolkitBrandInput: ToolkitBrandInput, options?: RequestInit): Promise<ToolkitBrandState> => {
+
+  return customFetch<ToolkitBrandState>(getSaveToolkitBrandUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      toolkitBrandInput,)
+  }
+);}
+
+
+
+
+export const getSaveToolkitBrandMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveToolkitBrand>>, TError,{data: BodyType<ToolkitBrandInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveToolkitBrand>>, TError,{data: BodyType<ToolkitBrandInput>}, TContext> => {
+
+const mutationKey = ['saveToolkitBrand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveToolkitBrand>>, {data: BodyType<ToolkitBrandInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveToolkitBrand(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveToolkitBrandMutationResult = NonNullable<Awaited<ReturnType<typeof saveToolkitBrand>>>
+    export type SaveToolkitBrandMutationBody = BodyType<ToolkitBrandInput>
+    export type SaveToolkitBrandMutationError = ErrorType<void>
+
+    export const useSaveToolkitBrand = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveToolkitBrand>>, TError,{data: BodyType<ToolkitBrandInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveToolkitBrand>>,
+        TError,
+        {data: BodyType<ToolkitBrandInput>},
+        TContext
+      > => {
+      return useMutation(getSaveToolkitBrandMutationOptions(options));
+    }
+
+export const getResetToolkitBrandUrl = () => {
+
+
+
+
+  return `/api/skills/brand-config`
+}
+
+export const resetToolkitBrand = async ( options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getResetToolkitBrandUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getResetToolkitBrandMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetToolkitBrand>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetToolkitBrand>>, TError,void, TContext> => {
+
+const mutationKey = ['resetToolkitBrand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetToolkitBrand>>, void> = () => {
+
+
+          return  resetToolkitBrand(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetToolkitBrandMutationResult = NonNullable<Awaited<ReturnType<typeof resetToolkitBrand>>>
+
+    export type ResetToolkitBrandMutationError = ErrorType<unknown>
+
+    export const useResetToolkitBrand = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetToolkitBrand>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resetToolkitBrand>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getResetToolkitBrandMutationOptions(options));
     }
 
 export const getListNexusSkillsUrl = () => {
