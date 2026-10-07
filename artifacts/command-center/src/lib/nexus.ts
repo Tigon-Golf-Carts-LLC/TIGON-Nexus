@@ -113,10 +113,10 @@ export function useCreateNexusConversation() {
 export function useSendNexusMessage() {
   const store = useStoreConversation();
   return useMutation({
-    mutationFn: (v: { id: string; content: string; pagePath?: string }) =>
+    mutationFn: (v: { id: string; content: string; pagePath?: string; provider: "local" | "claude"; confirmPaid: boolean }) =>
       nexusFetch<NexusConversation>(`/conversations/${encodeURIComponent(v.id)}/messages`, {
         method: "POST",
-        body: JSON.stringify({ content: v.content, pagePath: v.pagePath }),
+        body: JSON.stringify({ content: v.content, pagePath: v.pagePath, provider: v.provider, confirmPaid: v.confirmPaid }),
       }),
     onSuccess: store,
   });
@@ -132,7 +132,7 @@ export function useSendNexusVoice() {
     mutationFn: (v: { id: string; audio: string; pagePath?: string }) =>
       nexusFetch<NexusVoiceResponse>(`/conversations/${encodeURIComponent(v.id)}/voice`, {
         method: "POST",
-        body: JSON.stringify({ audio: v.audio, format: "wav", pagePath: v.pagePath }),
+        body: JSON.stringify({ audio: v.audio, format: "wav", pagePath: v.pagePath, provider: "claude", confirmPaid: true }),
       }),
     onSuccess: (r) => {
       const { audio: _audio, ...conv } = r;

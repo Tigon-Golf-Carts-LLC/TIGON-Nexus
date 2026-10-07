@@ -10,6 +10,24 @@ Clerk authentication, per-user conversations and explicit approval controls.
 The Python adapter has no provider/database secrets and exposes no executable
 tools. Node bridges the OpenJarvis engine to Replit-managed OpenAI inference.
 
+## Inference modes
+
+Local text now defaults to Qwen 2.5 1.5B through Ollama, bound to loopback only.
+The API starts Ollama and downloads the model if absent. The first download is
+approximately 1 GB. A missing binary, model or insufficient resources yields
+an unavailable/error state, never a paid fallback. Local text is read-only
+and receives a smaller snapshot than Claude.
+
+Claude Sonnet is optional for text, through Replit's managed Anthropic service,
+and each request must include explicit paid confirmation. Voice remains paid
+OpenAI speech-to-speech with separate per-request confirmation. No local speech
+engine or wake-word model is installed.
+
+The development workspace had 16 GB RAM / 8 CPU cores and no GPU. This is NOT a
+guarantee about production capacity. Before publishing, verify the deployment's
+CPU/RAM, Python dependencies, Ollama binary and cold-start/model storage behavior.
+Do not describe the hosted app as entirely free; compute still costs money.
+
 Python 3.11 and the root `pyproject.toml` dependencies must be installed in the
 runtime. Check availability without AI charges:
 

@@ -6,8 +6,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
-  ackCost,
-  hasAckedCost,
   useCreateNexusConversation,
   useDecideNexusAction,
   useNexusConversation,
@@ -41,6 +39,7 @@ export default function NexusChat({
   const decide = useDecideNexusAction();
 
   const [draft, setDraft] = useState("");
+  const [provider, setProvider] = useState<"local" | "claude">("local");
   const [failed, setFailed] = useState<{ content: string; error: string } | null>(null);
   const [pendingText, setPendingText] = useState<string | null>(null);
   const [showCost, setShowCost] = useState<null | "text" | "voice">(null);
@@ -72,7 +71,7 @@ export default function NexusChat({
         id = c.id;
         onConversationCreated(id);
       }
-      await send.mutateAsync({ id, content, pagePath: location });
+      await send.mutateAsync({ id, content, pagePath: location, provider, confirmPaid: provider === "claude" });
     } catch (e) {
       setFailed({ content, error: e instanceof Error ? e.message : "Something went wrong." });
     } finally {
@@ -104,14 +103,14 @@ export default function NexusChat({
 
   const submitVoice = () => {
     if (!recorder.clip || busy) return;
-    if (!hasAckedCost()) { setShowCost("voice"); return; }
-    void doSendVoice();
+    setShowCost("voice");
   };
 
   const submit = (content: string) => {
     const text = content.trim();
     if (!text || busy) return;
-    if (!hasAckedCost()) {
+    if (provider === "claude") {
+      setDraft(text);
       setShowCost("text");
       return;
     }
@@ -129,6 +128,16 @@ export default function NexusChat({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <div className="space-y-2 rounded border border-border p-3">
+        <label className="text-sm">Brain
+          <select aria-label="NEXUS brain" className="ml-3 rounded border border-border bg-background p-2" disabled={busy || !!showCost} value={provider} onChange={e => setProvider(e.target.value as "local" | "claude")}>
+            <option value="local">Local — no AI API fees</option>
+            <option value="claude">Claude — paid, confirm each message</option>
+          </select>
+        </label>
+        <p className="text-xs text-muted-foreground">{provider === "local" ? "Small CPU model on this server. Read-only advice from a limited snapshot; less capable than Claude. Hosting costs still apply. No paid fallback." : "Claude Sonnet processes text through Replit AI credits. Business changes still require separate approval."}</p>
+        <p className="text-xs text-muted-foreground">Voice currently uses paid OpenAI speech-to-speech, not Claude or the local model. Each voice send requires confirmation. Free local voice and wake-name listening are not enabled.</p>
+      </div>
       <div ref={scrollRef} className={cn("flex-1 min-h-0 overflow-y-auto", compact ? "px-3 py-3" : "px-1 py-4")} aria-live="polite">
         {conversationId && conv.isLoading && (
           <div className="space-y-4">
@@ -224,7 +233,7 @@ export default function NexusChat({
               <p className="mt-1 text-muted-foreground">{failed.error}</p>
               <p className="mt-1 truncate text-xs text-muted-foreground">"{failed.content}"</p>
               <div className="mt-2 flex gap-2">
-                <Button size="sm" className="h-7" onClick={() => void doSend(failed.content)}>
+                <Button size="sm" className="h-7" onClick={() => submit(failed.content)}>
                   <RotateCcw className="mr-1 h-3 w-3" /> Retry
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7" onClick={() => { setDraft(failed.content); setFailed(null); }}>
@@ -243,11 +252,11 @@ export default function NexusChat({
         <div className={cn("mx-1 mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm", compact && "mx-3")} role="alertdialog" aria-label="AI cost notice">
           <p className="flex items-center gap-1.5 font-medium"><Info className="h-4 w-4 text-amber-500" /> Before your first message</p>
           <p className="mt-1 text-muted-foreground">
-            Each text or voice message is sent to the {status.data?.engine ?? "OpenJarvis"} engine{status.data?.model ? ` (${status.data.model})` : ""} and uses paid AI credits tracked in AI Usage. Voice recordings are processed by a speech-to-speech AI model. Your messages and a read-only portfolio snapshot are used to generate replies.
+            {showCost === "voice" ? "This voice message uses paid OpenAI speech-to-speech, not the local model or Claude." : "This text message uses paid Claude Sonnet through Replit AI credits."} Approve this charge only for this message. Your request and a portfolio snapshot will be sent to the provider. Local text chat has no AI API fees.
           </p>
           <div className="mt-2 flex gap-2">
-            <Button size="sm" className="h-7" onClick={() => { const mode = showCost; ackCost(); setShowCost(null); if (mode === "voice") void doSendVoice(); else void doSend(draft.trim()); }}>
-              I understand, send
+            <Button size="sm" className="h-7" onClick={() => { const mode = showCost; setShowCost(null); if (mode === "voice") void doSendVoice(); else void doSend(draft.trim()); }}>
+              Approve paid message
             </Button>
             <Button size="sm" variant="ghost" className="h-7" onClick={() => setShowCost(null)}>Cancel</Button>
           </div>

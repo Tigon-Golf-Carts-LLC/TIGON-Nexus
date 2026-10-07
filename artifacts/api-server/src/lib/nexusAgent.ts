@@ -4,8 +4,10 @@ import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { promisify } from "node:util";
 import OpenAI from "openai";
+import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { LOCAL_MODEL, LOCAL_URL, localAvailable } from "./nexusLocal";
 
-export const NEXUS_MODEL = "gpt-5.4-mini";
+export const NEXUS_MODEL = LOCAL_MODEL;
 function runnerPath() {
   let root = process.cwd();
   for (let i = 0; i < 6; i++, root = dirname(root)) {
@@ -23,12 +25,13 @@ export async function checkNexusRuntime() {
   await promisify(execFile)("python", [runnerPath(), "--check"], { timeout: 15000, env: pythonEnv() });
 }
 export interface VoiceInput { audio: string; format: "wav" }
-export async function runNexusAgent(prompt: string, voice?: VoiceInput) {
-  const client = new OpenAI({
+export async function runNexusAgent(prompt: string, voice?: VoiceInput, provider: "local" | "claude" = "local") {
+  if (voice && provider === "local") throw new Error("Local voice is not installed. No paid service was called.");
+  const client = voice ? new OpenAI({
     apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
     baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
     timeout: 90000, maxRetries: 0,
-  });
+  }) : undefined;
   return new Promise<{ content: string; audio?: { data: string; format: "wav" } }>((resolveResult, reject) => {
     const child = spawn("python", [runnerPath()], { env: pythonEnv(), stdio: ["pipe", "pipe", "pipe"] });
     const abort = new AbortController();
@@ -56,27 +59,38 @@ export async function runNexusAgent(prompt: string, voice?: VoiceInput) {
         if (event.type !== "generate" || generated) throw new Error("Invalid OpenJarvis response");
         generated = true;
         if (voice) {
-          const result = await client.chat.completions.create({
+          const result = await client!.chat.completions.create({
             model: "gpt-audio", modalities: ["text", "audio"],
             audio: { voice: "alloy", format: "wav" },
             messages: [
               { role: "system", content: prompt },
               { role: "user", content: [{ type: "input_audio", input_audio: { data: voice.audio, format: "wav" } }] },
             ],
-          }, { signal: abort.signal });
+          }, { signal: abort.signal, maxRetries: 0 });
           const audio = result.choices[0]?.message.audio;
           if (!audio?.data || !audio.transcript) throw new Error("The voice provider returned no spoken reply");
           outputAudio = { data: audio.data, format: "wav" };
           child.stdin.write(JSON.stringify({ content: audio.transcript }) + "\n");
+        } else if (provider === "claude") {
+          const result = await anthropic.messages.create({
+            model: "claude-sonnet-4-6", max_tokens: 3000,
+            system: "Follow the NEXUS policy. Return a JSON object with reply and action, without markdown fences.",
+            messages: [{ role: "user", content: prompt }],
+          }, { signal: abort.signal, maxRetries: 0 });
+          if (result.stop_reason === "max_tokens") throw new Error("Claude's response exceeded its limit.");
+          child.stdin.write(JSON.stringify({ content: result.content.filter(b => b.type === "text").map(b => b.text).join("") }) + "\n");
         } else {
-          const result = await client.chat.completions.create({
-            model: NEXUS_MODEL, max_completion_tokens: 3000,
-            response_format: { type: "json_object" },
-            messages: [{ role: "system", content: "Follow the NEXUS policy in the user prompt. Return valid JSON only." }, ...event.messages],
-          }, { signal: abort.signal });
-          const choice = result.choices[0];
-          if (choice?.finish_reason !== "stop" || !choice.message.content) throw new Error("NEXUS could not finish this response. Try a narrower question.");
-          child.stdin.write(JSON.stringify({ content: choice.message.content }) + "\n");
+          if (!await localAvailable()) throw new Error("The local model is unavailable. No paid fallback was used.");
+          const response = await fetch(`${LOCAL_URL}/api/chat`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, signal: abort.signal,
+            body: JSON.stringify({ model: LOCAL_MODEL, stream: false, messages: event.messages,
+              format: { type: "object", properties: { reply: { type: "string" }, action: { type: "null" } }, required: ["reply", "action"], additionalProperties: false },
+              options: { num_ctx: 8192, num_predict: 700, num_thread: 4, temperature: 0.2 } }),
+          });
+          if (!response.ok) throw new Error("Local inference failed. No paid fallback was used.");
+          const result = await response.json() as { done?: boolean; done_reason?: string; message?: { content: string } };
+          if (!result.done || result.done_reason === "length" || !result.message?.content) throw new Error("Local response was incomplete. Try a shorter question.");
+          child.stdin.write(JSON.stringify({ content: result.message.content }) + "\n");
         }
       } catch (error) {
         finish(error instanceof Error ? error : new Error("NEXUS inference failed"));

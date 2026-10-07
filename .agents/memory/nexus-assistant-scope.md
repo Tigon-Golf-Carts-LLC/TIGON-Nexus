@@ -35,3 +35,14 @@ incorrectly blocked unchanged records as stale during a real approval test.
 
 **How to apply:** Preserve stale-value protection without relying on JSON
 serialization order, and test a database-round-tripped snapshot.
+
+NEXUS should offer a self-hosted default and optional paid Claude.
+The user selected this project's server for local inference.
+
+**Why:** The user wants to avoid per-message AI fees while retaining Claude,
+and was told explicitly that Claude itself cannot be free.
+
+**How to apply:** Never fall back silently to a paid provider. Require explicit
+consent for each paid request, including retries. Distinguish local text costs
+from voice charges and server hosting costs. Development hardware is not proof
+that the published server has enough resources.
