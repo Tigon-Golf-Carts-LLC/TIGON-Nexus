@@ -13,7 +13,9 @@ export default function NexusConsole() {
       <Link href="/dashboard" className="rounded border border-primary/40 px-3 py-2 text-sm text-primary" data-testid="link-back-dashboard">Back to full dashboard</Link>
       <Link href="/settings/nexus" className="rounded border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground" data-testid="link-voice-settings">Settings</Link>
     </header>
-    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 pb-8">
+    <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[12rem_minmax(0,1fr)_12rem]">
+    <div className="hidden lg:block" aria-hidden="true" />
+    <main className="flex min-w-0 flex-col items-center justify-center gap-8 px-4 pb-8">
       <button
         type="button"
         aria-label="Tap NEXUS to start listening"
@@ -29,9 +31,16 @@ export default function NexusConsole() {
         <VoiceConsole controlsRef={voice} conversationId={conversationId} onConversationCreated={setConversationId} compact />
       </div>
     </main>
+    <aside aria-label="NEXUS console navigation" className="mb-4 mr-4 w-48 justify-self-end self-start rounded-md border border-border bg-background/70 p-3 lg:mr-0 lg:mt-6 lg:w-full lg:rounded-r-none">
+      <nav aria-label="NEXUS tools">
+        <Link href="/nexus/openclaw" className="block rounded-md border border-primary/40 px-3 py-2 text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="link-openclaw">
+          NEXUS · OpenClaw
+        </Link>
+      </nav>
+    </aside>
+    </div>
     <footer className="flex justify-center gap-4 pb-4 text-[11px] text-muted-foreground/70">
       <span>Local voice engine</span>
-      <Link href="/nexus/openclaw" className="hover:text-foreground" data-testid="link-openclaw">OpenClaw console</Link>
     </footer>
   </div>;
 }

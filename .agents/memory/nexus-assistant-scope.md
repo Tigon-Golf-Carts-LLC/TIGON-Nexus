@@ -81,6 +81,24 @@ output audio, and make spoken replies configurable from Settings. The user
 also explicitly requested tapping the console orb to start a voice command;
 keep that direct activation alongside the labeled voice controls.
 
+Place the OpenClaw shortcut in the console's right-side navigation, not the
+OpenClaw page's top header.
+
+**Why:** The user explicitly requested moving that control to the right sidebar
+of the NEXUS console.
+
+**How to apply:** Preserve the centered voice interface and keep sidebar
+navigation from covering it on small screens.
+
+Do not treat successful audio-element playback as proof of audible output.
+
+**Why:** A media element routed into a suspended Web Audio context can advance
+without sound. Previous browser checks also could not inspect off-DOM players.
+
+**How to apply:** Unlock audio during the initial gesture, avoid suspended
+visualizer routing, and keep a native test player available. Check waveform
+amplitude and playback progress separately from physical speaker audibility.
+
 **Why:** They explicitly want both engines, not a replacement of the working
 assistant or a visual-only imitation of OpenClaw.
 

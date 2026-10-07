@@ -11,7 +11,7 @@ export default function NexusOpenClaw() {
     <header className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-4 py-3">
       <Link href="/dashboard" className="rounded border border-primary/40 px-3 py-2 text-sm text-primary">← Back to full dashboard</Link>
       <nav className="flex gap-2" aria-label="NEXUS engines">
-        <button className="rounded border border-border px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={mode === "openclaw"} onClick={() => setMode("openclaw")}>NEXUS · OpenClaw</button>
+        <Link href="/nexus/console" className="rounded border border-border px-3 py-2 text-sm">NEXUS console</Link>
         <button className="rounded border border-border px-3 py-2 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={mode === "nexus"} onClick={() => setMode("nexus")}>Voice &amp; portfolio assistant</button>
       </nav>
     </header>

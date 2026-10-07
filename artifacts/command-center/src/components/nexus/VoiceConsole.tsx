@@ -13,6 +13,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
 }) {
   const [state, setState] = useState<State>("idle");
   const [error, setError] = useState("");
+  const [permissionHelp, setPermissionHelp] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [replyText, setReplyText] = useState("");
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
@@ -35,13 +36,12 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
   /** Real output RMS from reply audio, measured on the supplied AudioContext. */
   const attachOutput = (a: HTMLAudioElement, ctx: AudioContext | undefined, live: () => boolean) => {
     outCleanup.current(); outCleanup.current = () => {};
-    let own: AudioContext | undefined;
+    // Never divert audible media into a suspended context. Element.play() can
+    // resolve successfully even when that context silently blocks its output.
+    if (!ctx || ctx.state !== "running") return;
+    let src: MediaElementAudioSourceNode | undefined;
     try {
-      if (!ctx || ctx.state === "closed") {
-        const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        own = new Ctor(); ctx = own; void own.resume().catch(() => {});
-      }
-      const src = ctx.createMediaElementSource(a);
+      src = ctx.createMediaElementSource(a);
       const analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
       src.connect(analyser); analyser.connect(ctx.destination);
       const buf = new Float32Array(analyser.fftSize);
@@ -57,12 +57,16 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
       raf = requestAnimationFrame(tick);
       outCleanup.current = () => {
         cancelAnimationFrame(raf);
-        try { src.disconnect(); analyser.disconnect(); } catch { /* already disconnected */ }
-        if (own) void own.close().catch(() => {});
+        try { src?.disconnect(); analyser.disconnect(); } catch { /* already disconnected */ }
       };
     } catch {
-      // Analyser is optional; playback continues through the element.
-      if (own) void own.close().catch(() => {});
+      // Once an element is bound to Web Audio, reconnect it to an audible
+      // destination rather than leaving it attached to a broken analyser.
+      if (src) {
+        src.disconnect();
+        src.connect(ctx.destination);
+        outCleanup.current = () => src?.disconnect();
+      }
     }
   };
   const change = (s: State, level = 0) => {
@@ -87,7 +91,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
   useEffect(() => { stop(); sessionId.current = conversationId; }, [conversationId, location]);
 
   const start = async (wake: boolean) => {
-    stop(); setError(""); setTranscript(""); setReplyText("");
+    stop(); setError(""); setPermissionHelp(false); setTranscript(""); setReplyText("");
     const token = generation.current;
     let model: Model | undefined;
     let stream: MediaStream | undefined;
@@ -103,12 +107,27 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
     };
     change("loading");
     try {
-      // Explicit gesture starts microphone; model fetch carries no audio.
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-      if (!live()) { stream.getTracks().forEach(t => t.stop()); return; }
+      if (!window.isSecureContext) {
+        throw new DOMException("Microphone access requires HTTPS. Open the secure app address in a new tab.", "SecurityError");
+      }
+      const doc = document as Document & {
+        permissionsPolicy?: { allowsFeature: (feature: string) => boolean };
+        featurePolicy?: { allowsFeature: (feature: string) => boolean };
+      };
+      const policy = doc.permissionsPolicy ?? doc.featurePolicy;
+      if (policy?.allowsFeature("microphone") === false) {
+        throw new DOMException("This embedded page is not allowed to use the microphone. Open NEXUS in a new tab, then allow microphone access.", "SecurityError");
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("This browser does not provide microphone access. Open NEXUS in an up-to-date browser over HTTPS.");
+      }
+      // Unlock audio within the original tap, before microphone/model awaits.
       const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       ctx = new Ctor();
       await ctx.resume();
+      if (!live()) return;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (!live()) { stream.getTracks().forEach(t => t.stop()); return; }
       const url = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/nexus/speech-model`;
       const check = await fetch(url, { method: "HEAD", credentials: "include", signal: AbortSignal.timeout(10000) });
       if (!check.ok) throw new Error(`Local speech model unavailable (${check.status}). Try again shortly.`);
@@ -221,7 +240,16 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
     } catch (e) {
       if (!live()) return;
       stop(); change("error");
-      setError(e instanceof Error ? e.message : "Microphone or local model unavailable.");
+      const name = e instanceof Error ? e.name : "";
+      const denied = name === "NotAllowedError" || name === "PermissionDeniedError";
+      setPermissionHelp(denied || name === "SecurityError");
+      setError(denied
+        ? "Microphone access was denied. In your browser's site settings, allow Microphone for this site. Also check that your device allows this browser to use the microphone, then try again."
+        : name === "NotFoundError"
+          ? "No microphone was found. Connect or enable a microphone and try again."
+          : name === "NotReadableError"
+            ? "The microphone could not be opened. Check device permissions and close any other app using it, then try again."
+            : e instanceof Error ? e.message : "Microphone or local model unavailable.");
     }
   };
   useImperativeHandle(controlsRef, () => ({
@@ -255,5 +283,12 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
     {transcript && <p className="text-sm"><strong>You:</strong> {transcript}</p>}
     {replyText && <p className="text-sm"><strong>NEXUS:</strong> {replyText}</p>}
     {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+    {permissionHelp && <div className="space-y-2 text-sm">
+      <p className="text-muted-foreground">NEXUS cannot override browser or device permissions. An embedded preview may also block microphone access. Listening starts only after you tap again.</p>
+      <a href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/nexus/console`} target="_blank" rel="noopener noreferrer" className="inline-block rounded-md border border-primary/40 px-3 py-2 text-primary">
+        Open NEXUS in a new tab
+      </a>
+      <p className="text-xs text-muted-foreground">You can still hear the voice sample without a microphone in <Link href="/settings/nexus" className="underline">NEXUS Voice Settings</Link>.</p>
+    </div>}
   </div>;
 }
