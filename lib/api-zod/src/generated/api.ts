@@ -8,9 +8,6 @@
 import * as zod from 'zod';
 
 
-
-
-
 export const DownloadGeoOutputParams = zod.object({
   "runId": zod.coerce.number().min(1),
   "outputId": zod.coerce.string()
@@ -30,15 +27,15 @@ export const ListGeoRunsResponse = zod.array(ListGeoRunsResponseItem)
 
 export const createGeoRunBodyInstructionsMax = 10000;
 
-
-
+export const createGeoRunBodyConfirmExternalSearchCostDefault = false;
 export const CreateGeoRunBody = zod.object({
   "websiteId": zod.number(),
   "mode": zod.string(),
   "provider": zod.enum(['claude', 'openai', 'gemini']),
   "skillId": zod.number().optional(),
   "instructions": zod.string().max(createGeoRunBodyInstructionsMax).optional(),
-  "confirmCost": zod.boolean().optional()
+  "confirmCost": zod.boolean().optional(),
+  "confirmExternalSearchCost": zod.boolean().default(createGeoRunBodyConfirmExternalSearchCostDefault)
 })
 
 
@@ -47,7 +44,6 @@ export const ListNexusSkillsResponse = zod.array(ListNexusSkillsResponseItem)
 
 
 export const createNexusSkillBodyContentMax = 200000;
-
 
 
 export const CreateNexusSkillBody = zod.object({
@@ -774,8 +770,6 @@ export const LinkYoutubeChannelParams = zod.object({
 })
 
 
-
-
 export const LinkYoutubeChannelBody = zod.object({
   "channelId": zod.string().min(1)
 })
@@ -827,8 +821,6 @@ export const GetWebsiteMerchantResponse = zod.object({
 export const LinkMerchantCenterParams = zod.object({
   "websiteId": zod.coerce.number()
 })
-
-
 
 
 export const LinkMerchantCenterBody = zod.object({
@@ -900,8 +892,6 @@ export const AddPriorityKeywordParams = zod.object({
 })
 
 
-
-
 export const AddPriorityKeywordBody = zod.object({
   "keyword": zod.string().min(1),
   "source": zod.enum(['manual', 'promoted']).optional()
@@ -931,8 +921,6 @@ export const ListGlobalCompetitorsResponse = zod.array(ListGlobalCompetitorsResp
  */
 
 
-
-
 export const AddGlobalCompetitorBody = zod.object({
   "name": zod.string().min(1),
   "url": zod.string().min(1),
@@ -947,7 +935,6 @@ export const AddGlobalCompetitorBody = zod.object({
 
 
 export const importGlobalCompetitorsBodyRowsMax = 10000;
-
 
 
 export const ImportGlobalCompetitorsBody = zod.object({
@@ -974,9 +961,6 @@ export const AddCompetitorsFromDirectoryParams = zod.object({
 })
 
 
-
-
-
 export const AddCompetitorsFromDirectoryBody = zod.object({
   "states": zod.array(zod.string().min(1)).min(1)
 })
@@ -1000,9 +984,6 @@ export const AddCompetitorsFromDirectoryResponse = zod.object({
 export const UpdateGlobalCompetitorParams = zod.object({
   "competitorId": zod.coerce.number()
 })
-
-
-
 
 
 export const UpdateGlobalCompetitorBody = zod.object({
@@ -1041,7 +1022,6 @@ export const DeleteGlobalCompetitorParams = zod.object({
 export const searchPriorityKeywordsQueryPageSizeMax = 200;
 
 
-
 export const SearchPriorityKeywordsQueryParams = zod.object({
   "websiteId": zod.coerce.number(),
   "page": zod.coerce.number().min(1).optional(),
@@ -1074,7 +1054,6 @@ export const BulkAddPriorityKeywordsParams = zod.object({
 
 
 export const bulkAddPriorityKeywordsBodyKeywordsMax = 10000;
-
 
 
 export const BulkAddPriorityKeywordsBody = zod.object({
@@ -1126,8 +1105,6 @@ export const ListCompetitorsResponse = zod.array(ListCompetitorsResponseItem)
 export const AddCompetitorParams = zod.object({
   "websiteId": zod.coerce.number()
 })
-
-
 
 
 export const AddCompetitorBody = zod.object({
@@ -1436,7 +1413,6 @@ export const DiscoverCompetitorKeywordsParams = zod.object({
 export const discoverCompetitorKeywordsBodyLimitMax = 1000;
 
 
-
 export const DiscoverCompetitorKeywordsBody = zod.object({
   "limit": zod.number().min(1).max(discoverCompetitorKeywordsBodyLimitMax).optional()
 })
@@ -1676,8 +1652,6 @@ export const SetPageFocusKeywordParams = zod.object({
 })
 
 
-
-
 export const SetPageFocusKeywordBody = zod.object({
   "url": zod.string().min(1),
   "focusKeyword": zod.string(),
@@ -1703,8 +1677,6 @@ export const DeclineSerpRecommendationParams = zod.object({
   "websiteId": zod.coerce.number(),
   "recommendationId": zod.coerce.number()
 })
-
-
 
 
 export const DeclineSerpRecommendationBody = zod.object({
@@ -1881,7 +1853,6 @@ export const UpdateTechnicalConfigParams = zod.object({
 export const updateTechnicalConfigBodyCrawlDepthMax = 10;
 
 export const updateTechnicalConfigBodyCrawlRatePerMinMax = 600;
-
 
 
 export const UpdateTechnicalConfigBody = zod.object({
@@ -2191,7 +2162,6 @@ export const ListAnnotationsResponse = zod.array(ListAnnotationsResponseItem)
  */
 
 
-
 export const CreateAnnotationBody = zod.object({
   "scope": zod.enum(['global', 'site']),
   "websiteId": zod.number().nullish().describe('Required when scope is \"site\"'),
@@ -2208,8 +2178,6 @@ export const CreateAnnotationBody = zod.object({
 export const UpdateAnnotationParams = zod.object({
   "annotationId": zod.coerce.number()
 })
-
-
 
 
 export const UpdateAnnotationBody = zod.object({
@@ -2941,8 +2909,6 @@ export const ListPostsResponse = zod.array(ListPostsResponseItem)
  */
 
 
-
-
 export const CreatePostBody = zod.object({
   "title": zod.string().min(1),
   "body": zod.string(),
@@ -3265,8 +3231,6 @@ export const ListMediaResponse = zod.array(ListMediaResponseItem)
  */
 
 
-
-
 export const CreateMediaBody = zod.object({
   "url": zod.string().min(1),
   "type": zod.enum(['image', 'video']).optional(),
@@ -3287,8 +3251,6 @@ export const DeleteMediaParams = zod.object({
 /**
  * @summary Generate per-platform post copy variations from a topic or URL (publisher/admin)
  */
-
-
 
 
 export const AiAssistBody = zod.object({
@@ -3954,7 +3916,6 @@ export const getIntegrityHistoryQueryLimitMax = 500;
 export const getIntegrityHistoryQueryOffsetMin = 0;
 
 
-
 export const GetIntegrityHistoryQueryParams = zod.object({
   "from": zod.coerce.string().optional().describe('Inclusive lower bound (ISO date or datetime) on the check timestamp.'),
   "to": zod.coerce.string().optional().describe('Inclusive upper bound (ISO date or datetime) on the check timestamp.'),
@@ -4027,7 +3988,6 @@ export const SearchTwilioNumbersResponse = zod.object({
 /**
  * @summary Purchase a Twilio number and assign it to an asset (admin only; bills Twilio)
  */
-
 
 
 export const PurchaseTwilioNumberBody = zod.object({
@@ -4198,5 +4158,4 @@ export const ListReplitFixJobsResponseItem = zod.object({
   "createdAt": zod.coerce.date()
 })
 export const ListReplitFixJobsResponse = zod.array(ListReplitFixJobsResponseItem)
-
 

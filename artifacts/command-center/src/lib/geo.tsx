@@ -10,6 +10,7 @@ export interface GeoConfig {
   providers: GeoProvider[];
   programs: GeoProgram[];
   scriptExecutionAvailable: boolean;
+  externalSearch?: { available: boolean; estimatedCostUsd: number; maxQueries: number; modes: string[] };
 }
 export type SkillKind = "instruction" | "script" | "reference";
 export interface SkillAssignment { program: string; section: string }
@@ -38,6 +39,7 @@ export interface GeoRun {
   completedAt: string | null;
   skillIds: number[];
   execution: unknown;
+  evidence: unknown;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object";
@@ -58,6 +60,12 @@ export function toConfig(v: unknown): GeoConfig | null {
         }))
       : [],
     scriptExecutionAvailable: !!v.scriptExecutionAvailable,
+    externalSearch: isObj(v.externalSearch) ? {
+      available: v.externalSearch.available === true,
+      estimatedCostUsd: Number(v.externalSearch.estimatedCostUsd),
+      maxQueries: Number(v.externalSearch.maxQueries),
+      modes: Array.isArray(v.externalSearch.modes) ? v.externalSearch.modes.filter((m): m is string => typeof m === "string") : [],
+    } : undefined,
   };
 }
 
@@ -102,6 +110,7 @@ export function toRun(v: unknown): GeoRun | null {
     completedAt: typeof v.completedAt === "string" ? v.completedAt : null,
     skillIds: Array.isArray(v.skillIds) ? v.skillIds.filter((n): n is number => typeof n === "number") : [],
     execution: v.execution,
+    evidence: v.evidence,
   };
 }
 

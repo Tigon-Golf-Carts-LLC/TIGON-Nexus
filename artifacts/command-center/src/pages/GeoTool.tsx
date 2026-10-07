@@ -57,6 +57,8 @@ export default function GeoTool() {
   const [provider, setProvider] = useState<GeoProviderId>("claude");
   const [instructions, setInstructions] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [externalSearch, setExternalSearch] = useState(false);
+  const externalEnabled = externalSearch && !!config?.externalSearch?.available && !!config.externalSearch.modes.includes(mode);
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
 
@@ -78,7 +80,7 @@ export default function GeoTool() {
     setConfirmOpen(false);
     setLastError(null);
     createRun.mutate(
-      { data: { websiteId, mode, provider, instructions: instructions.trim() || undefined, confirmCost: true } },
+      { data: { websiteId, mode, provider, instructions: instructions.trim() || undefined, confirmCost: true, confirmExternalSearchCost: externalEnabled } },
       {
         onSuccess: (res) => {
           const run = toRun(res);
@@ -206,6 +208,13 @@ export default function GeoTool() {
                 <p className="mt-1 text-right font-mono text-[10px] text-muted-foreground">{instructions.length}/10000</p>
               </div>
               {canRun ? (
+                <div className="space-y-3">
+                {config?.externalSearch?.modes.includes(mode) && <label className="flex items-start gap-2 text-xs">
+                  <input type="checkbox" checked={externalSearch} onChange={(e) => setExternalSearch(e.target.checked)} disabled={!config.externalSearch.available || createRun.isPending} />
+                  <span>Include live external searches for {site?.displayName || site?.domain}: up to {config.externalSearch.maxQueries} queries, estimated ${config.externalSearch.estimatedCostUsd.toFixed(2)} additional DataForSEO cost. Google AI Overview citations only; other AI products remain untested.
+                    {!config.externalSearch.available && <strong className="mt-1 block">Unavailable: DataForSEO is not configured. No external search charges.</strong>}
+                  </span>
+                </label>}
                 <Button
                   className="w-full"
                   disabled={createRun.isPending || !providerOk || !modes.includes(mode)}
@@ -214,6 +223,7 @@ export default function GeoTool() {
                   <Play className="mr-2 h-4 w-4" />
                   {createRun.isPending ? "Running…" : `Run ${modeLabel(mode)}`}
                 </Button>
+                </div>
               ) : (
                 <p className="flex items-center gap-2 rounded bg-muted px-3 py-2 text-xs text-muted-foreground">
                   <Lock className="h-3.5 w-3.5" /> Read-only. Analysts and admins can start GEO runs.
@@ -269,7 +279,7 @@ export default function GeoTool() {
         onConfirm={execute}
         isScript={false}
         provider={provider}
-        summary={`${modeLabel(mode)} on ${site?.domain ?? "selected site"} using ${PROVIDER_LABELS[provider]}.`}
+        summary={`${modeLabel(mode)} on ${site?.domain ?? "selected site"} using ${PROVIDER_LABELS[provider]}. ${externalEnabled ? `External searches: up to ${config?.externalSearch?.maxQueries} queries, estimated $${config?.externalSearch?.estimatedCostUsd.toFixed(2)} additional DataForSEO charges, plus AI report charges. No automatic retries. Actual provider costs will be saved with the report.` : "No paid external searches."}`}
       />
     </div>
   );

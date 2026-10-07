@@ -13,6 +13,7 @@ import {
   Markdown, downloadText, fmtDate, modeLabel, printReport, reportFileName, PROVIDER_LABELS,
   type GeoRun, type GeoProviderId,
 } from "@/lib/geo";
+import { ExternalEvidence } from "./ExternalEvidence";
 
 export function CostConfirmDialog({
   open, onOpenChange, onConfirm, isScript, provider, summary,
@@ -177,6 +178,7 @@ export function ReportPanel({ run, domain }: { run: GeoRun; domain: string | nul
           </pre>
         </details>
       )}
+      <ExternalEvidence evidence={run.evidence} />
     </div>
   );
 }

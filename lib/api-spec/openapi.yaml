@@ -3903,6 +3903,7 @@ components:
         skillId: { type: integer }
         instructions: { type: string, maxLength: 10000 }
         confirmCost: { type: boolean }
+        confirmExternalSearchCost: { type: boolean, default: false }
     NexusSkillAssignment:
       type: object
       required: [program, section]

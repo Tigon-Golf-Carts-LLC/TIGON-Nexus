@@ -27,3 +27,9 @@ SEO findings.
 **How to apply:** Preserve source/license, package relative dependencies, distinguish
 snapshot-adapted from unsupported utilities, and require actual downloadable output
 files before calling an adapted utility run successful.
+
+GEO citation evidence must be engine-specific. A Google AI Overview citation cannot stand in for ChatGPT, Perplexity, Gemini, or Copilot; a model writing the report does not mean its consumer search product was tested.
+
+**Why:** The toolkit combines platform-readiness recommendations and citation research, which can otherwise make a live page analysis look like measured AI visibility.
+
+**How to apply:** Keep unconnected engines explicitly unavailable. Brand search snippets are discovery leads, not verified official accounts, sentiment, audience size, or grounds for a composite authority score.

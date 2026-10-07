@@ -1,5 +1,53 @@
 import * as cheerio from "cheerio";
 import { fetchText, listWebsitePages } from "./sitemapService";
+import { fetchGeoSearch, fetchGeoEntity, geoSearchPlan, GEO_SEARCH_ESTIMATE_USD, GEO_SEARCH_MODES, type GeoSearchCheck } from "./geoSearch";
+
+export async function collectGeoExternalEvidence(
+  domain: string, brand: string, mode: string, confirmed: boolean,
+  persist: (evidence: GeoExternalEvidence) => Promise<void>,
+) {
+  const enabled = confirmed && GEO_SEARCH_MODES.includes(mode);
+  const evidence: GeoExternalEvidence = {
+    brand, estimatedCostUsd: enabled ? GEO_SEARCH_ESTIMATE_USD : 0,
+    knownCostUsd: 0, costComplete: true, checks: [],
+    limitations: [
+      "US English desktop, one query per source; results are a sample, not total brand coverage.",
+      "Search snippets are discovery evidence, not verified sentiment, audience metrics, or proof of an official account.",
+      "Wikipedia/Wikidata Google search hits are supplemental; inspect the separate entity API candidates and verify brand identity. Never override an API candidate with an empty Google sample.",
+      "AI Overview citations describe only this query at this time, not other AI products or recommendation share.",
+    ],
+  };
+  if (enabled) {
+    for (const platform of ["Wikipedia API", "Wikidata API"] as const) {
+      evidence.checks.push(await fetchGeoEntity(platform, brand));
+      await persist(evidence);
+    }
+  }
+  for (const { platform, query } of geoSearchPlan(brand)) {
+    const budgetAvailable = evidence.costComplete && evidence.knownCostUsd < GEO_SEARCH_ESTIMATE_USD;
+    const check: GeoSearchCheck = enabled && budgetAvailable ? await fetchGeoSearch(platform, query, domain) : {
+      platform, query, checkedAt: new Date().toISOString(), status: "unavailable", costUsd: 0, sources: [],
+      reason: enabled ? "Remaining queries stopped because cost is unknown or the estimated budget was reached." : "External searches were not selected and cost-confirmed for this mode.",
+    };
+    evidence.checks.push(check);
+    if (enabled) {
+      evidence.knownCostUsd += check.costUsd ?? 0;
+      evidence.costComplete &&= check.costUsd !== null;
+    }
+    // Preserve paid evidence and authoritative costs even if subsequent analysis fails.
+    await persist(evidence);
+  }
+  for (const platform of ["ChatGPT", "Perplexity", "Gemini", "Bing Copilot"]) {
+    evidence.checks.push({ platform, query: "", checkedAt: new Date().toISOString(), status: "unavailable", costUsd: null, sources: [], reason: "No live citation connector configured for this product. Readiness analysis is not a citation check." });
+  }
+  await persist(evidence);
+  return evidence;
+}
+
+export type GeoExternalEvidence = {
+  brand: string; estimatedCostUsd: number; knownCostUsd: number; costComplete: boolean;
+  checks: GeoSearchCheck[]; limitations: string[];
+};
 
 // Use the same connection-time SSRF guard as the sitemap crawler.
 export async function collectGeoEvidence(websiteId: number, domain: string) {
@@ -33,6 +81,6 @@ export async function collectGeoEvidence(websiteId: number, domain: string) {
     fetchedAt: new Date().toISOString(), origin, pages,
     robots: robots?.slice(0, 25000) ?? null, llms: llms?.slice(0, 15000) ?? null,
     sitemapInventory: inventory.slice(0, 300).map((p) => ({ url: p.url, title: p.title })),
-    limitations: ["Sample of at most six pages, not an exhaustive crawl.", "No external brand-mention or AI citation searches performed.", "Missing fetch results mean unavailable, not confirmed missing.", "No field Core Web Vitals measurement in this run."],
+    limitations: ["Sample of at most six pages, not an exhaustive crawl.", "External brand and citation checks are recorded separately; unavailable is not evidence of absence.", "Missing fetch results mean unavailable, not confirmed missing.", "No field Core Web Vitals measurement in this run."],
   };
 }

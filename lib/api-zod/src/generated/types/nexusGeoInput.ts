@@ -15,4 +15,5 @@ export interface NexusGeoInput {
   /** @maxLength 10000 */
   instructions?: string;
   confirmCost?: boolean;
+  confirmExternalSearchCost?: boolean;
 }
