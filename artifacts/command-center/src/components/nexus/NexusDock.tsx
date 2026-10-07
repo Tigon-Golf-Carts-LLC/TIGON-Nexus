@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Maximize2, Plus, Orbit } from "lucide-react";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useActiveConversation, useNexusConversation } from "@/lib/nexus";
 import NexusChat from "./NexusChat";
 import NexusOrb from "./NexusOrb";
@@ -14,12 +14,16 @@ export default function NexusDock() {
   const [activeId, setActiveId] = useActiveConversation();
   const conv = useNexusConversation(activeId);
 
+  // Route changes must not leave a hidden conversation (or microphone) running.
+  useEffect(() => setOpen(false), [location]);
+
   if (location.startsWith("/nexus")) return null;
 
   return (
-    <>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
       <button
-        onClick={() => setOpen(true)}
+        type="button"
         aria-label="Open NEXUS assistant"
         data-testid="button-open-nexus-dock"
         className="mr-3 inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-primary/40 px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -27,9 +31,9 @@ export default function NexusDock() {
         <Orbit className="h-4 w-4" aria-hidden="true" />
         <span>NEXUS</span>
       </button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="nx-console flex w-full flex-col gap-0 border-l border-[hsl(186_60%_40%/0.4)] p-0 sm:max-w-md">
-          <SheetHeader className="border-b border-[hsl(186_60%_40%/0.3)] px-4 py-3 text-left">
+      </SheetTrigger>
+        <SheetContent side="right" data-nexus-dock="" className="nx-console flex h-dvh w-full flex-col gap-0 border-l border-[hsl(186_60%_40%/0.4)] p-0 sm:h-full sm:max-w-md">
+          <SheetHeader className="shrink-0 border-b border-[hsl(186_60%_40%/0.3)] px-4 py-3 text-left">
             <div className="flex items-center gap-3 pr-6">
               <NexusOrb size={44} showLabel={false} />
               <div className="min-w-0 flex-1">
@@ -46,11 +50,10 @@ export default function NexusDock() {
               </Link>
             </div>
           </SheetHeader>
-          <div className="flex-1 min-h-0 px-3 pb-3">
+          <div data-nexus-dock-body="" className="flex-1 min-h-0 overflow-y-auto px-3 pb-3">
             {open && <NexusChat compact conversationId={activeId} onConversationCreated={setActiveId} />}
           </div>
         </SheetContent>
       </Sheet>
-    </>
   );
 }

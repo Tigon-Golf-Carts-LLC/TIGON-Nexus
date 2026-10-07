@@ -390,8 +390,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
           </SidebarFooter>
         </Sidebar>
 
-        <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <header className="flex h-14 items-center border-b border-border px-4 lg:px-6">
+        <main className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+          <header className="flex h-14 shrink-0 items-center border-b border-border px-4 lg:px-6">
             <SidebarTrigger className="-ml-2 mr-2" />
             <div className="flex-1" />
             <NexusDock />
