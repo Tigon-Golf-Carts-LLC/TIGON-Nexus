@@ -22,6 +22,7 @@ export interface NexusSkill {
   enabled: boolean;
   createdAt: string;
   bundledKey: string | null;
+  executionSupport: { status: string; reason: string } | null;
 }
 export interface NexusSkillDetail extends NexusSkill { content: string }
 export type GeoRunStatus = "completed" | "failed" | "running";
@@ -76,6 +77,7 @@ export function toSkill(v: unknown): NexusSkill | null {
     enabled: !!v.enabled,
     createdAt: str(v.createdAt),
     bundledKey: typeof v.bundledKey === "string" ? v.bundledKey : null,
+    executionSupport: isObj(v.executionSupport) ? { status: str(v.executionSupport.status), reason: str(v.executionSupport.reason) } : null,
   };
 }
 

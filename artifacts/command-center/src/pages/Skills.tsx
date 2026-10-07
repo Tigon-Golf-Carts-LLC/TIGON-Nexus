@@ -249,7 +249,7 @@ function Workbench({ skills, config, isAdmin }: { skills: NexusSkill[]; config: 
 
   const skill = runnable.find((s) => s.id === skillId) ?? null;
   const isScript = skill?.kind === "script";
-  const scriptBlocked = isScript && !config?.scriptExecutionAvailable;
+  const scriptBlocked = isScript && (!config?.scriptExecutionAvailable || skill?.executionSupport?.status === "unsupported");
   const site = websites.find((w) => w.id === websiteId);
   const providerOk = isScript || (config?.providers.find((p) => p.id === provider)?.available ?? false);
 
@@ -321,10 +321,10 @@ function Workbench({ skills, config, isAdmin }: { skills: NexusSkill[]; config: 
       </div>
       <div className="space-y-3 border-t border-border px-4 py-3">
         {scriptBlocked && (
-          <p className="flex items-center gap-2 text-xs text-destructive"><AlertTriangle className="h-3.5 w-3.5" />Script execution is not available on this server.</p>
+          <p className="flex items-center gap-2 text-xs text-destructive"><AlertTriangle className="h-3.5 w-3.5" />{skill?.executionSupport?.status === "unsupported" ? skill.executionSupport.reason : "Script execution is not available on this server."}</p>
         )}
         {isScript && !scriptBlocked && (
-          <p className="text-xs text-muted-foreground">Hosted sandbox: no internet, preinstalled dependencies only. Execution may fail; results are not guaranteed.</p>
+          <p className="text-xs text-muted-foreground">{skill?.executionSupport?.reason ?? "Hosted sandbox: no internet, preinstalled dependencies only. Execution may fail."} Generated files are saved with the run for download.</p>
         )}
         <div className="flex justify-end">
           <Button disabled={!isAdmin || !skill || !websiteId || run.isPending || scriptBlocked || !providerOk} onClick={() => setConfirm(true)}>
@@ -450,6 +450,7 @@ export default function Skills() {
                     <div className="min-w-0">
                       <button type="button" onClick={() => setViewId(s.id)} className="block truncate text-left text-sm font-semibold hover:underline">{s.name}</button>
                       <p className="truncate font-mono text-[11px] text-muted-foreground">{s.filename} · {K.label}{s.bundledKey ? " · bundled" : ""} · {fmtDate(s.createdAt)}</p>
+                      {s.executionSupport && <p className="mt-1 text-xs text-muted-foreground">{s.executionSupport.status}: {s.executionSupport.reason}</p>}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1">

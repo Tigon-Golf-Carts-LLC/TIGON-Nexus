@@ -8,6 +8,10 @@ import { ensureBundledSkills, readSkillContent, storeSkillContent, deleteSkillCo
 import { collectGeoEvidence } from "../lib/geoEvidence";
 import { generateGeoText, executeHostedSkill } from "../lib/geoModels";
 import { writeAuditLog } from "../lib/auditLog";
+import { DownloadGeoOutputParams } from "@workspace/api-zod";
+import { toolkitSupport } from "../lib/geoToolkit";
+import { collectToolkitInputs } from "../lib/geoToolkitInputs";
+import { outputsFromExecution, readGeoOutput, deleteGeoOutput, type GeoOutput } from "../lib/geoOutputs";
 
 const router = Router();
 router.param("id", (req, res, next, id) => {
@@ -43,13 +47,13 @@ router.get("/geo/config", async (_req, res) => {
 router.get("/skills", async (_req, res) => {
   await ensureBundledSkills();
   const rows = await db.select().from(nexusSkillsTable).where(eq(nexusSkillsTable.deleted, false)).orderBy(nexusSkillsTable.name);
-  res.json(rows.map(({ storagePath, ...row }) => row));
+  res.json(rows.map(({ storagePath, ...row }) => ({ ...row, executionSupport: row.kind === "script" ? toolkitSupport(row.bundledKey) : null })));
 });
 router.get("/skills/:id", async (req, res) => {
   const [row] = await db.select().from(nexusSkillsTable).where(and(eq(nexusSkillsTable.id, Number(req.params.id)), eq(nexusSkillsTable.deleted, false)));
   if (!row) { res.status(404).json({ error: "Skill not found" }); return; }
   const { storagePath, ...metadata } = row;
-  res.json({ ...metadata, content: await readSkillContent(row) });
+  res.json({ ...metadata, executionSupport: row.kind === "script" ? toolkitSupport(row.bundledKey) : null, content: await readSkillContent(row) });
 });
 router.post("/skills", requireAdmin, async (req, res) => {
   const parsed = input.safeParse(req.body);
@@ -91,6 +95,18 @@ router.get("/geo/runs", async (req, res) => {
   if (id !== undefined && (!Number.isInteger(id) || id <= 0)) { res.status(400).json({ error: "Invalid website" }); return; }
   res.json(await db.select().from(geoRunsTable).where(id ? eq(geoRunsTable.websiteId, id) : undefined).orderBy(desc(geoRunsTable.createdAt)).limit(100));
 });
+router.get("/geo/outputs/:runId/:outputId", async (req, res) => {
+  const parsed = DownloadGeoOutputParams.safeParse(req.params);
+  if (!parsed.success || !Number.isSafeInteger(parsed.data.runId)) { res.status(400).json({ error: "Invalid output parameters" }); return; }
+  const { runId, outputId } = parsed.data;
+  const run = await db.query.geoRunsTable.findFirst({ where: eq(geoRunsTable.id, runId) });
+  const output = outputsFromExecution(run?.execution).find((f) => f.id === outputId);
+  if (!output) { res.status(404).json({ error: "Output not found" }); return; }
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("Content-Security-Policy", "sandbox");
+  res.attachment(output.name).type("application/octet-stream").send(await readGeoOutput(output));
+});
 const runInput = z.object({
   websiteId: z.number().int().positive(), mode: z.enum([...GEO_MODES, "skill"]),
   provider: z.enum(["claude", "openai", "gemini"]), skillId: z.number().int().positive().optional(),
@@ -108,12 +124,21 @@ router.post("/geo/runs", requireAnalyst, async (req, res) => {
   const lock = await pool.connect();
   let runId: number | undefined;
   let locked = false;
+  const pendingOutputs: GeoOutput[] = [];
   try {
     locked = (await lock.query("SELECT pg_try_advisory_lock(71823, $1) AS locked", [site.id])).rows[0].locked;
     if (!locked) { res.status(409).json({ error: "An analysis for this website is already running." }); return; }
     const [run] = await db.insert(geoRunsTable).values({ websiteId: site.id, mode: data.mode, provider: data.provider, status: "running" }).returning();
     runId = run.id;
     const evidence = await collectGeoEvidence(site.id, site.domain);
+    let toolkitInputs: Awaited<ReturnType<typeof collectToolkitInputs>> | undefined;
+    const execute = async (skill: typeof nexusSkillsTable.$inferSelect, content: string) => {
+      if (skill.bundledKey && toolkitSupport(skill.bundledKey).status === "unsupported") throw new Error(toolkitSupport(skill.bundledKey).reason);
+      if (skill.bundledKey?.startsWith("scripts/")) toolkitInputs ??= await collectToolkitInputs(evidence);
+      const result = await executeHostedSkill(skill.filename, content, toolkitInputs ?? evidence, data.instructions, skill.bundledKey);
+      pendingOutputs.push(...result.outputs);
+      return result;
+    };
     let selected = await assignedSkillInstructions(data.mode === "skill" ? "skills" : "geo", data.mode === "skill" ? "instructions" : data.mode);
     let execution: unknown = null;
     let report: string;
@@ -125,8 +150,8 @@ router.post("/geo/runs", requireAnalyst, async (req, res) => {
       selected.ids.push(skill.id);
       const content = await readSkillContent(skill);
       if (skill.kind === "script") {
-        const result = await executeHostedSkill(skill.filename, content, evidence, data.instructions);
-        execution = result.commands;
+        const result = await execute(skill, content);
+        execution = result;
         report = result.report;
         await db.update(geoRunsTable).set({ provider: "claude" }).where(eq(geoRunsTable.id, run.id));
       } else {
@@ -139,7 +164,7 @@ router.post("/geo/runs", requireAnalyst, async (req, res) => {
       if (scripts.length > 3) throw new Error("Assign at most three executable skills to a section per run.");
       const scriptResults = [];
       for (const script of scripts) {
-        const result = await executeHostedSkill(script.filename, await readSkillContent(script), evidence, data.instructions);
+        const result = await execute(script, await readSkillContent(script));
         selected.ids.push(script.id);
         scriptResults.push({ skill: script.name, ...result });
       }
@@ -159,6 +184,7 @@ LIVE EVIDENCE:\n${JSON.stringify(evidence)}`);
     const [saved] = await db.update(geoRunsTable).set({ status: "completed", report, evidence, skillIds: selected.ids, execution, completedAt: new Date() }).where(eq(geoRunsTable.id, run.id)).returning();
     res.status(201).json(saved);
   } catch (error) {
+    await Promise.all(pendingOutputs.map((f) => deleteGeoOutput(f).catch((err) => req.log.warn({ err }, "Could not clean failed GEO output"))));
     req.log.error({ err: error }, "GEO run failed");
     const message = error instanceof Error ? error.message : "GEO run failed";
     if (runId) {

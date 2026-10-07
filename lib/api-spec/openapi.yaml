@@ -48,6 +48,26 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /geo/outputs/{runId}/{outputId}:
+    get:
+      operationId: downloadGeoOutput
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: outputId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Authenticated download of a persisted hosted execution output
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400":
+          description: Invalid run ID
+        "401":
+          description: Authentication required
+        "403":
+          description: User not provisioned
+        "404":
+          description: Output not found in this run
   /geo/config:
     get:
       operationId: getGeoConfig

@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { downloadGeoOutput } from "@workspace/api-client-react";
 import {
   Markdown, downloadText, fmtDate, modeLabel, printReport, reportFileName, PROVIDER_LABELS,
   type GeoRun, type GeoProviderId,
@@ -98,6 +99,25 @@ export function PendingStrip({ label }: { label: string }) {
 
 export function ReportPanel({ run, domain }: { run: GeoRun; domain: string | null | undefined }) {
   const { toast } = useToast();
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const outputFiles = (value: unknown): { id: string; name: string; size: number }[] => {
+    if (Array.isArray(value)) return value.flatMap(outputFiles);
+    if (!value || typeof value !== "object" || !("outputs" in value) || !Array.isArray(value.outputs)) return [];
+    return value.outputs.filter((f) => f && typeof f.id === "string" && typeof f.name === "string" && typeof f.size === "number");
+  };
+  const downloadOutput = async (file: { id: string; name: string }) => {
+    setDownloading(file.id);
+    try {
+      const blob = await downloadGeoOutput(run.id, file.id);
+      if (!(blob instanceof Blob)) throw new Error("No downloadable file was returned");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast({ title: "Download failed", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
+    } finally { setDownloading(null); }
+  };
   const title = `${domain ?? "site"} — ${modeLabel(run.mode)}`;
   return (
     <div className="rounded-md border border-border bg-card">
@@ -144,6 +164,11 @@ export function ReportPanel({ run, domain }: { run: GeoRun; domain: string | nul
       ) : run.status !== "failed" ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">This run has not produced a report yet.</p>
       ) : null}
+      {outputFiles(run.execution).length > 0 && <div className="flex flex-wrap gap-2 border-t border-border p-4">
+        {outputFiles(run.execution).map((file) => <Button key={file.id} size="sm" variant="outline" disabled={downloading !== null} onClick={() => downloadOutput(file)}>
+          <Download className="mr-2 h-3.5 w-3.5" />{file.name} ({Math.ceil(file.size / 1024)} KB)
+        </Button>)}
+      </div>}
       {run.execution != null && (
         <details className="border-t border-border px-4 py-3 text-xs">
           <summary className="cursor-pointer font-medium text-muted-foreground">Execution details</summary>

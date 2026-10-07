@@ -8,6 +8,15 @@
 import * as zod from 'zod';
 
 
+
+
+
+export const DownloadGeoOutputParams = zod.object({
+  "runId": zod.coerce.number().min(1),
+  "outputId": zod.coerce.string()
+})
+
+
 export const GetGeoConfigResponse = zod.record(zod.string(), zod.unknown())
 
 

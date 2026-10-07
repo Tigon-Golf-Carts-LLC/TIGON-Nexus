@@ -14,3 +14,16 @@ The user chose Claude, ChatGPT/OpenAI, and Gemini rather than E2B. Keep hosted s
 **Why:** An instruction-only library would not meet the requested product scope.
 
 **How to apply:** Separate uploaded script execution from the credential-bearing application server. Treat file assignment as functional configuration, not merely display labels. Do not claim full installation when execution dependencies remain unconfigured.
+
+Adapt network utilities using bounded public-site snapshots and unchanged upstream
+sources in the hosted sandbox, not by granting scripts access to the application
+server or its credentials. A snapshot miss means unavailable evidence, not a
+missing page or missing brand presence.
+
+**Why:** The local toolkit assumes internet access and relative dependencies that
+the hosted runtime cannot supply; faking successful fetches would produce false
+SEO findings.
+
+**How to apply:** Preserve source/license, package relative dependencies, distinguish
+snapshot-adapted from unsupported utilities, and require actual downloadable output
+files before calling an adapted utility run successful.

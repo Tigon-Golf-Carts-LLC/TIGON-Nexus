@@ -240,6 +240,13 @@ export async function fetchText(
   restrictHost?: string,
   timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): Promise<string | null> {
+  const result = await fetchSnapshot(rawUrl, restrictHost, timeoutMs);
+  return result && result.status >= 200 && result.status < 300 ? result.text : null;
+}
+
+export async function fetchSnapshot(
+  rawUrl: string, restrictHost?: string, timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<{ text: string; status: number; url: string; headers: Record<string, string> } | null> {
   let current = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let url: URL;
@@ -270,16 +277,20 @@ export async function fetchText(
       });
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.get("location");
+        await res.body?.cancel();
         if (!location) return null;
         current = new URL(location, url).toString();
         continue;
       }
-      if (!res.ok) {
-        logger.warn({ url: current, status: res.status }, "Sitemap/page fetch failed");
-        return null;
+      // Do not retain cookies or other sensitive response headers in snapshots.
+      const headers: Record<string, string> = {};
+      for (const name of ["content-type", "strict-transport-security", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy", "permissions-policy"]) {
+        const value = res.headers.get(name);
+        if (value) headers[name] = value;
       }
+      const metadata = { status: res.status, url: current, headers };
       const reader = res.body?.getReader();
-      if (!reader) return "";
+      if (!reader) return { ...metadata, text: "" };
       const chunks: Uint8Array[] = [];
       let bytes = 0;
       while (true) {
@@ -292,7 +303,7 @@ export async function fetchText(
         }
         chunks.push(chunk.value);
       }
-      return Buffer.concat(chunks).toString("utf8");
+      return { ...metadata, text: Buffer.concat(chunks).toString("utf8") };
     } catch (err) {
       logger.warn({ url: current, err }, "Sitemap/page fetch errored");
       return null;

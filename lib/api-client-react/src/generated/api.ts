@@ -226,6 +226,82 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
+export const getDownloadGeoOutputUrl = (runId: number,
+    outputId: string,) => {
+
+
+
+
+  return `/api/geo/outputs/${runId}/${outputId}`
+}
+
+export const downloadGeoOutput = async (runId: number,
+    outputId: string, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadGeoOutputUrl(runId,outputId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadGeoOutputQueryKey = (runId: number,
+    outputId: string,) => {
+    return [
+    `/api/geo/outputs/${runId}/${outputId}`
+    ] as const;
+    }
+
+
+export const getDownloadGeoOutputQueryOptions = <TData = Awaited<ReturnType<typeof downloadGeoOutput>>, TError = ErrorType<void>>(runId: number,
+    outputId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadGeoOutput>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadGeoOutputQueryKey(runId,outputId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadGeoOutput>>> = ({ signal }) => downloadGeoOutput(runId,outputId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(runId && outputId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadGeoOutput>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadGeoOutputQueryResult = NonNullable<Awaited<ReturnType<typeof downloadGeoOutput>>>
+export type DownloadGeoOutputQueryError = ErrorType<void>
+
+
+
+export function useDownloadGeoOutput<TData = Awaited<ReturnType<typeof downloadGeoOutput>>, TError = ErrorType<void>>(
+ runId: number,
+    outputId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadGeoOutput>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadGeoOutputQueryOptions(runId,outputId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getGetGeoConfigUrl = () => {
 
 
