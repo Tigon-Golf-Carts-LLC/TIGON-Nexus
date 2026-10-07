@@ -5,8 +5,13 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { NexusSpeechRequestProvider } from './nexusSpeechRequestProvider';
 
 export interface NexusSpeechRequest {
+  provider?: NexusSpeechRequestProvider;
+  voiceId?: string;
+  modelId?: string;
+  confirmPaid?: boolean;
   /**
      * @minLength 1
      * @maxLength 1600

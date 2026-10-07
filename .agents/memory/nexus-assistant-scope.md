@@ -9,10 +9,14 @@ dashboard, and access throughout the authenticated system.
 
 Use a top-header NEXUS button that navigates directly to /nexus/console,
 not a floating right-side launcher or a side-panel trigger.
+The main sidebar's “NEXUS Assistant” entry must also open /nexus/console,
+not the OpenClaw interface.
 
 **Why:** The user explicitly requested removing the floating control and
 putting its entry point in the header instead, then explicitly specified
-/nexus/console as its destination.
+/nexus/console as its destination. They reiterated that the main sidebar
+assistant entry must open the voice console, with OpenClaw settings accessed
+separately from the console's right-side menu.
 
 **How to apply:** Keep assistant access available without covering page content.
 
@@ -129,3 +133,14 @@ adapter and larger, separate provider/agent time budgets, but took minutes.
 local replies by silently using a paid model. Verify changed chat behavior in
 a fresh session because old sessions can retain provider overrides. Do not
 advertise instant responses on this CPU-only host.
+
+Offer voice controls directly on /nexus, including volume, testing, local
+voice selection, and optional ElevenLabs voices/models.
+
+**Why:** The user explicitly requested these controls there and connected
+ElevenLabs, while earlier emphasizing avoidance of automatic API charges.
+
+**How to apply:** Keep local speech the default. Require confirmation for
+each ElevenLabs synthesis, disclose that reply text leaves the server, and
+never silently retry or fall back to paid speech. Voice settings govern the
+NEXUS voice assistant, not the separate OpenClaw engine configuration.

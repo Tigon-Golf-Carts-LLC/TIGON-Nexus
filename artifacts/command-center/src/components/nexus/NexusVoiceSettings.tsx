@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState } from "react";
+import { useVoicePrefs, type VoiceProvider } from "@/lib/voicePrefs";
+import { speechBlobUrl, speechProblem, synthesize, useNexusVoices, usePaidConfirm } from "@/lib/nexusSpeech";
+import PaidVoiceConfirm from "@/components/nexus/PaidVoiceConfirm";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
+import { Label } from "@/components/ui/label";
+
+const SAMPLE = "Hello. I am Nexus. This is a sample of my selected voice.";
+const sel = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm";
+
+export default function NexusVoiceSettings() {
+  const [prefs, setPrefs] = useVoicePrefs();
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const voices = useNexusVoices();
+  const confirm = usePaidConfirm();
+  const [status, setStatus] = useState<"idle" | "confirming" | "loading" | "playing" | "blocked" | "error">("idle");
+  const [message, setMessage] = useState("");
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const player = useRef<HTMLDivElement | null>(null);
+  const generation = useRef(0);
+  const url = useRef<string | undefined>(undefined);
+  const cancelRef = useRef(confirm.cancel);
+  cancelRef.current = confirm.cancel;
+  const release = () => {
+    generation.current++;
+    cancelRef.current();
+    audio.current?.pause(); audio.current = null;
+    player.current?.replaceChildren();
+    if (url.current) URL.revokeObjectURL(url.current);
+    url.current = undefined;
+  };
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) { release(); setStatus("idle"); } };
+    document.addEventListener("visibilitychange", hidden);
+    return () => { document.removeEventListener("visibilitychange", hidden); release(); };
+  }, []);
+  useEffect(() => { if (audio.current) audio.current.volume = prefs.volume; }, [prefs.volume]);
+  useEffect(() => {
+    release(); setStatus("idle"); setMessage("");
+  }, [prefs.provider, prefs.localVoiceId, prefs.elevenLabsVoiceId, prefs.elevenLabsModelId, prefs.spoken]);
+
+  const cat = voices.data;
+  const problem = speechProblem(prefs, cat);
+
+  const test = async () => {
+    release(); setMessage("");
+    const token = generation.current;
+    const p = prefs;
+    const issue = speechProblem(p, cat);
+    if (issue) { setStatus("error"); setMessage(issue); return; }
+    let paidOk = false;
+    if (p.provider === "elevenlabs") {
+      setStatus("confirming");
+      paidOk = await confirm.request(SAMPLE);
+      if (token !== generation.current) return;
+      if (!paidOk) { setStatus("idle"); return; }
+    }
+    setStatus("loading");
+    try {
+      const res = await synthesize(SAMPLE, p, paidOk);
+      if (token !== generation.current) return;
+      url.current = speechBlobUrl(res);
+      const a = new Audio(url.current); a.volume = prefsRef.current.volume; audio.current = a;
+      a.controls = true; a.className = "w-full";
+      a.setAttribute("aria-label", "NEXUS voice sample");
+      player.current?.replaceChildren(a);
+      a.onplay = () => { if (token === generation.current) setStatus("playing"); };
+      a.onpause = () => { if (token === generation.current) setStatus("idle"); };
+      a.onerror = () => { if (token === generation.current) { setStatus("error"); setMessage("The browser could not decode the voice sample."); } };
+      a.onended = () => { if (token === generation.current) setStatus("idle"); };
+      await a.play();
+      if (token !== generation.current) { a.pause(); return; }
+      setStatus("playing");
+    } catch (e) {
+      if (token !== generation.current) return;
+      const name = e instanceof DOMException ? e.name : "";
+      setStatus(name === "NotAllowedError" ? "blocked" : "error");
+      setMessage(name === "NotAllowedError" ? "Tap Play voice to allow sound in your browser." : `${p.provider === "elevenlabs" ? "ElevenLabs" : "Local voice"} error: ${e instanceof Error ? e.message : "unavailable"}`);
+    }
+  };
+
+  const setProvider = (v: VoiceProvider) => { release(); setStatus("idle"); setMessage(""); setPrefs({ ...prefs, provider: v }); };
+
+  return <section className="space-y-5 rounded-md border border-border bg-card p-5" aria-label="Voice settings">
+    <div className="flex items-center justify-between gap-4">
+      <div>
+        <Label htmlFor="spoken">Spoken replies</Label>
+        <p className="text-xs text-muted-foreground">When off, NEXUS shows replies as text only.</p>
+      </div>
+      <Switch id="spoken" checked={prefs.spoken} onCheckedChange={v => setPrefs({ ...prefs, spoken: v })} data-testid="switch-spoken-replies" />
+    </div>
+
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-medium">Voice provider</legend>
+      <div className="flex flex-wrap gap-2" role="radiogroup">
+        {([["local", "Local (no speech API fee)"], ["elevenlabs", "ElevenLabs (paid, asks each time)"]] as const).map(([v, l]) =>
+          <button key={v} type="button" role="radio" aria-checked={prefs.provider === v} onClick={() => setProvider(v)} data-testid={`provider-${v}`}
+            className="rounded-md border border-border px-3 py-2 text-sm aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground">{l}</button>)}
+      </div>
+      {voices.isLoading && <div className="h-9 animate-pulse rounded-md bg-muted" />}
+      {voices.isError && <p role="alert" className="text-sm text-destructive">Voice catalog failed: {voices.error instanceof Error ? voices.error.message : "unknown error"} <button className="underline" onClick={() => void voices.refetch()}>Retry</button></p>}
+      {cat && prefs.provider === "local" && <div className="space-y-1">
+        <Label htmlFor="local-voice">Local voice</Label>
+        <select id="local-voice" className={sel} value={prefs.localVoiceId} onChange={e => setPrefs({ ...prefs, localVoiceId: e.target.value })} data-testid="select-local-voice">
+          {!cat.local.some(v => v.id === prefs.localVoiceId) && <option value={prefs.localVoiceId}>{prefs.localVoiceId} (not installed)</option>}
+          {cat.local.map(v => <option key={v.id} value={v.id}>{v.name}{v.available ? "" : " (not ready)"}</option>)}
+        </select>
+      </div>}
+      {cat && prefs.provider === "elevenlabs" && <div className="space-y-3">
+        {cat.elevenLabsError && <p role="alert" className="text-sm text-destructive">ElevenLabs: {cat.elevenLabsError}</p>}
+        <div className="space-y-1">
+          <Label htmlFor="el-voice">ElevenLabs voice</Label>
+          <select id="el-voice" className={sel} value={prefs.elevenLabsVoiceId ?? ""} onChange={e => setPrefs({ ...prefs, elevenLabsVoiceId: e.target.value || null })} data-testid="select-elevenlabs-voice">
+            <option value="">Choose a voice</option>
+            {cat.elevenlabs.map(v => <option key={v.id} value={v.id} disabled={!v.available}>{v.name}{v.available ? "" : " (unavailable)"}</option>)}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="el-model">ElevenLabs model</Label>
+          <select id="el-model" className={sel} value={prefs.elevenLabsModelId ?? ""} onChange={e => setPrefs({ ...prefs, elevenLabsModelId: e.target.value || null })} data-testid="select-elevenlabs-model">
+            <option value="">Choose a model</option>
+            {cat.models.map(v => <option key={v.id} value={v.id} disabled={!v.available}>{v.name}{v.available ? "" : " (unavailable)"}</option>)}
+          </select>
+        </div>
+        <p className="text-xs text-muted-foreground">Text is sent to ElevenLabs and credits may apply. Every generation, including spoken replies and retries, requires your confirmation. There is no automatic fallback between providers.</p>
+      </div>}
+    </fieldset>
+
+    <div className="space-y-2">
+      <div className="flex justify-between"><Label>Playback volume</Label><span className="font-mono text-xs text-muted-foreground">{Math.round(prefs.volume * 100)}%</span></div>
+      <Slider value={[Math.round(prefs.volume * 100)]} min={0} max={100} step={1} onValueChange={([v]) => setPrefs({ ...prefs, volume: v / 100 })} data-testid="slider-voice-volume" />
+    </div>
+    <div className="flex flex-wrap items-center gap-3">
+      <Button onClick={() => void test()} disabled={status === "loading" || status === "confirming"} data-testid="button-test-voice">{status === "loading" ? "Synthesizing..." : "Test voice"}</Button>
+      {status === "blocked" && <Button onClick={() => {
+        void audio.current?.play().then(() => { setStatus("playing"); setMessage(""); }).catch(() => setMessage("Sound is blocked. Check this site's audio permissions."));
+      }}>Play voice</Button>}
+      {(status === "playing" || status === "loading" || status === "confirming") && <Button variant="outline" onClick={() => { release(); setStatus("idle"); }}>Stop</Button>}
+      <span role="status" className="text-xs text-muted-foreground">{status === "playing" ? "Playing" : ""}</span>
+    </div>
+    <PaidVoiceConfirm preview={confirm.pending} onAccept={confirm.accept} onCancel={confirm.cancel} />
+    {problem && cat && status !== "error" && <p className="text-sm text-amber-600">{problem}</p>}
+    {prefs.volume === 0 && <p role="alert" className="text-sm text-destructive">Voice volume is muted. Increase playback volume to hear NEXUS.</p>}
+    <div ref={player} data-testid="nexus-voice-player" />
+    <p className="text-xs text-muted-foreground">After Test voice, use the audio player to replay the sample directly. If its timer advances but you hear nothing, check your device volume, browser-tab mute, and selected speakers or Bluetooth output.</p>
+    {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
+  </section>;
+}

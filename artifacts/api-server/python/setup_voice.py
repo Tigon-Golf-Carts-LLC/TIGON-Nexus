@@ -26,4 +26,8 @@ if not (root / "model.tar.gz").exists():
         with tarfile.open(root / "model.tar.gz.part", "w:gz") as out:
             out.add(pathlib.Path(d) / "vosk-model-small-en-us-0.15", arcname="model")
     (root / "model.tar.gz.part").replace(root / "model.tar.gz")
+lessac = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/"
+for name in ["en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx.json"]:
+    download(lessac + name, root / name)
+download(lessac + "MODEL_CARD", root / "LESSAC_MODEL_CARD")
 print("Local voice models ready")

@@ -126,6 +126,7 @@ import type {
   NexusSkillUpdate,
   NexusSpeechRequest,
   NexusSpeechResponse,
+  NexusVoiceCatalog,
   Notification,
   OAuthInitiateInput,
   OAuthInitiateResult,
@@ -230,6 +231,83 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 
+export const getGetNexusVoicesUrl = () => {
+
+
+
+
+  return `/api/nexus/voices`
+}
+
+/**
+ * @summary List available local voices and connected ElevenLabs voices and speech models
+ */
+export const getNexusVoices = async ( options?: RequestInit): Promise<NexusVoiceCatalog> => {
+
+  return customFetch<NexusVoiceCatalog>(getGetNexusVoicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNexusVoicesQueryKey = () => {
+    return [
+    `/api/nexus/voices`
+    ] as const;
+    }
+
+
+export const getGetNexusVoicesQueryOptions = <TData = Awaited<ReturnType<typeof getNexusVoices>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusVoices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNexusVoicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusVoices>>> = ({ signal }) => getNexusVoices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusVoices>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNexusVoicesQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusVoices>>>
+export type GetNexusVoicesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List available local voices and connected ElevenLabs voices and speech models
+ */
+
+export function useGetNexusVoices<TData = Awaited<ReturnType<typeof getNexusVoices>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusVoices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNexusVoicesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getSynthesizeNexusSpeechUrl = () => {
 
 
@@ -239,7 +317,7 @@ export const getSynthesizeNexusSpeechUrl = () => {
 }
 
 /**
- * @summary Generate a local Piper voice reply for an authenticated user
+ * @summary Generate speech with the selected provider; ElevenLabs requires explicit paid confirmation
  */
 export const synthesizeNexusSpeech = async (nexusSpeechRequest: NexusSpeechRequest, options?: RequestInit): Promise<NexusSpeechResponse> => {
 
@@ -288,7 +366,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SynthesizeNexusSpeechMutationError = ErrorType<void>
 
     /**
- * @summary Generate a local Piper voice reply for an authenticated user
+ * @summary Generate speech with the selected provider; ElevenLabs requires explicit paid confirmation
  */
 export const useSynthesizeNexusSpeech = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, TError,{data: BodyType<NexusSpeechRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}

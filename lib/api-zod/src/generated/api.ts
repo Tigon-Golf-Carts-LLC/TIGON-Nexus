@@ -9,19 +9,48 @@ import * as zod from 'zod';
 
 
 /**
- * @summary Generate a local Piper voice reply for an authenticated user
+ * @summary List available local voices and connected ElevenLabs voices and speech models
  */
+export const GetNexusVoicesResponse = zod.object({
+  "local": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "available": zod.boolean()
+})),
+  "elevenlabs": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "available": zod.boolean()
+})),
+  "models": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "available": zod.boolean()
+})),
+  "elevenLabsError": zod.string().nullable()
+})
+
+
+/**
+ * @summary Generate speech with the selected provider; ElevenLabs requires explicit paid confirmation
+ */
+export const synthesizeNexusSpeechBodyProviderDefault = `local`;
+export const synthesizeNexusSpeechBodyConfirmPaidDefault = false;
 export const synthesizeNexusSpeechBodyTextMax = 1600;
 
 
 
 export const SynthesizeNexusSpeechBody = zod.object({
+  "provider": zod.enum(['local', 'elevenlabs']).default(synthesizeNexusSpeechBodyProviderDefault),
+  "voiceId": zod.string().optional(),
+  "modelId": zod.string().optional(),
+  "confirmPaid": zod.boolean().default(synthesizeNexusSpeechBodyConfirmPaidDefault),
   "text": zod.string().min(1).max(synthesizeNexusSpeechBodyTextMax)
 })
 
 export const SynthesizeNexusSpeechResponse = zod.object({
-  "data": zod.string().describe('Base64 encoded WAV audio'),
-  "format": zod.enum(['wav'])
+  "data": zod.string().describe('Base64 encoded speech audio'),
+  "format": zod.enum(['wav', 'mp3'])
 })
 
 

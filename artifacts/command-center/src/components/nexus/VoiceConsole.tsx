@@ -1,9 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Model } from "vosk-browser";
-import { nexusFetch, useCreateNexusConversation, useSendNexusMessage } from "@/lib/nexus";
+import { useCreateNexusConversation, useSendNexusMessage } from "@/lib/nexus";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
 import { useVoicePrefs } from "@/lib/voicePrefs";
+import { speechBlobUrl, speechProblem, synthesize, useNexusVoices, usePaidConfirm } from "@/lib/nexusSpeech";
+import PaidVoiceConfirm from "@/components/nexus/PaidVoiceConfirm";
 
 type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "error";
 export interface VoiceConsoleControls { startListening: () => void }
@@ -32,6 +34,12 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   useEffect(() => { if (audio.current) audio.current.volume = prefs.volume; }, [prefs.volume]);
+  const voices = useNexusVoices();
+  const catalogRef = useRef(voices.data);
+  catalogRef.current = voices.data;
+  const confirm = usePaidConfirm();
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
   const outCleanup = useRef<() => void>(() => {});
   /** Real output RMS from reply audio, measured on the supplied AudioContext. */
   const attachOutput = (a: HTMLAudioElement, ctx: AudioContext | undefined, live: () => boolean) => {
@@ -75,6 +83,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
   };
   const stop = () => {
     generation.current++;
+    confirmRef.current.cancel();
     cleanup.current(); cleanup.current = () => {};
     outCleanup.current(); outCleanup.current = () => {};
     audio.current?.pause(); audio.current = null;
@@ -89,6 +98,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
     return () => { document.removeEventListener("visibilitychange", hidden); stop(); };
   }, []);
   useEffect(() => { stop(); sessionId.current = conversationId; }, [conversationId, location]);
+  useEffect(() => { stop(); }, [prefs.provider, prefs.localVoiceId, prefs.elevenLabsVoiceId, prefs.elevenLabsModelId, prefs.spoken]);
 
   const start = async (wake: boolean) => {
     stop(); setError(""); setPermissionHelp(false); setTranscript(""); setReplyText("");
@@ -168,11 +178,19 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
             else { stop(); c.onConversationCreated(id!); }
           };
           if (!prefsRef.current.spoken || !answer.trim()) { finish(); return; }
-          const wav = await nexusFetch<{ data: string }>("/speech", { method: "POST", body: JSON.stringify({ text: answer.slice(0, 1600) }) });
+          const p = prefsRef.current;
+          const issue = speechProblem(p, catalogRef.current);
+          if (issue) { setError(`Spoken reply skipped: ${issue} The text reply is shown above.`); finish(); return; }
+          let paidOk = false;
+          if (p.provider === "elevenlabs") {
+            paidOk = await confirmRef.current.request(answer);
+            if (!live()) return;
+            if (!paidOk) { setError("ElevenLabs generation declined. The text reply is shown above."); finish(); return; }
+          }
+          const wav = await synthesize(answer, p, paidOk);
           if (!live()) return;
           if (replyUrl.current) URL.revokeObjectURL(replyUrl.current);
-          const bytes = Uint8Array.from(atob(wav.data), ch => ch.charCodeAt(0));
-          replyUrl.current = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+          replyUrl.current = speechBlobUrl(wav);
           const a = new Audio(replyUrl.current); audio.current = a;
           a.volume = prefsRef.current.volume;
           a.onended = () => { outCleanup.current(); outCleanup.current = () => {}; finish(); };
@@ -279,7 +297,8 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
       <span className="self-center text-xs uppercase tracking-widest" role="status">{state}</span>
     </div>
     <p className="text-xs text-muted-foreground">English · First use downloads a ~40 MB recognition model. Speech recognition stays on this device; only your request text is sent to this server after activation. Local voice uses no AI API credits. Leaving this screen or hiding the tab stops listening.</p>
-    <p className="text-[11px] text-muted-foreground/70">Local voice engine (on-server text model, not OpenClaw). Spoken replies {prefs.spoken ? `on · ${Math.round(prefs.volume * 100)}%` : "off"} · <Link href="/settings/nexus" className="underline">voice settings</Link></p>
+    <p className="text-[11px] text-muted-foreground/70">On-server text model (not OpenClaw). Spoken replies {prefs.spoken ? `on · ${prefs.provider === "elevenlabs" ? "ElevenLabs (confirm each)" : prefs.localVoiceId} · ${Math.round(prefs.volume * 100)}%` : "off"} · <Link href="/settings/nexus" className="underline">voice settings</Link></p>
+    <PaidVoiceConfirm preview={confirm.pending} onAccept={confirm.accept} onCancel={confirm.cancel} />
     {transcript && <p className="text-sm"><strong>You:</strong> {transcript}</p>}
     {replyText && <p className="text-sm"><strong>NEXUS:</strong> {replyText}</p>}
     {error && <p role="alert" className="text-sm text-red-400">{error}</p>}

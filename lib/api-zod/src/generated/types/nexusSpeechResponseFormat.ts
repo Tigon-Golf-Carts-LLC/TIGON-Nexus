@@ -11,4 +11,5 @@ export type NexusSpeechResponseFormat = typeof NexusSpeechResponseFormat[keyof t
 
 export const NexusSpeechResponseFormat = {
   wav: 'wav',
+  mp3: 'mp3',
 } as const;

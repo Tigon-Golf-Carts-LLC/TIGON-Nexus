@@ -9,7 +9,9 @@ void startLocalModel();
 import { canApprove, isStale, nexusReply, validateWav, type NexusAction, type NexusMessage, type Proposal } from "../lib/nexusPolicy";
 
 const router = Router();
-import { initializeSpeech, speechAvailable, speakLocal, voiceDir } from "../lib/nexusSpeech";
+import { initializeSpeech, speechAvailable, speakLocal, voiceDir, localVoices, localVoiceAvailable } from "../lib/nexusSpeech";
+import { elevenLabsCatalog, speakElevenLabs } from "../lib/nexusElevenLabs";
+import { SynthesizeNexusSpeechBody } from "@workspace/api-zod";
 import { join } from "node:path";
 import { startOpenclaw, openclawReady, openclawInstalled } from "../lib/openclawService";
 import { openclawProxy } from "../lib/openclawProxy";
@@ -43,11 +45,34 @@ router.get("/nexus/speech-model", (_req, res) => {
   if (!speechAvailable()) return res.status(503).json({ error: "Local speech models are still downloading." });
   return res.sendFile(join(voiceDir, "model.tar.gz"), { dotfiles: "allow" });
 });
+router.get("/nexus/voices", async (_req, res) => {
+  const local = localVoices.map(v => ({ ...v, available: localVoiceAvailable(v.id) }));
+  try {
+    const catalog = await elevenLabsCatalog();
+    res.json({ local, elevenlabs: catalog.voices, models: catalog.models, elevenLabsError: null });
+  } catch (e) {
+    res.json({ local, elevenlabs: [], models: [], elevenLabsError: e instanceof Error ? e.message : "ElevenLabs connection unavailable." });
+  }
+});
 router.post("/nexus/speech", async (req, res) => {
   try {
-    const { text } = z.object({ text: z.string().trim().min(1).max(1600) }).parse(req.body);
+    const { text: raw, provider, voiceId, modelId, confirmPaid } = SynthesizeNexusSpeechBody.parse(req.body);
+    const text = raw.trim();
+    if (!text) throw new HttpError(400, "Enter text to speak.");
+    if (provider === "elevenlabs" && confirmPaid !== true) throw new HttpError(400, "Confirm ElevenLabs credit usage for this speech request.");
+    if (provider === "elevenlabs" && (!voiceId || !modelId)) throw new HttpError(400, "Select an ElevenLabs voice and model.");
+    const localId = voiceId ?? "en_US-ljspeech-medium";
+    if (provider !== "elevenlabs" && !localVoices.some(v => v.id === localId)) throw new HttpError(400, "Unknown local voice.");
+    if (provider !== "elevenlabs" && !localVoiceAvailable(localId)) throw new HttpError(503, "The selected local voice is still downloading or unavailable.");
     limited(req);
-    res.json({ data: await speakLocal(text), format: "wav" });
+    active++;
+    try {
+      res.json(provider === "elevenlabs"
+        ? { data: await speakElevenLabs(text, voiceId!, modelId!), format: "mp3" }
+        : { data: await speakLocal(text, localId), format: "wav" });
+    } catch (e) {
+      throw new HttpError(502, e instanceof Error ? e.message : "Speech generation failed.");
+    } finally { active--; }
   } catch (e) { errorResponse(req, res, e); }
 });
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }

@@ -48,10 +48,21 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /nexus/voices:
+    get:
+      operationId: getNexusVoices
+      summary: List available local voices and connected ElevenLabs voices and speech models
+      responses:
+        "200":
+          description: Voice catalog with explicit provider availability
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NexusVoiceCatalog"
   /nexus/speech:
     post:
       operationId: synthesizeNexusSpeech
-      summary: Generate a local Piper voice reply for an authenticated user
+      summary: Generate speech with the selected provider; ElevenLabs requires explicit paid confirmation
       requestBody:
         required: true
         content:
@@ -60,7 +71,7 @@ paths:
               $ref: "#/components/schemas/NexusSpeechRequest"
       responses:
         "200":
-          description: Ephemeral local WAV audio, not saved to the database
+          description: Ephemeral base64 audio, not saved to the database
           content:
             application/json:
               schema:
@@ -3969,6 +3980,17 @@ components:
       type: object
       required: [text]
       properties:
+        provider:
+          type: string
+          enum: [local, elevenlabs]
+          default: local
+        voiceId:
+          type: string
+        modelId:
+          type: string
+        confirmPaid:
+          type: boolean
+          default: false
         text:
           type: string
           minLength: 1
@@ -3979,10 +4001,32 @@ components:
       properties:
         data:
           type: string
-          description: Base64 encoded WAV audio
+          description: Base64 encoded speech audio
         format:
           type: string
-          enum: [wav]
+          enum: [wav, mp3]
+    NexusVoiceOption:
+      type: object
+      required: [id, name, available]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        available: { type: boolean }
+    NexusVoiceCatalog:
+      type: object
+      required: [local, elevenlabs, models, elevenLabsError]
+      properties:
+        local:
+          type: array
+          items: { $ref: "#/components/schemas/NexusVoiceOption" }
+        elevenlabs:
+          type: array
+          items: { $ref: "#/components/schemas/NexusVoiceOption" }
+        models:
+          type: array
+          items: { $ref: "#/components/schemas/NexusVoiceOption" }
+        elevenLabsError:
+          type: [string, "null"]
     ToolkitBrandInput:
       type: object
       required: [configJson]

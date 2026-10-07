@@ -105,8 +105,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={location === "/nexus"}>
-                      <Link href="/nexus">
+                    <SidebarMenuButton asChild isActive={location === "/nexus/console"}>
+                      <Link href="/nexus/console">
                         <AudioLines />
                         <span>NEXUS Assistant</span>
                       </Link>

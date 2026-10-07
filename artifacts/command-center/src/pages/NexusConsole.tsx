@@ -34,7 +34,7 @@ export default function NexusConsole() {
     <aside aria-label="NEXUS console navigation" className="mb-4 mr-4 w-48 justify-self-end self-start rounded-md border border-border bg-background/70 p-3 lg:mr-0 lg:mt-6 lg:w-full lg:rounded-r-none">
       <nav aria-label="NEXUS tools">
         <Link href="/nexus/openclaw" className="block rounded-md border border-primary/40 px-3 py-2 text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="link-openclaw">
-          NEXUS · OpenClaw
+          OpenClaw settings
         </Link>
       </nav>
     </aside>

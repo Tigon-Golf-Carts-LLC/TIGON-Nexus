@@ -5,7 +5,19 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export type NexusSpeechRequestProvider = typeof NexusSpeechRequestProvider[keyof typeof NexusSpeechRequestProvider];
+
+
+export const NexusSpeechRequestProvider = {
+  local: 'local',
+  elevenlabs: 'elevenlabs',
+} as const;
+
 export interface NexusSpeechRequest {
+  provider?: NexusSpeechRequestProvider;
+  voiceId?: string;
+  modelId?: string;
+  confirmPaid?: boolean;
   /**
      * @minLength 1
      * @maxLength 1600
@@ -18,12 +30,27 @@ export type NexusSpeechResponseFormat = typeof NexusSpeechResponseFormat[keyof t
 
 export const NexusSpeechResponseFormat = {
   wav: 'wav',
+  mp3: 'mp3',
 } as const;
 
 export interface NexusSpeechResponse {
-  /** Base64 encoded WAV audio */
+  /** Base64 encoded speech audio */
   data: string;
   format: NexusSpeechResponseFormat;
+}
+
+export interface NexusVoiceOption {
+  id: string;
+  name: string;
+  available: boolean;
+}
+
+export interface NexusVoiceCatalog {
+  local: NexusVoiceOption[];
+  elevenlabs: NexusVoiceOption[];
+  models: NexusVoiceOption[];
+  /** @nullable */
+  elevenLabsError: string | null;
 }
 
 export interface ToolkitBrandInput {

@@ -8,7 +8,7 @@
 import type { NexusSpeechResponseFormat } from './nexusSpeechResponseFormat';
 
 export interface NexusSpeechResponse {
-  /** Base64 encoded WAV audio */
+  /** Base64 encoded speech audio */
   data: string;
   format: NexusSpeechResponseFormat;
 }
