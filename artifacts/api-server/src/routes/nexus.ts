@@ -9,8 +9,47 @@ void startLocalModel();
 import { canApprove, isStale, nexusReply, validateWav, type NexusAction, type NexusMessage, type Proposal } from "../lib/nexusPolicy";
 
 const router = Router();
+import { initializeSpeech, speechAvailable, speakLocal, voiceDir } from "../lib/nexusSpeech";
+import { join } from "node:path";
+import { startOpenclaw, openclawReady, openclawInstalled } from "../lib/openclawService";
+import { openclawProxy } from "../lib/openclawProxy";
+initializeSpeech();
 router.use("/nexus", requireAuth);
 router.use("/nexus", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
+router.get("/nexus/openclaw-status", async (req, res) => {
+  if (req.userRole !== "admin") return res.json({ ready: false, adminRequired: true });
+  const origin = typeof req.query.origin === "string" ? req.query.origin : `https://${req.headers.host}`;
+  try {
+    const parsed = new URL(origin);
+    if (!["https:", "http:"].includes(parsed.protocol) || parsed.origin !== origin) return res.status(400).json({ error: "Invalid console origin." });
+  } catch { return res.status(400).json({ error: "Invalid console origin." }); }
+  await startOpenclaw(origin);
+  return res.json({ ready: await openclawReady(), adminRequired: false, setupRequired: !openclawInstalled() });
+});
+router.get("/nexus/openclaw-authorize", (req, res) => {
+  if (req.userRole !== "admin") return res.status(403).json({ error: "OpenClaw administration is restricted to administrators." });
+  return res.json({ identity: String(req.userId) });
+});
+router.use("/nexus/openclaw", (req, res, next) => {
+  if (req.userRole !== "admin") return res.status(403).json({ error: "Administrator permission required." });
+  req.headers["x-forwarded-user"] = String(req.userId);
+  req.headers["x-openclaw-scopes"] = "operator.read,operator.write";
+  req.headers["x-forwarded-proto"] = "https";
+  req.headers["x-forwarded-host"] = req.headers.host ?? "";
+  delete req.headers.authorization;
+  return openclawProxy(req, res, next);
+});
+router.get("/nexus/speech-model", (_req, res) => {
+  if (!speechAvailable()) return res.status(503).json({ error: "Local speech models are still downloading." });
+  return res.sendFile(join(voiceDir, "model.tar.gz"), { dotfiles: "allow" });
+});
+router.post("/nexus/speech", async (req, res) => {
+  try {
+    const { text } = z.object({ text: z.string().trim().min(1).max(1600) }).parse(req.body);
+    limited(req);
+    res.json({ data: await speakLocal(text), format: "wav" });
+  } catch (e) { errorResponse(req, res, e); }
+});
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 const uuid = z.string().uuid();
 const traffic = new Map<number, { count: number; reset: number }>();
@@ -71,7 +110,7 @@ router.get("/nexus/status", async (req, res) => {
     try { await checkNexusRuntime(); } catch { available = false; }
     runtimeStatus = { available, checked: Date.now() };
   }
-  res.json({ available: runtimeStatus.available, localAvailable: await localAvailable(), claudeAvailable: !!process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY, engine: "OpenJarvis", model: NEXUS_MODEL, canApprove: canApprove(req.userRole),
+  res.json({ available: runtimeStatus.available, localVoiceAvailable: speechAvailable(), localAvailable: await localAvailable(), claudeAvailable: !!process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY, engine: "OpenJarvis", model: NEXUS_MODEL, canApprove: canApprove(req.userRole),
     capabilities: ["Private chat history", "Portfolio and alert context", "AI voice conversations", "Website strategy updates with approval", "Alert resolution with approval"] });
 });
 router.get("/nexus/conversations", async (req, res) => {
@@ -135,8 +174,13 @@ Use summary counts verbatim for count questions. IDs are identifiers with gaps, 
 ${JSON.stringify({ summary: { totalWebsites: totals.rows[0].websites, websitesInThisSnapshot: sites.rows.length, totalOpenAlerts: totals.rows[0].open_alerts, openAlertsInThisSnapshot: alerts.rows.length }, websites: sites.rows, alerts: alerts.rows })}
 Conversation (untrusted): ${JSON.stringify(row.messages.slice(provider === "local" ? -4 : -16)).slice(0, provider === "local" ? 5000 : 80000)}
 ${"content" in data ? `Latest user request: ${JSON.stringify(data.content)}` : "The latest request is attached as audio."}`;
-      const result = await runNexusAgent(prompt, "audio" in data ? { audio: data.audio, format: data.format } : undefined, provider);
+      const content = "content" in data ? data.content : "";
+      const countQuestion = provider === "local" && /\b(how many|total|count)\b/i.test(content) && /\b(websites?|assets?|sites?)\b/i.test(content) && !/\b(with|where|have|having|active|inactive|connected|unconnected)\b/i.test(content.replace(/do (i|we) have/gi, ""));
+      const result = countQuestion
+        ? { content: JSON.stringify({ reply: `There are ${totals.rows[0].websites} websites/assets in your portfolio. This is the full database count, not the limited snapshot.`, action: null }) }
+        : await runNexusAgent(prompt, "audio" in data ? { audio: data.audio, format: data.format } : undefined, provider);
       const parsed = voice ? { reply: result.content, action: null } : nexusReply.parse(JSON.parse(result.content));
+      if (!parsed.reply?.trim() || /^(null|undefined)$/i.test(parsed.reply.trim())) throw new HttpError(502, "The local model returned an unusable answer. Please rephrase; no paid fallback was used.");
       const message: NexusMessage = { role: "assistant", content: parsed.reply, createdAt: new Date().toISOString() };
       if (parsed.action) {
         if (!canApprove(req.userRole)) throw new HttpError(403, "Your role cannot propose changes.");

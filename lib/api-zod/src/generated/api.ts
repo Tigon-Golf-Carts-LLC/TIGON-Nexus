@@ -8,6 +8,23 @@
 import * as zod from 'zod';
 
 
+/**
+ * @summary Generate a local Piper voice reply for an authenticated user
+ */
+export const synthesizeNexusSpeechBodyTextMax = 1600;
+
+
+
+export const SynthesizeNexusSpeechBody = zod.object({
+  "text": zod.string().min(1).max(synthesizeNexusSpeechBodyTextMax)
+})
+
+export const SynthesizeNexusSpeechResponse = zod.object({
+  "data": zod.string().describe('Base64 encoded WAV audio'),
+  "format": zod.enum(['wav'])
+})
+
+
 
 
 

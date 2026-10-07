@@ -26,6 +26,9 @@ export interface NexusConversation extends NexusConversationSummary {
   messages: NexusMessage[];
 }
 export interface NexusStatus {
+  localAvailable: boolean;
+  claudeAvailable: boolean;
+  localVoiceAvailable: boolean;
   available: boolean;
   engine: "OpenJarvis";
   model: string;
@@ -43,7 +46,7 @@ export class NexusError extends Error {
 
 const API = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/nexus`.replace(/^\/+/, "/");
 
-async function nexusFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function nexusFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API}${path}`, {

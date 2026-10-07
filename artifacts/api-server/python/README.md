@@ -19,9 +19,10 @@ an unavailable/error state, never a paid fallback. Local text is read-only
 and receives a smaller snapshot than Claude.
 
 Claude Sonnet is optional for text, through Replit's managed Anthropic service,
-and each request must include explicit paid confirmation. Voice remains paid
-OpenAI speech-to-speech with separate per-request confirmation. No local speech
-engine or wake-word model is installed.
+and each request must include explicit paid confirmation. The visible voice UI
+now uses local Vosk recognition and Piper playback; see VOICE.md. The legacy
+paid audio endpoint remains gated by explicit confirmation but is not used by
+the local voice interface.
 
 The development workspace had 16 GB RAM / 8 CPU cores and no GPU. This is NOT a
 guarantee about production capacity. Before publishing, verify the deployment's
@@ -46,7 +47,8 @@ business change, audit log and proposal status in one database transaction.
 No generic shell, filesystem, SQL, deletion, publishing or integration access
 is exposed to the model.
 
-Voice uses 24kHz PCM WAV (up to 30 seconds), OpenAI `gpt-audio`, and native
-browser playback. Audio is processed by the AI provider and is not stored by
-NEXUS. Reply transcripts persist in the private conversation. Voice is
-read-only; request changes in text to produce explicit approval cards.
+The legacy paid audio endpoint accepts 24kHz PCM WAV (up to 30 seconds) and
+requires explicit paid approval; it is no longer used by the visible voice UI.
+The current local voice pipeline is documented in VOICE.md. Reply transcripts
+persist in private conversations; audio is not stored. Voice is read-only;
+request changes in text to produce explicit approval cards.

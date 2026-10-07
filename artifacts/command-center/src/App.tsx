@@ -45,7 +45,9 @@ import OAuthConsent from "@/pages/OAuthConsent";
 import ReplitProjects from "@/pages/ReplitProjects";
 import GeoTool from "@/pages/GeoTool";
 import Skills from "@/pages/Skills";
-import Nexus from "@/pages/Nexus";
+import NexusConsole from "@/pages/NexusConsole";
+import NexusOpenClaw from "@/pages/NexusOpenClaw";
+import NexusVoiceSettings from "@/pages/NexusVoiceSettings";
 import AppLayout from "@/components/layout/AppLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -233,16 +235,16 @@ function HomeRedirect() {
   );
 }
 
-function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+function ProtectedRoute({ component: Component, standalone = false }: { component: React.ComponentType; standalone?: boolean }) {
   const [location] = useLocation();
   return (
     <>
       <Show when="signed-in">
-        <AppLayout>
+        {standalone ? <ErrorBoundary resetKey={location}><Component /></ErrorBoundary> : <AppLayout>
           <ErrorBoundary resetKey={location}>
             <Component />
           </ErrorBoundary>
-        </AppLayout>
+        </AppLayout>}
       </Show>
       <Show when="signed-out">
         <SignedOutRedirect />
@@ -299,7 +301,9 @@ function ClerkProviderWithRoutes() {
           <Route path="/" component={HomeRedirect} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/oauth/authorize" component={OAuthConsent} />
-          <Route path="/nexus"><ProtectedRoute component={Nexus} /></Route>
+          <Route path="/nexus/openclaw"><ProtectedRoute standalone component={NexusOpenClaw} /></Route>
+          <Route path="/nexus/console"><ProtectedRoute standalone component={NexusConsole} /></Route>
+          <Route path="/nexus"><ProtectedRoute standalone component={NexusOpenClaw} /></Route>
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/assets"><ProtectedRoute component={DigitalAssets} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>
@@ -332,6 +336,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/settings/utm"><ProtectedRoute component={UtmSettings} /></Route>
           <Route path="/settings/ai-usage"><ProtectedRoute component={AiUsage} /></Route>
           <Route path="/settings/audit"><ProtectedRoute component={AuditLog} /></Route>
+          <Route path="/settings/nexus"><ProtectedRoute component={NexusVoiceSettings} /></Route>
           <Route path="/settings/alerts"><ProtectedRoute component={AlertPreferences} /></Route>
           <Route component={NotFound} />
         </Switch>

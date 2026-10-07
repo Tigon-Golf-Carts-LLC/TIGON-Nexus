@@ -124,6 +124,8 @@ import type {
   NexusGeoPayload,
   NexusSkillInput,
   NexusSkillUpdate,
+  NexusSpeechRequest,
+  NexusSpeechResponse,
   Notification,
   OAuthInitiateInput,
   OAuthInitiateResult,
@@ -225,6 +227,154 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+export const getSynthesizeNexusSpeechUrl = () => {
+
+
+
+
+  return `/api/nexus/speech`
+}
+
+/**
+ * @summary Generate a local Piper voice reply for an authenticated user
+ */
+export const synthesizeNexusSpeech = async (nexusSpeechRequest: NexusSpeechRequest, options?: RequestInit): Promise<NexusSpeechResponse> => {
+
+  return customFetch<NexusSpeechResponse>(getSynthesizeNexusSpeechUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusSpeechRequest,)
+  }
+);}
+
+
+
+
+export const getSynthesizeNexusSpeechMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, TError,{data: BodyType<NexusSpeechRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, TError,{data: BodyType<NexusSpeechRequest>}, TContext> => {
+
+const mutationKey = ['synthesizeNexusSpeech'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, {data: BodyType<NexusSpeechRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  synthesizeNexusSpeech(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SynthesizeNexusSpeechMutationResult = NonNullable<Awaited<ReturnType<typeof synthesizeNexusSpeech>>>
+    export type SynthesizeNexusSpeechMutationBody = BodyType<NexusSpeechRequest>
+    export type SynthesizeNexusSpeechMutationError = ErrorType<void>
+
+    /**
+ * @summary Generate a local Piper voice reply for an authenticated user
+ */
+export const useSynthesizeNexusSpeech = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, TError,{data: BodyType<NexusSpeechRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof synthesizeNexusSpeech>>,
+        TError,
+        {data: BodyType<NexusSpeechRequest>},
+        TContext
+      > => {
+      return useMutation(getSynthesizeNexusSpeechMutationOptions(options));
+    }
+
+export const getGetNexusSpeechModelUrl = () => {
+
+
+
+
+  return `/api/nexus/speech-model`
+}
+
+/**
+ * @summary Download the local browser speech recognition model
+ */
+export const getNexusSpeechModel = async ( options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetNexusSpeechModelUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNexusSpeechModelQueryKey = () => {
+    return [
+    `/api/nexus/speech-model`
+    ] as const;
+    }
+
+
+export const getGetNexusSpeechModelQueryOptions = <TData = Awaited<ReturnType<typeof getNexusSpeechModel>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechModel>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNexusSpeechModelQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusSpeechModel>>> = ({ signal }) => getNexusSpeechModel({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechModel>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNexusSpeechModelQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusSpeechModel>>>
+export type GetNexusSpeechModelQueryError = ErrorType<void>
+
+
+/**
+ * @summary Download the local browser speech recognition model
+ */
+
+export function useGetNexusSpeechModel<TData = Awaited<ReturnType<typeof getNexusSpeechModel>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechModel>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNexusSpeechModelQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
 
 
 

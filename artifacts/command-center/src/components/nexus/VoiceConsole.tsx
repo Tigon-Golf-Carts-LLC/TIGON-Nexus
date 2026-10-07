@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from "react";
+import { Model } from "vosk-browser";
+import { nexusFetch, useCreateNexusConversation, useSendNexusMessage } from "@/lib/nexus";
+import { Button } from "@/components/ui/button";
+import { Link, useLocation } from "wouter";
+import { useVoicePrefs } from "@/lib/voicePrefs";
+
+type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "error";
+export default function VoiceConsole({ conversationId, onConversationCreated, compact: _compact }: {
+  conversationId: string | null; onConversationCreated: (id: string) => void; compact?: boolean;
+}) {
+  const [state, setState] = useState<State>("idle");
+  const [error, setError] = useState("");
+  const [transcript, setTranscript] = useState("");
+  const [replyText, setReplyText] = useState("");
+  const [playbackBlocked, setPlaybackBlocked] = useState(false);
+  const [location] = useLocation();
+  const create = useCreateNexusConversation();
+  const send = useSendNexusMessage();
+  const current = useRef({ conversationId, onConversationCreated, location, create, send });
+  current.current = { conversationId, onConversationCreated, location, create, send };
+  const generation = useRef(0);
+  const stateRef = useRef<State>("idle");
+  const cleanup = useRef<() => void>(() => {});
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const replyUrl = useRef<string | undefined>(undefined);
+  const sessionId = useRef<string | null>(conversationId);
+  const [prefs] = useVoicePrefs();
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  useEffect(() => { if (audio.current) audio.current.volume = prefs.volume; }, [prefs.volume]);
+  const outCleanup = useRef<() => void>(() => {});
+  /** Real output RMS from reply audio, measured on the supplied AudioContext. */
+  const attachOutput = (a: HTMLAudioElement, ctx: AudioContext | undefined, live: () => boolean) => {
+    outCleanup.current(); outCleanup.current = () => {};
+    let own: AudioContext | undefined;
+    try {
+      if (!ctx || ctx.state === "closed") {
+        const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        own = new Ctor(); ctx = own; void own.resume().catch(() => {});
+      }
+      const src = ctx.createMediaElementSource(a);
+      const analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+      src.connect(analyser); analyser.connect(ctx.destination);
+      const buf = new Float32Array(analyser.fftSize);
+      let raf = 0;
+      const tick = () => {
+        if (!live() || stateRef.current !== "speaking") return;
+        analyser.getFloatTimeDomainData(buf);
+        let n = 0; for (let i = 0; i < buf.length; i++) n += buf[i] * buf[i];
+        const rms = Math.sqrt(n / buf.length);
+        window.dispatchEvent(new CustomEvent("nexus:voice-state", { detail: { state: "speaking", level: Math.min(1, rms * 6) } }));
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      outCleanup.current = () => {
+        cancelAnimationFrame(raf);
+        try { src.disconnect(); analyser.disconnect(); } catch { /* already disconnected */ }
+        if (own) void own.close().catch(() => {});
+      };
+    } catch {
+      // Analyser is optional; playback continues through the element.
+      if (own) void own.close().catch(() => {});
+    }
+  };
+  const change = (s: State, level = 0) => {
+    stateRef.current = s; setState(s);
+    window.dispatchEvent(new CustomEvent("nexus:voice-state", { detail: { state: s, level } }));
+  };
+  const stop = () => {
+    generation.current++;
+    cleanup.current(); cleanup.current = () => {};
+    outCleanup.current(); outCleanup.current = () => {};
+    audio.current?.pause(); audio.current = null;
+    if (replyUrl.current) URL.revokeObjectURL(replyUrl.current);
+    replyUrl.current = undefined;
+    setPlaybackBlocked(false);
+    change("idle");
+  };
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) stop(); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => { document.removeEventListener("visibilitychange", hidden); stop(); };
+  }, []);
+  useEffect(() => { stop(); sessionId.current = conversationId; }, [conversationId, location]);
+
+  const start = async (wake: boolean) => {
+    stop(); setError(""); setTranscript(""); setReplyText("");
+    const token = generation.current;
+    let model: Model | undefined;
+    let stream: MediaStream | undefined;
+    let ctx: AudioContext | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const live = () => token === generation.current;
+    cleanup.current = () => {
+      if (timer) clearInterval(timer);
+      stream?.getTracks().forEach(t => t.stop());
+      if (ctx) void ctx.close().catch(() => {});
+      ctx = undefined;
+      model?.terminate();
+    };
+    change("loading");
+    try {
+      // Explicit gesture starts microphone; model fetch carries no audio.
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (!live()) { stream.getTracks().forEach(t => t.stop()); return; }
+      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctx = new Ctor();
+      await ctx.resume();
+      const url = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/nexus/speech-model`;
+      const check = await fetch(url, { method: "HEAD", credentials: "include", signal: AbortSignal.timeout(10000) });
+      if (!check.ok) throw new Error(`Local speech model unavailable (${check.status}). Try again shortly.`);
+      if (!live()) return;
+      model = new Model(url, -1);
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Speech model loading timed out. Stop and retry on a faster connection.")), 120000);
+        model!.on("load", m => { clearTimeout(timeout); "result" in m && m.result ? resolve() : reject(new Error("Local speech model could not load.")); });
+        model!.on("error", () => { clearTimeout(timeout); reject(new Error("Local speech recognition failed to initialize.")); });
+      });
+      if (!live()) { model.terminate(); return; }
+      const recognizer = new model.KaldiRecognizer(ctx.sampleRate);
+      let heard = "", lastSpeech = Date.now(), captureStarted = Date.now(), triggered = !wake, processing = false;
+      const reset = () => {
+        heard = ""; triggered = !wake; captureStarted = lastSpeech = Date.now();
+        change(wake ? "listening" : "recording");
+      };
+      const perform = async (text: string) => {
+        if (!text.trim() || processing || !live()) return;
+        processing = true; setTranscript(text); change("thinking");
+        try {
+          const c = current.current;
+          let id = sessionId.current;
+          if (!id) {
+            id = (await c.create.mutateAsync("Voice conversation")).id;
+            // Parent selection is deferred until session stops to avoid resetting live capture.
+            sessionId.current = id;
+          }
+          if (!live()) return;
+          const result = await c.send.mutateAsync({ id, content: text, provider: "local", confirmPaid: false, pagePath: c.location });
+          if (!live()) return;
+          const answer = result.messages.at(-1)?.content ?? "";
+          setReplyText(answer);
+          const finish = () => {
+            if (!live()) return;
+            processing = false;
+            if (wake) reset();
+            else { stop(); c.onConversationCreated(id!); }
+          };
+          if (!prefsRef.current.spoken || !answer.trim()) { finish(); return; }
+          const wav = await nexusFetch<{ data: string }>("/speech", { method: "POST", body: JSON.stringify({ text: answer.slice(0, 1600) }) });
+          if (!live()) return;
+          if (replyUrl.current) URL.revokeObjectURL(replyUrl.current);
+          const bytes = Uint8Array.from(atob(wav.data), ch => ch.charCodeAt(0));
+          replyUrl.current = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+          const a = new Audio(replyUrl.current); audio.current = a;
+          a.volume = prefsRef.current.volume;
+          a.onended = () => { outCleanup.current(); outCleanup.current = () => {}; finish(); };
+          a.onerror = () => {
+            if (!live()) return;
+            setError("The reply audio could not be decoded. The text reply is shown above.");
+            a.onended?.(new Event("ended"));
+          };
+          change("speaking");
+          attachOutput(a, ctx, live);
+          try { await a.play(); }
+          catch {
+            outCleanup.current(); outCleanup.current = () => {};
+            // The element was bound to the mic AudioContext, which closes below; use a fresh element for retry.
+            a.onended = null; a.onerror = null; a.pause();
+            const retry = new Audio(replyUrl.current); audio.current = retry;
+            // Mobile browsers may require a fresh gesture after asynchronous inference.
+            cleanup.current(); cleanup.current = () => {};
+            retry.onended = () => { if (live()) { stop(); c.onConversationCreated(id!); } };
+            change("idle"); setPlaybackBlocked(true);
+            setError("Your browser requires a tap to play the reply. Listening is paused. Tap Play reply.");
+          }
+        } catch (e) {
+          if (!live()) return;
+          stop(); change("error");
+          setError(e instanceof Error ? e.message : "Voice failed. No cloud fallback was used.");
+          if (sessionId.current) current.current.onConversationCreated(sessionId.current);
+        }
+      };
+      const handleText = (text: string, final: boolean) => {
+        if (!live() || processing || !text.trim()) return;
+        if (!triggered) {
+          const match = /\bnexus\b/i.exec(text);
+          if (!match) return;
+          triggered = true; captureStarted = Date.now();
+          text = text.slice(match.index + match[0].length).trim();
+          change("recording");
+        } else text = text.replace(/^nexus\b[\s,.]*/i, "");
+        if (text) { heard = text; lastSpeech = Date.now(); setTranscript(text); }
+        if (final && heard) void perform(heard);
+      };
+      recognizer.on("result", m => { if ("result" in m && "text" in m.result) handleText(m.result.text, true); });
+      recognizer.on("partialresult", m => { if ("result" in m && "partial" in m.result) handleText(m.result.partial, false); });
+      const node = ctx.createScriptProcessor(4096, 1, 1);
+      let frames = 0;
+      node.onaudioprocess = e => {
+        if (!live() || processing) return;
+        recognizer.acceptWaveform(e.inputBuffer);
+        if (++frames % 4 === 0) {
+          const samples = e.inputBuffer.getChannelData(0);
+          const rms = Math.sqrt(samples.reduce((n, x) => n + x*x, 0) / samples.length);
+          if (rms > 0.015) lastSpeech = Date.now();
+          window.dispatchEvent(new CustomEvent("nexus:voice-state", { detail: { state: stateRef.current, level: Math.min(1, rms * 8) } }));
+        }
+      };
+      ctx.createMediaStreamSource(stream).connect(node); node.connect(ctx.destination);
+      timer = setInterval(() => {
+        if (!live() || !triggered || processing) return;
+        if (heard && (Date.now() - lastSpeech > 1800 || Date.now() - captureStarted > 30000)) void perform(heard);
+        else if (!heard && Date.now() - captureStarted > 8000) {
+          if (wake) reset(); else { stop(); setError("No speech detected. Try again."); }
+        }
+      }, 250);
+      reset();
+    } catch (e) {
+      if (!live()) return;
+      stop(); change("error");
+      setError(e instanceof Error ? e.message : "Microphone or local model unavailable.");
+    }
+  };
+  return <div className="space-y-2">
+    <div className="flex flex-wrap gap-2">
+      {playbackBlocked && <Button size="sm" onClick={() => {
+        const a = audio.current;
+        if (!a) { setPlaybackBlocked(false); return; }
+        const token = generation.current;
+        const live = () => token === generation.current;
+        a.volume = prefsRef.current.volume;
+        a.currentTime = 0;
+        void a.play().then(() => {
+          if (!live()) return;
+          setPlaybackBlocked(false); setError(""); change("speaking");
+          attachOutput(a, undefined, live);
+        }).catch(() => setError("Audio playback is still blocked. Check this site's sound permission, unmute the device, then tap Play reply again. No cloud voice is used."));
+      }}>Play reply</Button>}
+      {state === "idle" || state === "error" ? <>
+        <Button size="sm" onClick={() => void start(true)}>Listen for “Nexus”</Button>
+        <Button size="sm" variant="outline" onClick={() => void start(false)}>Speak now</Button>
+      </> : <Button size="sm" variant="destructive" onClick={() => { const id = sessionId.current; stop(); if (id) onConversationCreated(id); }}>Stop voice</Button>}
+      <span className="self-center text-xs uppercase tracking-widest" role="status">{state}</span>
+    </div>
+    <p className="text-xs text-muted-foreground">English · First use downloads a ~40 MB recognition model. Speech recognition stays on this device; only your request text is sent to this server after activation. Local voice uses no AI API credits. Leaving this screen or hiding the tab stops listening.</p>
+    <p className="text-[11px] text-muted-foreground/70">Local voice engine (on-server text model, not OpenClaw). Spoken replies {prefs.spoken ? `on · ${Math.round(prefs.volume * 100)}%` : "off"} · <Link href="/settings/nexus" className="underline">voice settings</Link></p>
+    {transcript && <p className="text-sm"><strong>You:</strong> {transcript}</p>}
+    {replyText && <p className="text-sm"><strong>NEXUS:</strong> {replyText}</p>}
+    {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+  </div>;
+}

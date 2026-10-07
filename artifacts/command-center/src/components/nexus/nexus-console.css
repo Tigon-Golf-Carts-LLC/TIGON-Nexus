@@ -1,0 +1,133 @@
+@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+
+.nx-console {
+  --nx-bg: 200 45% 5%;
+  --nx-panel: 196 40% 8%;
+  --nx-line: 186 60% 40%;
+  --nx-cyan: 184 95% 58%;
+  --nx-teal: 170 80% 45%;
+  --nx-amber: 38 95% 60%;
+  --nx-text: 186 30% 88%;
+  --nx-dim: 190 15% 58%;
+  color: hsl(var(--nx-text));
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, hsl(var(--nx-cyan) / 0.10), transparent 70%),
+    linear-gradient(hsl(var(--nx-bg)), hsl(200 50% 3%));
+  position: relative;
+  isolation: isolate;
+}
+.nx-console::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(hsl(var(--nx-line) / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--nx-line) / 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 85%);
+}
+.nx-display { font-family: "Chakra Petch", ui-sans-serif, sans-serif; letter-spacing: 0.04em; }
+.nx-mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.nx-dim { color: hsl(var(--nx-dim)); }
+.nx-cyan { color: hsl(var(--nx-cyan)); }
+
+.nx-panel {
+  background: linear-gradient(180deg, hsl(var(--nx-panel) / 0.92), hsl(var(--nx-bg) / 0.92));
+  border: 1px solid hsl(var(--nx-line) / 0.35);
+  border-radius: 6px;
+  position: relative;
+}
+.nx-panel::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: 6px;
+  background:
+    linear-gradient(hsl(var(--nx-cyan)), hsl(var(--nx-cyan))) top left / 14px 2px no-repeat,
+    linear-gradient(hsl(var(--nx-cyan)), hsl(var(--nx-cyan))) top left / 2px 14px no-repeat,
+    linear-gradient(hsl(var(--nx-cyan)), hsl(var(--nx-cyan))) bottom right / 14px 2px no-repeat,
+    linear-gradient(hsl(var(--nx-cyan)), hsl(var(--nx-cyan))) bottom right / 2px 14px no-repeat;
+  opacity: 0.8;
+}
+.nx-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: hsl(var(--nx-cyan) / 0.85);
+}
+.nx-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid hsl(var(--nx-line) / 0.4);
+  border-radius: 3px; padding: 3px 8px;
+  font-family: "JetBrains Mono", monospace; font-size: 10.5px;
+  text-transform: uppercase; letter-spacing: 0.12em;
+}
+.nx-chip[data-tone="ok"] { color: hsl(var(--nx-teal)); border-color: hsl(var(--nx-teal) / 0.5); }
+.nx-chip[data-tone="off"] { color: hsl(0 80% 66%); border-color: hsl(0 80% 60% / 0.45); }
+.nx-chip[data-tone="warn"] { color: hsl(var(--nx-amber)); border-color: hsl(var(--nx-amber) / 0.45); }
+.nx-chip[data-tone="dim"] { color: hsl(var(--nx-dim)); }
+.nx-dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+
+.nx-input {
+  background: hsl(200 50% 4% / 0.8);
+  border: 1px solid hsl(var(--nx-line) / 0.35);
+  border-radius: 6px;
+  transition: border-color .2s;
+}
+.nx-input:focus-within { border-color: hsl(var(--nx-cyan) / 0.8); }
+.nx-btn {
+  background: hsl(var(--nx-cyan)); color: hsl(200 60% 6%);
+  border-radius: 4px; transition: transform .15s, opacity .15s;
+}
+.nx-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.nx-btn:disabled { opacity: .35; cursor: not-allowed; }
+.nx-ghost {
+  border: 1px solid hsl(var(--nx-line) / 0.4); border-radius: 4px;
+  color: hsl(var(--nx-text)); transition: border-color .2s, background .2s;
+}
+.nx-ghost:hover:not(:disabled) { border-color: hsl(var(--nx-cyan) / .8); background: hsl(var(--nx-cyan) / .06); }
+.nx-ghost[aria-pressed="true"] { border-color: hsl(var(--nx-cyan)); background: hsl(var(--nx-cyan) / .12); color: hsl(var(--nx-cyan)); }
+.nx-ghost[aria-pressed="true"][data-paid="true"] { border-color: hsl(var(--nx-amber)); background: hsl(var(--nx-amber) / .1); color: hsl(var(--nx-amber)); }
+
+.nx-msg-user { background: hsl(var(--nx-cyan) / 0.12); border: 1px solid hsl(var(--nx-cyan) / 0.35); border-radius: 6px 6px 2px 6px; }
+.nx-msg-ai { background: hsl(var(--nx-panel) / 0.7); border-left: 2px solid hsl(var(--nx-cyan)); border-radius: 2px 6px 6px 6px; }
+
+/* Orb */
+.nx-orb { position: relative; aspect-ratio: 1; display: grid; place-items: center; }
+.nx-orb > * { grid-area: 1 / 1; }
+.nx-ring { border-radius: 999px; border: 1px solid hsl(var(--nx-cyan) / 0.45); width: 100%; height: 100%; }
+.nx-ring-dash { border-style: dashed; border-color: hsl(var(--nx-cyan) / 0.35); animation: nx-spin 28s linear infinite; }
+.nx-ring-arc { border: 2px solid transparent; border-top-color: hsl(var(--nx-cyan)); border-right-color: hsl(var(--nx-teal) / .6); animation: nx-spin 6s linear infinite; }
+.nx-ring-arc2 { border: 1px solid transparent; border-bottom-color: hsl(var(--nx-cyan) / .8); animation: nx-spin 9s linear infinite reverse; }
+.nx-core {
+  border-radius: 999px;
+  background: radial-gradient(circle at 40% 35%, hsl(180 100% 92%), hsl(var(--nx-cyan)) 22%, hsl(var(--nx-teal) / .55) 48%, hsl(195 80% 20% / .15) 72%, transparent 74%);
+  transition: transform .12s ease-out;
+  animation: nx-breathe 4s ease-in-out infinite;
+}
+.nx-haze { border-radius: 999px; background: radial-gradient(circle, hsl(var(--nx-cyan) / .22), transparent 65%); transition: opacity .3s, transform .3s; }
+.nx-orb[data-state="thinking"] .nx-ring-arc { animation-duration: 1.1s; }
+.nx-orb[data-state="thinking"] .nx-ring-arc2 { animation-duration: 1.6s; }
+.nx-orb[data-state="listening"] .nx-ring-dash,
+.nx-orb[data-state="recording"] .nx-ring-dash { animation-duration: 8s; border-color: hsl(var(--nx-teal) / .7); }
+.nx-orb[data-state="speaking"] .nx-core { animation: nx-pulse .9s ease-in-out infinite; }
+.nx-orb[data-state="error"] .nx-core { filter: hue-rotate(160deg) saturate(1.4); animation: none; }
+.nx-orb[data-state="loading"] .nx-ring-arc { animation-duration: 2s; }
+.nx-orb[data-state="idle"] .nx-haze { opacity: .55; }
+.nx-tick { position: absolute; inset: 0; border-radius: 999px;
+  background: repeating-conic-gradient(hsl(var(--nx-cyan) / .5) 0 1deg, transparent 1deg 6deg);
+  mask: radial-gradient(circle, transparent 66%, black 67%, black 69%, transparent 70%);
+  animation: nx-spin 60s linear infinite reverse; }
+
+@keyframes nx-spin { to { transform: rotate(360deg); } }
+@keyframes nx-breathe { 50% { opacity: .85; } }
+@keyframes nx-pulse { 50% { opacity: .75; } }
+@keyframes nx-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.nx-rise { animation: nx-rise .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .nx-console *, .nx-console *::before { animation: none !important; }
+}

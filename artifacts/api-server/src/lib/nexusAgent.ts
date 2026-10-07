@@ -83,7 +83,7 @@ export async function runNexusAgent(prompt: string, voice?: VoiceInput, provider
           if (!await localAvailable()) throw new Error("The local model is unavailable. No paid fallback was used.");
           const response = await fetch(`${LOCAL_URL}/api/chat`, {
             method: "POST", headers: { "Content-Type": "application/json" }, signal: abort.signal,
-            body: JSON.stringify({ model: LOCAL_MODEL, stream: false, messages: event.messages,
+            body: JSON.stringify({ model: LOCAL_MODEL, stream: false, messages: [{ role: "system", content: "You are NEXUS. Answer the user's last question helpfully. Use authoritative totals, never count the sample records. If evidence is missing say so. Never return null as your reply. Return JSON with reply (a natural-language answer) and action null." }, ...event.messages],
               format: { type: "object", properties: { reply: { type: "string" }, action: { type: "null" } }, required: ["reply", "action"], additionalProperties: false },
               options: { num_ctx: 8192, num_predict: 700, num_thread: 4, temperature: 0.2 } }),
           });

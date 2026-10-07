@@ -48,6 +48,45 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /nexus/speech:
+    post:
+      operationId: synthesizeNexusSpeech
+      summary: Generate a local Piper voice reply for an authenticated user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NexusSpeechRequest"
+      responses:
+        "200":
+          description: Ephemeral local WAV audio, not saved to the database
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NexusSpeechResponse"
+        "401":
+          description: Authentication required
+        "429":
+          description: Request limit exceeded
+        "502":
+          description: Local speech unavailable or busy, with no paid fallback
+  /nexus/speech-model:
+    get:
+      operationId: getNexusSpeechModel
+      summary: Download the local browser speech recognition model
+      responses:
+        "200":
+          description: Gzipped Vosk model archive
+          content:
+            application/gzip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Authentication required
+        "503":
+          description: Local models are still initializing
   /geo/outputs/{runId}/{outputId}:
     get:
       operationId: downloadGeoOutput
@@ -3926,6 +3965,24 @@ paths:
 
 components:
   schemas:
+    NexusSpeechRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1600
+    NexusSpeechResponse:
+      type: object
+      required: [data, format]
+      properties:
+        data:
+          type: string
+          description: Base64 encoded WAV audio
+        format:
+          type: string
+          enum: [wav]
     ToolkitBrandInput:
       type: object
       required: [configJson]

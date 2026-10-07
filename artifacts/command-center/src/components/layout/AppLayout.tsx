@@ -38,6 +38,7 @@ import {
   FileCode2,
   AudioLines
 } from "lucide-react";
+import { Volume2 } from "lucide-react";
 import NexusDock from "@/components/nexus/NexusDock";
 import NotificationBell from "./NotificationBell";
 import {
@@ -330,6 +331,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                     </SidebarMenuItem>
                   )}
                   <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/nexus"}>
+                      <Link href="/settings/nexus">
+                        <Volume2 />
+                        <span>NEXUS Voice</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
                     <SidebarMenuButton asChild isActive={location === "/settings/alerts"}>
                       <Link href="/settings/alerts">
                         <BellRing />
@@ -385,13 +394,13 @@ export default function AppLayout({ children }: AppLayoutProps) {
           <header className="flex h-14 items-center border-b border-border px-4 lg:px-6">
             <SidebarTrigger className="-ml-2 mr-2" />
             <div className="flex-1" />
+            <NexusDock />
             <NotificationBell />
           </header>
           <div className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
             {children}
           </div>
         </main>
-        <NexusDock />
       </div>
     </SidebarProvider>
   );

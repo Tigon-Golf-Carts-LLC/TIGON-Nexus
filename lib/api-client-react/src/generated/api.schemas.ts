@@ -5,6 +5,27 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export interface NexusSpeechRequest {
+  /**
+     * @minLength 1
+     * @maxLength 1600
+     */
+  text: string;
+}
+
+export type NexusSpeechResponseFormat = typeof NexusSpeechResponseFormat[keyof typeof NexusSpeechResponseFormat];
+
+
+export const NexusSpeechResponseFormat = {
+  wav: 'wav',
+} as const;
+
+export interface NexusSpeechResponse {
+  /** Base64 encoded WAV audio */
+  data: string;
+  format: NexusSpeechResponseFormat;
+}
+
 export interface ToolkitBrandInput {
   /** @maxLength 16000 */
   configJson: string;

@@ -1,6 +1,8 @@
 import cron from "node-cron";
+import type { Socket } from "node:net";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { openclawProxy } from "./lib/openclawProxy";
 import { runDiscovery } from "./lib/discoveryEngine";
 import {
   runGscIngestion,
@@ -52,7 +54,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
+const httpServer = app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
@@ -312,4 +314,22 @@ app.listen(port, (err) => {
     })();
   });
   logger.info("Backup integrity check scheduled (daily 03:00, cadence-gated)");
+});
+httpServer.on("upgrade", async (req, socket, head) => {
+  if (!req.url?.startsWith("/api/nexus/openclaw")) { socket.destroy(); return; }
+  try {
+    const origin = req.headers.origin ? new URL(req.headers.origin).host : "";
+    if (!origin || ![req.headers.host, req.headers["x-forwarded-host"]].includes(origin)) { socket.destroy(); return; }
+    const response = await fetch(`http://127.0.0.1:${port}/api/nexus/openclaw-authorize`, {
+      headers: { cookie: req.headers.cookie ?? "", host: req.headers.host ?? "" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) { socket.destroy(); return; }
+    const user = await response.json() as { identity: string };
+    req.headers["x-forwarded-user"] = user.identity;
+    req.headers["x-openclaw-scopes"] = "operator.read,operator.write";
+    req.headers["x-forwarded-proto"] = "https";
+    req.headers["x-forwarded-host"] = req.headers.host ?? "";
+    await openclawProxy.upgrade?.(req, socket as Socket, head);
+  } catch { socket.destroy(); }
 });

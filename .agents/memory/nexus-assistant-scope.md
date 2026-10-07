@@ -7,6 +7,13 @@ The assistant is named **NEXUS**, not Jarvis. It belongs inside TIGON Nexus,
 with voice interaction, a login destination choice between assistant and
 dashboard, and access throughout the authenticated system.
 
+Use a top-header NEXUS button, not a floating right-side launcher.
+
+**Why:** The user explicitly requested removing the floating control and
+putting its entry point in the header instead.
+
+**How to apply:** Keep assistant access available without covering page content.
+
 Business changes require the user's explicit approval before execution and
 must respect their existing role.
 
@@ -46,3 +53,57 @@ and was told explicitly that Claude itself cannot be free.
 consent for each paid request, including retries. Distinguish local text costs
 from voice charges and server hosting costs. Development hardware is not proof
 that the published server has enough resources.
+
+The user approved a moving, cyan command-console design named NEXUS, inspired
+by their Jarvis reference, with a mobile version.
+
+**Why:** The assistant should provide a visible voice interaction surface,
+not just a plain chat box. Mobile currently means responsive web.
+
+**How to apply:** Tie animation to actual listening, processing and playback
+states. Never fill the reference's panels with invented metrics or agents.
+Microphone access is opt-in and stops when the view closes or tab is hidden.
+
+The user chose BOTH the existing NEXUS assistant and the full OpenClaw
+interface on a dedicated page opened from the animated orb.
+
+The dedicated /nexus/console is now requested to show only the centered,
+voice-reactive NEXUS GUI, with spoken-reply controls in Settings.
+Retain OpenClaw separately rather than using its multi-panel UI on that page.
+
+**Why:** The user explicitly corrected the earlier OpenClaw-primary layout:
+the console should focus on the GUI reacting while hearing and speaking.
+
+**How to apply:** Keep microphone activation opt-in, animate actual input and
+output audio, and make spoken replies configurable from Settings.
+
+**Why:** They explicitly want both engines, not a replacement of the working
+assistant or a visual-only imitation of OpenClaw.
+
+**How to apply:** Keep engines isolated behind authentication and retain
+Back to full dashboard navigation. Do not mark OpenClaw ready until its
+backend, interface, and permission boundaries actually work.
+
+Build full OpenClaw in isolation from the running TIGON app.
+
+**Why:** Its runtime compilation consumed about 9 GB by itself on the shared
+16 GB workspace and interrupted development services. Temporary-directory
+installation also hit a disk quota even though the workspace disk had space.
+
+**How to apply:** Prefer a matching precompiled release, or use a separate build
+environment with verified resource headroom—not another blind retry alongside
+the live development services. Require a
+completed-build gate before starting the gateway. Do not treat a compiled UI
+or a status placeholder as a verified, working full OpenClaw installation.
+
+Treat the embedded-engine greeting and native OpenClaw UI chat as different
+performance checks.
+
+**Why:** A local embedded greeting completed in seconds while the paired UI
+turn timed out. The paired UI later completed with the local OpenAI-compatible
+adapter and larger, separate provider/agent time budgets, but took minutes.
+
+**How to apply:** Keep local-only routing explicit; never compensate for slow
+local replies by silently using a paid model. Verify changed chat behavior in
+a fresh session because old sessions can retain provider overrides. Do not
+advertise instant responses on this CPU-only host.
