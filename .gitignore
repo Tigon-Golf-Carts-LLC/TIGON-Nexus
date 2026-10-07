@@ -48,3 +48,6 @@ Thumbs.db
 .cache/
 .local/
 .backups/
+__pycache__/
+*.py[cod]
+.pythonlibs/
