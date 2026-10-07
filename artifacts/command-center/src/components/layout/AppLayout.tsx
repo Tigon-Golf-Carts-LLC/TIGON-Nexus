@@ -33,7 +33,9 @@ import {
   FileBarChart,
   PhoneCall,
   Rocket,
-  Swords
+  Swords,
+  Orbit,
+  FileCode2
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import {
@@ -232,6 +234,22 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/alerts">
                         <ShieldAlert />
                         <span>Alerts</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/geo"}>
+                      <Link href="/geo">
+                        <Orbit />
+                        <span>GEO Tool</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/skills"}>
+                      <Link href="/skills">
+                        <FileCode2 />
+                        <span>Skills</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

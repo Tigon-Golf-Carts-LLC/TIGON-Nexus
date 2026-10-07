@@ -1,3 +1,4 @@
+vi.mock("./nexusSkills", () => ({ assignedSkillInstructions: vi.fn(async () => ({ ids: [], content: "" })) }));
 /**
  * serpAiService.indexKeyword.test.ts
  *

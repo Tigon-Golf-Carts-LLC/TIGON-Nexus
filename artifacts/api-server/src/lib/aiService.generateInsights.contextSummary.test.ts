@@ -1,3 +1,4 @@
+vi.mock("./nexusSkills", () => ({ assignedSkillInstructions: vi.fn(async () => ({ ids: [], content: "" })) }));
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // ── Mocks ────────────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { assignedSkillInstructions } from "./nexusSkills";
 import { logger } from "./logger";
 import { getKeywordRankings } from "./serpService";
 import { listWebsitePages } from "./sitemapService";
@@ -634,7 +635,8 @@ export async function generateSerpRecommendations(
       context.completions,
       context.strategyNotes,
       context.competitorNotes,
-    );
+    ) + "\nASSIGNED SKILLS (preserve required JSON output schema):\n" +
+      (await assignedSkillInstructions("serp", "recommendations")).content;
     const knownPageUrls = new Set(context.pages.map((p) => p.url));
     const message = await anthropic.messages.create({
       model: MODEL,

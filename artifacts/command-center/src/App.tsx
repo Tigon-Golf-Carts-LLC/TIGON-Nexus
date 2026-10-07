@@ -43,6 +43,8 @@ import ConnectClaude from "@/pages/ConnectClaude";
 import TwilioSetup from "@/pages/TwilioSetup";
 import OAuthConsent from "@/pages/OAuthConsent";
 import ReplitProjects from "@/pages/ReplitProjects";
+import GeoTool from "@/pages/GeoTool";
+import Skills from "@/pages/Skills";
 import AppLayout from "@/components/layout/AppLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -247,6 +249,8 @@ function ClerkProviderWithRoutes() {
           <Route path="/publisher"><ProtectedRoute component={Publisher} /></Route>
           <Route path="/attribution"><ProtectedRoute component={Attribution} /></Route>
           <Route path="/alerts"><ProtectedRoute component={Alerts} /></Route>
+          <Route path="/geo"><ProtectedRoute component={GeoTool} /></Route>
+          <Route path="/skills"><ProtectedRoute component={Skills} /></Route>
           <Route path="/reports"><ProtectedRoute component={Reports} /></Route>
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>
           <Route path="/results"><ProtectedRoute component={Results} /></Route>

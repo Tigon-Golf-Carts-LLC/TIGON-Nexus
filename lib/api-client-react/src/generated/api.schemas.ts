@@ -5,6 +5,46 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export interface NexusGeoPayload { [key: string]: unknown }
+
+export type NexusGeoInputProvider = typeof NexusGeoInputProvider[keyof typeof NexusGeoInputProvider];
+
+
+export const NexusGeoInputProvider = {
+  claude: 'claude',
+  openai: 'openai',
+  gemini: 'gemini',
+} as const;
+
+export interface NexusGeoInput {
+  websiteId: number;
+  mode: string;
+  provider: NexusGeoInputProvider;
+  skillId?: number;
+  /** @maxLength 10000 */
+  instructions?: string;
+  confirmCost?: boolean;
+}
+
+export interface NexusSkillAssignment {
+  program: string;
+  section: string;
+}
+
+export interface NexusSkillUpdate {
+  name?: string;
+  enabled?: boolean;
+  assignments?: NexusSkillAssignment[];
+}
+
+export interface NexusSkillInput {
+  name: string;
+  filename: string;
+  /** @maxLength 200000 */
+  content: string;
+  assignments: NexusSkillAssignment[];
+}
+
 export interface ReplitProject {
   id: number;
   name: string;
@@ -3241,6 +3281,10 @@ export interface ScheduledIntegrityResult {
   alerted: boolean;
   message: string;
 }
+
+export type ListGeoRunsParams = {
+websiteId?: number;
+};
 
 export type ReconnectConnection422 = {
   error: string;

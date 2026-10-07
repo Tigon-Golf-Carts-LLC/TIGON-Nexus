@@ -179,3 +179,8 @@
 .cl-footerItem {
   display: none !important;
 }
+
+@keyframes geo-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

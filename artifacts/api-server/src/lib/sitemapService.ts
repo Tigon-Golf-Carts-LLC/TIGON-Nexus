@@ -235,7 +235,7 @@ function hostMatches(a: string, b: string): boolean {
  * SSRF-safe fetch: manual redirect handling with per-hop validation. When
  * `restrictHost` is provided, every hop must stay on that host (apex/www aware).
  */
-async function fetchText(
+export async function fetchText(
   rawUrl: string,
   restrictHost?: string,
   timeoutMs: number = REQUEST_TIMEOUT_MS,
@@ -278,7 +278,21 @@ async function fetchText(
         logger.warn({ url: current, status: res.status }, "Sitemap/page fetch failed");
         return null;
       }
-      return await res.text();
+      const reader = res.body?.getReader();
+      if (!reader) return "";
+      const chunks: Uint8Array[] = [];
+      let bytes = 0;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        bytes += chunk.value.byteLength;
+        if (bytes > 2_000_000) {
+          await reader.cancel();
+          throw new Error("Page exceeds 2 MB fetch limit");
+        }
+        chunks.push(chunk.value);
+      }
+      return Buffer.concat(chunks).toString("utf8");
     } catch (err) {
       logger.warn({ url: current, err }, "Sitemap/page fetch errored");
       return null;

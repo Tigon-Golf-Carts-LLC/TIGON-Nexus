@@ -48,6 +48,89 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /geo/config:
+    get:
+      operationId: getGeoConfig
+      responses:
+        "200":
+          description: GEO modes, providers and program sections
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusGeoPayload" }
+  /geo/runs:
+    get:
+      operationId: listGeoRuns
+      parameters:
+        - { name: websiteId, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: Saved site-specific runs
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/NexusGeoPayload" } }
+    post:
+      operationId: createGeoRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NexusGeoInput" }
+      responses:
+        "201":
+          description: Saved result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusGeoPayload" }
+  /skills:
+    get:
+      operationId: listNexusSkills
+      responses:
+        "200":
+          description: Skill files and assignments
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/NexusGeoPayload" } }
+    post:
+      operationId: createNexusSkill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NexusSkillInput" }
+      responses:
+        "201":
+          description: Uploaded skill
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusGeoPayload" }
+  /skills/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getNexusSkill
+      responses:
+        "200":
+          description: Skill metadata and content
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusGeoPayload" }
+    patch:
+      operationId: updateNexusSkill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NexusSkillUpdate" }
+      responses:
+        "200":
+          description: Updated assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusGeoPayload" }
+    delete:
+      operationId: deleteNexusSkill
+      responses:
+        "204": { description: Deleted skill }
   /healthz:
     get:
       operationId: healthCheck
@@ -3787,6 +3870,43 @@ paths:
 
 components:
   schemas:
+    NexusGeoPayload:
+      type: object
+      additionalProperties: true
+    NexusGeoInput:
+      type: object
+      required: [websiteId, mode, provider]
+      properties:
+        websiteId: { type: integer }
+        mode: { type: string }
+        provider: { type: string, enum: [claude, openai, gemini] }
+        skillId: { type: integer }
+        instructions: { type: string, maxLength: 10000 }
+        confirmCost: { type: boolean }
+    NexusSkillAssignment:
+      type: object
+      required: [program, section]
+      properties:
+        program: { type: string }
+        section: { type: string }
+    NexusSkillUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        enabled: { type: boolean }
+        assignments:
+          type: array
+          items: { $ref: "#/components/schemas/NexusSkillAssignment" }
+    NexusSkillInput:
+      type: object
+      required: [name, filename, content, assignments]
+      properties:
+        name: { type: string }
+        filename: { type: string }
+        content: { type: string, maxLength: 200000 }
+        assignments:
+          type: array
+          items: { $ref: "#/components/schemas/NexusSkillAssignment" }
     ReplitProject:
       type: object
       required: [id, name, replId, status, createdAt]

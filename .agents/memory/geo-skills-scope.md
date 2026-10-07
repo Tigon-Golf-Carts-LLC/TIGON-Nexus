@@ -7,6 +7,10 @@ Integrate the uploaded GEO toolkit into TIGON Nexus, not a separate product. GEO
 
 The user explicitly selected instruction files AND executable scripts, with the comment "all".
 
+The user chose Claude, ChatGPT/OpenAI, and Gemini rather than E2B. Keep hosted script execution separate from text generation: Claude's hosted sandbox has no internet and only its installed runtimes/libraries. Network-dependent upstream utilities cannot be treated as fully installed or successfully executed merely because their source is imported.
+
+**Why:** The uploaded toolkit was designed for Claude Code with local Python utilities, not a web-server runtime; direct installation would not reproduce those capabilities safely.
+
 **Why:** An instruction-only library would not meet the requested product scope.
 
 **How to apply:** Separate uploaded script execution from the credential-bearing application server. Treat file assignment as functional configuration, not merely display labels. Do not claim full installation when execution dependencies remain unconfigured.

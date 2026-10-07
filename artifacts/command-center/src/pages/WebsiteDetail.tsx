@@ -382,6 +382,11 @@ export default function WebsiteDetail() {
           </div>
         </div>
         <div className="flex items-center gap-4">
+          <Link href={`/geo?websiteId=${id}`}>
+            <Button variant="outline" size="sm">
+              <Target className="h-4 w-4 mr-2" /> GEO Audit
+            </Button>
+          </Link>
           <Link href={websitePath(id, website.domain, "competitors")}>
             <Button variant="outline" size="sm">
               <Target className="h-4 w-4 mr-2" /> Share of Voice

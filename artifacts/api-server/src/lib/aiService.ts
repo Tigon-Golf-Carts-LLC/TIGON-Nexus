@@ -16,6 +16,7 @@ import {
 } from "@workspace/db";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { assignedSkillInstructions } from "./nexusSkills";
 import { logger } from "./logger";
 import { buildCompetitorContext } from "./serpService";
 import { recentAlertsForContext } from "./alertService";
@@ -546,7 +547,8 @@ export async function generateInsights(
       contextSummary = built.contextSummary;
     }
 
-    const prompt = buildPrompt(scope, context);
+    const prompt = buildPrompt(scope, context) + "\nASSIGNED SKILLS (preserve required JSON output schema):\n" +
+      (await assignedSkillInstructions("ai", "insights")).content;
     const message = await anthropic.messages.create({
       model: MODEL,
       max_tokens: MAX_TOKENS,

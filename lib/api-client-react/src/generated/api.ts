@@ -106,6 +106,7 @@ import type {
   ListAlertsParams,
   ListAnnotationsParams,
   ListAuditLogsParams,
+  ListGeoRunsParams,
   ListNotificationsParams,
   ListPostsParams,
   ListReviewsParams,
@@ -119,6 +120,10 @@ import type {
   MerchantAccount,
   MerchantCenterLinkRequest,
   MerchantOverview,
+  NexusGeoInput,
+  NexusGeoPayload,
+  NexusSkillInput,
+  NexusSkillUpdate,
   Notification,
   OAuthInitiateInput,
   OAuthInitiateResult,
@@ -220,6 +225,557 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetGeoConfigUrl = () => {
+
+
+
+
+  return `/api/geo/config`
+}
+
+export const getGeoConfig = async ( options?: RequestInit): Promise<NexusGeoPayload> => {
+
+  return customFetch<NexusGeoPayload>(getGetGeoConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGeoConfigQueryKey = () => {
+    return [
+    `/api/geo/config`
+    ] as const;
+    }
+
+
+export const getGetGeoConfigQueryOptions = <TData = Awaited<ReturnType<typeof getGeoConfig>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGeoConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGeoConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGeoConfig>>> = ({ signal }) => getGeoConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGeoConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGeoConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getGeoConfig>>>
+export type GetGeoConfigQueryError = ErrorType<unknown>
+
+
+
+export function useGetGeoConfig<TData = Awaited<ReturnType<typeof getGeoConfig>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGeoConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGeoConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListGeoRunsUrl = (params?: ListGeoRunsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/geo/runs?${stringifiedParams}` : `/api/geo/runs`
+}
+
+export const listGeoRuns = async (params?: ListGeoRunsParams, options?: RequestInit): Promise<NexusGeoPayload[]> => {
+
+  return customFetch<NexusGeoPayload[]>(getListGeoRunsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGeoRunsQueryKey = (params?: ListGeoRunsParams,) => {
+    return [
+    `/api/geo/runs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListGeoRunsQueryOptions = <TData = Awaited<ReturnType<typeof listGeoRuns>>, TError = ErrorType<unknown>>(params?: ListGeoRunsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGeoRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGeoRunsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGeoRuns>>> = ({ signal }) => listGeoRuns(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGeoRuns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListGeoRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listGeoRuns>>>
+export type ListGeoRunsQueryError = ErrorType<unknown>
+
+
+
+export function useListGeoRuns<TData = Awaited<ReturnType<typeof listGeoRuns>>, TError = ErrorType<unknown>>(
+ params?: ListGeoRunsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listGeoRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListGeoRunsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateGeoRunUrl = () => {
+
+
+
+
+  return `/api/geo/runs`
+}
+
+export const createGeoRun = async (nexusGeoInput: NexusGeoInput, options?: RequestInit): Promise<NexusGeoPayload> => {
+
+  return customFetch<NexusGeoPayload>(getCreateGeoRunUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusGeoInput,)
+  }
+);}
+
+
+
+
+export const getCreateGeoRunMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGeoRun>>, TError,{data: BodyType<NexusGeoInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGeoRun>>, TError,{data: BodyType<NexusGeoInput>}, TContext> => {
+
+const mutationKey = ['createGeoRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGeoRun>>, {data: BodyType<NexusGeoInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGeoRun(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGeoRunMutationResult = NonNullable<Awaited<ReturnType<typeof createGeoRun>>>
+    export type CreateGeoRunMutationBody = BodyType<NexusGeoInput>
+    export type CreateGeoRunMutationError = ErrorType<unknown>
+
+    export const useCreateGeoRun = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGeoRun>>, TError,{data: BodyType<NexusGeoInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createGeoRun>>,
+        TError,
+        {data: BodyType<NexusGeoInput>},
+        TContext
+      > => {
+      return useMutation(getCreateGeoRunMutationOptions(options));
+    }
+
+export const getListNexusSkillsUrl = () => {
+
+
+
+
+  return `/api/skills`
+}
+
+export const listNexusSkills = async ( options?: RequestInit): Promise<NexusGeoPayload[]> => {
+
+  return customFetch<NexusGeoPayload[]>(getListNexusSkillsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListNexusSkillsQueryKey = () => {
+    return [
+    `/api/skills`
+    ] as const;
+    }
+
+
+export const getListNexusSkillsQueryOptions = <TData = Awaited<ReturnType<typeof listNexusSkills>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNexusSkills>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNexusSkillsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNexusSkills>>> = ({ signal }) => listNexusSkills({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNexusSkills>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListNexusSkillsQueryResult = NonNullable<Awaited<ReturnType<typeof listNexusSkills>>>
+export type ListNexusSkillsQueryError = ErrorType<unknown>
+
+
+
+export function useListNexusSkills<TData = Awaited<ReturnType<typeof listNexusSkills>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listNexusSkills>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListNexusSkillsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateNexusSkillUrl = () => {
+
+
+
+
+  return `/api/skills`
+}
+
+export const createNexusSkill = async (nexusSkillInput: NexusSkillInput, options?: RequestInit): Promise<NexusGeoPayload> => {
+
+  return customFetch<NexusGeoPayload>(getCreateNexusSkillUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusSkillInput,)
+  }
+);}
+
+
+
+
+export const getCreateNexusSkillMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNexusSkill>>, TError,{data: BodyType<NexusSkillInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createNexusSkill>>, TError,{data: BodyType<NexusSkillInput>}, TContext> => {
+
+const mutationKey = ['createNexusSkill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNexusSkill>>, {data: BodyType<NexusSkillInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createNexusSkill(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateNexusSkillMutationResult = NonNullable<Awaited<ReturnType<typeof createNexusSkill>>>
+    export type CreateNexusSkillMutationBody = BodyType<NexusSkillInput>
+    export type CreateNexusSkillMutationError = ErrorType<unknown>
+
+    export const useCreateNexusSkill = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNexusSkill>>, TError,{data: BodyType<NexusSkillInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createNexusSkill>>,
+        TError,
+        {data: BodyType<NexusSkillInput>},
+        TContext
+      > => {
+      return useMutation(getCreateNexusSkillMutationOptions(options));
+    }
+
+export const getGetNexusSkillUrl = (id: number,) => {
+
+
+
+
+  return `/api/skills/${id}`
+}
+
+export const getNexusSkill = async (id: number, options?: RequestInit): Promise<NexusGeoPayload> => {
+
+  return customFetch<NexusGeoPayload>(getGetNexusSkillUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNexusSkillQueryKey = (id: number,) => {
+    return [
+    `/api/skills/${id}`
+    ] as const;
+    }
+
+
+export const getGetNexusSkillQueryOptions = <TData = Awaited<ReturnType<typeof getNexusSkill>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusSkill>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNexusSkillQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusSkill>>> = ({ signal }) => getNexusSkill(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusSkill>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNexusSkillQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusSkill>>>
+export type GetNexusSkillQueryError = ErrorType<unknown>
+
+
+
+export function useGetNexusSkill<TData = Awaited<ReturnType<typeof getNexusSkill>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusSkill>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNexusSkillQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateNexusSkillUrl = (id: number,) => {
+
+
+
+
+  return `/api/skills/${id}`
+}
+
+export const updateNexusSkill = async (id: number,
+    nexusSkillUpdate: NexusSkillUpdate, options?: RequestInit): Promise<NexusGeoPayload> => {
+
+  return customFetch<NexusGeoPayload>(getUpdateNexusSkillUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusSkillUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateNexusSkillMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNexusSkill>>, TError,{id: number;data: BodyType<NexusSkillUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateNexusSkill>>, TError,{id: number;data: BodyType<NexusSkillUpdate>}, TContext> => {
+
+const mutationKey = ['updateNexusSkill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateNexusSkill>>, {id: number;data: BodyType<NexusSkillUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateNexusSkill(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateNexusSkillMutationResult = NonNullable<Awaited<ReturnType<typeof updateNexusSkill>>>
+    export type UpdateNexusSkillMutationBody = BodyType<NexusSkillUpdate>
+    export type UpdateNexusSkillMutationError = ErrorType<unknown>
+
+    export const useUpdateNexusSkill = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNexusSkill>>, TError,{id: number;data: BodyType<NexusSkillUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateNexusSkill>>,
+        TError,
+        {id: number;data: BodyType<NexusSkillUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateNexusSkillMutationOptions(options));
+    }
+
+export const getDeleteNexusSkillUrl = (id: number,) => {
+
+
+
+
+  return `/api/skills/${id}`
+}
+
+export const deleteNexusSkill = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteNexusSkillUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteNexusSkillMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNexusSkill>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteNexusSkill>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteNexusSkill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteNexusSkill>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteNexusSkill(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteNexusSkillMutationResult = NonNullable<Awaited<ReturnType<typeof deleteNexusSkill>>>
+
+    export type DeleteNexusSkillMutationError = ErrorType<unknown>
+
+    export const useDeleteNexusSkill = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNexusSkill>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteNexusSkill>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteNexusSkillMutationOptions(options));
+    }
 
 export const getHealthCheckUrl = () => {
 

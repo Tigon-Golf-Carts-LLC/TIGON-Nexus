@@ -11,6 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.78.0",
+    "@google/genai": "^1.0.0",
+    "openai": "^6.0.0",
     "@clerk/express": "^2.1.25",
     "@clerk/shared": "^4.17.0",
     "@google-cloud/storage": "^7.21.0",

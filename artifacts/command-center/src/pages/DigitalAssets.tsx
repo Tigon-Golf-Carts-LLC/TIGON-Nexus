@@ -950,6 +950,7 @@ export default function DigitalAssets() {
                           <Link href={websitePath(site.id, site.domain)} className="hover:underline">
                             {site.domain}
                           </Link>
+                          <Link href={`/geo?websiteId=${site.id}`} className="ml-2 rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary hover:bg-primary/10" title="Run GEO audit">GEO</Link>
                         </TableCell>
                         <TableCell className="text-right">
                           <HealthCell site={site} />
@@ -1144,6 +1145,7 @@ export default function DigitalAssets() {
                         <Link href={websitePath(site.id, site.domain)} className="hover:underline">
                           {site.domain}
                         </Link>
+                        <Link href={`/geo?websiteId=${site.id}`} className="ml-2 rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary hover:bg-primary/10" title="Run GEO audit">GEO</Link>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">

@@ -8,6 +8,78 @@
 import * as zod from 'zod';
 
 
+export const GetGeoConfigResponse = zod.record(zod.string(), zod.unknown())
+
+
+export const ListGeoRunsQueryParams = zod.object({
+  "websiteId": zod.coerce.number().optional()
+})
+
+export const ListGeoRunsResponseItem = zod.record(zod.string(), zod.unknown())
+export const ListGeoRunsResponse = zod.array(ListGeoRunsResponseItem)
+
+
+export const createGeoRunBodyInstructionsMax = 10000;
+
+
+
+export const CreateGeoRunBody = zod.object({
+  "websiteId": zod.number(),
+  "mode": zod.string(),
+  "provider": zod.enum(['claude', 'openai', 'gemini']),
+  "skillId": zod.number().optional(),
+  "instructions": zod.string().max(createGeoRunBodyInstructionsMax).optional(),
+  "confirmCost": zod.boolean().optional()
+})
+
+
+export const ListNexusSkillsResponseItem = zod.record(zod.string(), zod.unknown())
+export const ListNexusSkillsResponse = zod.array(ListNexusSkillsResponseItem)
+
+
+export const createNexusSkillBodyContentMax = 200000;
+
+
+
+export const CreateNexusSkillBody = zod.object({
+  "name": zod.string(),
+  "filename": zod.string(),
+  "content": zod.string().max(createNexusSkillBodyContentMax),
+  "assignments": zod.array(zod.object({
+  "program": zod.string(),
+  "section": zod.string()
+}))
+})
+
+
+export const GetNexusSkillParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetNexusSkillResponse = zod.record(zod.string(), zod.unknown())
+
+
+export const UpdateNexusSkillParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateNexusSkillBody = zod.object({
+  "name": zod.string().optional(),
+  "enabled": zod.boolean().optional(),
+  "assignments": zod.array(zod.object({
+  "program": zod.string(),
+  "section": zod.string()
+})).optional()
+})
+
+export const UpdateNexusSkillResponse = zod.record(zod.string(), zod.unknown())
+
+
+export const DeleteNexusSkillParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
 /**
  * @summary Health check
  */
