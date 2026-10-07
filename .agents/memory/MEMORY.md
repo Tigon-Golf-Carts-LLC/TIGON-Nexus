@@ -31,3 +31,4 @@
 - [Prod→dev data copy](prod-to-dev-data-copy.md) — jsonb_populate_recordset + FK topo-sort + ON CONFLICT DO NOTHING; unescape doubled CSV quotes from executeSql output before JSON.parse; skip tables with live dev writers.
 - [GEO output ownership](geo-output-ownership.md) — absence from one database does not prove an orphan in shared storage; destructive reconciliation requires confirmed isolation.
 - [GEO charted PDF](geo-charted-pdf.md) — upstream chart generator defaults missing scores to zero; use a measured-evidence adapter and keep hosted credentials separate.
+- [NEXUS assistant scope](nexus-assistant-scope.md) — OpenJarvis-based assistant inside TIGON; business changes require explicit approval and existing role permissions.

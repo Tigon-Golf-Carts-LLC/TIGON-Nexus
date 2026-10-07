@@ -45,6 +45,7 @@ import OAuthConsent from "@/pages/OAuthConsent";
 import ReplitProjects from "@/pages/ReplitProjects";
 import GeoTool from "@/pages/GeoTool";
 import Skills from "@/pages/Skills";
+import Nexus from "@/pages/Nexus";
 import AppLayout from "@/components/layout/AppLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -111,8 +112,28 @@ const clerkAppearance = {
   },
 };
 
+const RETURN_KEY = "tigon_return_to";
+const DEST_KEY = "tigon_login_destination";
+type LoginDest = "/nexus" | "/dashboard";
+
+function readDest(): LoginDest {
+  try {
+    return localStorage.getItem(DEST_KEY) === "/nexus" ? "/nexus" : "/dashboard";
+  } catch {
+    return "/dashboard";
+  }
+}
+
 function SignInPage() {
   const [restricted, setRestricted] = useState(false);
+  const [dest, setDest] = useState<LoginDest>(readDest);
+  const [hasReturn] = useState(() => {
+    try { return !!sessionStorage.getItem(RETURN_KEY); } catch { return false; }
+  });
+  const choose = (d: LoginDest) => {
+    setDest(d);
+    try { localStorage.setItem(DEST_KEY, d); } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     try {
@@ -134,6 +155,29 @@ function SignInPage() {
             with your <strong>@tigongolfcarts.com</strong> account.
           </div>
         )}
+        {!hasReturn && (
+          <div className="mb-4 rounded-md border border-border bg-card p-3" role="radiogroup" aria-label="Open after sign in">
+            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Open after sign in</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ["/nexus", "NEXUS Assistant", "Voice and chat copilot"],
+                ["/dashboard", "Dashboard", "Portfolio overview"],
+              ] as const).map(([d, label, sub]) => (
+                <button
+                  key={d}
+                  type="button"
+                  role="radio"
+                  aria-checked={dest === d}
+                  onClick={() => choose(d)}
+                  className={`rounded-md border px-3 py-2 text-left transition-colors ${dest === d ? "border-primary bg-primary/10" : "border-border hover:border-primary/40"}`}
+                >
+                  <span className="block text-sm font-semibold text-foreground">{label}</span>
+                  <span className="block text-xs text-muted-foreground">{sub}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="overflow-hidden rounded-md border border-border bg-card shadow-md">
           <SignIn routing="path" path={`${basePath}/sign-in`} />
           <div className="border-t border-border px-6 py-4 text-center">
@@ -152,11 +196,35 @@ function SignInPage() {
   );
 }
 
+function postLoginTarget(): string {
+  try {
+    const ret = sessionStorage.getItem(RETURN_KEY);
+    if (ret) {
+      sessionStorage.removeItem(RETURN_KEY);
+      if (ret.startsWith("/") && !ret.startsWith("//")) return ret;
+    }
+  } catch { /* ignore */ }
+  return readDest();
+}
+
+function SignedInRedirect() {
+  const [target] = useState(postLoginTarget);
+  return <Redirect to={target} />;
+}
+
+function SignedOutRedirect() {
+  const [location] = useLocation();
+  useEffect(() => {
+    try { sessionStorage.setItem(RETURN_KEY, location + window.location.search); } catch { /* ignore */ }
+  }, [location]);
+  return <Redirect to="/" />;
+}
+
 function HomeRedirect() {
   return (
     <>
       <Show when="signed-in">
-        <Redirect to="/dashboard" />
+        <SignedInRedirect />
       </Show>
       <Show when="signed-out">
         <Home />
@@ -177,7 +245,7 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
         </AppLayout>
       </Show>
       <Show when="signed-out">
-        <Redirect to="/" />
+        <SignedOutRedirect />
       </Show>
     </>
   );
@@ -231,6 +299,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/" component={HomeRedirect} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/oauth/authorize" component={OAuthConsent} />
+          <Route path="/nexus"><ProtectedRoute component={Nexus} /></Route>
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/assets"><ProtectedRoute component={DigitalAssets} /></Route>
           <Route path="/discoveries"><ProtectedRoute component={Discoveries} /></Route>

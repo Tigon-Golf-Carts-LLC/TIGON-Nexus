@@ -29,3 +29,4 @@ export * from "./assetReviews";
 export * from "./backups";
 export * from "./replitProjects";
 export * from "./geoSkills";
+export * from "./nexus";

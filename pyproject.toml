@@ -5,7 +5,12 @@ description = "Development-only fixture dependencies for verifying the GEO hoste
 requires-python = ">=3.11"
 dependencies = [
     "beautifulsoup4>=4.15.0",
+    "httpx>=0.28.1",
     "lxml>=6.1.3",
+    "openai>=3.26.0",
+    "pydantic>=2.13.5",
     "reportlab>=5.0.1",
     "requests>=2.34.2",
+    "rich>=15.0.0",
+    "tomlkit>=0.15.1",
 ]

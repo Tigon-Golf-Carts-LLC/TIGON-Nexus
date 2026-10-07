@@ -35,8 +35,10 @@ import {
   Rocket,
   Swords,
   Orbit,
-  FileCode2
+  FileCode2,
+  AudioLines
 } from "lucide-react";
+import NexusDock from "@/components/nexus/NexusDock";
 import NotificationBell from "./NotificationBell";
 import {
   Sidebar,
@@ -98,6 +100,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/dashboard">
                         <LayoutDashboard />
                         <span>Dashboard</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/nexus"}>
+                      <Link href="/nexus">
+                        <AudioLines />
+                        <span>NEXUS Assistant</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -381,6 +391,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
             {children}
           </div>
         </main>
+        <NexusDock />
       </div>
     </SidebarProvider>
   );

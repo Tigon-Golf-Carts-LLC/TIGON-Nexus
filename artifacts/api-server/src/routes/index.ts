@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import geoRouter from "./geo";
+import nexusRouter from "./nexus";
 import meRouter from "./me";
 import usersRouter from "./users";
 import platformCredentialsRouter from "./platformCredentials";
@@ -36,6 +37,7 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(geoRouter);
+router.use(nexusRouter);
 router.use(meRouter);
 router.use(usersRouter);
 router.use(platformCredentialsRouter);
