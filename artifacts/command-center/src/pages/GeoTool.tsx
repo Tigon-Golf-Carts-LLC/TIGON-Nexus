@@ -21,7 +21,7 @@ const MODE_HINTS: Record<string, string> = {
   llmstxt: "Generate or grade llms.txt", brands: "Brand mentions across sources",
   platforms: "ChatGPT, Perplexity, Gemini readiness", schema: "Structured data coverage",
   technical: "Rendering, speed, indexability", content: "E-E-A-T and answer-shaped content",
-  report: "Client-ready markdown report", "report-pdf": "Printable report for PDF",
+  report: "Client-ready markdown report", "report-pdf": "Charted PDF from measured evidence (direct Claude execution)",
   compare: "Benchmark versus competitors", proposal: "Scoped service proposal", prospect: "Prospect brief",
 };
 
@@ -85,7 +85,11 @@ export default function GeoTool() {
     `/geo ${selectedMode}${selectedMode === "report-pdf" ? "" : ` ${commandUrl}`}`;
   const startCommand = (selectedMode: string) => {
     if (!canRun || createRun.isPending) return;
-    if (!commandUrl || !providerOk) {
+    if (selectedMode === "report-pdf" && !config?.scriptExecutionAvailable) {
+      toast({ title: "Charted PDF unavailable", description: "An administrator must configure a valid direct Anthropic credential. Text-provider access alone cannot generate this PDF.", variant: "destructive" });
+      return;
+    }
+    if (!commandUrl || (selectedMode !== "report-pdf" && !providerOk)) {
       toast({ title: "Choose a website and an available AI provider first", variant: "destructive" });
       return;
     }
@@ -99,7 +103,7 @@ export default function GeoTool() {
     setConfirmOpen(false);
     setLastError(null);
     createRun.mutate(
-      { data: { ...runFilter, mode, provider, instructions: instructions.trim() || undefined, confirmCost: true, confirmExternalSearchCost: externalEnabled } },
+      { data: { ...runFilter, mode, provider: mode === "report-pdf" ? "claude" : provider, instructions: instructions.trim() || undefined, confirmCost: true, confirmExternalSearchCost: externalEnabled } },
       {
         onSuccess: (res) => {
           const run = toRun(res);
@@ -199,7 +203,7 @@ export default function GeoTool() {
                     <button
                       key={m}
                       type="button"
-                      disabled={!canRun || createRun.isPending || !providerOk}
+                      disabled={!canRun || createRun.isPending || (m !== "report-pdf" && !providerOk)}
                       onClick={() => startCommand(m)}
                       title={`Run ${commandFor(m)}`}
                       aria-label={`Run ${commandFor(m)}`}
@@ -255,10 +259,16 @@ export default function GeoTool() {
                     {!config.externalSearch.available && <strong className="mt-1 block">Unavailable: DataForSEO is not configured. No external search charges.</strong>}
                   </span>
                 </label>}
+                {mode === "report-pdf" && <p className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                  {config?.scriptExecutionAvailable
+                    ? "Charted PDF uses direct Anthropic hosted execution, not the selected text provider. Credential access and ReportLab availability are verified during the run; a configured key does not guarantee access."
+                    : "Charted PDF unavailable: an administrator must configure a valid direct Anthropic credential."}
+                  {" "}Charts show measured markup presence in fetched pages, not inferred GEO or AI citation scores. Assigned analysis skills and free-text instructions do not alter these measurements.
+                </p>}
                 <Button
                   className="w-full"
-                  disabled={createRun.isPending || !providerOk || !modes.includes(mode)}
-                  onClick={() => setConfirmOpen(true)}
+                  disabled={createRun.isPending || (mode !== "report-pdf" && !providerOk) || !modes.includes(mode)}
+                  onClick={() => startCommand(mode)}
                 >
                   <Play className="mr-2 h-4 w-4" />
                   {createRun.isPending ? "Running…" : `Run ${modeLabel(mode)}`}
@@ -317,9 +327,9 @@ export default function GeoTool() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         onConfirm={execute}
-        isScript={false}
-        provider={provider}
-        summary={`${commandFor(mode)} — ${modeLabel(mode)} on ${site?.domain ?? targetUrl} using ${PROVIDER_LABELS[provider]}. ${mode === "audit" ? "Full audit makes six AI requests: five parallel specialist reviews and one combined report. " : ""}${externalEnabled ? `External searches: up to ${config?.externalSearch?.maxQueries} queries, estimated $${config?.externalSearch?.estimatedCostUsd.toFixed(2)} additional DataForSEO charges, plus AI report charges. No automatic retries. Actual provider costs will be saved with the report.` : "No paid external searches."}`}
+        isScript={mode === "report-pdf"}
+        provider={mode === "report-pdf" ? "claude" : provider}
+        summary={`${commandFor(mode)} — ${modeLabel(mode)} on ${site?.domain ?? targetUrl} using ${mode === "report-pdf" ? "direct Anthropic hosted execution (requires ReportLab)" : PROVIDER_LABELS[provider]}. ${mode === "audit" ? "Full audit makes six AI requests: five parallel specialist reviews and one combined report. " : ""}${externalEnabled ? `External searches: up to ${config?.externalSearch?.maxQueries} queries, estimated $${config?.externalSearch?.estimatedCostUsd.toFixed(2)} additional DataForSEO charges, plus AI report charges. No automatic retries. Actual provider costs will be saved with the report.` : "No paid external searches."}`}
       />
     </div>
   );

@@ -1,5 +1,7 @@
 import bundle from "./geoBundle.json";
 import { brandState, parseBrand } from "./toolkitBrand";
+import pdfGenerator from "./geoPdfGenerator.json";
+import { GEO_PDF_ENTRY, geoPdfAdapter } from "./geoPdf";
 
 const supported = new Set(["scripts/fetch_page.py", "scripts/citability_scorer.py", "scripts/llmstxt_generator.py", "white-label/brand_config.py"]);
 const unsupported: Record<string, string> = {
@@ -9,6 +11,7 @@ const unsupported: Record<string, string> = {
 };
 
 export function toolkitSupport(key: string | null) {
+  if (key === GEO_PDF_ENTRY) return { status: "supported", reason: "Hosted charted PDF using measured page evidence only. Requires preinstalled ReportLab and a valid direct Anthropic credential." };
   if (!key) return { status: "unverified", reason: "Custom script: hosted execution only; network and additional packages are unavailable." };
   if (supported.has(key)) return { status: "supported", reason: key.startsWith("scripts/") ? "Snapshot adapter: sampled public pages only; no live sandbox network. Requires preinstalled requests, bs4 and lxml." : "Hosted config loader: saved agency overrides, or bundled example when none is saved." };
   return { status: "unsupported", reason: unsupported[key] ?? "Not an executable toolkit entry point." };
@@ -21,6 +24,7 @@ export function toolkitPackage(key: string, brand = brandState()) {
   if (support.status !== "supported") throw new Error(support.reason);
   const validated = brand.source === "agency" ? brandState(parseBrand(brand.configJson)) : brandState();
   const files = bundle.filter((f) => f.path === "LICENSE" || f.path.startsWith("scripts/") || f.path.startsWith("white-label/") || f.path.startsWith("templates/"));
+  if (key === GEO_PDF_ENTRY) files.push(pdfGenerator, { path: "scripts/nexus_pdf_adapter.py", content: geoPdfAdapter });
   if (validated.source === "agency") files.push({ path: "white-label/brand.json", content: validated.configJson });
   return { entry: key, files, brand: {
     source: validated.source, revision: validated.revision,
@@ -44,7 +48,8 @@ for item in package["files"]:
 entry = package["entry"]
 sys.path.insert(0, str(root / pathlib.Path(entry).parent))
 misses = []
-if entry.startswith("scripts/"):
+is_pdf = entry == "scripts/generate_pdf_report.py"
+if entry.startswith("scripts/") and not is_pdf:
     import requests
     import bs4, lxml
     from urllib.parse import urldefrag
@@ -72,7 +77,13 @@ if not config_path.is_file():
     raise RuntimeError("Packaged brand configuration is missing")
 brand = brand_module["load_brand"](str(config_path))
 origin = evidence.get("origin")
-if entry.endswith("/fetch_page.py"):
+out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/mnt/data/nexus-output")
+out.mkdir(parents=True, exist_ok=True)
+if is_pdf:
+    adapter = runpy.run_path(str(root / "scripts/nexus_pdf_adapter.py"))
+    result = adapter["generate_measured_report"](evidence, out / "GEO-REPORT.pdf", module, brand)
+    (out / "report-input.json").write_text(json.dumps(evidence, indent=2))
+elif entry.endswith("/fetch_page.py"):
     result = {"page": module["fetch_page"](origin),
               "robots": module["fetch_robots_txt"](origin),
               "llms": module["fetch_llms_txt"](origin),
@@ -85,7 +96,7 @@ else:
     result = brand
 if isinstance(result, dict) and result.get("error"):
     raise RuntimeError(result["error"])
-if entry.startswith("scripts/") and evidence["origin"] not in evidence["snapshots"]:
+if entry.startswith("scripts/") and not is_pdf and evidence["origin"] not in evidence["snapshots"]:
     raise RuntimeError("Homepage unavailable; cannot execute utility against live evidence")
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/mnt/data/nexus-output")
 out.mkdir(parents=True, exist_ok=True)
@@ -106,7 +117,7 @@ if entry.endswith("/llmstxt_generator.py") and package["brand"]["source"] == "ag
             result["generation"][key] += attribution
 payload = {"utility": entry, "result": result, "unavailable_urls": sorted(set(misses)),
            "brand_config": package["brand"],
-           "limitations": ["Sampled snapshot, not a complete crawl. Redirect history is not reproduced.", "Generated llms contact details are upstream placeholders: review before publishing."]}
+           "limitations": evidence["limitations"] if is_pdf else ["Sampled snapshot, not a complete crawl. Redirect history is not reproduced.", "Generated llms contact details are upstream placeholders: review before publishing."]}
 if entry == "white-label/brand_config.py":
     payload["brand_config"] = package["brand"]
     payload["limitations"] = ["Merged brand configuration. The HTML report demonstrates the saved branding; no site analysis is performed by this loader."]

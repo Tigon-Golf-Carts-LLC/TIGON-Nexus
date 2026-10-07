@@ -6,6 +6,7 @@ import { logger } from "./logger";
 import { toolkitPackage, toolkitRunner } from "./geoToolkit";
 import { readToolkitBrand } from "./nexusSkills";
 import { saveGeoOutput, deleteGeoOutput, type GeoOutput } from "./geoOutputs";
+import { GEO_PDF_ENTRY, geoPdfInput } from "./geoPdf";
 
 export type GeoProvider = "claude" | "openai" | "gemini";
 
@@ -47,9 +48,14 @@ export async function generateGeoText(provider: GeoProvider, prompt: string) {
 export type ScriptResult = { report: string; commands: { stdout: string; stderr: string; returnCode: number }[]; outputs: GeoOutput[] };
 
 export async function executeHostedSkill(filename: string, source: string, evidence: unknown, instructions: string, bundledKey?: string | null): Promise<ScriptResult> {
+  if (bundledKey === GEO_PDF_ENTRY) {
+    const input = geoPdfInput.parse(evidence);
+    if (!input.pages.some((p) => p.available)) throw new Error("Charted PDF unavailable: no pages were successfully measured.");
+    evidence = input;
+  }
   const pkg = bundledKey ? toolkitPackage(bundledKey, await readToolkitBrand()) : null;
   if (pkg) { filename = "nexus-runner.py"; source = toolkitRunner; }
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Direct Anthropic API key is required for hosted execution");
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Hosted execution unavailable: a valid direct ANTHROPIC_API_KEY is required. AI text-provider credentials cannot be used for this PDF or script execution.");
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, baseURL: "https://api.anthropic.com", timeout: 240000, maxRetries: 2 });
   const uploaded: string[] = [];
   const generated = new Set<string>();
@@ -60,8 +66,8 @@ export async function executeHostedSkill(filename: string, source: string, evide
     // can otherwise obscure an invalid key with a misleading 404 response.
     try { await client.models.list({ limit: 1 }); }
     catch (error) {
-      if (error instanceof Anthropic.APIError && error.status === 401) {
-        throw new Error("Anthropic rejected the direct API key. Replace ANTHROPIC_API_KEY with a valid Anthropic Console key to enable script execution.");
+      if (error instanceof Anthropic.APIError && (error.status === 401 || error.status === 403)) {
+        throw new Error("Hosted execution unavailable: Anthropic rejected the direct credential or its permissions. An administrator must configure a valid Anthropic Console key with hosted execution access. No PDF was generated.");
       }
       throw error;
     }
@@ -144,10 +150,15 @@ export async function executeHostedSkill(filename: string, source: string, evide
           if (size > 10_000_000 || size > meta.size_bytes) { await reader.cancel(); throw new Error("Hosted output exceeds declared size"); }
           chunks.push(chunk.value);
         }
-        outputs.push(await saveGeoOutput(meta.filename, Buffer.concat(chunks)));
+        const bytes = Buffer.concat(chunks);
+        if (pkg?.entry === GEO_PDF_ENTRY && meta.filename === "GEO-REPORT.pdf" &&
+            (bytes.length < 100 || !bytes.subarray(0, 5).equals(Buffer.from("%PDF-")) || !bytes.subarray(-1024).includes(Buffer.from("%%EOF")))) {
+          throw new Error("Hosted execution did not return a valid PDF file.");
+        }
+        outputs.push(await saveGeoOutput(meta.filename, bytes));
       }
       if (pkg) {
-        const required = ["result.json", "LICENSE.txt", "report.html", ...(pkg.entry.endsWith("llmstxt_generator.py") ? ["llms.txt", "llms-full.txt"] : []),
+        const required = ["result.json", "LICENSE.txt", "report.html", ...(pkg.entry === GEO_PDF_ENTRY ? ["GEO-REPORT.pdf", "report-input.json"] : []), ...(pkg.entry.endsWith("llmstxt_generator.py") ? ["llms.txt", "llms-full.txt"] : []),
           ...(pkg.entry === "white-label/brand_config.py" ? ["brand.json"] : [])];
         if (required.some((name) => !outputs.some((f) => f.name === name))) throw new Error("Hosted execution did not return all required toolkit output files.");
       }

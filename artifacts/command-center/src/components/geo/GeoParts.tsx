@@ -141,13 +141,13 @@ export function ReportPanel({ run, domain }: { run: GeoRun; domain: string | nul
             </Button>
             <Button
               size="sm"
-              variant={run.mode === "report-pdf" ? "default" : "outline"}
+              variant="outline"
               onClick={() => {
                 if (!printReport(title, run.report ?? ""))
                   toast({ title: "Pop-up blocked", description: "Allow pop-ups to print this report to PDF.", variant: "destructive" });
               }}
             >
-              <Printer className="mr-1.5 h-3.5 w-3.5" />Print / PDF
+              <Printer className="mr-1.5 h-3.5 w-3.5" />Print text
             </Button>
           </div>
         )}

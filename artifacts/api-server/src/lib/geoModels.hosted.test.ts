@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
+    static APIError = class extends Error { constructor(public status: number) { super("Provider error"); } };
     models = { list: mocks.models };
     beta = { files: { upload: mocks.upload, delete: mocks.remove, retrieveMetadata: mocks.metadata, download: mocks.download }, messages: { create: mocks.create } };
   },
@@ -15,6 +16,13 @@ vi.mock("./nexusSkills", () => ({ readToolkitBrand: mocks.brand }));
 vi.mock("@workspace/integrations-anthropic-ai", () => ({ anthropic: {} }));
 import { executeHostedSkill } from "./geoModels";
 import { brandState } from "./toolkitBrand";
+import Anthropic from "@anthropic-ai/sdk";
+import { GEO_PDF_ENTRY } from "./geoPdf";
+const pdfInput = {
+  origin: "https://example.com", brand: "Example", measuredAt: "2026-10-07T00:00:00.000Z",
+  pages: [{ url: "https://example.com", available: true, title: true, description: false, canonical: false, schema: false }],
+  limitations: ["Sample only"],
+};
 
 const success = (stdout = "NEXUS_TOOLKIT_COMPLETED", returnCode = 0) => ({
   stop_reason: "end_turn",
@@ -97,5 +105,37 @@ describe("hosted toolkit execution and durable outputs", () => {
     const result = await executeHostedSkill("fetch_page.py", "", {}, "", "scripts/fetch_page.py");
     expect(mocks.create.mock.calls[1][0].container).toBe("container-1");
     expect(result.outputs).toHaveLength(3);
+  });
+  it("shows direct authentication as unavailable without uploading or falling back", async () => {
+    mocks.models.mockRejectedValue(new (Anthropic.APIError as any)(401));
+    await expect(executeHostedSkill("", "", pdfInput, "", GEO_PDF_ENTRY)).rejects.toThrow("Hosted execution unavailable");
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+  it("rejects unmeasured and invalid PDF inputs before provider calls", async () => {
+    await expect(executeHostedSkill("", "", { ...pdfInput, pages: [] }, "", GEO_PDF_ENTRY)).rejects.toThrow();
+    await expect(executeHostedSkill("", "", { ...pdfInput, pages: [{ ...pdfInput.pages[0], available: false }] }, "", GEO_PDF_ENTRY)).rejects.toThrow("no pages");
+    expect(mocks.models).not.toHaveBeenCalled();
+  });
+  it("does not accept Markdown-only success as a charted PDF", async () => {
+    await expect(executeHostedSkill("", "", pdfInput, "", GEO_PDF_ENTRY)).rejects.toThrow("all required");
+    expect(mocks.deleteOutput).toHaveBeenCalledTimes(3);
+  });
+  it("requires real PDF bytes and persists all outputs before provider cleanup", async () => {
+    const result = success();
+    const files = result.content[1] as any;
+    files.content.content.push({ file_id: "pdf" }, { file_id: "input" });
+    mocks.create.mockResolvedValue(result);
+    const bytes = Buffer.from("%PDF-1.4\n" + "x".repeat(100) + "\n%%EOF");
+    mocks.metadata.mockImplementation(async (id) => ({
+      filename: ({ pdf: "GEO-REPORT.pdf", input: "report-input.json", "generated-result": "result.json", "generated-license": "LICENSE.txt", "generated-report": "report.html" } as Record<string, string>)[id],
+      size_bytes: id === "pdf" ? bytes.length : 2,
+    }));
+    mocks.download.mockImplementation(async (id) => new Response(id === "pdf" ? bytes : "{}"));
+    expect((await executeHostedSkill("", "", pdfInput, "", GEO_PDF_ENTRY)).outputs).toHaveLength(5);
+    expect(mocks.deleteOutput).not.toHaveBeenCalled();
+    mocks.download.mockImplementation(async () => new Response("{}"));
+    await expect(executeHostedSkill("", "", pdfInput, "", GEO_PDF_ENTRY)).rejects.toThrow("valid PDF");
+    expect(mocks.deleteOutput).toHaveBeenCalledTimes(3);
   });
 });
