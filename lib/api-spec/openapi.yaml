@@ -48,6 +48,20 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /nexus/voices/retry:
+    post:
+      operationId: retryNexusVoiceSetup
+      summary: Retry local model setup (administrator only, single flight)
+      responses:
+        "202":
+          description: Setup started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusLocalSetup" }
+        "403":
+          description: Administrator required
+        "409":
+          description: Setup already running
   /nexus/voices:
     get:
       operationId: getNexusVoices
@@ -4068,10 +4082,30 @@ components:
         id: { type: string }
         name: { type: string }
         available: { type: boolean }
+    NexusLocalSetup:
+      type: object
+      required: [state, completed, total, updatedAt, error, models]
+      properties:
+        state: { type: string, enum: [idle, running, ready, failed] }
+        completed: { type: integer }
+        total: { type: integer }
+        updatedAt: { type: string }
+        error: { type: [string, "null"] }
+        models:
+          type: array
+          items: { $ref: "#/components/schemas/NexusLocalModelState" }
+    NexusLocalModelState:
+      type: object
+      required: [id, state]
+      properties:
+        id: { type: string }
+        state: { type: string, enum: [idle, downloading, verifying, ready, failed] }
     NexusVoiceCatalog:
       type: object
-      required: [local, elevenlabs, models, elevenLabsError]
+      required: [local, elevenlabs, models, elevenLabsError, localSetup, canRetryLocalSetup]
       properties:
+        localSetup: { $ref: "#/components/schemas/NexusLocalSetup" }
+        canRetryLocalSetup: { type: boolean }
         local:
           type: array
           items: { $ref: "#/components/schemas/NexusVoiceOption" }

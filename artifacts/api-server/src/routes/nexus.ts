@@ -10,7 +10,6 @@ void startLocalModel();
 import { canApprove, isStale, nexusReply, validateWav, type NexusAction, type NexusMessage, type Proposal } from "../lib/nexusPolicy";
 
 const router = Router();
-import { initializeSpeech, speechAvailable, speakLocal, voiceDir, localVoices, localVoiceAvailable } from "../lib/nexusSpeech";
 import { elevenLabsCatalog, speakElevenLabs } from "../lib/nexusElevenLabs";
 import { SynthesizeNexusSpeechBody, UpdateNexusSpeechQuotaBody } from "@workspace/api-zod";
 import { join } from "node:path";
@@ -21,32 +20,13 @@ router.use("/nexus", requireAuth);
 router.use("/nexus", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 router.get("/nexus/openclaw-status", async (req, res) => {
   if (req.userRole !== "admin") return res.json({ ready: false, adminRequired: true });
+import { initializeSpeech, speechAvailable, speakLocal, voiceDir, localVoices, localVoiceAvailable, localSetupStatus } from "../lib/nexusSpeech";
+import { SynthesizeNexusSpeechBody, GetNexusVoicesResponse } from "@workspace/api-zod";
   const origin = typeof req.query.origin === "string" ? req.query.origin : `https://${req.headers.host}`;
   try {
     const parsed = new URL(origin);
-    if (!["https:", "http:"].includes(parsed.protocol) || parsed.origin !== origin) return res.status(400).json({ error: "Invalid console origin." });
-  } catch { return res.status(400).json({ error: "Invalid console origin." }); }
-  await startOpenclaw(origin);
-  return res.json({ ready: await openclawReady(), adminRequired: false, setupRequired: !openclawInstalled() });
-});
-router.get("/nexus/openclaw-authorize", (req, res) => {
-  if (req.userRole !== "admin") return res.status(403).json({ error: "OpenClaw administration is restricted to administrators." });
-  return res.json({ identity: String(req.userId) });
-});
-router.use("/nexus/openclaw", (req, res, next) => {
-  if (req.userRole !== "admin") return res.status(403).json({ error: "Administrator permission required." });
-  req.headers["x-forwarded-user"] = String(req.userId);
-  req.headers["x-openclaw-scopes"] = "operator.read,operator.write";
-  req.headers["x-forwarded-proto"] = "https";
-  req.headers["x-forwarded-host"] = req.headers.host ?? "";
-  delete req.headers.authorization;
-  return openclawProxy(req, res, next);
-});
-router.get("/nexus/speech-model", (_req, res) => {
-  if (!speechAvailable()) return res.status(503).json({ error: "Local speech models are still downloading." });
-  return res.sendFile(join(voiceDir, "model.tar.gz"), { dotfiles: "allow" });
-});
-router.get("/nexus/voices", async (_req, res) => {
+
+  const setup = () => ({ localSetup: localSetupStatus(), canRetryLocalSetup: req.userRole === "admin" });
   const local = localVoices.map(v => ({ ...v, available: localVoiceAvailable(v.id) }));
   try {
     const catalog = await elevenLabsCatalog();
@@ -75,7 +55,7 @@ router.post("/nexus/speech", async (req, res) => {
     if (provider === "elevenlabs" && (!voiceId || !modelId)) throw new HttpError(400, "Select an ElevenLabs voice and model.");
     const localId = voiceId ?? "en_US-ljspeech-medium";
     if (provider !== "elevenlabs" && !localVoices.some(v => v.id === localId)) throw new HttpError(400, "Unknown local voice.");
-    if (provider !== "elevenlabs" && !localVoiceAvailable(localId)) throw new HttpError(503, "The selected local voice is still downloading or unavailable.");
+    if (provider !== "elevenlabs" && !localVoiceAvailable(localId)) throw new HttpError(503, localSetupStatus().error ?? "The selected local voice is not ready. Check voice settings for setup progress.");
     limited(req);
     active++;
     try {
@@ -88,6 +68,7 @@ router.post("/nexus/speech", async (req, res) => {
     } finally { active--; }
   } catch (e) { errorResponse(req, res, e); }
 });
+class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 const uuid = z.string().uuid();
 const traffic = new Map<number, { count: number; reset: number }>();
@@ -153,14 +134,14 @@ router.get("/nexus/status", async (req, res) => {
 });
 router.get("/nexus/conversations", async (req, res) => {
   try {
-    const result = await pool.query("SELECT id,title,updated_at FROM nexus_conversations WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 100", [req.userId]);
+    const result = await pool.query("SELECT * FROM nexus_conversations WHERE id=$1 AND user_id=$2", [uuid.parse(req.params.id), req.userId]);
     res.json(result.rows.map(r => ({ id: r.id, title: r.title, updatedAt: r.updated_at.toISOString() })));
   } catch (e) { errorResponse(req, res, e); }
 });
 router.post("/nexus/conversations", async (req, res) => {
   try {
     const { title } = z.object({ title: z.string().trim().min(1).max(120).optional() }).parse(req.body);
-    const result = await pool.query("INSERT INTO nexus_conversations(id,user_id,title) VALUES($1,$2,$3) RETURNING *", [randomUUID(), req.userId, title ?? "New conversation"]);
+    const result = await pool.query("SELECT * FROM nexus_conversations WHERE id=$1 AND user_id=$2", [uuid.parse(req.params.id), req.userId]);
     res.status(201).json(view(result.rows[0]));
   } catch (e) { errorResponse(req, res, e); }
 });

@@ -87,7 +87,10 @@ export interface NexusVoiceOption {
   available: boolean;
 }
 
+export type NexusLocalSetupState = typeof NexusLocalSetupState[keyof typeof NexusLocalSetupState];
 export interface NexusVoiceCatalog {
+  localSetup: NexusLocalSetup;
+  canRetryLocalSetup: boolean;
   local: NexusVoiceOption[];
   elevenlabs: NexusVoiceOption[];
   models: NexusVoiceOption[];
@@ -3788,3 +3791,35 @@ export type DeleteReplitProject200 = {
   ok: boolean;
 };
 
+
+export type NexusLocalModelStateState = typeof NexusLocalModelStateState[keyof typeof NexusLocalModelStateState];
+
+export const NexusLocalModelStateState = {
+  idle: 'idle',
+  downloading: 'downloading',
+  verifying: 'verifying',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+export const NexusLocalSetupState = {
+  idle: 'idle',
+  running: 'running',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+export interface NexusLocalModelState {
+  id: string;
+  state: NexusLocalModelStateState;
+}
+
+export interface NexusLocalSetup {
+  state: NexusLocalSetupState;
+  completed: number;
+  total: number;
+  updatedAt: string;
+  /** @nullable */
+  error: string | null;
+  models: NexusLocalModelState[];
+}

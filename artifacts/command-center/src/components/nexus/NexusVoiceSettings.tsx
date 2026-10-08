@@ -7,6 +7,8 @@ import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import NexusSpeechUsage from "./NexusSpeechUsage";
+import { nexusFetch } from "@/lib/nexus";
+import { useMutation } from "@tanstack/react-query";
 
 const SAMPLE = "Hello. I am Nexus. This is a sample of my selected voice.";
 const sel = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm";
@@ -16,6 +18,10 @@ export default function NexusVoiceSettings() {
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   const voices = useNexusVoices();
+  const retry = useMutation({
+    mutationFn: () => nexusFetch("/voices/retry", { method: "POST" }),
+    onSettled: () => { void voices.refetch(); },
+  });
   const confirm = usePaidConfirm();
   const [status, setStatus] = useState<"idle" | "confirming" | "loading" | "playing" | "blocked" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -110,6 +116,20 @@ export default function NexusVoiceSettings() {
           {!cat.local.some(v => v.id === prefs.localVoiceId) && <option value={prefs.localVoiceId}>{prefs.localVoiceId} (not installed)</option>}
           {cat.local.map(v => <option key={v.id} value={v.id}>{v.name}{v.available ? "" : " (not ready)"}</option>)}
         </select>
+        <div className="space-y-2 pt-2" data-testid="local-voice-setup">
+          <p role="status" className="text-sm">Local setup: {cat.localSetup.state} · {cat.localSetup.completed}/{cat.localSetup.total} models verified</p>
+          <ul className="text-xs text-muted-foreground">
+            {cat.localSetup.models.map(model => <li key={model.id}>{model.id === "recognition" ? "Speech recognition" : cat.local.find(v => v.id === model.id)?.name ?? model.id}: {model.state}</li>)}
+          </ul>
+          {cat.localSetup.error && <p role="alert" className="text-sm text-destructive">{cat.localSetup.error}</p>}
+          {cat.localSetup.state !== "ready" && (cat.canRetryLocalSetup
+            ? <Button variant="outline" disabled={retry.isPending || cat.localSetup.state === "running"} onClick={() => retry.mutate()} data-testid="retry-local-voice">
+                {retry.isPending || cat.localSetup.state === "running" ? "Setup in progress…" : "Retry local setup"}
+              </Button>
+            : <p className="text-xs text-muted-foreground">Only an administrator can retry local setup.</p>)}
+          {retry.isError && <p role="alert" className="text-sm text-destructive">{retry.error.message}</p>}
+          <p className="text-xs text-muted-foreground">Retry keeps verified working models. Local setup never switches to a paid provider.</p>
+        </div>
       </div>}
       {cat && prefs.provider === "elevenlabs" && <div className="space-y-3">
         {cat.elevenLabsError && <p role="alert" className="text-sm text-destructive">ElevenLabs: {cat.elevenLabsError}</p>}

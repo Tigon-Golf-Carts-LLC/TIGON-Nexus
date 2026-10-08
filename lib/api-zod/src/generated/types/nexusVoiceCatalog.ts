@@ -5,9 +5,12 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { NexusLocalSetup } from './nexusLocalSetup';
 import type { NexusVoiceOption } from './nexusVoiceOption';
 
 export interface NexusVoiceCatalog {
+  localSetup: NexusLocalSetup;
+  canRetryLocalSetup: boolean;
   local: NexusVoiceOption[];
   elevenlabs: NexusVoiceOption[];
   models: NexusVoiceOption[];

@@ -9,7 +9,8 @@ export type { NexusVoiceCatalog, NexusVoiceOption } from "@workspace/api-client-
 type SpeechResult = NexusSpeechResponse;
 
 export function useNexusVoices() {
-  return useQuery({ queryKey: ["nexus", "voices"], queryFn: () => nexusFetch<NexusVoiceCatalog>("/voices"), staleTime: 60_000 });
+  return useQuery({ queryKey: ["nexus", "voices"], queryFn: () => nexusFetch<NexusVoiceCatalog>("/voices"), staleTime: 0,
+    refetchInterval: query => query.state.data?.localSetup.state === "running" ? 2000 : 15000 });
 }
 
 /** Validates the saved selection; returns an error message instead of guessing a fallback voice. */
@@ -18,7 +19,7 @@ export function speechProblem(prefs: VoicePrefs, catalog: NexusVoiceCatalog | un
   if (prefs.provider === "local") {
     const v = catalog.local.find(x => x.id === prefs.localVoiceId);
     if (!v) return `Local voice "${prefs.localVoiceId}" is not installed on this server.`;
-    if (!v.available) return `Local voice model "${v.name}" is not ready on this server yet.`;
+    if (!v.available) return catalog.localSetup.error ?? `Local voice model "${v.name}" is not ready on this server yet.`;
     return null;
   }
   if (catalog.elevenLabsError) return `ElevenLabs error: ${catalog.elevenLabsError}`;
