@@ -825,7 +825,7 @@ function Composer({
 
           {/* Platform selector */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-y-2">
               <Label>Platforms</Label>
               <Button size="sm" variant="outline" onClick={onAiAssist} disabled={aiLoading}>
                 <Sparkles className="h-3.5 w-3.5 mr-1.5" />
@@ -856,7 +856,7 @@ function Composer({
 
           {/* Content tabs: Base + per-platform overrides */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-y-2">
               <Label>Content</Label>
               {charLimit && (
                 <span className={`text-xs ${charCount > charLimit ? "text-destructive" : "text-muted-foreground"}`}>
@@ -990,7 +990,7 @@ function Composer({
           {media.length > 0 && (
             <div className="space-y-2">
               <Label>Media</Label>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {media.slice(0, 8).map((m) => (
                   <button
                     key={m.id}
@@ -1021,7 +1021,7 @@ function Composer({
         </div>
 
         {/* Footer actions */}
-        <div className="flex items-center justify-between gap-2 pt-4 border-t">
+        <div className="flex flex-wrap items-center justify-between gap-y-2 gap-2 pt-4 border-t">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={onSaveDraft} disabled={saving}>

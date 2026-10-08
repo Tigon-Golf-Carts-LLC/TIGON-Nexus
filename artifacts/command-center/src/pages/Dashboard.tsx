@@ -132,7 +132,7 @@ export default function Dashboard() {
         </Card>
       )}
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Portfolio Overview</h1>
       </div>
 
@@ -200,7 +200,7 @@ export default function Dashboard() {
             {isLoadingMovers ? <Skeleton className="h-32 w-full" /> : (
               <div className="space-y-4">
                 {movers?.gainers?.map(site => (
-                  <div key={site.websiteId} className="flex items-center justify-between">
+                  <div key={site.websiteId} className="flex flex-wrap items-center justify-between gap-y-2">
                     <div>
                       <Link href={websitePath(site.websiteId, site.domain)} className="font-medium hover:underline">
                         {site.domain}
@@ -228,7 +228,7 @@ export default function Dashboard() {
             {isLoadingMovers ? <Skeleton className="h-32 w-full" /> : (
               <div className="space-y-4">
                 {movers?.losers?.map(site => (
-                  <div key={site.websiteId} className="flex items-center justify-between">
+                  <div key={site.websiteId} className="flex flex-wrap items-center justify-between gap-y-2">
                     <div>
                       <Link href={websitePath(site.websiteId, site.domain)} className="font-medium hover:underline">
                         {site.domain}
@@ -249,7 +249,7 @@ export default function Dashboard() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-y-2">
             <CardTitle>Fleet Directory</CardTitle>
             <div className="flex items-center gap-2">
               <Button
@@ -291,7 +291,7 @@ export default function Dashboard() {
                   placeholder="Search domains..." 
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="pl-8 h-9 w-[200px] lg:w-[300px]"
+                  className="pl-8 h-9 w-full sm:w-[200px] lg:w-[300px]"
                 />
               </div>
             </div>
@@ -314,7 +314,7 @@ export default function Dashboard() {
               </TableHeader>
               <TableBody>
                 {isLoadingWebsites ? (
-                  <TableRow><TableCell colSpan={8} className="text-center py-8"><Skeleton className="h-8 w-[200px] mx-auto" /></TableCell></TableRow>
+                  <TableRow><TableCell colSpan={8} className="text-center py-8"><Skeleton className="h-8 w-full sm:w-[200px] mx-auto" /></TableCell></TableRow>
                 ) : websites.length === 0 ? (
                   <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No websites found.</TableCell></TableRow>
                 ) : (

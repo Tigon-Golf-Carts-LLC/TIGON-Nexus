@@ -127,8 +127,8 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
 
   return (
     <Card className="border-primary/20 bg-primary/5">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <div className="space-y-1">
+      <CardHeader className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-start lg:justify-between pb-2">
+        <div className="min-w-0 space-y-1">
           <CardTitle className="text-xl flex items-center gap-2">
             <Bot className="h-6 w-6 text-primary" />
             AI Intelligence
@@ -160,7 +160,7 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 lg:shrink-0">
           {filter === "active" && insights && insights.length > 0 && (
             <Button
               variant="outline"
@@ -223,9 +223,9 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
             {insights.map(insight => (
               <Card key={insight.id} className="bg-card border-border overflow-hidden">
                 <div className="p-4 flex flex-col md:flex-row gap-4 justify-between">
-                  <div className="space-y-2 flex-1">
+                  <div className="min-w-0 space-y-2 flex-1 [overflow-wrap:anywhere]">
                     <div className="flex items-start gap-2">
-                      <div className="mt-1 bg-background p-1.5 rounded-md border">
+                      <div className="mt-1 shrink-0 bg-background p-1.5 rounded-md border">
                         {getCategoryIcon(insight.category)}
                       </div>
                       <div>
@@ -274,7 +274,7 @@ export function AiInsights({ scope, websiteId }: AiInsightsProps) {
                     )}
                   </div>
                   
-                  <div className="flex flex-row md:flex-col gap-2 shrink-0 md:border-l md:pl-4 justify-start">
+                  <div className="flex flex-col gap-2 shrink-0 md:border-l md:pl-4 justify-start">
                     {filter === "active" && (
                       <>
                         <Button size="sm" variant="default" className="w-full" onClick={() => handleStatusUpdate(insight.id, "done")}>

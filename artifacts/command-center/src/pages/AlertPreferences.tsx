@@ -121,7 +121,7 @@ export default function AlertPreferences() {
             { key: "channelEmail" as const, label: "Email (simulated)", desc: "Record an email delivery per alert." },
             { key: "channelSlack" as const, label: "Slack (simulated)", desc: "Record a Slack delivery (requires admin webhook)." },
           ].map((ch) => (
-            <div key={ch.key} className="flex items-center justify-between rounded-md border p-4">
+            <div key={ch.key} className="flex flex-wrap items-center justify-between gap-y-2 rounded-md border p-4">
               <div>
                 <Label className="font-medium">{ch.label}</Label>
                 <p className="text-sm text-muted-foreground">{ch.desc}</p>
@@ -138,7 +138,7 @@ export default function AlertPreferences() {
           <CardDescription>Filter the volume of alerts you receive.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between rounded-md border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 rounded-md border p-4">
             <div>
               <Label className="font-medium">Minimum severity</Label>
               <p className="text-sm text-muted-foreground">Only deliver alerts at or above this severity.</p>
@@ -155,7 +155,7 @@ export default function AlertPreferences() {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex items-center justify-between rounded-md border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 rounded-md border p-4">
             <div>
               <Label className="font-medium">Starred sites only</Label>
               <p className="text-sm text-muted-foreground">Only deliver alerts for starred websites.</p>

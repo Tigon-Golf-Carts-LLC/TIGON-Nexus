@@ -218,7 +218,7 @@ function SkillSheet({
               <AssignmentEditor config={config} value={skill.assignments} disabled={!isAdmin || update.isPending} onChange={(a) => patch({ assignments: a })} />
             </div>
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-y-2">
                 <Label>Content</Label>
                 <Button size="sm" variant="ghost" onClick={() => downloadText(skill.filename || `skill-${skill.id}.txt`, skill.content, "text/plain")}>
                   <Download className="mr-1.5 h-3.5 w-3.5" />Download
@@ -280,7 +280,7 @@ function Workbench({ skills, config, isAdmin }: { skills: NexusSkill[]; config: 
 
   return (
     <section className="rounded-md border border-border bg-card">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-y-2 border-b border-border px-4 py-3">
         <div>
           <h2 className="text-sm font-semibold">Workbench</h2>
           <p className="text-xs text-muted-foreground">Run one enabled instruction or script against a website.</p>
@@ -431,7 +431,7 @@ export default function Skills() {
         {skillsQ.isLoading ? (
           <div className="space-y-2 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
         ) : skillsQ.isError ? (
-          <div className="flex items-center justify-between px-4 py-4 text-sm text-destructive">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-4 text-sm text-destructive">
             <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4" />Could not load skills: {errorMessage(skillsQ.error)}</span>
             <Button size="sm" variant="outline" onClick={() => skillsQ.refetch()}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />Retry</Button>
           </div>

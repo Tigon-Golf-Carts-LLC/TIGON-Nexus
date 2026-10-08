@@ -166,7 +166,7 @@ export default function GeoTool() {
       </header>
 
       {(configQ.isError || websitesQ.isError) && (
-        <div className="flex items-center justify-between gap-3 rounded border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div className="flex flex-wrap items-center justify-between gap-y-2 gap-3 rounded border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           <span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4" />
             {configQ.isError ? `GEO configuration unavailable: ${errorMessage(configQ.error)}` : "Could not load websites."}
           </span>
@@ -296,7 +296,7 @@ export default function GeoTool() {
                     <Skeleton className="h-5 w-1/2" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /><Skeleton className="h-40 w-full" />
                   </div>
                 ) : runsQ.isError ? (
-                  <div className="flex items-center justify-between rounded border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                  <div className="flex flex-wrap items-center justify-between gap-y-2 rounded border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                     <span>Could not load run history: {errorMessage(runsQ.error)}</span>
                     <Button size="sm" variant="outline" onClick={() => runsQ.refetch()}>Retry</Button>
                   </div>

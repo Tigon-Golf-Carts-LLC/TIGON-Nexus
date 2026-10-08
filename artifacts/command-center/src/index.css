@@ -184,3 +184,71 @@
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/*
+ * Mobile layout system (see docs/mobile-layout-audit.md).
+ * Explicit responsive rules — no global overflow hiding.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (max-width: 767px) {
+  /* Intrinsic table/text widths must not expand grid tracks or flex children. */
+  .app-page .grid > *,
+  .app-page [role="tabpanel"],
+  .app-page .flex-1 {
+    min-width: 0;
+  }
+  /* iOS zooms on focus when inputs are < 16px; keep native fields readable. */
+  .app-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .app-page select,
+  .app-page textarea,
+  [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  [role="dialog"] select,
+  [role="dialog"] textarea {
+    font-size: 16px;
+  }
+
+  /* Page titles scale down so actions fit beside or below them. */
+  .app-page h1 {
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Tables scroll inside their own container; cells don't crush. */
+  [data-table-scroll] > table {
+    min-width: 640px;
+  }
+  [data-table-scroll] th,
+  [data-table-scroll] td {
+    white-space: nowrap;
+  }
+
+  /* Charts must shrink with the card, including narrow phone gutters. */
+  .app-page .recharts-responsive-container {
+    min-width: 0;
+  }
+
+  /* Tap targets for compact shadcn buttons. */
+  .app-page button:not([role="checkbox"]):not([role="switch"]):not([role="radio"]),
+  [role="dialog"] button:not([role="checkbox"]):not([role="switch"]):not([role="radio"]) {
+    min-height: 2.5rem;
+  }
+
+  /* Dialog footers stack full-width actions. */
+  [role="dialog"] .flex-row.justify-end,
+  [role="alertdialog"] .flex-row.justify-end {
+    flex-wrap: wrap;
+  }
+}
+
+/* NEXUS composer sits above the iOS home indicator and keyboard. */
+.nx-composer {
+  margin-bottom: env(safe-area-inset-bottom);
+  scroll-margin-bottom: 1rem;
+}
+@media (max-width: 767px) {
+  .nx-composer textarea { font-size: 16px; }
+}

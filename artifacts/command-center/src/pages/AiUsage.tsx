@@ -102,7 +102,7 @@ export default function AiUsage() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-y-2">
             <div>
               <CardTitle>Recent Runs</CardTitle>
               <CardDescription>Detailed log of recent LLM invocations.</CardDescription>

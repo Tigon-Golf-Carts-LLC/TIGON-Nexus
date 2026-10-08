@@ -179,7 +179,7 @@ function CompletedWorkTable({ rows }: { rows: CompletedWorkItem[] }) {
         <TableHeader>
           <TableRow>
             <SortableHeader
-              className="w-[150px]"
+              className="w-full sm:w-[150px]"
               label="Completed"
               sortKey="completed"
               activeKey={sortKey}
@@ -598,7 +598,7 @@ function PerformanceTab() {
                 {data.statusBreakdown.map((s) => (
                   <div
                     key={s.status}
-                    className="flex items-center justify-between text-sm"
+                    className="flex flex-wrap items-center justify-between gap-y-2 text-sm"
                   >
                     <span className="capitalize text-muted-foreground">
                       {s.status}
@@ -1322,7 +1322,7 @@ function CallTrackingTab() {
         </Card>
       )}
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <KpiTile label="Inbound (account)" value={fmt(totals?.inbound ?? 0)} />
         <KpiTile label="Outbound (account)" value={fmt(totals?.outbound ?? 0)} />
         <KpiTile label="Total (account)" value={fmt(totals?.total ?? 0)} />

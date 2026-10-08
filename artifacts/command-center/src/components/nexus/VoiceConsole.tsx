@@ -6,6 +6,7 @@ import { Link, useLocation } from "wouter";
 import { useVoicePrefs } from "@/lib/voicePrefs";
 import { speechBlobUrl, speechProblem, synthesize, useNexusVoices, usePaidConfirm } from "@/lib/nexusSpeech";
 import PaidVoiceConfirm from "@/components/nexus/PaidVoiceConfirm";
+import { voiceModelError } from "@/lib/voiceModelError";
 
 type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "error";
 export interface VoiceConsoleControls { startListening: () => void }
@@ -146,7 +147,10 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
       await new Promise<void>((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error("Speech model loading timed out. Stop and retry on a faster connection.")), 120000);
         model!.on("load", m => { clearTimeout(timeout); "result" in m && m.result ? resolve() : reject(new Error("Local speech model could not load.")); });
-        model!.on("error", () => { clearTimeout(timeout); reject(new Error("Local speech recognition failed to initialize.")); });
+        model!.on("error", message => {
+          clearTimeout(timeout);
+          reject(new Error(voiceModelError(message)));
+        });
       });
       if (!live()) { model.terminate(); return; }
       const recognizer = new model.KaldiRecognizer(ctx.sampleRate);

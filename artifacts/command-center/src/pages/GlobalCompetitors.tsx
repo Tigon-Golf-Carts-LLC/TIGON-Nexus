@@ -251,7 +251,7 @@ export default function GlobalCompetitors() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 gap-4 flex-wrap">
             <div>
               <CardTitle>
                 All competitors
@@ -271,7 +271,7 @@ export default function GlobalCompetitors() {
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  className="pl-8 w-[220px]"
+                  className="pl-8 w-full sm:w-[220px]"
                   placeholder="Search competitors…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -279,7 +279,7 @@ export default function GlobalCompetitors() {
               </div>
               {allStates.length > 0 && (
                 <Select value={stateFilter} onValueChange={setStateFilter}>
-                  <SelectTrigger className="w-[140px]">
+                  <SelectTrigger className="w-full sm:w-[140px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

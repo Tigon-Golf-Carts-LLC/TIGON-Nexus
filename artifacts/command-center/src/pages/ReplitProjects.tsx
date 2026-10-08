@@ -49,7 +49,7 @@ function ProjectJobHistory({ projectId }: { projectId: number }) {
     <div className="space-y-2">
       {shown.map((job) => (
         <div key={job.id} className="rounded border border-border bg-muted/30 px-3 py-2 text-xs space-y-1">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 gap-2">
             <JobStatusBadge status={job.status} />
             <span className="text-muted-foreground">{new Date(job.createdAt).toLocaleString()}</span>
           </div>
@@ -351,7 +351,7 @@ export default function ReplitProjects() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-y-2 gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Replit Projects</h1>
           <p className="text-muted-foreground mt-2">

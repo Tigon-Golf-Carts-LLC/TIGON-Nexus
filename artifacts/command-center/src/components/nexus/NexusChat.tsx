@@ -218,7 +218,7 @@ export default function NexusChat({
       {status.data && !available && <p className="text-xs text-red-300">NEXUS is currently unavailable. History remains readable.</p>}
       {status.isError && <p className="text-xs text-red-300">Could not reach NEXUS status.</p>}
 
-      <form onSubmit={(e) => { e.preventDefault(); submit(draft); }} className="nx-input flex items-end gap-2 p-1.5">
+      <form onSubmit={(e) => { e.preventDefault(); submit(draft); }} className="nx-input nx-composer flex items-end gap-2 p-1.5">
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -227,9 +227,9 @@ export default function NexusChat({
           aria-label="Message NEXUS"
           data-testid="input-nexus-message"
           rows={compact ? 2 : 2}
-          className="min-h-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-[hsl(var(--nx-dim))]"
+          className="min-h-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base sm:text-sm outline-none placeholder:text-[hsl(var(--nx-dim))]"
         />
-        <button type="submit" className="nx-btn flex h-9 w-9 items-center justify-center" disabled={!draft.trim() || busy || !available || !!consent} aria-label="Send message" data-testid="button-send-message">
+        <button type="submit" className="nx-btn flex h-11 w-11 shrink-0 sm:h-9 sm:w-9 items-center justify-center" disabled={!draft.trim() || busy || !available || !!consent} aria-label="Send message" data-testid="button-send-message">
           <Send className="h-4 w-4" />
         </button>
       </form>

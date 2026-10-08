@@ -883,7 +883,7 @@ export default function DigitalAssets() {
                 value={upStatusFilter}
                 onValueChange={(v) => setUpStatusFilter(v as typeof upStatusFilter)}
               >
-                <SelectTrigger className="h-9 w-[140px]">
+                <SelectTrigger className="h-9 w-full sm:w-[140px]">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -895,7 +895,7 @@ export default function DigitalAssets() {
                 </SelectContent>
               </Select>
               <Select value={upTagFilter} onValueChange={setUpTagFilter}>
-                <SelectTrigger className="h-9 w-[160px]">
+                <SelectTrigger className="h-9 w-full sm:w-[160px]">
                   <SelectValue placeholder="All tags" />
                 </SelectTrigger>
                 <SelectContent>
@@ -913,7 +913,7 @@ export default function DigitalAssets() {
                   placeholder="Search domains..."
                   value={upSearch}
                   onChange={(e) => setUpSearch(e.target.value)}
-                  className="pl-8 h-9 w-[200px]"
+                  className="pl-8 h-9 w-full sm:w-[200px]"
                 />
               </div>
             </div>
@@ -1058,7 +1058,7 @@ export default function DigitalAssets() {
                 Export {scopeIsSelection ? "selection" : "group"}
               </Button>
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
-                <SelectTrigger className="h-9 w-[140px]">
+                <SelectTrigger className="h-9 w-full sm:w-[140px]">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1070,7 +1070,7 @@ export default function DigitalAssets() {
                 </SelectContent>
               </Select>
               <Select value={tagFilter} onValueChange={setTagFilter}>
-                <SelectTrigger className="h-9 w-[160px]">
+                <SelectTrigger className="h-9 w-full sm:w-[160px]">
                   <SelectValue placeholder="Group by tag" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1088,7 +1088,7 @@ export default function DigitalAssets() {
                   placeholder="Search domains..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-8 h-9 w-[200px]"
+                  className="pl-8 h-9 w-full sm:w-[200px]"
                 />
               </div>
             </div>
@@ -1122,7 +1122,7 @@ export default function DigitalAssets() {
                 {isLoading ? (
                   <TableRow>
                     <TableCell colSpan={isAdmin ? 10 : 9} className="text-center py-8">
-                      <Skeleton className="h-8 w-[200px] mx-auto" />
+                      <Skeleton className="h-8 w-full sm:w-[200px] mx-auto" />
                     </TableCell>
                   </TableRow>
                 ) : filtered.length === 0 ? (

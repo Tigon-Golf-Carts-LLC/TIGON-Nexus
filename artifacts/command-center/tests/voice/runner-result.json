@@ -1,0 +1,90 @@
+{
+  "state": "failed",
+  "elapsedMs": 787855,
+  "results": [
+    {
+      "scenario": "one-shot real Vosk/local reply/Piper",
+      "requests": 0,
+      "speechRequests": 0,
+      "responses": []
+    },
+    {
+      "scenario": "wake plus ignored ambient",
+      "requests": 0,
+      "speechRequests": 0,
+      "responses": []
+    },
+    {
+      "scenario": "stop while recording",
+      "requests": 0,
+      "speechRequests": 0,
+      "responses": []
+    },
+    {
+      "scenario": "hidden metrics",
+      "liveTracks": 0,
+      "openContexts": 0,
+      "liveWorkers": 3,
+      "workerStopRequests": 1,
+      "playing": 0,
+      "blobUrls": 3,
+      "inputPeak": 0,
+      "outputPeak": 0
+    },
+    {
+      "scenario": "hidden/visible cleanup",
+      "requests": 0,
+      "speechRequests": 0,
+      "responses": []
+    },
+    {
+      "scenario": "blocked playback twice, then retry",
+      "requests": 0,
+      "speechRequests": 0,
+      "responses": []
+    },
+    {
+      "scenario": "pending/playing cleanup and navigation",
+      "requests": 1,
+      "speechRequests": 0,
+      "responses": []
+    },
+    {
+      "scenario": "hide during actual playback",
+      "requests": 0,
+      "speechRequests": 0,
+      "responses": []
+    }
+  ],
+  "failures": [
+    {
+      "scenario": "one-shot real Vosk/local reply/Piper",
+      "error": "TimeoutError: frame._wrapApiCall: Timeout 120000ms exceeded."
+    },
+    {
+      "scenario": "wake plus ignored ambient",
+      "error": "TimeoutError: frame._wrapApiCall: Timeout 120000ms exceeded."
+    },
+    {
+      "scenario": "stop while recording",
+      "error": "TimeoutError: frame._wrapApiCall: Timeout 120000ms exceeded."
+    },
+    {
+      "scenario": "blocked playback twice, then retry",
+      "error": "TimeoutError: frame._wrapApiCall: Timeout 120000ms exceeded."
+    },
+    {
+      "scenario": "pending/playing cleanup and navigation",
+      "error": "TimeoutError: page._wrapApiCall: Timeout 240000ms exceeded while waiting for event \"response\""
+    },
+    {
+      "scenario": "pending/playing cleanup and navigation cleanup",
+      "error": "normal conversation DELETE failed (401)"
+    },
+    {
+      "scenario": "hide during actual playback",
+      "error": "TimeoutError: frame._wrapApiCall: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Speak now' })\n"
+    }
+  ],
+  "error": "AggregateError: NEXUS voice regression failed"
+}

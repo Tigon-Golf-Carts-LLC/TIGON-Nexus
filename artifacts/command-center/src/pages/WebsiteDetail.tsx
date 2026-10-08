@@ -302,7 +302,7 @@ export default function WebsiteDetail() {
   }
 
   if (isLoadingWebsite || (!isWebsiteError && !detail)) {
-    return <div className="space-y-6"><Skeleton className="h-10 w-[300px]" /><Skeleton className="h-[400px] w-full" /></div>;
+    return <div className="space-y-6"><Skeleton className="h-10 w-full sm:w-[300px]" /><Skeleton className="h-[400px] w-full" /></div>;
   }
 
   if (!detail || !detail.website) {
@@ -478,7 +478,7 @@ export default function WebsiteDetail() {
                   maxLength={20000}
                 />
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-y-2 gap-2">
                 <div>
                   {(website.strategyNotes || website.instructions) && !confirmDeleteNotes && (
                     <Button
@@ -668,7 +668,7 @@ export default function WebsiteDetail() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-2 p-4 bg-muted/20 rounded-lg border">
                   <h4 className="font-medium flex items-center gap-2">Google</h4>
                   <div className="text-2xl font-bold">{website.clicks7d?.toLocaleString() || 0}</div>
@@ -737,7 +737,7 @@ export default function WebsiteDetail() {
             <CardContent>
               {youtube?.connected ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <div className="text-sm text-muted-foreground mb-1">Subscribers</div>
                       <div className="text-2xl font-bold">{youtube.subscribers?.toLocaleString() ?? 0}</div>
@@ -760,7 +760,7 @@ export default function WebsiteDetail() {
                       <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Top Videos</h4>
                       <div className="space-y-2">
                         {youtube.topVideos.slice(0, 5).map((v, i) => (
-                          <div key={i} className="flex items-center justify-between text-sm gap-3">
+                          <div key={i} className="flex flex-wrap items-center justify-between gap-y-2 text-sm gap-3">
                             <span className="truncate" title={v.title}>{v.title}</span>
                             <span className="font-medium shrink-0">{v.views.toLocaleString()} views</span>
                           </div>
@@ -967,7 +967,7 @@ export default function WebsiteDetail() {
                       <div className="text-[11px] text-muted-foreground">Pending</div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <div className="text-sm text-muted-foreground mb-1">Shopping Clicks (7d)</div>
                       <div className="text-lg font-semibold">{merchant.shoppingClicks7d?.toLocaleString() ?? 0}</div>
@@ -1092,7 +1092,7 @@ export default function WebsiteDetail() {
                     <div className="text-sm text-muted-foreground mb-1">Total Requests (7d)</div>
                     <div className="text-2xl font-bold">{website.cfRequests7d.toLocaleString()}</div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <div className="text-sm text-muted-foreground mb-1">Threats Blocked</div>
                       <div className="text-lg font-semibold text-emerald-500">{website.cfThreatsBlocked7d?.toLocaleString() || 0}</div>
@@ -1163,7 +1163,7 @@ export default function WebsiteDetail() {
                       <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Traffic Sources</h4>
                       <div className="space-y-2">
                         {breakdowns.trafficSources.slice(0, 5).map((s, i) => (
-                          <div key={i} className="flex items-center justify-between text-sm">
+                          <div key={i} className="flex flex-wrap items-center justify-between gap-y-2 text-sm">
                             <span className="capitalize">{s.label}</span>
                             <span className="font-medium">{s.percentage?.toFixed(1)}%</span>
                           </div>
@@ -1176,7 +1176,7 @@ export default function WebsiteDetail() {
                       <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Top Pages</h4>
                       <div className="space-y-2">
                         {breakdowns.topPages.slice(0, 5).map((p, i) => (
-                          <div key={i} className="flex items-center justify-between text-sm gap-3">
+                          <div key={i} className="flex flex-wrap items-center justify-between gap-y-2 text-sm gap-3">
                             <span className="truncate" title={p.label}>{p.label}</span>
                             <span className="font-medium shrink-0">{(p.clicks ?? p.sessions ?? 0).toLocaleString()}</span>
                           </div>
@@ -1189,7 +1189,7 @@ export default function WebsiteDetail() {
                       <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Top Countries</h4>
                       <div className="space-y-2">
                         {breakdowns.countries.slice(0, 5).map((c, i) => (
-                          <div key={i} className="flex items-center justify-between text-sm">
+                          <div key={i} className="flex flex-wrap items-center justify-between gap-y-2 text-sm">
                             <span>{c.label}</span>
                             <span className="font-medium">{c.percentage?.toFixed(1)}%</span>
                           </div>
@@ -1202,7 +1202,7 @@ export default function WebsiteDetail() {
                       <h4 className="text-sm font-medium mb-3 text-muted-foreground uppercase tracking-wider">Devices</h4>
                       <div className="space-y-2">
                         {breakdowns.devices.slice(0, 3).map((d, i) => (
-                          <div key={i} className="flex items-center justify-between text-sm">
+                          <div key={i} className="flex flex-wrap items-center justify-between gap-y-2 text-sm">
                             <span className="capitalize">{d.label}</span>
                             <span className="font-medium">{d.percentage?.toFixed(1)}%</span>
                           </div>

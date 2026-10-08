@@ -86,7 +86,7 @@ export default function Users() {
                           defaultValue={user.role} 
                           onValueChange={(val: any) => handleRoleChange(user.id, val)}
                         >
-                          <SelectTrigger className="w-[140px] h-8">
+                          <SelectTrigger className="w-full sm:w-[140px] h-8">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>

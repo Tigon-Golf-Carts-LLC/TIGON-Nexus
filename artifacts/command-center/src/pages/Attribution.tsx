@@ -153,7 +153,7 @@ export default function Attribution() {
             UTM-tagged links.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Select value={period} onValueChange={(v) => setPeriod(v as AttributionReportPeriod)}>
             <SelectTrigger className="w-40">
               <SelectValue />

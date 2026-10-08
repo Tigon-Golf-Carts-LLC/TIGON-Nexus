@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useGetMe } from "@workspace/api-client-react";
@@ -54,6 +54,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
@@ -80,7 +81,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background">
+      <CloseMobileNavOnRoute />
+      <div className="flex min-h-[100dvh] w-full bg-background">
         <Sidebar className="border-r border-border">
           <SidebarHeader className="flex items-center justify-between px-4 py-4">
             <div className="flex items-center space-x-2">
@@ -390,18 +392,28 @@ export default function AppLayout({ children }: AppLayoutProps) {
           </SidebarFooter>
         </Sidebar>
 
-        <main className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
-          <header className="flex h-14 shrink-0 items-center border-b border-border px-4 lg:px-6">
-            <SidebarTrigger className="-ml-2 mr-2" />
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-testid="app-main">
+          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background/95 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur lg:px-6">
+            <SidebarTrigger className="-ml-2 mr-2 h-10 w-10 md:h-7 md:w-7" aria-label="Open navigation" data-testid="button-sidebar-trigger" />
+            <span className="truncate text-xs font-bold uppercase tracking-wider text-foreground md:hidden">TIGON Nexus</span>
             <div className="flex-1" />
             <NexusDock />
             <NotificationBell />
           </header>
-          <div className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">
+          <div className="app-page min-w-0 flex-1 overflow-auto p-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6 lg:p-8">
             {children}
           </div>
         </main>
       </div>
     </SidebarProvider>
   );
+}
+
+export function CloseMobileNavOnRoute() {
+  const [location] = useLocation();
+  const { isMobile, setOpenMobile } = useSidebar();
+  useEffect(() => {
+    if (isMobile) setOpenMobile(false);
+  }, [location, isMobile, setOpenMobile]);
+  return null;
 }

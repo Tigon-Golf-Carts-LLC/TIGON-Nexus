@@ -96,7 +96,7 @@ export default function AuditLog() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-y-2">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
             <ScrollText className="h-7 w-7" /> Audit Log
@@ -125,7 +125,7 @@ export default function AuditLog() {
                 placeholder="Filter by action or summary…"
                 value={actionFilter}
                 onChange={(e) => setActionFilter(e.target.value)}
-                className="h-9 w-[240px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="h-9 w-full sm:w-[240px] rounded-md border border-input bg-background px-3 py-2 text-sm"
               />
               <Select value={entityType} onValueChange={setEntityType}>
                 <SelectTrigger className="w-44">
@@ -148,7 +148,7 @@ export default function AuditLog() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortableHeader label="Time" sortKey="time" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" className="w-[180px]" />
+                  <SortableHeader label="Time" sortKey="time" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" className="w-full sm:w-[180px]" />
                   <SortableHeader label="Actor" sortKey="actor" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
                   <SortableHeader label="Action" sortKey="action" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />
                   <SortableHeader label="Entity" sortKey="entity" activeKey={sortKey} dir={sortDir} onSort={toggleSort} align="left" />

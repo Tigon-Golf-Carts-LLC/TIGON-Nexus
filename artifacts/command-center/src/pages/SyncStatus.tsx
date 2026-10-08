@@ -131,7 +131,7 @@ export default function SyncStatus() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-y-2">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Sync Status</h1>
           <p className="text-muted-foreground mt-2">Monitor background jobs, data ingestion, and API quotas.</p>
@@ -173,7 +173,7 @@ export default function SyncStatus() {
                   : 0;
                 return (
                   <div key={ds.id} className="rounded-md border p-4 space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-y-2">
                       <div className="font-medium">{ds.label}</div>
                       {isAdmin && (
                         <Switch
@@ -184,7 +184,7 @@ export default function SyncStatus() {
                       )}
                     </div>
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-y-2 text-xs">
                         <span className="text-muted-foreground">API quota (today)</span>
                         <span className={quotaTone(pct)}>
                           {ds.quotaUsed.toLocaleString()} / {ds.quotaLimit.toLocaleString()} ({pct}%)
@@ -192,7 +192,7 @@ export default function SyncStatus() {
                       </div>
                       <Progress value={pct} className="h-2" />
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-y-2 gap-2">
                       <span className="text-xs text-muted-foreground">Frequency</span>
                       {isAdmin ? (
                         <Select
@@ -230,7 +230,7 @@ export default function SyncStatus() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-y-2">
             <div>
               <CardTitle>Recent Sync Jobs</CardTitle>
               <CardDescription>Automatically refreshed every 5 seconds.</CardDescription>

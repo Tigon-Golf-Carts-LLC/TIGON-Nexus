@@ -641,7 +641,7 @@ export default function DataArchive() {
 
   return (
     <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-y-2">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
             <Archive className="h-6 w-6" />
@@ -821,7 +821,7 @@ export default function DataArchive() {
                 disabled={updateSchedule.isPending || !backups}
               >
                 <SelectTrigger
-                  className="h-9 w-[150px]"
+                  className="h-9 w-full sm:w-[150px]"
                   title="How often the integrity check runs automatically"
                 >
                   <CalendarClock className="mr-1 h-4 w-4 text-muted-foreground" />
@@ -1065,7 +1065,7 @@ export default function DataArchive() {
                 <Input
                   id="history-from"
                   type="date"
-                  className="h-9 w-[150px]"
+                  className="h-9 w-full sm:w-[150px]"
                   value={historyFrom}
                   max={historyTo || undefined}
                   onChange={(e) => {
@@ -1081,7 +1081,7 @@ export default function DataArchive() {
                 <Input
                   id="history-to"
                   type="date"
-                  className="h-9 w-[150px]"
+                  className="h-9 w-full sm:w-[150px]"
                   value={historyTo}
                   min={historyFrom || undefined}
                   onChange={(e) => {
@@ -1101,7 +1101,7 @@ export default function DataArchive() {
                     setHistoryPage(0);
                   }}
                 >
-                  <SelectTrigger id="history-outcome" className="h-9 w-[160px]">
+                  <SelectTrigger id="history-outcome" className="h-9 w-full sm:w-[160px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1193,7 +1193,7 @@ export default function DataArchive() {
               </Table>
             )}
             {historyTotal > HISTORY_PAGE_SIZE && (
-              <div className="flex items-center justify-between gap-4 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-y-2 gap-4 pt-4">
                 <span className="text-xs text-muted-foreground">
                   {`Showing ${(historyPage * HISTORY_PAGE_SIZE + 1).toLocaleString("en-US")}–${Math.min(
                     (historyPage + 1) * HISTORY_PAGE_SIZE,
