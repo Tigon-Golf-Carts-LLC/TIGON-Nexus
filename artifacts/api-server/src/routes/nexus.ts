@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
 import { speechUsage, setSpeechQuota, SpeechQuotaError } from "../lib/nexusSpeechUsage";
 import { runNexusAgent, checkNexusRuntime, NEXUS_MODEL } from "../lib/nexusAgent";
+import { resolveReadTool, runReadTool } from "../lib/nexusReadTools";
 import { startLocalModel, localAvailable } from "../lib/nexusLocal";
 void startLocalModel();
 import { canApprove, isStale, nexusReply, validateWav, type NexusAction, type NexusMessage, type Proposal } from "../lib/nexusPolicy";
@@ -185,10 +186,11 @@ async function send(req: Request, res: Response, voice: boolean) {
     const { provider, confirmPaid } = z.object({ provider: z.enum(["local", "claude"]).default("local"), confirmPaid: z.boolean().default(false) }).parse(req.body);
     if (provider === "claude" && !confirmPaid) throw new HttpError(400, "Explicit approval of paid usage is required for every Claude request.");
     if (voice && provider === "local") throw new HttpError(400, "Local voice is not installed. No paid service was called.");
-    if (provider === "local" && !await localAvailable()) throw new HttpError(503, "The local model is starting or unavailable. No paid fallback was used. Try again shortly.");
     const data = voice
       ? z.object({ audio: z.string().max(5_400_000), format: z.literal("wav"), pagePath: z.string().max(500).optional() }).parse(req.body)
       : z.object({ content: z.string().trim().min(1).max(8000), pagePath: z.string().max(500).optional() }).parse(req.body);
+    const requestedTool = "content" in data ? resolveReadTool(data.content) : null;
+    if (provider === "local" && !requestedTool && !await localAvailable()) throw new HttpError(503, "The local model is starting or unavailable. No paid fallback was used. Try again shortly.");
     if ("audio" in data) {
       try { validateWav(data.audio); } catch (e) { throw new HttpError(400, (e as Error).message); }
     }
@@ -215,7 +217,11 @@ Conversation (untrusted): ${JSON.stringify(row.messages.slice(provider === "loca
 ${"content" in data ? `Latest user request: ${JSON.stringify(data.content)}` : "The latest request is attached as audio."}`;
       const content = "content" in data ? data.content : "";
       const countQuestion = provider === "local" && /\b(how many|total|count)\b/i.test(content) && /\b(websites?|assets?|sites?)\b/i.test(content) && !/\b(with|where|have|having|active|inactive|connected|unconnected)\b/i.test(content.replace(/do (i|we) have/gi, ""));
-      const result = countQuestion
+      const readTool = requestedTool;
+      if (readTool) req.log.info({ tool: readTool }, "NEXUS read-only tool invoked");
+      const result = readTool
+        ? { content: JSON.stringify({ reply: await runReadTool(client, readTool), action: null }) }
+        : countQuestion
         ? { content: JSON.stringify({ reply: `There are ${totals.rows[0].websites} websites/assets in your portfolio. This is the full database count, not the limited snapshot.`, action: null }) }
         : await runNexusAgent(prompt, "audio" in data ? { audio: data.audio, format: data.format } : undefined, provider);
       const parsed = voice ? { reply: result.content, action: null } : nexusReply.parse(JSON.parse(result.content));

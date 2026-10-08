@@ -10,7 +10,8 @@ import tempfile
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[3] / ".cache/nexus-voice"
-VOICES = ["en_US-ljspeech-medium", "en_US-lessac-medium"]
+VOICES = ["en_US-ljspeech-medium", "en_US-lessac-medium",
+          "en_GB-northern_english_male-medium", "en_GB-vctk-medium"]
 REQUIRED = ["am/final.mdl", "conf/mfcc.conf", "conf/model.conf",
             "graph/HCLr.fst", "graph/Gr.fst", "graph/phones/word_boundary.int"]
 
@@ -70,8 +71,9 @@ def install_voice(root, voice):
         return
     except Exception:
         pass
-    speaker = voice.split("-")[1]
-    base = f"https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/{speaker}/medium/"
+    locale, speaker, quality = voice.split("-")
+    language = locale.split("_")[0]
+    base = f"https://huggingface.co/rhasspy/piper-voices/resolve/main/{language}/{locale}/{speaker}/{quality}/"
     with tempfile.TemporaryDirectory(dir=root) as staging:
         stage = pathlib.Path(staging)
         emit("downloading", voice)

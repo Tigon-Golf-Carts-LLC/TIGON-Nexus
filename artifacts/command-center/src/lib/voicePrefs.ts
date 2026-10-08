@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useUser } from "@clerk/react";
 
-export type VoiceProvider = "local" | "elevenlabs";
+export type VoiceProvider = "local" | "elevenlabs" | "browser";
 export interface VoicePrefs {
   spoken: boolean;
   volume: number;
+  speed: number;
+  browserVoiceURI: string | null;
   provider: VoiceProvider;
   localVoiceId: string;
   elevenLabsVoiceId: string | null;
@@ -12,7 +14,7 @@ export interface VoicePrefs {
 }
 export const DEFAULT_LOCAL_VOICE = "en_US-ljspeech-medium";
 export const DEFAULT_VOICE_PREFS: VoicePrefs = {
-  spoken: true, volume: 0.9, provider: "local", localVoiceId: DEFAULT_LOCAL_VOICE, elevenLabsVoiceId: null, elevenLabsModelId: null,
+  spoken: true, volume: 0.9, speed: 1, browserVoiceURI: null, provider: "local", localVoiceId: DEFAULT_LOCAL_VOICE, elevenLabsVoiceId: null, elevenLabsModelId: null,
 };
 const EVT = "nexus:voice-prefs";
 const key = (uid?: string | null) => `nexus_voice_prefs:${uid || "anon"}`;
@@ -26,7 +28,9 @@ export function readVoicePrefs(uid?: string | null): VoicePrefs {
     return {
       spoken: typeof p.spoken === "boolean" ? p.spoken : true,
       volume: typeof p.volume === "number" && isFinite(p.volume) ? Math.max(0, Math.min(1, p.volume)) : DEFAULT_VOICE_PREFS.volume,
-      provider: p.provider === "elevenlabs" ? "elevenlabs" : "local",
+      speed: typeof p.speed === "number" && isFinite(p.speed) ? Math.max(0.5, Math.min(2, p.speed)) : 1,
+      browserVoiceURI: str(p.browserVoiceURI),
+      provider: p.provider === "elevenlabs" || p.provider === "browser" ? p.provider : "local",
       localVoiceId: str(p.localVoiceId) ?? DEFAULT_LOCAL_VOICE,
       elevenLabsVoiceId: str(p.elevenLabsVoiceId),
       elevenLabsModelId: str(p.elevenLabsModelId),

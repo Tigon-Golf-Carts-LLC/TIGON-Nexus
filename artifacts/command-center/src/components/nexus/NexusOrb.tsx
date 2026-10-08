@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import "./nexus-console.css";
 
-export type OrbState = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "error";
+export type OrbState = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "paused" | "error";
 
 const LABELS: Record<OrbState, string> = {
   idle: "Standby",
@@ -11,6 +11,7 @@ const LABELS: Record<OrbState, string> = {
   recording: "Hearing you",
   thinking: "Thinking",
   speaking: "Speaking",
+  paused: "Speech paused",
   error: "Voice error",
 };
 

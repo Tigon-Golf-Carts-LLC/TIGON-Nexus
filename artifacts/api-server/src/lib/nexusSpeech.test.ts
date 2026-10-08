@@ -17,6 +17,19 @@ function event(model: string, state: string) {
   child.stdout.write(JSON.stringify({ model, state, error: "https://secret.example/token" }) + "\n");
 }
 
+it("exposes multiple speakers only after their shared model is verified", async () => {
+  const speech = await import("./nexusSpeech");
+  speech.initializeSpeech();
+  expect(speech.localVoiceAvailable("en_GB-vctk-medium-p232")).toBe(false);
+  event("en_GB-vctk-medium", "ready");
+  for (const speaker of ["p232", "p226", "p273", "p274"]) {
+    expect(speech.localVoiceAvailable(`en_GB-vctk-medium-${speaker}`)).toBe(true);
+  }
+  expect(speech.localVoiceAvailable("en_GB-vctk-medium-p999")).toBe(false);
+  expect(speech.localVoiceAvailable("../en_GB-vctk-medium")).toBe(false);
+  child.emit("close", 0);
+});
+
 it("requires verification, reports progress, and prevents concurrent installers", async () => {
   const speech = await import("./nexusSpeech");
   expect(speech.localVoiceAvailable("en_US-ljspeech-medium")).toBe(false);
@@ -25,7 +38,7 @@ it("requires verification, reports progress, and prevents concurrent installers"
   expect(spawn).toHaveBeenCalledTimes(1);
   event("en_US-ljspeech-medium", "downloading");
   expect(speech.localSetupStatus().models[0].state).toBe("downloading");
-  for (const id of ["en_US-ljspeech-medium", "en_US-lessac-medium", "recognition"]) event(id, "ready");
+  for (const id of [...new Set(speech.localVoices.map(v => v.modelId)), "recognition"]) event(id, "ready");
   child.emit("close", 0);
   expect(speech.localSetupStatus().state).toBe("ready");
   expect(speech.speechAvailable()).toBe(true);
@@ -43,7 +56,7 @@ it("sanitizes failures and preserves working voices during retry", async () => {
   expect(speech.initializeSpeech()).toBe(true);
   event("en_US-ljspeech-medium", "verifying");
   expect(speech.localVoiceAvailable("en_US-ljspeech-medium")).toBe(true);
-  for (const id of ["en_US-ljspeech-medium", "en_US-lessac-medium", "recognition"]) event(id, "ready");
+  for (const id of [...new Set(speech.localVoices.map(v => v.modelId)), "recognition"]) event(id, "ready");
   child.emit("close", 0);
   expect(speech.localSetupStatus().error).toBeNull();
 });

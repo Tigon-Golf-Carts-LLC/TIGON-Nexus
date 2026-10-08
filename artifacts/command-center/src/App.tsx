@@ -46,6 +46,7 @@ import ReplitProjects from "@/pages/ReplitProjects";
 import GeoTool from "@/pages/GeoTool";
 import Skills from "@/pages/Skills";
 import NexusConsole from "@/pages/NexusConsole";
+import NexusTools from "@/pages/NexusTools";
 import NexusOpenClaw from "@/pages/NexusOpenClaw";
 import NexusVoiceSettings from "@/pages/NexusVoiceSettings";
 import AppLayout from "@/components/layout/AppLayout";
@@ -303,6 +304,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/oauth/authorize" component={OAuthConsent} />
           <Route path="/nexus/openclaw"><ProtectedRoute standalone component={NexusOpenClaw} /></Route>
           <Route path="/nexus/console"><ProtectedRoute standalone component={NexusConsole} /></Route>
+          <Route path="/nexus/tools"><ProtectedRoute standalone component={NexusTools} /></Route>
           <Route path="/nexus"><ProtectedRoute standalone component={NexusOpenClaw} /></Route>
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
           <Route path="/assets"><ProtectedRoute component={DigitalAssets} /></Route>

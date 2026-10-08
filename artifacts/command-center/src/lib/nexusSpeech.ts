@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { nexusFetch } from "@/lib/nexus";
 import { queryClient } from "@/lib/queryClient";
 import type { VoicePrefs } from "@/lib/voicePrefs";
+import { deviceSpeechProblem } from "./deviceSpeech";
 
 import type { NexusVoiceCatalog, NexusSpeechRequest, NexusSpeechResponse } from "@workspace/api-client-react";
 export type { NexusVoiceCatalog, NexusVoiceOption } from "@workspace/api-client-react";
@@ -15,6 +16,7 @@ export function useNexusVoices() {
 
 /** Validates the saved selection; returns an error message instead of guessing a fallback voice. */
 export function speechProblem(prefs: VoicePrefs, catalog: NexusVoiceCatalog | undefined): string | null {
+  if (prefs.provider === "browser") return deviceSpeechProblem(prefs);
   if (!catalog) return "Voice catalog is not loaded yet.";
   if (prefs.provider === "local") {
     const v = catalog.local.find(x => x.id === prefs.localVoiceId);
@@ -33,6 +35,7 @@ export function speechProblem(prefs: VoicePrefs, catalog: NexusVoiceCatalog | un
 }
 
 export function synthesize(text: string, prefs: VoicePrefs, confirmPaid: boolean) {
+  if (prefs.provider === "browser") throw new Error("Device voices must play on this device, not through the server.");
   const paid = prefs.provider === "elevenlabs";
   const body: NexusSpeechRequest = {
     text: text.slice(0, 1600),

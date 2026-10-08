@@ -1,0 +1,72 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "MeGBv9xW-bO71UXSdEqch"
+uri = "file://attached_assets/nexus-free-voice-samples/Southern-England.wav"
+type = "audio"
+title = "British male — Southern England (try first)"
+description = "Actual NEXUS/Piper sample generated locally. No paid speech API used. Select this voice under NEXUS Voice Settings → Local."
+logical_id = "46cd0658-f3f6-4c8e-b1b5-a2882e2ef8e0"
+content_hash = "sha256:a47b8e75b141876bfc292506b677c732bcd13208bb9524c9374aa568f7c959af"
+size = 184712
+mtime_ms = 1791468272937
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:e922f9d9-8961-4952-8f99-670090e3e8ed/46cd0658-f3f6-4c8e-b1b5-a2882e2ef8e0/fbe9264c-6b3b-4e2d-a513-7a2ada1d9c8f"
+storage_version_token = "1791468343356640"
+content_type = "audio/wav"
+
+[[outputs]]
+id = "gYkK1r-OEzk2_49RfadiU"
+uri = "file://attached_assets/nexus-free-voice-samples/Surrey.wav"
+type = "audio"
+title = "British male — Surrey"
+description = "Actual NEXUS/Piper sample generated locally. No paid speech API used. Select this voice under NEXUS Voice Settings → Local."
+logical_id = "11eccf46-b412-475b-98d3-434d51a3dbb5"
+content_hash = "sha256:fc58ffd370716cf74dc1486c7b985dd04b3bff65938dd2ea4c233d184c4639e6"
+size = 222600
+mtime_ms = 1791468274597
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:e922f9d9-8961-4952-8f99-670090e3e8ed/11eccf46-b412-475b-98d3-434d51a3dbb5/d6342372-b239-4263-b366-d234c0476d14"
+storage_version_token = "1791468343991287"
+content_type = "audio/wav"
+
+[[outputs]]
+id = "Vb9VqTo2eRhpQLkmYASBx"
+uri = "file://attached_assets/nexus-free-voice-samples/Suffolk.wav"
+type = "audio"
+title = "British male — Suffolk"
+description = "Actual NEXUS/Piper sample generated locally. No paid speech API used. Select this voice under NEXUS Voice Settings → Local."
+logical_id = "09004845-4ac8-467c-846d-02cae29c3449"
+content_hash = "sha256:314b89e0e79c546ea1baf12db43503e453ba9550fdd5accd35d83c89cdd8f82c"
+size = 189320
+mtime_ms = 1791468276033
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:e922f9d9-8961-4952-8f99-670090e3e8ed/09004845-4ac8-467c-846d-02cae29c3449/14ed0a86-5799-4a55-b7c7-4353495b61f1"
+storage_version_token = "1791468344589684"
+content_type = "audio/wav"
+
+[[outputs]]
+id = "d68NG3_QIGlceXGVS3bWg"
+uri = "file://attached_assets/nexus-free-voice-samples/Essex.wav"
+type = "audio"
+title = "British male — Essex"
+description = "Actual NEXUS/Piper sample generated locally. No paid speech API used. Select this voice under NEXUS Voice Settings → Local."
+logical_id = "1c7a8c8f-c72f-4920-977a-9c3024f23c95"
+content_hash = "sha256:e37c4e5398d56c5cf38a8c1a0fa00aaac559317b73f2b96e970066bed0b18364"
+size = 244616
+mtime_ms = 1791468277525
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:e922f9d9-8961-4952-8f99-670090e3e8ed/1c7a8c8f-c72f-4920-977a-9c3024f23c95/68211966-8350-4fc0-8578-30deb83dcd1e"
+storage_version_token = "1791468345312238"
+content_type = "audio/wav"
+
+[[outputs]]
+id = "yZrnEOFtl1yErs6UHoVco"
+uri = "file://attached_assets/nexus-free-voice-samples/Northern-England.wav"
+type = "audio"
+title = "British male — Northern England"
+description = "Actual NEXUS/Piper sample generated locally. No paid speech API used. Select this voice under NEXUS Voice Settings → Local."
+logical_id = "e33f32c1-0b15-4ba8-a8da-012f9e4d8cce"
+content_hash = "sha256:b24f3add761479bd0cf5fb7033207ecc5b5e289e339f0680f0b5db200c07c0fb"
+size = 210824
+mtime_ms = 1791468279493
+storage_uri = "gcs://replit-rams-assets-picard/rams/assets/repl:e922f9d9-8961-4952-8f99-670090e3e8ed/e33f32c1-0b15-4ba8-a8da-012f9e4d8cce/dc6496d6-b6fa-40aa-87e7-e68481026d9d"
+storage_version_token = "1791468345858573"
+content_type = "audio/wav"

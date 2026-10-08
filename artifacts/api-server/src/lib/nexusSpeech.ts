@@ -7,18 +7,24 @@ import { createInterface } from "node:readline";
 let root = process.cwd();
 while (!existsSync(resolve(root, "artifacts/api-server/python/setup_voice.py")) && dirname(root) !== root) root = dirname(root);
 export const voiceDir = resolve(root, ".cache/nexus-voice");
-export const localVoices = [
-  { id: "en_US-ljspeech-medium", name: "LJSpeech · English (US)" },
-  { id: "en_US-lessac-medium", name: "Lessac · English (US)" },
+export const localVoices: { id: string; name: string; modelId: string; speaker?: string }[] = [
+  { id: "en_US-ljspeech-medium", name: "LJSpeech · English (US)", modelId: "en_US-ljspeech-medium" },
+  { id: "en_US-lessac-medium", name: "Lessac · English (US)", modelId: "en_US-lessac-medium" },
+  { id: "en_GB-vctk-medium-p232", name: "British male · Southern England (p232) · Free", modelId: "en_GB-vctk-medium", speaker: "p232" },
+  { id: "en_GB-vctk-medium-p226", name: "British male · Surrey (p226) · Free", modelId: "en_GB-vctk-medium", speaker: "p226" },
+  { id: "en_GB-vctk-medium-p273", name: "British male · Suffolk (p273) · Free", modelId: "en_GB-vctk-medium", speaker: "p273" },
+  { id: "en_GB-vctk-medium-p274", name: "British male · Essex (p274) · Free", modelId: "en_GB-vctk-medium", speaker: "p274" },
+  { id: "en_GB-northern_english_male-medium", name: "British male · Northern England · Free", modelId: "en_GB-northern_english_male-medium" },
 ];
 type SetupState = "idle" | "verifying" | "downloading" | "ready" | "failed";
-const models = [...localVoices.map(v => v.id), "recognition"];
+const models = [...new Set(localVoices.map(v => v.modelId)), "recognition"];
 const modelStates = new Map<string, SetupState>(models.map(id => [id, "idle"]));
 let setupRunning = false;
 let setupError: string | null = null;
 let updatedAt = new Date().toISOString();
 export function localVoiceAvailable(id: string) {
-  return modelStates.get(id) === "ready" && existsSync(join(voiceDir, `${id}.onnx`)) && existsSync(join(voiceDir, `${id}.onnx.json`));
+  const voice = localVoices.find(v => v.id === id);
+  return !!voice && modelStates.get(voice.modelId) === "ready" && existsSync(join(voiceDir, `${voice.modelId}.onnx`)) && existsSync(join(voiceDir, `${voice.modelId}.onnx.json`));
 }
 export function localSetupStatus() {
   const completed = models.filter(id => modelStates.get(id) === "ready").length;
@@ -75,10 +81,18 @@ export async function speakLocal(text: string, voiceId = "en_US-ljspeech-medium"
   running = true;
   let dir: string | undefined;
   try {
+    const voice = localVoices.find(v => v.id === voiceId)!;
+    const args = ["--model", join(voiceDir, `${voice.modelId}.onnx`)];
+    if (voice.speaker) {
+      const config = JSON.parse(await readFile(join(voiceDir, `${voice.modelId}.onnx.json`), "utf8"));
+      const speakerId = config.speaker_id_map?.[voice.speaker];
+      if (!Number.isInteger(speakerId) || speakerId < 0) throw new Error("The selected speaker is missing from this voice model.");
+      args.push("--speaker", String(speakerId));
+    }
     dir = await mkdtemp(join(tmpdir(), "nexus-speech-"));
     const output = join(dir, "reply.wav");
     await new Promise<void>((resolveDone, reject) => {
-      const child = spawn("piper", ["--model", join(voiceDir, `${voiceId}.onnx`), "--output_file", output], { stdio: ["pipe", "ignore", "ignore"], env: { ...process.env, OMP_NUM_THREADS: "2" } });
+      const child = spawn("piper", [...args, "--output_file", output], { stdio: ["pipe", "ignore", "ignore"], env: { ...process.env, OMP_NUM_THREADS: "2" } });
       const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("Local speech timed out.")); }, 45000);
       child.on("error", e => { clearTimeout(timer); reject(e); });
       child.stdin.on("error", () => {});

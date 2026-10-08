@@ -8,8 +8,10 @@ import { speechBlobUrl, speechProblem, synthesize, useNexusVoices, usePaidConfir
 import PaidVoiceConfirm from "@/components/nexus/PaidVoiceConfirm";
 import { prepareRecognitionDownload } from "@/lib/recognitionDownload";
 import { voiceModelError } from "@/lib/voiceModelError";
+import { createDeviceSpeech, type DeviceSpeech } from "@/lib/deviceSpeech";
+import type { NexusSpeechResponse } from "@workspace/api-client-react";
 
-type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "error";
+type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "paused" | "error";
 export interface VoiceConsoleControls { startListening: () => void }
 export default function VoiceConsole({ conversationId, onConversationCreated, compact: _compact, controlsRef }: {
   conversationId: string | null; onConversationCreated: (id: string) => void; compact?: boolean;
@@ -21,6 +23,8 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
   const [transcript, setTranscript] = useState("");
   const [replyText, setReplyText] = useState("");
   const [playbackBlocked, setPlaybackBlocked] = useState(false);
+  const [replay, setReplay] = useState<{ text: string; clip?: NexusSpeechResponse } | null>(null);
+  const device = useRef<DeviceSpeech | null>(null);
   const [location] = useLocation();
   const create = useCreateNexusConversation();
   const send = useSendNexusMessage();
@@ -35,7 +39,9 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
   const [prefs] = useVoicePrefs();
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
-  useEffect(() => { if (audio.current) audio.current.volume = prefs.volume; }, [prefs.volume]);
+  useEffect(() => {
+    if (audio.current) { audio.current.volume = prefs.volume; audio.current.playbackRate = prefs.speed; }
+  }, [prefs.volume, prefs.speed]);
   const voices = useNexusVoices();
   const catalogRef = useRef(voices.data);
   catalogRef.current = voices.data;
@@ -57,6 +63,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
       const buf = new Float32Array(analyser.fftSize);
       let raf = 0;
       const tick = () => {
+        if (live() && stateRef.current === "paused") { raf = requestAnimationFrame(tick); return; }
         if (!live() || stateRef.current !== "speaking") return;
         analyser.getFloatTimeDomainData(buf);
         let n = 0; for (let i = 0; i < buf.length; i++) n += buf[i] * buf[i];
@@ -89,6 +96,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
     cleanup.current(); cleanup.current = () => {};
     outCleanup.current(); outCleanup.current = () => {};
     audio.current?.pause(); audio.current = null;
+    device.current?.stop(); device.current = null;
     if (replyUrl.current) URL.revokeObjectURL(replyUrl.current);
     replyUrl.current = undefined;
     setPlaybackBlocked(false);
@@ -99,11 +107,58 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
     document.addEventListener("visibilitychange", hidden);
     return () => { document.removeEventListener("visibilitychange", hidden); stop(); };
   }, []);
-  useEffect(() => { stop(); sessionId.current = conversationId; }, [conversationId, location]);
-  useEffect(() => { stop(); }, [prefs.provider, prefs.localVoiceId, prefs.elevenLabsVoiceId, prefs.elevenLabsModelId, prefs.spoken]);
+  useEffect(() => {
+    stop();
+    if (sessionId.current !== conversationId) setReplay(null);
+    sessionId.current = conversationId;
+  }, [conversationId, location]);
+  useEffect(() => { stop(); setReplay(null); }, [prefs.provider, prefs.localVoiceId, prefs.browserVoiceURI, prefs.elevenLabsVoiceId, prefs.elevenLabsModelId, prefs.spoken]);
+
+  const playDevice = (text: string, live: () => boolean, finish: () => void) => {
+    device.current?.stop();
+    device.current = createDeviceSpeech(text, prefsRef.current, {
+      onStart: () => { if (live()) change("speaking"); },
+      onPause: () => { if (live()) change("paused"); },
+      onResume: () => { if (live()) change("speaking"); },
+      onEnd: () => { if (live()) finish(); },
+      onError: message => { if (live()) { setError(message); finish(); } },
+    });
+    device.current.start();
+  };
+
+  const replayReply = async () => {
+    if (!replay) return;
+    stop(); setError("");
+    const token = generation.current;
+    const live = () => token === generation.current;
+    try {
+      change("speaking");
+      if (!replay.clip) { playDevice(replay.text, live, stop); return; }
+      replyUrl.current = speechBlobUrl(replay.clip);
+      const a = new Audio(replyUrl.current); audio.current = a;
+      a.volume = prefsRef.current.volume; a.playbackRate = prefsRef.current.speed;
+      a.onended = () => { if (live()) stop(); };
+      a.onerror = () => { if (live()) { stop(); setError("The saved reply audio could not be played."); } };
+      await a.play();
+    } catch (e) {
+      if (live()) { stop(); setError(e instanceof Error ? e.message : "Reply playback failed."); }
+    }
+  };
+
+  const pauseReply = () => {
+    if (device.current) device.current.pause();
+    else if (audio.current) { audio.current.pause(); change("paused"); }
+  };
+  const resumeReply = async () => {
+    if (device.current) { device.current.resume(); return; }
+    if (!audio.current) return;
+    const token = generation.current;
+    try { await audio.current.play(); if (token === generation.current) change("speaking"); }
+    catch { if (token === generation.current) setError("Playback could not resume. Tap Replay reply."); }
+  };
 
   const start = async (wake: boolean) => {
-    stop(); setError(""); setPermissionHelp(false); setTranscript(""); setReplyText("");
+    stop(); setReplay(null); setError(""); setPermissionHelp(false); setTranscript(""); setReplyText("");
     const token = generation.current;
     let model: Model | undefined;
     let stream: MediaStream | undefined;
@@ -187,6 +242,11 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
           const p = prefsRef.current;
           const issue = speechProblem(p, catalogRef.current);
           if (issue) { setError(`Spoken reply skipped: ${issue} The text reply is shown above.`); finish(); return; }
+          if (p.provider === "browser") {
+            setReplay({ text: answer });
+            playDevice(answer, live, finish);
+            return;
+          }
           let paidOk = false;
           if (p.provider === "elevenlabs") {
             paidOk = await confirmRef.current.request(answer);
@@ -195,10 +255,12 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
           }
           const wav = await synthesize(answer, p, paidOk);
           if (!live()) return;
+          setReplay({ text: answer, clip: wav });
           if (replyUrl.current) URL.revokeObjectURL(replyUrl.current);
           replyUrl.current = speechBlobUrl(wav);
           const a = new Audio(replyUrl.current); audio.current = a;
           a.volume = prefsRef.current.volume;
+          a.playbackRate = prefsRef.current.speed;
           a.onended = () => { outCleanup.current(); outCleanup.current = () => {}; finish(); };
           a.onerror = () => {
             if (!live()) return;
@@ -213,6 +275,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
             // The element was bound to the mic AudioContext, which closes below; use a fresh element for retry.
             a.onended = null; a.onerror = null; a.pause();
             const retry = new Audio(replyUrl.current); audio.current = retry;
+            retry.playbackRate = prefsRef.current.speed;
             // Mobile browsers may require a fresh gesture after asynchronous inference.
             cleanup.current(); cleanup.current = () => {};
             retry.onended = () => { if (live()) { stop(); c.onConversationCreated(id!); } };
@@ -300,10 +363,14 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
         <Button size="sm" onClick={() => void start(true)}>Listen for “Nexus”</Button>
         <Button size="sm" variant="outline" onClick={() => void start(false)}>Speak now</Button>
       </> : <Button size="sm" variant="destructive" onClick={() => { const id = sessionId.current; stop(); if (id) onConversationCreated(id); }}>Stop voice</Button>}
+      {state === "speaking" && <Button size="sm" variant="outline" onClick={pauseReply}>Pause reply</Button>}
+      {state === "paused" && <Button size="sm" variant="outline" onClick={() => void resumeReply()}>Resume reply</Button>}
+      {replay && (state === "idle" || state === "error") && <Button size="sm" variant="outline" onClick={() => void replayReply()}>Replay reply</Button>}
       <span className="self-center text-xs uppercase tracking-widest" role="status">{state}</span>
     </div>
     <p className="text-xs text-muted-foreground">English · First use downloads a ~40 MB recognition model. Speech recognition stays on this device; only your request text is sent to this server after activation. Local voice uses no AI API credits. Leaving this screen or hiding the tab stops listening.</p>
-    <p className="text-[11px] text-muted-foreground/70">On-server text model (not OpenClaw). Spoken replies {prefs.spoken ? `on · ${prefs.provider === "elevenlabs" ? "ElevenLabs (confirm each)" : prefs.localVoiceId} · ${Math.round(prefs.volume * 100)}%` : "off"} · <Link href="/settings/nexus" className="underline">voice settings</Link></p>
+    <p className="text-[11px] text-muted-foreground/70">On-server text model (not OpenClaw). Spoken replies {prefs.spoken ? `on · ${prefs.provider === "elevenlabs" ? "ElevenLabs (confirm each)" : prefs.provider === "browser" ? "On-device voice" : prefs.localVoiceId} · ${Math.round(prefs.volume * 100)}% · ${prefs.speed}×` : "off"} · <Link href="/settings/nexus" className="underline">voice settings</Link></p>
+    {replay && <p className="text-[11px] text-muted-foreground">Replay uses this session’s reply only; it does not generate or bill for new audio.</p>}
     <PaidVoiceConfirm preview={confirm.pending} onAccept={confirm.accept} onCancel={confirm.cancel} />
     {transcript && <p className="text-sm"><strong>You:</strong> {transcript}</p>}
     {replyText && <p className="text-sm"><strong>NEXUS:</strong> {replyText}</p>}
