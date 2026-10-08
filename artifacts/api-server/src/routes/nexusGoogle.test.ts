@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+vi.mock("./geo", () => ({ executeGeoRun: vi.fn() }));
 import { randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import type { PoolClient } from "@workspace/db";

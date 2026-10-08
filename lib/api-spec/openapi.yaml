@@ -48,6 +48,26 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /nexus/conversations/{id}/workflows:
+    post:
+      operationId: proposeNexusWorkflow
+      tags: [Nexus]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NexusWorkflowInput" }
+      responses:
+        "200":
+          description: Conversation containing an unexecuted approval proposal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusGeoPayload" }
+        "400": { description: Invalid workflow or unavailable provider }
+        "403": { description: Role cannot propose this workflow }
+        "404": { description: Conversation not found }
   /nexus/google:
     get:
       operationId: getNexusGoogle
@@ -4052,6 +4072,19 @@ paths:
                 $ref: "#/components/schemas/NexusSpeechUsage"
 components:
   schemas:
+    NexusWorkflowInput:
+      type: object
+      additionalProperties: false
+      required: [kind, mode, provider]
+      properties:
+        kind: { type: string, enum: [run_workflow] }
+        websiteId: { type: integer, minimum: 1 }
+        targetUrl: { type: string, format: uri }
+        mode: { type: string, enum: [audit, quick, citability, crawlers, llmstxt, brands, platforms, schema, technical, content, report, report-pdf, compare, proposal, prospect, skill] }
+        provider: { type: string, enum: [claude, openai, gemini] }
+        skillId: { type: integer, minimum: 1 }
+        instructions: { type: string, maxLength: 10000, default: "" }
+        externalSearch: { type: boolean, default: false }
     NexusGoogleInput:
       type: object
       additionalProperties: false

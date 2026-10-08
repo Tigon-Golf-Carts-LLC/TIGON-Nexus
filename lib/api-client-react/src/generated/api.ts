@@ -133,6 +133,7 @@ import type {
   NexusSpeechResponse,
   NexusSpeechUsage,
   NexusVoiceCatalog,
+  NexusWorkflowInput,
   Notification,
   OAuthInitiateInput,
   OAuthInitiateResult,
@@ -236,6 +237,72 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getProposeNexusWorkflowUrl = (id: string,) => {
+
+
+
+
+  return `/api/nexus/conversations/${id}/workflows`
+}
+
+export const proposeNexusWorkflow = async (id: string,
+    nexusWorkflowInput: NexusWorkflowInput, options?: RequestInit): Promise<NexusGeoPayload> => {
+
+  return customFetch<NexusGeoPayload>(getProposeNexusWorkflowUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusWorkflowInput,)
+  }
+);}
+
+
+
+
+export const getProposeNexusWorkflowMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeNexusWorkflow>>, TError,{id: string;data: BodyType<NexusWorkflowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof proposeNexusWorkflow>>, TError,{id: string;data: BodyType<NexusWorkflowInput>}, TContext> => {
+
+const mutationKey = ['proposeNexusWorkflow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof proposeNexusWorkflow>>, {id: string;data: BodyType<NexusWorkflowInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  proposeNexusWorkflow(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProposeNexusWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof proposeNexusWorkflow>>>
+    export type ProposeNexusWorkflowMutationBody = BodyType<NexusWorkflowInput>
+    export type ProposeNexusWorkflowMutationError = ErrorType<void>
+
+    export const useProposeNexusWorkflow = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeNexusWorkflow>>, TError,{id: string;data: BodyType<NexusWorkflowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof proposeNexusWorkflow>>,
+        TError,
+        {id: string;data: BodyType<NexusWorkflowInput>},
+        TContext
+      > => {
+      return useMutation(getProposeNexusWorkflowMutationOptions(options));
+    }
 
 export const getGetNexusGoogleUrl = () => {
 

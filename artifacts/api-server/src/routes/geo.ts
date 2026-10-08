@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod/v4";
 import { db, nexusSkillsTable, geoRunsTable, websitesTable } from "@workspace/db";
 import { and, eq, desc, sql } from "drizzle-orm";
@@ -134,7 +134,7 @@ router.get("/geo/outputs/:runId/:outputId", async (req, res) => {
   res.setHeader("Content-Security-Policy", "sandbox");
   res.attachment(output.name).type("application/octet-stream").send(await readGeoOutput(output));
 });
-const runInput = z.object({
+export const runInput = z.object({
   websiteId: z.number().int().positive().optional(), targetUrl: z.string().url().optional(), mode: z.enum([...GEO_MODES, "skill"]),
   provider: z.enum(["claude", "openai", "gemini"]), skillId: z.number().int().positive().optional(),
   instructions: z.string().max(10000).default(""), confirmCost: z.literal(true),
@@ -143,15 +143,30 @@ const runInput = z.object({
 router.post("/geo/runs", requireAnalyst, async (req, res) => {
   const parsed = runInput.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: z.prettifyError(parsed.error) }); return; }
-  const data = parsed.data;
+  try { res.status(201).json(await executeGeoRun(parsed.data, req)); }
+  catch (error) { res.status(error instanceof GeoRunError ? error.status : 502).json({ error: error instanceof Error ? error.message : "GEO run failed" }); }
+});
+
+class GeoRunError extends Error {
+  constructor(message: string, public status = 400) { super(message); }
+}
+
+// Both the workbench and NEXUS use this runner; never execute uploaded code on the app server.
+export async function executeGeoRun(data: z.infer<typeof runInput>, req: Pick<Request, "userRole" | "log">, onCreated?: (id: number) => Promise<void>, approved?: {
+  skills: (typeof nexusSkillsTable.$inferSelect & { content: string })[];
+  site: { id: number | null; domain: string; displayName: string | null; strategyNotes: string | null };
+  onStage?: (stage: string) => Promise<void>;
+}) {
+  const preparedSkills = approved?.skills;
+  if (req.userRole !== "admin" && req.userRole !== "analyst") throw new GeoRunError("Analyst or admin permission is required", 403);
   if (data.confirmExternalSearchCost && !GEO_SEARCH_MODES.includes(data.mode)) {
-    res.status(400).json({ error: "External searches are supported only in audit, brands and platforms modes." }); return;
+    throw new GeoRunError("External searches are supported only in audit, brands and platforms modes.");
   }
-  if (data.mode === "skill" && req.userRole !== "admin") { res.status(403).json({ error: "Only admins can run uploaded skills" }); return; }
-  if (!!data.websiteId === !!data.targetUrl) { res.status(400).json({ error: "Choose a portfolio website OR an external URL." }); return; }
-  if (data.targetUrl && !/^https?:\/\//i.test(data.targetUrl)) { res.status(400).json({ error: "Only HTTP and HTTPS websites are supported." }); return; }
-  const site = data.websiteId ? await db.query.websitesTable.findFirst({ where: eq(websitesTable.id, data.websiteId) }) : { id: null, domain: data.targetUrl!, displayName: new URL(data.targetUrl!).hostname, strategyNotes: null };
-  if (!site) { res.status(404).json({ error: "Website not found" }); return; }
+  if (data.mode === "skill" && req.userRole !== "admin") throw new GeoRunError("Only admins can run uploaded skills", 403);
+  if (!!data.websiteId === !!data.targetUrl) throw new GeoRunError("Choose a portfolio website OR an external URL.");
+  if (data.targetUrl && !/^https?:\/\//i.test(data.targetUrl)) throw new GeoRunError("Only HTTP and HTTPS websites are supported.");
+  const site = approved?.site ?? (data.websiteId ? await db.query.websitesTable.findFirst({ where: eq(websitesTable.id, data.websiteId) }) : { id: null, domain: data.targetUrl!, displayName: new URL(data.targetUrl!).hostname, strategyNotes: null });
+  if (!site) throw new GeoRunError("Website not found", 404);
   // Cross-instance lock; a crashed process releases it with the connection.
   const { pool } = await import("@workspace/db");
   const lock = await pool.connect();
@@ -160,27 +175,40 @@ router.post("/geo/runs", requireAnalyst, async (req, res) => {
   const pendingOutputs: GeoOutput[] = [];
   try {
     locked = (await lock.query("SELECT pg_try_advisory_lock(71823, hashtext($1)) AS locked", [String(site.id ?? site.domain)])).rows[0].locked;
-    if (!locked) { res.status(409).json({ error: "An analysis for this website is already running." }); return; }
+    if (!locked) throw new GeoRunError("An analysis for this website is already running.", 409);
     const [run] = await db.insert(geoRunsTable).values({ websiteId: site.id, targetUrl: data.targetUrl ?? null, mode: data.mode, provider: data.provider, status: "running" }).returning();
     runId = run.id;
+    await onCreated?.(run.id);
 
+    await approved?.onStage?.("Collecting bounded website evidence");
     const localEvidence = await collectGeoEvidence(site.id, site.domain);
+    await approved?.onStage?.("Collecting external evidence (only approved sources)");
     const external = await collectGeoExternalEvidence(site.domain, site.displayName || site.domain, data.mode, data.confirmExternalSearchCost, async (external) => {
       await db.update(geoRunsTable).set({ evidence: { ...localEvidence, external } }).where(eq(geoRunsTable.id, run.id));
     });
     const evidence = { ...localEvidence, external };
     let toolkitInputs: Awaited<ReturnType<typeof collectToolkitInputs>> | undefined;
     const execute = async (skill: typeof nexusSkillsTable.$inferSelect, content: string) => {
+      await approved?.onStage?.(`Running ${skill.name} in Claude hosted sandbox`);
       if (skill.bundledKey && toolkitSupport(skill.bundledKey).status === "unsupported") throw new Error(toolkitSupport(skill.bundledKey).reason);
       if (skill.bundledKey?.startsWith("scripts/")) toolkitInputs ??= await collectToolkitInputs(evidence);
       const result = await executeHostedSkill(skill.filename, content, toolkitInputs ?? evidence, data.instructions, skill.bundledKey);
       pendingOutputs.push(...result.outputs);
       return result;
     };
-    let selected = await assignedSkillInstructions(data.mode === "skill" ? "skills" : "geo", data.mode === "skill" ? "instructions" : data.mode);
+    const readContent = (skill: typeof nexusSkillsTable.$inferSelect) => {
+      const prepared = preparedSkills?.find(s => s.id === skill.id);
+      return prepared ? Promise.resolve(prepared.content) : readSkillContent(skill);
+    };
+    let selected = preparedSkills ? {
+      ids: preparedSkills.filter(s => s.kind === "instruction" && s.id !== data.skillId).map(s => s.id),
+      content: preparedSkills.filter(s => s.kind === "instruction" && s.id !== data.skillId).map(s => `## ${s.name}\n${s.content}`).join("\n\n"),
+    } : await assignedSkillInstructions(data.mode === "skill" ? "skills" : "geo", data.mode === "skill" ? "instructions" : data.mode);
+    if (selected.content.length > 160000) throw new Error("Assigned skills exceed the 160 KB analysis limit.");
     let execution: unknown = null;
     let report: string;
     if (data.mode === "report-pdf") {
+      await approved?.onStage?.("Generating measured-evidence PDF in Claude hosted sandbox");
       await db.update(geoRunsTable).set({ provider: "claude" }).where(eq(geoRunsTable.id, run.id));
       const input = buildGeoPdfInput(localEvidence, site.displayName || site.domain);
       const result = await executeHostedSkill("generate_pdf_report.py", "", input, "", GEO_PDF_ENTRY);
@@ -189,31 +217,33 @@ router.post("/geo/runs", requireAnalyst, async (req, res) => {
       report = `# GEO measured-evidence PDF\n\nGenerated the toolkit charted PDF for ${input.origin} from measurements collected at ${input.measuredAt}.\n\nDownload **GEO-REPORT.pdf** below. Chart values and source URLs are preserved in **report-input.json** and **result.json**.\n\n${input.limitations.map((line) => `- ${line}`).join("\n")}`;
     } else if (data.mode === "skill") {
       if (!data.skillId) throw new Error("Select a skill to run");
-      const [skill] = await db.select().from(nexusSkillsTable).where(and(eq(nexusSkillsTable.id, data.skillId), eq(nexusSkillsTable.deleted, false), eq(nexusSkillsTable.enabled, true)));
+      const [skill] = preparedSkills ? preparedSkills.filter(s => s.id === data.skillId) : await db.select().from(nexusSkillsTable).where(and(eq(nexusSkillsTable.id, data.skillId), eq(nexusSkillsTable.deleted, false), eq(nexusSkillsTable.enabled, true)));
       if (!skill) throw new Error("Skill is deleted, disabled, or unavailable");
       if (skill.kind === "reference") throw new Error("Reference files cannot be executed");
       selected.ids.push(skill.id);
-      const content = await readSkillContent(skill);
+      const content = await readContent(skill);
       if (skill.kind === "script") {
         const result = await execute(skill, content);
         execution = result;
         report = result.report;
         await db.update(geoRunsTable).set({ provider: "claude" }).where(eq(geoRunsTable.id, run.id));
       } else {
+        await approved?.onStage?.(`Applying instruction skill with ${data.provider}`);
         report = await generateGeoText(data.provider, `Current year: ${new Date().getFullYear()}. Follow this skill using only supplied evidence. Report unavailable checks honestly.\n${selected.content}\n${content}\nUser request: ${data.instructions}\nEvidence:\n${JSON.stringify(evidence)}`);
       }
     } else {
-      const candidates = await db.select().from(nexusSkillsTable).where(and(eq(nexusSkillsTable.deleted, false), eq(nexusSkillsTable.enabled, true)));
+      const candidates = preparedSkills ?? await db.select().from(nexusSkillsTable).where(and(eq(nexusSkillsTable.deleted, false), eq(nexusSkillsTable.enabled, true)));
       const scripts = candidates.filter((s) => s.kind === "script" && s.assignments.some((a) => a.program === "geo" && (a.section === "all" || a.section === data.mode)));
       if (scripts.length && req.userRole !== "admin") throw new Error("This section has executable skills assigned. An admin must run it.");
       if (scripts.length > 3) throw new Error("Assign at most three executable skills to a section per run.");
       const scriptResults = [];
       for (const script of scripts) {
-        const result = await execute(script, await readSkillContent(script));
+        const result = await execute(script, await readContent(script));
         selected.ids.push(script.id);
         scriptResults.push({ skill: script.name, ...result });
       }
       execution = scriptResults.length ? scriptResults : null;
+      await approved?.onStage?.(`Generating ${data.mode === "audit" ? "specialist reviews and " : ""}report with ${data.provider}`);
       const specialistReviews = data.mode === "audit" ? await Promise.all(
         geoBundle.filter((file) => file.path.startsWith("agents/") && file.path.endsWith(".md")).map(async (file) => ({
           specialist: file.path,
@@ -234,18 +264,18 @@ LIVE EVIDENCE:\n${JSON.stringify(evidence)}`);
     }
     if (!report.trim()) throw new Error("Provider returned an empty report");
     const [saved] = await db.update(geoRunsTable).set({ status: "completed", report, evidence, skillIds: selected.ids, execution, completedAt: new Date() }).where(eq(geoRunsTable.id, run.id)).returning();
-    res.status(201).json(saved);
+    return saved;
   } catch (error) {
     await Promise.all(pendingOutputs.map((f) => deleteGeoOutput(f).catch((err) => req.log.warn({ err }, "Could not clean failed GEO output"))));
     req.log.error({ err: error }, "GEO run failed");
     const message = error instanceof Error ? error.message : "GEO run failed";
     if (runId) {
       const [saved] = await db.update(geoRunsTable).set({ status: "failed", error: message.slice(0, 4000), completedAt: new Date() }).where(eq(geoRunsTable.id, runId)).returning();
-      res.status(201).json(saved);
-    } else res.status(502).json({ error: message });
+      return saved;
+    } else throw error;
   } finally {
     if (locked) await lock.query("SELECT pg_advisory_unlock(71823, hashtext($1))", [String(site.id ?? site.domain)]);
     lock.release();
   }
-});
+}
 export default router;

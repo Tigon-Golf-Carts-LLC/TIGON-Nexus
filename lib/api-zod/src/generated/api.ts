@@ -8,6 +8,31 @@
 import * as zod from 'zod';
 
 
+export const ProposeNexusWorkflowParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+
+
+export const proposeNexusWorkflowBodyInstructionsDefault = ``;
+export const proposeNexusWorkflowBodyInstructionsMax = 10000;
+
+export const proposeNexusWorkflowBodyExternalSearchDefault = false;
+
+export const ProposeNexusWorkflowBody = zod.object({
+  "kind": zod.enum(['run_workflow']),
+  "websiteId": zod.number().min(1).optional(),
+  "targetUrl": zod.string().url().optional(),
+  "mode": zod.enum(['audit', 'quick', 'citability', 'crawlers', 'llmstxt', 'brands', 'platforms', 'schema', 'technical', 'content', 'report', 'report-pdf', 'compare', 'proposal', 'prospect', 'skill']),
+  "provider": zod.enum(['claude', 'openai', 'gemini']),
+  "skillId": zod.number().min(1).optional(),
+  "instructions": zod.string().max(proposeNexusWorkflowBodyInstructionsMax).default(proposeNexusWorkflowBodyInstructionsDefault),
+  "externalSearch": zod.boolean().default(proposeNexusWorkflowBodyExternalSearchDefault)
+})
+
+export const ProposeNexusWorkflowResponse = zod.record(zod.string(), zod.unknown())
+
+
 export const GetNexusGoogleResponse = zod.object({
   "configured": zod.boolean(),
   "connected": zod.boolean(),

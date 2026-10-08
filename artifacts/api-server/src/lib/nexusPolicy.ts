@@ -1,9 +1,11 @@
 import { z } from "zod/v4";
 import { isDeepStrictEqual } from "node:util";
+import { workflowAction, type WorkflowJob } from "./nexusWorkflowPolicy";
 
 export const nexusAction = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("update_website_strategy"), websiteId: z.number().int().positive(), strategyNotes: z.string().max(10000) }).strict(),
   z.object({ kind: z.literal("resolve_alert"), alertId: z.number().int().positive() }).strict(),
+  workflowAction,
 ]);
 export const nexusReply = z.object({
   reply: z.string().min(1).max(20000),
@@ -15,6 +17,7 @@ export interface Proposal {
   action: NexusAction; before: unknown; after: unknown;
   status: "pending" | "approved" | "rejected" | "stale" | "executing" | "uncertain" | "failed";
   expiresAt: string;
+  job?: WorkflowJob;
 }
 export interface NexusMessage {
   role: "user" | "assistant"; content: string; createdAt: string; proposal?: Proposal;

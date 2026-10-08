@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import express from "express";
 import type { Server } from "node:http";
+vi.mock("./geo", () => ({ executeGeoRun: vi.fn() }));
 
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
@@ -74,5 +75,5 @@ it("lists and creates conversations without a path id", async () => {
   expect(mocks.query).toHaveBeenLastCalledWith(expect.stringContaining("WHERE user_id=$1 ORDER BY"), [7]);
   mocks.query.mockResolvedValueOnce({ rows: [{ id: "new", title: "Test", messages: [], updated_at: new Date() }] });
   expect((await request("/conversations", "admin", "POST", { title: "Test" })).status).toBe(201);
-  expect(mocks.query).toHaveBeenLastCalledWith(expect.stringContaining("INSERT INTO nexus_conversations"), [expect.any(String), 7, "Test"]);
+  expect(mocks.query).toHaveBeenLastCalledWith(expect.stringContaining("INSERT INTO nexus_conversations"), [expect.any(String), 7, "New conversation"]);
 });

@@ -5,6 +5,58 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export type NexusWorkflowInputKind = typeof NexusWorkflowInputKind[keyof typeof NexusWorkflowInputKind];
+
+
+export const NexusWorkflowInputKind = {
+  run_workflow: 'run_workflow',
+} as const;
+
+export type NexusWorkflowInputMode = typeof NexusWorkflowInputMode[keyof typeof NexusWorkflowInputMode];
+
+
+export const NexusWorkflowInputMode = {
+  audit: 'audit',
+  quick: 'quick',
+  citability: 'citability',
+  crawlers: 'crawlers',
+  llmstxt: 'llmstxt',
+  brands: 'brands',
+  platforms: 'platforms',
+  schema: 'schema',
+  technical: 'technical',
+  content: 'content',
+  report: 'report',
+  'report-pdf': 'report-pdf',
+  compare: 'compare',
+  proposal: 'proposal',
+  prospect: 'prospect',
+  skill: 'skill',
+} as const;
+
+export type NexusWorkflowInputProvider = typeof NexusWorkflowInputProvider[keyof typeof NexusWorkflowInputProvider];
+
+
+export const NexusWorkflowInputProvider = {
+  claude: 'claude',
+  openai: 'openai',
+  gemini: 'gemini',
+} as const;
+
+export interface NexusWorkflowInput {
+  kind: NexusWorkflowInputKind;
+  /** @minimum 1 */
+  websiteId?: number;
+  targetUrl?: string;
+  mode: NexusWorkflowInputMode;
+  provider: NexusWorkflowInputProvider;
+  /** @minimum 1 */
+  skillId?: number;
+  /** @maxLength 10000 */
+  instructions?: string;
+  externalSearch?: boolean;
+}
+
 export type NexusGoogleInputCommand = typeof NexusGoogleInputCommand[keyof typeof NexusGoogleInputCommand];
 
 

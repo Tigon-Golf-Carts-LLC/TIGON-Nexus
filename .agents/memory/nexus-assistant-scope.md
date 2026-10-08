@@ -156,3 +156,23 @@ ElevenLabs, while earlier emphasizing avoidance of automatic API charges.
 each ElevenLabs synthesis, disclose that reply text leaves the server, and
 never silently retry or fall back to paid speech. Voice settings govern the
 NEXUS voice assistant, not the separate OpenClaw engine configuration.
+
+Paid workflow approval covers the target and all applicable skill dependencies,
+not just the name of a GEO mode. Freeze that approved scope for dispatch.
+
+**Why:** An administrator can change section assignments while a proposal awaits
+approval. Silently adding a hosted script would change both execution privileges
+and paid usage without informed consent.
+
+**How to apply:** Require a fresh proposal after dependency changes. Never replay
+an uncertain paid workflow automatically after a restart. Distinguish workflow
+replays from provider SDK retries when describing costs and retry behavior.
+
+After an automatic structural merge, verify all assistant route registrations
+and conversation SQL, including files not listed as conflicts.
+
+**Why:** Similar async request handlers can be combined incorrectly: a workflow
+handler was lost and its statements were inserted into unrelated chat routes.
+
+**How to apply:** Run endpoint-level tests and type checks on the merged tree;
+preserve incoming voice controls as well as the new assistant actions.

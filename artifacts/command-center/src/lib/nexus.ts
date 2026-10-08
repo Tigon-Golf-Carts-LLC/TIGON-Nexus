@@ -10,6 +10,11 @@ export interface NexusProposal {
   before: unknown;
   after: unknown;
   status: NexusProposalStatus;
+  job?: {
+    status: "queued" | "running" | "completed" | "failed" | "interrupted";
+    runId?: number; error?: string; report?: string; stage?: string;
+    outputs?: { id: string; name: string }[];
+  };
 }
 export interface NexusMessage {
   role: "user" | "assistant";
@@ -94,6 +99,7 @@ export function useNexusConversation(id: string | null) {
     queryKey: nexusKeys.conv(id ?? "none"),
     queryFn: () => nexusFetch<NexusConversation>(`/conversations/${encodeURIComponent(id!)}`),
     enabled: !!id,
+    refetchInterval: query => query.state.data?.messages.some(m => m.proposal?.job && ["queued", "running"].includes(m.proposal.job.status)) ? 3000 : false,
   });
 }
 
@@ -234,6 +240,7 @@ export function ackCost() {
 
 export const PROPOSAL_LABELS: Record<string, string> = {
   google_change: "Personal Google change",
+  run_workflow: "Run GEO / Skills workflow",
   update_website_strategy: "Update website strategy",
   resolve_alert: "Resolve alert",
 };

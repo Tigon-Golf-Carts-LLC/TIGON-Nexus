@@ -42,7 +42,7 @@ vi.mock("../lib/geoToolkitInputs", () => ({ collectToolkitInputs: vi.fn() }));
 vi.mock("../lib/geoOutputs", () => ({ outputsFromExecution: vi.fn(), readGeoOutput: vi.fn(), deleteGeoOutput: vi.fn() }));
 vi.mock("../lib/dataForSeo", () => ({ dataForSeoConfigured: () => true }));
 vi.mock("../lib/geoSearch", () => ({ GEO_SEARCH_MODES: ["audit", "brands", "platforms"], GEO_SEARCH_LIMIT: 8, GEO_SEARCH_ESTIMATE_USD: 0.08 }));
-import router from "./geo";
+import router, { executeGeoRun } from "./geo";
 import { assignedSkillInstructions } from "../lib/nexusSkills";
 
 let server: Server;
@@ -51,6 +51,7 @@ const localFetch = globalThis.fetch;
 beforeAll(async () => {
   const app = express();
   app.use(express.json(), (req, _res, next) => {
+    req.userRole = "analyst";
     req.log = { error: vi.fn(), warn: vi.fn() } as any;
     next();
   }, router);
@@ -77,6 +78,30 @@ const post = (body: Record<string, unknown>) => localFetch(`${base}/geo/runs`, {
 });
 
 describe("GEO command API dispatch (no provider or crawler network)", () => {
+  it("runs NEXUS's frozen approved target and instructions, with real stage callbacks", async () => {
+    const onCreated = vi.fn();
+    const onStage = vi.fn();
+    const saved = await executeGeoRun({ websiteId: 7, mode: "quick", provider: "claude", instructions: "", confirmCost: true, confirmExternalSearchCost: false },
+      { userRole: "analyst", log: { error: vi.fn(), warn: vi.fn() } as any }, onCreated, {
+        site: { id: 7, domain: "approved.example", displayName: "Approved", strategyNotes: "Frozen notes" },
+        skills: [{ id: 3, kind: "instruction", name: "Approved guide", content: "Frozen methodology", assignments: [] } as any], onStage,
+      });
+    expect(saved.status).toBe("completed");
+    expect(onCreated).toHaveBeenCalledWith(91);
+    expect(mocks.local).toHaveBeenCalledWith(7, "approved.example");
+    expect(mocks.generate.mock.calls[0][1]).toContain("Frozen methodology");
+    expect(assignedSkillInstructions).not.toHaveBeenCalled();
+    expect(onStage).toHaveBeenCalledWith("Generating report with claude");
+  });
+  it("does not call paid services when linking a job to its approval fails", async () => {
+    const saved = await executeGeoRun({ websiteId: 7, mode: "quick", provider: "claude", instructions: "", confirmCost: true, confirmExternalSearchCost: false },
+      { userRole: "analyst", log: { error: vi.fn(), warn: vi.fn() } as any },
+      async () => { throw new Error("Could not persist job"); });
+    expect(saved.status).toBe("failed");
+    expect(mocks.local).not.toHaveBeenCalled();
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(mocks.hosted).not.toHaveBeenCalled();
+  });
   it.each(GEO_MODES)("dispatches %s with the selected target and mode", async (mode) => {
     const response = await post({ mode });
     expect(response.status).toBe(201);

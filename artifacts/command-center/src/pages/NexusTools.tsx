@@ -5,6 +5,7 @@ import { useCreateNexusConversation, useSendNexusMessage } from "@/lib/nexus";
 import { PROGRAMS, QUICK_TOOLS, type QuickTool } from "@/lib/nexusToolCatalog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import WorkflowComposer from "@/components/nexus/WorkflowComposer";
 
 type Result = { tool: QuickTool; state: "loading" | "done" | "error"; text: string };
 
@@ -55,12 +56,14 @@ export default function NexusTools() {
       <section aria-labelledby="about" className="rounded-md border border-border bg-card p-4 text-sm">
         <h2 id="about" className="mb-1 font-medium">What this page is</h2>
         <p className="text-muted-foreground">
-          A central place to reach programs that already exist in this app. Quick answers below are the only tools NEXUS executes here:
-          live, read-only database lookups with bounded lists and summary counts. Every other entry is a link that opens the program;
+          A central place to reach programs that already exist in this app. Quick answers run
+          live, read-only database lookups. GEO and Skills workflows below run only after explicit approval of scope and paid usage. Directory entries open the program;
           any changes, scans or sends happen there, with that program's own permissions and confirmations. NEXUS is an independent
           implementation, not a full KAT install: no arbitrary shell, and no GPU voices. Gmail and Google Calendar work only through each signed-in user connecting their own account under Settings: bounded searches, and drafts that change nothing until the owner approves the exact preview.
         </p>
       </section>
+
+      <WorkflowComposer role={me?.role} />
 
       <section aria-labelledby="quick" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
