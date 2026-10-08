@@ -8,6 +8,35 @@
 import * as zod from 'zod';
 
 
+export const GetNexusChatRetentionResponse = zod.object({
+  "days": zod.union([zod.literal(0),zod.literal(7),zod.literal(30),zod.literal(90)]),
+  "before": zod.coerce.date().optional(),
+  "count": zod.number().optional(),
+  "batchSize": zod.number().optional(),
+  "token": zod.string().optional()
+})
+
+
+export const changeNexusChatRetentionBodyTokenMax = 2048;
+
+
+
+export const ChangeNexusChatRetentionBody = zod.object({
+  "command": zod.enum(['preview', 'confirm']),
+  "days": zod.union([zod.literal(0),zod.literal(7),zod.literal(30),zod.literal(90)]).optional(),
+  "token": zod.string().max(changeNexusChatRetentionBodyTokenMax).optional(),
+  "confirmed": zod.boolean().optional()
+})
+
+export const ChangeNexusChatRetentionResponse = zod.object({
+  "days": zod.union([zod.literal(0),zod.literal(7),zod.literal(30),zod.literal(90)]),
+  "before": zod.coerce.date().optional(),
+  "count": zod.number().optional(),
+  "batchSize": zod.number().optional(),
+  "token": zod.string().optional()
+})
+
+
 export const GetSalesConfigResponse = zod.object({
   "modes": zod.array(zod.object({
   "key": zod.string(),

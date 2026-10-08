@@ -121,6 +121,8 @@ import type {
   MerchantAccount,
   MerchantCenterLinkRequest,
   MerchantOverview,
+  NexusChatRetentionInput,
+  NexusChatRetentionResult,
   NexusGeoInput,
   NexusGeoPayload,
   NexusGoogleInput,
@@ -241,6 +243,142 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetNexusChatRetentionUrl = () => {
+
+
+
+
+  return `/api/nexus/conversations/retention`
+}
+
+export const getNexusChatRetention = async ( options?: RequestInit): Promise<NexusChatRetentionResult> => {
+
+  return customFetch<NexusChatRetentionResult>(getGetNexusChatRetentionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNexusChatRetentionQueryKey = () => {
+    return [
+    `/api/nexus/conversations/retention`
+    ] as const;
+    }
+
+
+export const getGetNexusChatRetentionQueryOptions = <TData = Awaited<ReturnType<typeof getNexusChatRetention>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusChatRetention>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNexusChatRetentionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusChatRetention>>> = ({ signal }) => getNexusChatRetention({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusChatRetention>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNexusChatRetentionQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusChatRetention>>>
+export type GetNexusChatRetentionQueryError = ErrorType<unknown>
+
+
+
+export function useGetNexusChatRetention<TData = Awaited<ReturnType<typeof getNexusChatRetention>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusChatRetention>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNexusChatRetentionQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getChangeNexusChatRetentionUrl = () => {
+
+
+
+
+  return `/api/nexus/conversations/retention`
+}
+
+export const changeNexusChatRetention = async (nexusChatRetentionInput: NexusChatRetentionInput, options?: RequestInit): Promise<NexusChatRetentionResult> => {
+
+  return customFetch<NexusChatRetentionResult>(getChangeNexusChatRetentionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusChatRetentionInput,)
+  }
+);}
+
+
+
+
+export const getChangeNexusChatRetentionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeNexusChatRetention>>, TError,{data: BodyType<NexusChatRetentionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeNexusChatRetention>>, TError,{data: BodyType<NexusChatRetentionInput>}, TContext> => {
+
+const mutationKey = ['changeNexusChatRetention'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeNexusChatRetention>>, {data: BodyType<NexusChatRetentionInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeNexusChatRetention(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeNexusChatRetentionMutationResult = NonNullable<Awaited<ReturnType<typeof changeNexusChatRetention>>>
+    export type ChangeNexusChatRetentionMutationBody = BodyType<NexusChatRetentionInput>
+    export type ChangeNexusChatRetentionMutationError = ErrorType<void>
+
+    export const useChangeNexusChatRetention = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeNexusChatRetention>>, TError,{data: BodyType<NexusChatRetentionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof changeNexusChatRetention>>,
+        TError,
+        {data: BodyType<NexusChatRetentionInput>},
+        TContext
+      > => {
+      return useMutation(getChangeNexusChatRetentionMutationOptions(options));
+    }
 
 export const getGetSalesConfigUrl = () => {
 

@@ -40,6 +40,7 @@ import {
 } from "./lib/ingestionWatchdog";
 import { runStartupSchemaDriftCheck } from "./lib/schemaDriftCheck";
 import { cleanupGoogleHistory } from "./lib/nexusGoogleHistory";
+import { cleanupChatHistory } from "./lib/nexusChatRetention";
 
 const rawPort = process.env["PORT"];
 
@@ -67,6 +68,9 @@ const httpServer = app.listen(port, (err) => {
   });
   void cleanGoogleHistory();
   cron.schedule("15 * * * *", cleanGoogleHistory);
+  const cleanChats = () => cleanupChatHistory().catch(() => logger.warn("Private chat retention cleanup failed"));
+  void cleanChats();
+  cron.schedule("25 * * * *", cleanChats);
 
   // Self-migration: guarantee the ingestion-watchdog alert enum value exists
   // (drizzle push can't add enum values non-interactively, and a missing value

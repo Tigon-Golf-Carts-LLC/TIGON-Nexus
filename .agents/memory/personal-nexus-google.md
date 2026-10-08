@@ -21,6 +21,12 @@ Deleting local proposal content must not erase evidence of an uncertain or compl
 
 **How to apply:** Separate content erasure from execution status retention. Coordinate erasure with the same owner lock as approval. Keep retention opt-in for existing users; explain that proposal cleanup does not erase chat copies or pre-existing backups.
 
+Chat retention requires its own consent; enabling Google proposal retention must never enable chat deletion.
+
+**Why:** Chats contain more than Google proposals. The user explicitly requested separate per-user confirmation, while execution tombstones must survive removal of chat copies.
+
+**How to apply:** Keep chat retention independent of Google connection status and proposal settings. Preserve the Google execution ledger regardless of conversation deletion. Age whole chats from their last update, not their oldest message, so active conversations are not partially erased.
+
 Private assistant content must not be copied into plaintext metadata such as automatically generated conversation titles.
 
 **Why:** Encrypting message bodies does not protect recipient addresses, subjects, or search terms if a title is derived from the same first message. Generic titles intentionally trade convenience for privacy.

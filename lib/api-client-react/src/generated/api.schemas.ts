@@ -5,6 +5,50 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export type NexusChatRetentionInputCommand = typeof NexusChatRetentionInputCommand[keyof typeof NexusChatRetentionInputCommand];
+
+
+export const NexusChatRetentionInputCommand = {
+  preview: 'preview',
+  confirm: 'confirm',
+} as const;
+
+export type NexusChatRetentionInputDays = typeof NexusChatRetentionInputDays[keyof typeof NexusChatRetentionInputDays];
+
+
+export const NexusChatRetentionInputDays = {
+  NUMBER_0: 0,
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export interface NexusChatRetentionInput {
+  command: NexusChatRetentionInputCommand;
+  days?: NexusChatRetentionInputDays;
+  /** @maxLength 2048 */
+  token?: string;
+  confirmed?: boolean;
+}
+
+export type NexusChatRetentionResultDays = typeof NexusChatRetentionResultDays[keyof typeof NexusChatRetentionResultDays];
+
+
+export const NexusChatRetentionResultDays = {
+  NUMBER_0: 0,
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
+export interface NexusChatRetentionResult {
+  days: NexusChatRetentionResultDays;
+  before?: string;
+  count?: number;
+  batchSize?: number;
+  token?: string;
+}
+
 export type SalesRunInputProvider = typeof SalesRunInputProvider[keyof typeof SalesRunInputProvider];
 
 

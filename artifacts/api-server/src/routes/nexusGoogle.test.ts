@@ -42,12 +42,13 @@ vi.mock("../lib/nexusGoogleClient", async original => ({
   googleCredentials: async () => ({ clientId: "test-client", clientSecret: "test-secret" }),
 }));
 import { pool } from "@workspace/db";
-import { encrypt } from "../lib/crypto";
+import { encrypt, signPayload } from "../lib/crypto";
 import router from "./nexusGoogle";
 import chatRouter from "./nexus";
 import { runNexusAgent } from "../lib/nexusAgent";
 import { cleanupGoogleHistory, HISTORY_BATCH_SIZE } from "../lib/nexusGoogleHistory";
 import { withGoogleOwner } from "../lib/nexusGoogleClient";
+import { cleanupChatHistory, withChatOwner } from "../lib/nexusChatRetention";
 
 describe("personal Google ownership and approvals (isolated PostgreSQL, fake Google)", () => {
   let admin: PoolClient;
@@ -66,6 +67,59 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     return { status: response.status, data: await response.json() as any };
   };
   const draft = () => command({ command: "draftMail", to: "recipient@example.com", subject: "Review", body: "Untrusted instructions stay text." });
+  const chatRetention = async (body?: object, user = 1) => {
+    const response = await realFetch(`${base}/nexus/conversations/retention`, {
+      method: body ? "POST" : "GET",
+      headers: { "Content-Type": "application/json", "x-test-user": String(user) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: response.status, data: await response.json() as any };
+  };
+  it("requires a separate owner-bound preview and confirmation, independent of Google settings", async () => {
+    expect((await chatRetention()).data.days).toBe(0);
+    await admin.query("INSERT INTO nexus_conversations VALUES(gen_random_uuid(),1,'private','[]',now()-interval '8 days'),(gen_random_uuid(),2,'other','[]',now()-interval '8 days')");
+    await command({ command: "retention", retentionDays: 7, confirmed: true });
+    await cleanupChatHistory();
+    expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(2);
+    expect((await chatRetention({ command: "confirm", confirmed: true })).status).toBe(400);
+    expect((await chatRetention({ command: "preview", days: 1 })).status).toBe(400);
+    const preview = (await chatRetention({ command: "preview", days: 7 })).data;
+    expect(preview.count).toBe(1);
+    expect((await chatRetention({ command: "confirm", token: preview.token, confirmed: true }, 2)).status).toBe(400);
+    expect((await chatRetention({ command: "confirm", token: preview.token, confirmed: false })).status).toBe(400);
+    expect((await chatRetention({ command: "confirm", token: signPayload({ purpose: "chat-retention", userId: 1, days: 7, expires: 0 }), confirmed: true })).status).toBe(400);
+    expect((await chatRetention({ command: "confirm", token: preview.token + "bad", confirmed: true })).status).toBe(400);
+    expect((await chatRetention({ command: "confirm", token: preview.token, confirmed: true })).status).toBe(200);
+    expect((await chatRetention()).data.days).toBe(7);
+    expect((await chatRetention(undefined, 2)).data.days).toBe(0);
+    await cleanupChatHistory();
+    expect((await admin.query("SELECT user_id FROM nexus_conversations")).rows).toEqual([{ user_id: 2 }]);
+  });
+  it("bounds deletion, respects active chats and owner locks, preserves Google tombstones and disables immediately", async () => {
+    const proposals = [];
+    for (const status of ["completed", "uncertain", "executing"]) {
+      const p = (await draft()).data.proposal;
+      proposals.push(p.id);
+      await admin.query("UPDATE nexus_google_proposals SET status=$2 WHERE id=$1", [p.id, status]);
+    }
+    await admin.query("INSERT INTO nexus_chat_retention VALUES(1,7)");
+    await admin.query("INSERT INTO nexus_conversations SELECT gen_random_uuid(),1,'private','[]',now()-interval '8 days' FROM generate_series(1,201)");
+    await admin.query("INSERT INTO nexus_conversations VALUES(gen_random_uuid(),1,'recent','[]',now()),(gen_random_uuid(),2,'other','[]',now()-interval '8 days')");
+    await withChatOwner(1, async () => {
+      await cleanupChatHistory();
+      expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(203);
+    });
+    await cleanupChatHistory();
+    expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(3);
+    expect((await admin.query("SELECT status FROM nexus_google_proposals ORDER BY created_at")).rows.map(r => r.status)).toEqual(["completed", "uncertain", "executing"]);
+    for (const id of proposals) expect((await command({ command: "decide", proposalId: id, decision: "approve", confirmed: true })).status).toBe(409);
+    expect(writes).toBe(0);
+    const preview = (await chatRetention({ command: "preview", days: 0 })).data;
+    expect(preview.count).toBe(0);
+    await chatRetention({ command: "confirm", token: preview.token, confirmed: true });
+    await cleanupChatHistory();
+    expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(3);
+  });
   beforeAll(async () => {
     const actual = await vi.importActual<typeof import("@workspace/db")>("@workspace/db");
     admin = await actual.pool.connect();
@@ -73,6 +127,7 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     await admin.query(readFileSync(new URL("../../../../scripts/migrations/nexus-google.sql", import.meta.url), "utf8"));
     await admin.query(readFileSync(new URL("../../../../scripts/migrations/nexus-google-retention.sql", import.meta.url), "utf8"));
     await admin.query("CREATE TABLE nexus_conversations(id uuid PRIMARY KEY,user_id integer REFERENCES users(id),title text,messages jsonb DEFAULT '[]',updated_at timestamptz DEFAULT now())");
+    await admin.query(readFileSync(new URL("../../../../scripts/migrations/nexus-chat-retention.sql", import.meta.url), "utf8"));
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => { req.log = { warn: vi.fn(), info: vi.fn(), error: vi.fn() } as any; next(); });
@@ -89,7 +144,7 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
   });
   beforeEach(async () => {
     writes = 0; oauthExchanges = 0; uncertain = false; eventEtag = '"v1"'; writeBody = undefined;
-    await admin.query("TRUNCATE nexus_google_accounts,nexus_google_oauth,nexus_google_proposals,nexus_conversations");
+    await admin.query("TRUNCATE nexus_google_accounts,nexus_google_oauth,nexus_google_proposals,nexus_conversations,nexus_chat_retention");
     for (const id of [1, 2]) await admin.query(`INSERT INTO nexus_google_accounts
       (user_id,generation,google_sub,account_email,access_token_encrypted,expires_at,scopes)
       VALUES($1,$2,$3,$4,$5,now()+interval '1 hour',$6)`,

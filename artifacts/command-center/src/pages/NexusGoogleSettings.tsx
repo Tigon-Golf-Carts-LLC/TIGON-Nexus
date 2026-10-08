@@ -91,7 +91,7 @@ export default function NexusGoogleSettings() {
             <p id="dc-title" className="font-medium">Disconnect your Google account from NEXUS?</p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
               <li>Your stored tokens and local draft content are removed. Safety records and unknown-outcome warnings remain.</li>
-              <li>Private Google content saved in chat remains until you delete that conversation.</li>
+              <li>Private Google content saved in chat remains until you delete that conversation or it expires under your separate chat retention setting.</li>
               <li>Any pending requests are invalidated and can no longer be approved.</li>
               <li>This does not revoke the consent you gave Google. To fully revoke, remove the app in your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline">Google account permissions<ExternalLink className="h-3 w-3" aria-hidden /></a>.</li>
             </ul>

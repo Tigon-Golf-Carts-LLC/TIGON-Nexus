@@ -16,6 +16,8 @@ import { ProposeNexusWorkflowBody } from "@workspace/api-zod";
 import { workflowSnapshot, updateWorkflowJob, hydrateWorkflowJobs } from "../lib/nexusWorkflows";
 import { executeGeoRun } from "./geo";
 import { GEO_MODES } from "../lib/geoCatalog";
+import { chatRetentionDays, previewChatRetention, confirmChatRetention } from "../lib/nexusChatRetention";
+import { ChangeNexusChatRetentionBody } from "@workspace/api-zod";
 
 const router = Router();
 import { elevenLabsCatalog, speakElevenLabs } from "../lib/nexusElevenLabs";
@@ -190,6 +192,24 @@ router.post("/nexus/conversations", async (req, res) => {
     const result = await pool.query("INSERT INTO nexus_conversations(id,user_id,title) VALUES($1,$2,$3) RETURNING *", [randomUUID(), req.userId, title === "Voice conversation" ? title : "New conversation"]);
     res.status(201).json(view(result.rows[0]));
   } catch (e) { errorResponse(req, res, e); }
+});
+router.get("/nexus/conversations/retention", async (req, res) => {
+  try { res.json({ days: await chatRetentionDays(pool, req.userId!) }); }
+  catch (error) { errorResponse(req, res, error); }
+});
+router.post("/nexus/conversations/retention", async (req, res) => {
+  try {
+    const parsed = ChangeNexusChatRetentionBody.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "Invalid chat retention request." }); return; }
+    const input = parsed.data;
+    if (input.command === "preview") {
+      if (input.days === undefined) throw new GoogleToolError(400, "Choose a retention period.");
+      res.json(await previewChatRetention(req.userId!, input.days));
+    } else {
+      if (input.confirmed !== true || !input.token) throw new GoogleToolError(400, "Review and confirm chat retention first.");
+      res.json(await confirmChatRetention(req.userId!, input.token));
+    }
+  } catch (error) { errorResponse(req, res, error); }
 });
 router.get("/nexus/conversations/:id", async (req, res) => {
   try {

@@ -48,6 +48,30 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /nexus/conversations/retention:
+    get:
+      operationId: getNexusChatRetention
+      responses:
+        "200":
+          description: Personal chat retention setting, independent of Google
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusChatRetentionResult" }
+    post:
+      operationId: changeNexusChatRetention
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NexusChatRetentionInput" }
+      responses:
+        "200":
+          description: Preview or confirmed setting
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NexusChatRetentionResult" }
+        "400": { description: Invalid or expired confirmation }
+        "409": { description: Another chat request is active }
   /sales/config:
     get:
       operationId: getSalesConfig
@@ -4158,6 +4182,23 @@ paths:
                 $ref: "#/components/schemas/NexusSpeechUsage"
 components:
   schemas:
+    NexusChatRetentionInput:
+      type: object
+      required: [command]
+      properties:
+        command: { type: string, enum: [preview, confirm] }
+        days: { type: integer, enum: [0, 7, 30, 90] }
+        token: { type: string, maxLength: 2048 }
+        confirmed: { type: boolean }
+    NexusChatRetentionResult:
+      type: object
+      required: [days]
+      properties:
+        days: { type: integer, enum: [0, 7, 30, 90] }
+        before: { type: string, format: date-time }
+        count: { type: integer }
+        batchSize: { type: integer }
+        token: { type: string }
     SalesRunInput:
       type: object
       required: [id, mode, provider, target, context, confirmPaid]

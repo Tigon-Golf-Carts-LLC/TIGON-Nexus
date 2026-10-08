@@ -7,7 +7,12 @@ export const nexusConversationsTable = pgTable("nexus_conversations", {
   title: text("title").notNull(),
   messages: jsonb("messages").notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index("nexus_conversations_user_idx").on(t.userId)]);
+}, (t) => [index("nexus_conversations_user_idx").on(t.userId), index("nexus_conversations_retention_idx").on(t.updatedAt, t.userId)]);
+
+export const nexusChatRetentionTable = pgTable("nexus_chat_retention", {
+  userId: integer("user_id").primaryKey().references(() => usersTable.id, { onDelete: "cascade" }),
+  retentionDays: integer("retention_days").notNull().default(0),
+});
 
 export const nexusSpeechQuotaTable = pgTable("nexus_speech_quota", {
   provider: text("provider").primaryKey(),
