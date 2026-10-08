@@ -7,9 +7,12 @@
  */
 import type { NexusGoogleInputCommand } from './nexusGoogleInputCommand';
 import type { NexusGoogleInputDecision } from './nexusGoogleInputDecision';
+import type { NexusGoogleInputRetentionDays } from './nexusGoogleInputRetentionDays';
 
 export interface NexusGoogleInput {
   command: NexusGoogleInputCommand;
+  retentionDays?: NexusGoogleInputRetentionDays;
+  historyBefore?: Date;
   /** @maxLength 500 */
   q?: string;
   timeMin?: string;

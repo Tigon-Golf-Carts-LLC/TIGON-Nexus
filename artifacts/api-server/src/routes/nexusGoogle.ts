@@ -10,6 +10,7 @@ import { withGoogleOwner, accountFor, calendarDetails, canEditCalendar, googleRe
 import { GoogleToolError, hasScope, preferences } from "../lib/nexusGooglePolicy";
 import { startGoogleConnection, completeGoogleConnection } from "../lib/nexusGoogleOauth";
 import { googleSearch, draftGoogleChange, decideGoogleChange, proposalView } from "../lib/nexusGoogleTools";
+import { clearGoogleHistory, previewGoogleHistory } from "../lib/nexusGoogleHistory";
 
 const router = Router();
 // Must be mounted before the organization-wide Connections router.
@@ -44,12 +45,13 @@ function fail(req: Request, res: Response, error: unknown) {
 router.get("/nexus/google", async (req, res) => {
   try {
     const creds = await db.query.platformCredentialsTable.findFirst({ columns: { id: true }, where: eq(platformCredentialsTable.platform, "google") });
-    const { rows } = await pool.query("SELECT account_email,access_token_encrypted <> '' AS connected,email_enabled,calendar_enabled,calendar_id,time_zone,scopes FROM nexus_google_accounts WHERE user_id=$1", [req.userId]);
+    const { rows } = await pool.query("SELECT account_email,access_token_encrypted <> '' AS connected,email_enabled,calendar_enabled,calendar_id,time_zone,scopes,retention_days FROM nexus_google_accounts WHERE user_id=$1", [req.userId]);
     const account = rows[0];
     await pool.query("UPDATE nexus_google_proposals SET status='stale' WHERE user_id=$1 AND status='pending' AND expires_at<=now()", [req.userId]);
     const proposals = await pool.query("SELECT * FROM nexus_google_proposals WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30", [req.userId]);
     res.json(GetNexusGoogleResponse.parse({
       configured: !!creds && !!process.env.SESSION_SECRET, connected: !!account?.connected,
+      retentionDays: account?.retention_days ?? 0,
       accountEmail: account?.account_email ?? "", emailEnabled: account?.email_enabled ?? false,
       calendarEnabled: account?.calendar_enabled ?? false, calendarId: account?.calendar_id ?? "primary",
       timeZone: account?.time_zone ?? "UTC", canApprove: canApprove(req.userRole),
@@ -62,7 +64,9 @@ router.get("/nexus/google", async (req, res) => {
 });
 router.post("/nexus/google/command", async (req, res) => {
   try {
-    const input = RunNexusGoogleCommandBody.parse(req.body);
+    const parsed = RunNexusGoogleCommandBody.safeParse(req.body);
+    if (!parsed.success) throw new GoogleToolError(400, "Check the required command fields, dates and retention choice.");
+    const input = parsed.data;
     if (["draftMail", "draftEvent"].includes(input.command) || input.command === "decide" && input.decision === "approve") {
       if (!canApprove(req.userRole)) throw new GoogleToolError(403, "Only analysts and administrators can approve or draft external changes.");
     }
@@ -71,6 +75,22 @@ router.post("/nexus/google/command", async (req, res) => {
       z.enum(["approve", "reject"]).parse(input.decision);
     }
     const result = await withGoogleOwner(req.userId!, async client => {
+      if (input.command === "historyPreview") return { historyPreview: await previewGoogleHistory(client, req.userId!) };
+      if (input.command === "clearHistory") {
+        if (input.confirmed !== true) throw new GoogleToolError(400, "Confirm permanently deleting your local Google proposal content.");
+        const before = z.date().parse(input.historyBefore);
+        if (before.getTime() > Date.now()) throw new GoogleToolError(400, "Refresh the history deletion preview.");
+        const count = await clearGoogleHistory(client, req.userId!, before);
+        const preview = await previewGoogleHistory(client, req.userId!, before);
+        return { historyPreview: preview, message: `Removed content from ${count} requests. ${preview.count} remain in this selection. Safety records and unknown-outcome warnings remain. Your Google connection, Google data and chats are unchanged.` };
+      }
+      if (input.command === "retention") {
+        if (input.confirmed !== true) throw new GoogleToolError(400, "Confirm the retention change.");
+        const days = z.union([z.literal(0), z.literal(7), z.literal(30), z.literal(90)]).parse(input.retentionDays);
+        const saved = await client.query("UPDATE nexus_google_accounts SET retention_days=$2 WHERE user_id=$1 RETURNING user_id", [req.userId, days]);
+        if (!saved.rowCount) throw new GoogleToolError(409, "Connect Google before setting automatic retention.");
+        return { message: "Retention saved. Cleanup runs at startup and hourly in bounded batches; safety records remain." };
+      }
       if (input.command === "connect") return startGoogleConnection(client, req);
       if (input.command === "disconnect") {
         if (input.confirmed !== true) throw new GoogleToolError(400, "Confirm disconnecting your own Google account and deleting its local drafts.");
@@ -78,10 +98,13 @@ router.post("/nexus/google/command", async (req, res) => {
         try {
           await client.query("DELETE FROM nexus_google_accounts WHERE user_id=$1", [req.userId]);
           await client.query("DELETE FROM nexus_google_oauth WHERE user_id=$1", [req.userId]);
-          await client.query("DELETE FROM nexus_google_proposals WHERE user_id=$1", [req.userId]);
+          // Keep non-retryable execution records even when disconnecting.
+          await client.query(`UPDATE nexus_google_proposals SET before_encrypted='',after_encrypted='',source_url=NULL,
+            content_deleted_at=COALESCE(content_deleted_at,now()),
+            status=CASE WHEN status='pending' THEN 'stale' ELSE status END WHERE user_id=$1`, [req.userId]);
           await client.query("COMMIT");
         } catch (error) { await client.query("ROLLBACK"); throw error; }
-        return { message: "Your personal connection and Google-tool drafts were removed. Chat history remains until you delete its conversation. Google consent and other users' connections were not changed." };
+        return { message: "Your personal connection and Google-tool draft content were removed. Safety records and unknown-outcome warnings remain. Chat history remains until you delete its conversation. Google consent and other users' connections were not changed." };
       }
       if (input.command === "decide") return { proposal: await decideGoogleChange(client, req.userId!, input) };
       const account = await accountFor(client, req.userId!);

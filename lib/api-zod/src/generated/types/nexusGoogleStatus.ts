@@ -9,6 +9,7 @@ import type { NexusGoogleProposal } from './nexusGoogleProposal';
 
 export interface NexusGoogleStatus {
   configured: boolean;
+  retentionDays?: number;
   connected: boolean;
   accountEmail: string;
   emailEnabled: boolean;

@@ -15,6 +15,12 @@ Uncertain email or calendar writes must not be retried automatically.
 
 **How to apply:** Persist a non-retryable claim before the provider write, preserve unknown outcomes, and tell the user to check Google before creating another request.
 
+Deleting local proposal content must not erase evidence of an uncertain or completed external action, including during disconnect.
+
+**Why:** Google sends and event changes cannot be rolled back by deleting local data. Users need the unknown-outcome warning after text removal, not a misleading empty history.
+
+**How to apply:** Separate content erasure from execution status retention. Coordinate erasure with the same owner lock as approval. Keep retention opt-in for existing users; explain that proposal cleanup does not erase chat copies or pre-existing backups.
+
 Private assistant content must not be copied into plaintext metadata such as automatically generated conversation titles.
 
 **Why:** Encrypting message bodies does not protect recipient addresses, subjects, or search terms if a title is derived from the same first message. Generic titles intentionally trade convenience for privacy.

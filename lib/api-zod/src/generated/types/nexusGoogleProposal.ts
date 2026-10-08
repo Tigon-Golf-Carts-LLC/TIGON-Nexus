@@ -19,4 +19,5 @@ export interface NexusGoogleProposal {
   expiresAt: string;
   createdAt: string;
   sourceUrl?: string;
+  contentDeletedAt?: string;
 }

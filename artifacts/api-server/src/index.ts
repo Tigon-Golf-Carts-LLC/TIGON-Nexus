@@ -39,6 +39,7 @@ import {
   ensureIngestionAlertType,
 } from "./lib/ingestionWatchdog";
 import { runStartupSchemaDriftCheck } from "./lib/schemaDriftCheck";
+import { cleanupGoogleHistory } from "./lib/nexusGoogleHistory";
 
 const rawPort = process.env["PORT"];
 
@@ -61,6 +62,11 @@ const httpServer = app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  const cleanGoogleHistory = () => cleanupGoogleHistory().catch(() => {
+    logger.warn("Personal Google retention cleanup failed");
+  });
+  void cleanGoogleHistory();
+  cron.schedule("15 * * * *", cleanGoogleHistory);
 
   // Self-migration: guarantee the ingestion-watchdog alert enum value exists
   // (drizzle push can't add enum values non-interactively, and a missing value

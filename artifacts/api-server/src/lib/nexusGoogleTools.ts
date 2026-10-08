@@ -9,7 +9,9 @@ import { eventDraft, eventSearch, mailDraft, mimeMessage, googleLink, GoogleTool
 export function proposalView(row: any): NexusGoogleProposal {
   return {
     id: row.id, kind: row.kind, status: row.status,
-    before: JSON.parse(decrypt(row.before_encrypted)), after: JSON.parse(decrypt(row.after_encrypted)),
+    before: row.content_deleted_at ? {} : JSON.parse(decrypt(row.before_encrypted)),
+    after: row.content_deleted_at ? {} : JSON.parse(decrypt(row.after_encrypted)),
+    ...(row.content_deleted_at ? { contentDeletedAt: row.content_deleted_at.toISOString() } : {}),
     createdAt: row.created_at.toISOString(), expiresAt: row.expires_at.toISOString(),
     ...(row.source_url ? { sourceUrl: row.source_url } : {}),
   };
@@ -83,7 +85,7 @@ export async function decideGoogleChange(client: PoolClient, userId: number, inp
   const { rows } = await client.query("SELECT * FROM nexus_google_proposals WHERE id=$1 AND user_id=$2", [input.proposalId, userId]);
   const row = rows[0];
   if (!row) throw new GoogleToolError(404, "Proposal not found.");
-  if (row.status !== "pending") throw new GoogleToolError(409, "This proposal has already been processed. Check its status; do not resend it.");
+  if (row.content_deleted_at || row.status !== "pending") throw new GoogleToolError(409, "This proposal has already been processed or its content was deleted. Check its status; do not resend it.");
   if (input.decision === "reject") {
     const result = await client.query("UPDATE nexus_google_proposals SET status='rejected' WHERE id=$1 AND user_id=$2 RETURNING *", [row.id, userId]);
     return proposalView(result.rows[0]);

@@ -19,4 +19,7 @@ export const NexusGoogleInputCommand = {
   draftMail: 'draftMail',
   draftEvent: 'draftEvent',
   decide: 'decide',
+  historyPreview: 'historyPreview',
+  clearHistory: 'clearHistory',
+  retention: 'retention',
 } as const;

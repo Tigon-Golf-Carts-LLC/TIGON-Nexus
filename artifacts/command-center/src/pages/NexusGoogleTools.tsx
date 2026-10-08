@@ -54,7 +54,7 @@ function PrivateGoogleTools() {
           : <p>Using <span className="break-all font-mono">{data.accountEmail}</span> · Calendar <span className="font-mono">{data.calendarId || "not set"}</span> · <span className="font-mono">{data.timeZone || "no time zone"}</span></p>}
         <p className="mt-1 text-xs text-muted-foreground">Gmail {mailOn ? "on" : "off"} · Calendar {calOn ? "on" : "off"} · {data.canApprove ? "You can prepare and approve drafts" : "Search only for your role"}</p>
       </div>
-      <Link href="/settings/nexus-google" className={`${btn} border border-border`}><Settings2 className="h-4 w-4" aria-hidden />Connection settings</Link>
+      <Link href="/settings/nexus-google" className={`${btn} border border-border`}><Settings2 className="h-4 w-4" aria-hidden />Connection &amp; history settings</Link>
     </section>
 
     <div key={`search-${prefsKey}`} className="grid min-w-0 gap-6 lg:grid-cols-2">
@@ -244,11 +244,12 @@ function ProposalCard({ p, account, canApprove }: { p: NexusGoogleProposal; acco
     </div>
     <p className="text-xs text-muted-foreground">Account {account || "unknown"} · Created {fmtDate(p.createdAt)} · {p.status === "pending" ? `Expires ${fmtDate(p.expiresAt)}` : `Expiry ${fmtDate(p.expiresAt)}`}{p.sourceUrl && <> · <a href={p.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Open in Google</a></>}</p>
     {(p.status === "executing" || p.status === "uncertain") && <p role="alert" className="flex items-start gap-2 rounded border border-amber-500/50 bg-amber-500/10 p-2 text-xs"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />NEXUS cannot confirm whether this reached Google. Check {p.kind === "mail" ? "your Gmail Sent folder" : "your Google Calendar"} directly. It will not be retried automatically; do not prepare it again unless you have confirmed it is missing.</p>}
-    <div className="grid gap-3 sm:grid-cols-2">
+    {p.contentDeletedAt ? <p className="rounded border border-border p-3 text-sm text-muted-foreground">Proposal content was permanently deleted on {fmtDate(p.contentDeletedAt)}. This safety record cannot be approved or retried.</p> : <div className="grid gap-3 sm:grid-cols-2">
       <div className="rounded border border-border p-3"><p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Before</p><KV obj={p.before} /></div>
       <div className="rounded border border-primary/40 p-3"><p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-primary">After (exact)</p><KV obj={p.after} /></div>
     </div>
-    {p.status === "pending" && canApprove && !expired && <div className="space-y-2">
+    }
+    {p.status === "pending" && !p.contentDeletedAt && canApprove && !expired && <div className="space-y-2">
       {step === "idle" && <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setStep("approve")} className={`${btn} bg-primary text-primary-foreground`}>Approve...</button>
         <button type="button" onClick={() => setStep("reject")} className={`${btn} border border-border`}>Reject...</button>

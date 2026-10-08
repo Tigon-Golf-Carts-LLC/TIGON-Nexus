@@ -4092,7 +4092,9 @@ components:
       properties:
         command:
           type: string
-          enum: [connect, disconnect, settings, calendars, searchMail, searchEvents, draftMail, draftEvent, decide]
+          enum: [connect, disconnect, settings, calendars, searchMail, searchEvents, draftMail, draftEvent, decide, historyPreview, clearHistory, retention]
+        retentionDays: { type: integer, enum: [0, 7, 30, 90] }
+        historyBefore: { type: string, format: date-time }
         q: { type: string, maxLength: 500 }
         timeMin: { type: string }
         timeMax: { type: string }
@@ -4138,11 +4140,20 @@ components:
         expiresAt: { type: string }
         createdAt: { type: string }
         sourceUrl: { type: string }
+        contentDeletedAt: { type: string }
+    NexusGoogleHistoryPreview:
+      type: object
+      required: [before, count, unknownCount]
+      properties:
+        before: { type: string }
+        count: { type: integer }
+        unknownCount: { type: integer }
     NexusGoogleStatus:
       type: object
       required: [configured, connected, accountEmail, emailEnabled, calendarEnabled, calendarId, timeZone, canApprove, mailPermission, mailSendPermission, calendarPermission, proposals]
       properties:
         configured: { type: boolean }
+        retentionDays: { type: integer }
         connected: { type: boolean }
         accountEmail: { type: string }
         emailEnabled: { type: boolean }
@@ -4161,6 +4172,7 @@ components:
       properties:
         authUrl: { type: string }
         message: { type: string }
+        historyPreview: { $ref: "#/components/schemas/NexusGoogleHistoryPreview" }
         items:
           type: array
           items: { $ref: "#/components/schemas/NexusGoogleItem" }

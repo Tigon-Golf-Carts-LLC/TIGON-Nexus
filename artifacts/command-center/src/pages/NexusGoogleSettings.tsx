@@ -5,6 +5,7 @@ import { CheckCircle2, AlertTriangle, ExternalLink, Mail, CalendarDays, Unplug, 
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { googleKeys, useGoogleCalendars, useGoogleCommand, useGoogleState } from "@/lib/nexusGoogle";
+import NexusGoogleHistory from "./NexusGoogleHistory";
 
 function readFlag(): "connected" | "error" | null {
   const v = new URLSearchParams(window.location.search).get("google");
@@ -72,6 +73,7 @@ export default function NexusGoogleSettings() {
           <button type="button" onClick={() => void refetch()} className="ml-3 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Retry</button>
         </div>
       : data && <>
+        <NexusGoogleHistory key={uid} retentionDays={data.retentionDays ?? 0} connected={data.connected} />
         <section aria-labelledby="conn" className="rounded-md border border-border bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -88,7 +90,7 @@ export default function NexusGoogleSettings() {
           {confirmDisconnect && <div role="alertdialog" aria-labelledby="dc-title" className="mt-4 rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm">
             <p id="dc-title" className="font-medium">Disconnect your Google account from NEXUS?</p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-              <li>Your stored tokens and local draft history are removed.</li>
+              <li>Your stored tokens and local draft content are removed. Safety records and unknown-outcome warnings remain.</li>
               <li>Private Google content saved in chat remains until you delete that conversation.</li>
               <li>Any pending requests are invalidated and can no longer be approved.</li>
               <li>This does not revoke the consent you gave Google. To fully revoke, remove the app in your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline">Google account permissions<ExternalLink className="h-3 w-3" aria-hidden /></a>.</li>

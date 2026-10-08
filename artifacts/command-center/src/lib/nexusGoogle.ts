@@ -21,6 +21,7 @@ export function useGoogleState() {
     queryFn: () => nexusFetch<NexusGoogleStatus>("/google"),
     enabled: !!userId,
     staleTime: 30_000,
+    refetchInterval: 30_000,
   });
   return { ...query, uid };
 }

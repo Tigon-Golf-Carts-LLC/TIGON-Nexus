@@ -70,8 +70,12 @@ export const NexusGoogleInputCommand = {
   draftMail: 'draftMail',
   draftEvent: 'draftEvent',
   decide: 'decide',
+  historyPreview: 'historyPreview',
+  clearHistory: 'clearHistory',
+  retention: 'retention',
 } as const;
 
+export type NexusGoogleInputRetentionDays = typeof NexusGoogleInputRetentionDays[keyof typeof NexusGoogleInputRetentionDays];
 export type NexusGoogleInputDecision = typeof NexusGoogleInputDecision[keyof typeof NexusGoogleInputDecision];
 
 
@@ -82,6 +86,8 @@ export const NexusGoogleInputDecision = {
 
 export interface NexusGoogleInput {
   command: NexusGoogleInputCommand;
+  retentionDays?: NexusGoogleInputRetentionDays;
+  historyBefore?: string;
   /** @maxLength 500 */
   q?: string;
   timeMin?: string;
@@ -160,10 +166,17 @@ export interface NexusGoogleProposal {
   expiresAt: string;
   createdAt: string;
   sourceUrl?: string;
+  contentDeletedAt?: string;
 }
 
+export interface NexusGoogleHistoryPreview {
+  before: string;
+  count: number;
+  unknownCount: number;
+}
 export interface NexusGoogleStatus {
   configured: boolean;
+  retentionDays?: number;
   connected: boolean;
   accountEmail: string;
   emailEnabled: boolean;
@@ -180,6 +193,7 @@ export interface NexusGoogleStatus {
 export interface NexusGoogleResult {
   authUrl?: string;
   message?: string;
+  historyPreview?: NexusGoogleHistoryPreview;
   items?: NexusGoogleItem[];
   proposal?: NexusGoogleProposal;
 }
@@ -4019,3 +4033,10 @@ export type DeleteReplitProject200 = {
   ok: boolean;
 };
 
+
+export const NexusGoogleInputRetentionDays = {
+  NUMBER_0: 0,
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;

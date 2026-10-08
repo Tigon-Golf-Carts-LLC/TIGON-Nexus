@@ -5,12 +5,14 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+import type { NexusGoogleHistoryPreview } from './nexusGoogleHistoryPreview';
 import type { NexusGoogleItem } from './nexusGoogleItem';
 import type { NexusGoogleProposal } from './nexusGoogleProposal';
 
 export interface NexusGoogleResult {
   authUrl?: string;
   message?: string;
+  historyPreview?: NexusGoogleHistoryPreview;
   items?: NexusGoogleItem[];
   proposal?: NexusGoogleProposal;
 }

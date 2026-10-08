@@ -9,4 +9,5 @@ pnpm install --frozen-lockfile
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migrations/global-competitors-hostname.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migrations/nexus-speech-quota.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migrations/nexus-google.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migrations/nexus-google-retention.sql
 pnpm --filter db push-force

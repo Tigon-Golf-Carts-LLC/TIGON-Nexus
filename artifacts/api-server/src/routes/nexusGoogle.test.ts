@@ -46,6 +46,8 @@ import { encrypt } from "../lib/crypto";
 import router from "./nexusGoogle";
 import chatRouter from "./nexus";
 import { runNexusAgent } from "../lib/nexusAgent";
+import { cleanupGoogleHistory, HISTORY_BATCH_SIZE } from "../lib/nexusGoogleHistory";
+import { withGoogleOwner } from "../lib/nexusGoogleClient";
 
 describe("personal Google ownership and approvals (isolated PostgreSQL, fake Google)", () => {
   let admin: PoolClient;
@@ -69,6 +71,7 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     admin = await actual.pool.connect();
     await admin.query(`CREATE SCHEMA "${state.schema}"; SET search_path TO "${state.schema}"; CREATE TABLE users(id integer PRIMARY KEY); INSERT INTO users VALUES(1),(2);`);
     await admin.query(readFileSync(new URL("../../../../scripts/migrations/nexus-google.sql", import.meta.url), "utf8"));
+    await admin.query(readFileSync(new URL("../../../../scripts/migrations/nexus-google-retention.sql", import.meta.url), "utf8"));
     await admin.query("CREATE TABLE nexus_conversations(id uuid PRIMARY KEY,user_id integer REFERENCES users(id),title text,messages jsonb DEFAULT '[]',updated_at timestamptz DEFAULT now())");
     const app = express();
     app.use(express.json());
@@ -272,7 +275,93 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     await draft();
     expect((await command({ command: "disconnect", confirmed: true })).status).toBe(200);
     expect((await admin.query("SELECT user_id FROM nexus_google_accounts")).rows.map(r => r.user_id)).toEqual([2]);
-    expect((await admin.query("SELECT * FROM nexus_google_proposals")).rowCount).toBe(0);
+    const retained = (await admin.query("SELECT * FROM nexus_google_proposals")).rows[0];
+    expect(retained.status).toBe("stale");
+    expect(retained.after_encrypted).toBe("");
+    expect(retained.content_deleted_at).toBeInstanceOf(Date);
+  });
+  it("requires confirmation and isolates history deletion and retention even from another admin", async () => {
+    const p = await draft();
+    const ownPreview = await command({ command: "historyPreview" });
+    expect(ownPreview.data.historyPreview.count).toBe(1);
+    const before = ownPreview.data.historyPreview.before;
+    expect((await command({ command: "clearHistory", historyBefore: before })).status).toBe(400);
+    expect((await command({ command: "retention", retentionDays: 7 })).status).toBe(400);
+    expect((await command({ command: "retention", retentionDays: 1, confirmed: true })).status).toBe(400);
+    expect((await command({ command: "clearHistory", historyBefore: "invalid", confirmed: true })).status).toBe(400);
+    expect((await command({ command: "clearHistory", historyBefore: "2999-01-01T00:00:00Z", confirmed: true })).status).toBe(400);
+    const other = await command({ command: "clearHistory", userId: 1, historyBefore: before, confirmed: true }, 2, "admin");
+    expect(other.status).toBe(200);
+    expect((await admin.query("SELECT content_deleted_at FROM nexus_google_proposals WHERE id=$1", [p.data.proposal.id])).rows[0].content_deleted_at).toBeNull();
+    expect((await command({ command: "retention", retentionDays: 7, confirmed: true, userId: 1 }, 2, "admin")).status).toBe(200);
+    expect((await admin.query("SELECT retention_days FROM nexus_google_accounts WHERE user_id=1")).rows[0].retention_days).toBe(0);
+    const tokensBefore = (await admin.query("SELECT * FROM nexus_google_accounts WHERE user_id=1")).rows[0];
+    const cleared = await command({ command: "clearHistory", historyBefore: before, confirmed: true });
+    expect(cleared.status).toBe(200);
+    expect(cleared.data.historyPreview.count).toBe(0);
+    expect((await admin.query("SELECT * FROM nexus_google_accounts WHERE user_id=1")).rows[0]).toEqual(tokensBefore);
+    expect((await command({ command: "decide", proposalId: p.data.proposal.id, decision: "approve", confirmed: true })).status).toBe(409);
+    expect(writes).toBe(0);
+  });
+  it("erases private fields but preserves executing, uncertain and completed tombstones and replay protection", async () => {
+    for (const status of ["executing", "uncertain", "completed"]) {
+      const p = await draft();
+      await admin.query("UPDATE nexus_google_proposals SET status=$2,source_url='https://mail.google.com/private' WHERE id=$1", [p.data.proposal.id, status]);
+    }
+    const preview = (await command({ command: "historyPreview" })).data.historyPreview;
+    expect(preview).toMatchObject({ count: 3, unknownCount: 2 });
+    expect((await command({ command: "clearHistory", historyBefore: preview.before, confirmed: true })).status).toBe(200);
+    const { rows } = await admin.query("SELECT * FROM nexus_google_proposals ORDER BY created_at");
+    expect(rows.map(r => r.status)).toEqual(["executing", "uncertain", "completed"]);
+    for (const row of rows) {
+      expect(row.before_encrypted).toBe(""); expect(row.after_encrypted).toBe("");
+      expect(row.source_url).toBeNull(); expect(row.content_deleted_at).toBeInstanceOf(Date);
+      expect((await command({ command: "decide", proposalId: row.id, decision: "approve", confirmed: true })).status).toBe(409);
+    }
+    const view = await realFetch(`${base}/nexus/google`, { headers: { "x-test-user": "1" } });
+    const data = await view.json() as any;
+    expect(view.status).toBe(200);
+    for (const p of data.proposals) { expect(p.before).toEqual({}); expect(p.after).toEqual({}); expect(p.contentDeletedAt).toBeTruthy(); }
+    await command({ command: "disconnect", confirmed: true });
+    expect((await admin.query("SELECT status FROM nexus_google_proposals ORDER BY created_at")).rows.map(r => r.status)).toEqual(["executing", "uncertain", "completed"]);
+    expect(writes).toBe(0);
+  });
+  it("excludes new requests from a preview and bounds manual deletion", async () => {
+    await draft();
+    const preview = (await command({ command: "historyPreview" })).data.historyPreview;
+    const newer = await draft();
+    await admin.query("UPDATE nexus_google_proposals SET created_at=$2::timestamptz+interval '1 second' WHERE id=$1", [newer.data.proposal.id, preview.before]);
+    await command({ command: "clearHistory", historyBefore: preview.before, confirmed: true });
+    expect((await admin.query("SELECT content_deleted_at FROM nexus_google_proposals WHERE id=$1", [newer.data.proposal.id])).rows[0].content_deleted_at).toBeNull();
+    await admin.query(`INSERT INTO nexus_google_proposals(id,user_id,generation,kind,before_encrypted,after_encrypted,expires_at,created_at)
+      SELECT gen_random_uuid(),1,gen_random_uuid(),'mail','private','private',now(),now()-interval '10 days' FROM generate_series(1,$1)`, [HISTORY_BATCH_SIZE + 1]);
+    const next = (await command({ command: "historyPreview" })).data.historyPreview;
+    const result = await command({ command: "clearHistory", historyBefore: next.before, confirmed: true });
+    expect(result.data.historyPreview.count).toBe(1);
+    expect(writes).toBe(0);
+  });
+  it("cleans only opted-in expired content in bounded batches, and skips owners with active approvals", async () => {
+    await admin.query(`INSERT INTO nexus_google_proposals(id,user_id,generation,kind,status,before_encrypted,after_encrypted,expires_at,created_at)
+      SELECT gen_random_uuid(),1,gen_random_uuid(),'mail','uncertain','private','private',now(),now()-interval '8 days' FROM generate_series(1,$1)`, [HISTORY_BATCH_SIZE + 1]);
+    const second = await command({ command: "draftMail", to: "a@example.com", subject: "Other owner", body: "Private" }, 2);
+    await admin.query("UPDATE nexus_google_proposals SET created_at=now()-interval '100 days' WHERE id=$1", [second.data.proposal.id]);
+    await cleanupGoogleHistory();
+    expect((await admin.query("SELECT count(*)::int AS n FROM nexus_google_proposals WHERE content_deleted_at IS NOT NULL")).rows[0].n).toBe(0);
+    expect((await command({ command: "retention", retentionDays: 7, confirmed: true })).status).toBe(200);
+    await withGoogleOwner(1, async () => {
+      await cleanupGoogleHistory();
+      expect((await command({ command: "clearHistory", historyBefore: new Date().toISOString(), confirmed: true })).status).toBe(409);
+      expect((await admin.query("SELECT count(*)::int AS n FROM nexus_google_proposals WHERE content_deleted_at IS NOT NULL")).rows[0].n).toBe(0);
+    });
+    await cleanupGoogleHistory();
+    expect((await admin.query("SELECT count(*)::int AS n FROM nexus_google_proposals WHERE content_deleted_at IS NOT NULL AND status='uncertain'")).rows[0].n).toBe(HISTORY_BATCH_SIZE);
+    await cleanupGoogleHistory();
+    expect((await admin.query("SELECT count(*)::int AS n FROM nexus_google_proposals WHERE content_deleted_at IS NOT NULL")).rows[0].n).toBe(HISTORY_BATCH_SIZE + 1);
+    expect((await admin.query("SELECT content_deleted_at FROM nexus_google_proposals WHERE user_id=2")).rows[0].content_deleted_at).toBeNull();
+    const fresh = await draft();
+    await cleanupGoogleHistory();
+    expect((await admin.query("SELECT content_deleted_at FROM nexus_google_proposals WHERE id=$1", [fresh.data.proposal.id])).rows[0].content_deleted_at).toBeNull();
+    expect(writes).toBe(0);
   });
   it("binds single-use OAuth state to its initiating user and uses PKCE", async () => {
     const start = await command({ command: "connect" });

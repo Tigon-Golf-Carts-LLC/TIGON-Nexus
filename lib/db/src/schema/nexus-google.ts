@@ -15,6 +15,7 @@ export const nexusGoogleAccountsTable = pgTable("nexus_google_accounts", {
   calendarEnabled: boolean("calendar_enabled").notNull().default(true),
   calendarId: text("calendar_id").notNull().default("primary"),
   timeZone: text("time_zone").notNull().default("UTC"),
+  retentionDays: integer("retention_days").notNull().default(0),
 });
 export const nexusGoogleOauthTable = pgTable("nexus_google_oauth", {
   stateHash: text("state_hash").primaryKey(),
@@ -34,7 +35,9 @@ export const nexusGoogleProposalsTable = pgTable("nexus_google_proposals", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   sourceUrl: text("source_url"),
-}, t => [index("nexus_google_proposals_user_idx").on(t.userId)]);
+  contentDeletedAt: timestamp("content_deleted_at", { withTimezone: true }),
+}, t => [index("nexus_google_proposals_user_idx").on(t.userId),
+  index("nexus_google_proposals_retention_idx").on(t.createdAt, t.userId)]);
 export const insertNexusGoogleAccountSchema = createInsertSchema(nexusGoogleAccountsTable);
 export const insertNexusGoogleOauthSchema = createInsertSchema(nexusGoogleOauthTable);
 export const insertNexusGoogleProposalSchema = createInsertSchema(nexusGoogleProposalsTable);
