@@ -8,6 +8,7 @@ export const PROGRAMS: ProgramLink[] = [
   ...P("Overview", [
     ["/dashboard", "Dashboard", "Portfolio summary and key metrics"],
     ["/nexus/console", "NEXUS Assistant", "Chat and voice console"],
+    ["/nexus/google", "My Gmail and Calendar", "Search your own mail and events; approve drafts before anything is sent or saved"],
     ["/digest", "AI Digest", "Periodic AI-written summaries"],
     ["/results", "AI Results", "Outcomes from AI-assisted work"],
   ]),

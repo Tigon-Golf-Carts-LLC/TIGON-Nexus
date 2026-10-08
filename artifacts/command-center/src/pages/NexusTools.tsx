@@ -58,7 +58,7 @@ export default function NexusTools() {
           A central place to reach programs that already exist in this app. Quick answers below are the only tools NEXUS executes here:
           live, read-only database lookups with bounded lists and summary counts. Every other entry is a link that opens the program;
           any changes, scans or sends happen there, with that program's own permissions and confirmations. NEXUS is an independent
-          implementation, not a full KAT install: no arbitrary shell, no GPU voices, and no new email or calendar access.
+          implementation, not a full KAT install: no arbitrary shell, and no GPU voices. Gmail and Google Calendar work only through each signed-in user connecting their own account under Settings: bounded searches, and drafts that change nothing until the owner approves the exact preview.
         </p>
       </section>
 

@@ -69,7 +69,7 @@ export default function NexusChat({
     try {
       let id = conversationId;
       if (!id) {
-        const c = await create.mutateAsync(content.slice(0, 60));
+        const c = await create.mutateAsync("New conversation");
         id = c.id;
         onConversationCreated(id);
       }
@@ -149,7 +149,7 @@ export default function NexusChat({
             <h2 className={cn("nx-display mt-2 font-bold uppercase", compact ? "text-lg" : "text-2xl md:text-3xl")}>
               Ask about the portfolio.<br /><span className="nx-cyan">Approve every change.</span>
             </h2>
-            <p className="nx-dim mt-2 max-w-lg text-sm">NEXUS reads a snapshot of your websites and alerts and can propose strategy updates or alert resolutions. Nothing is written until you approve.</p>
+            <p className="nx-dim mt-2 max-w-lg text-sm">NEXUS reads your portfolio and can search your connected Gmail and Calendar. Try “search my email for invoices”, “check my calendar”, or “Google email help”. Google searches and draft preparation use no paid AI. Changes require review and explicit confirmation.</p>
             <div className="mt-4 flex flex-col gap-2">
               {SUGGESTIONS.map((s, i) => (
                 <button key={s} onClick={() => setDraft(s)} data-testid={`button-suggestion-${i}`} className="nx-ghost px-3 py-2 text-left text-sm">
@@ -166,6 +166,7 @@ export default function NexusChat({
               <div className={cn(m.role === "user" ? "max-w-[85%]" : "w-full max-w-[95%]")}>
                 <div className={cn("px-3 py-2 text-sm", m.role === "user" ? "nx-msg-user" : "nx-msg-ai")}>
                   <p className={cn("whitespace-pre-wrap break-words leading-relaxed", m.content === "[Voice message]" && "nx-mono text-xs opacity-80")}>{m.content}</p>
+                  {m.sources?.length ? <ul className="mt-2 space-y-1">{m.sources.map((source, n) => <li key={n}><a className="underline text-primary break-words" href={source.url} target="_blank" rel="noopener noreferrer">Open source: {source.title}</a></li>)}</ul> : null}
                 </div>
                 <p className={cn("nx-mono nx-dim mt-1 px-1 text-[10px] uppercase tracking-wider", m.role === "user" && "text-right")}>
                   {m.role === "assistant" ? "NEXUS" : "You"} / {new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}

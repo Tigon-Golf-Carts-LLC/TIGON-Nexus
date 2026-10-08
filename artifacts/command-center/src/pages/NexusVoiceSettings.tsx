@@ -9,5 +9,6 @@ export default function NexusVoiceSettings() {
     </div>
     <VoiceSettingsPanel />
     <Link href="/nexus/console" className="text-sm text-primary">Open NEXUS console</Link>
+    <Link href="/settings/nexus-google" className="ml-4 text-sm text-primary">Manage my Gmail and Calendar connection</Link>
   </div>;
 }

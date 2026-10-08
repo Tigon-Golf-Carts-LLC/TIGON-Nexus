@@ -5,6 +5,133 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export type NexusGoogleInputCommand = typeof NexusGoogleInputCommand[keyof typeof NexusGoogleInputCommand];
+
+
+export const NexusGoogleInputCommand = {
+  connect: 'connect',
+  disconnect: 'disconnect',
+  settings: 'settings',
+  calendars: 'calendars',
+  searchMail: 'searchMail',
+  searchEvents: 'searchEvents',
+  draftMail: 'draftMail',
+  draftEvent: 'draftEvent',
+  decide: 'decide',
+} as const;
+
+export type NexusGoogleInputDecision = typeof NexusGoogleInputDecision[keyof typeof NexusGoogleInputDecision];
+
+
+export const NexusGoogleInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface NexusGoogleInput {
+  command: NexusGoogleInputCommand;
+  /** @maxLength 500 */
+  q?: string;
+  timeMin?: string;
+  timeMax?: string;
+  emailEnabled?: boolean;
+  calendarEnabled?: boolean;
+  /** @maxLength 1024 */
+  calendarId?: string;
+  /** @maxLength 100 */
+  timeZone?: string;
+  /** @maxLength 254 */
+  to?: string;
+  /** @maxLength 200 */
+  subject?: string;
+  /** @maxLength 10000 */
+  body?: string;
+  /** @maxLength 1024 */
+  eventId?: string;
+  /** @maxLength 200 */
+  title?: string;
+  /** @maxLength 5000 */
+  description?: string;
+  /** @maxLength 500 */
+  location?: string;
+  start?: string;
+  end?: string;
+  proposalId?: string;
+  decision?: NexusGoogleInputDecision;
+  confirmed?: boolean;
+}
+
+export interface NexusGoogleItem {
+  id: string;
+  title: string;
+  text: string;
+  owner: string;
+  sourceUrl: string;
+  start?: string;
+  end?: string;
+  timeZone?: string;
+  editable?: boolean;
+  location?: string;
+}
+
+export type NexusGoogleProposalKind = typeof NexusGoogleProposalKind[keyof typeof NexusGoogleProposalKind];
+
+
+export const NexusGoogleProposalKind = {
+  mail: 'mail',
+  event: 'event',
+} as const;
+
+export type NexusGoogleProposalStatus = typeof NexusGoogleProposalStatus[keyof typeof NexusGoogleProposalStatus];
+
+
+export const NexusGoogleProposalStatus = {
+  pending: 'pending',
+  rejected: 'rejected',
+  executing: 'executing',
+  completed: 'completed',
+  uncertain: 'uncertain',
+  stale: 'stale',
+  failed: 'failed',
+} as const;
+
+export type NexusGoogleProposalBefore = { [key: string]: unknown };
+
+export type NexusGoogleProposalAfter = { [key: string]: unknown };
+
+export interface NexusGoogleProposal {
+  id: string;
+  kind: NexusGoogleProposalKind;
+  status: NexusGoogleProposalStatus;
+  before: NexusGoogleProposalBefore;
+  after: NexusGoogleProposalAfter;
+  expiresAt: string;
+  createdAt: string;
+  sourceUrl?: string;
+}
+
+export interface NexusGoogleStatus {
+  configured: boolean;
+  connected: boolean;
+  accountEmail: string;
+  emailEnabled: boolean;
+  calendarEnabled: boolean;
+  calendarId: string;
+  timeZone: string;
+  canApprove: boolean;
+  mailPermission: boolean;
+  mailSendPermission: boolean;
+  calendarPermission: boolean;
+  proposals: NexusGoogleProposal[];
+}
+
+export interface NexusGoogleResult {
+  authUrl?: string;
+  message?: string;
+  items?: NexusGoogleItem[];
+  proposal?: NexusGoogleProposal;
+}
+
 export interface NexusSpeechQuotaInput {
   /**
      * @minimum 0
@@ -17,6 +144,14 @@ export interface NexusSpeechQuotaInput {
  * Administrator-only character safety warning; approaching at 80 percent, reached at 100 percent. None for disabled quotas or non-administrators. Not provider credits or costs.
  */
 export type NexusSpeechUsageWarning = typeof NexusSpeechUsageWarning[keyof typeof NexusSpeechUsageWarning];
+
+
+export const NexusSpeechUsageWarning = {
+  none: 'none',
+  approaching: 'approaching',
+  reached: 'reached',
+} as const;
+
 export type NexusSpeechUsageRunResult = typeof NexusSpeechUsageRunResult[keyof typeof NexusSpeechUsageRunResult];
 
 
@@ -94,6 +229,41 @@ export interface NexusVoiceOption {
 }
 
 export type NexusLocalSetupState = typeof NexusLocalSetupState[keyof typeof NexusLocalSetupState];
+
+
+export const NexusLocalSetupState = {
+  idle: 'idle',
+  running: 'running',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+export type NexusLocalModelStateState = typeof NexusLocalModelStateState[keyof typeof NexusLocalModelStateState];
+
+
+export const NexusLocalModelStateState = {
+  idle: 'idle',
+  downloading: 'downloading',
+  verifying: 'verifying',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+export interface NexusLocalModelState {
+  id: string;
+  state: NexusLocalModelStateState;
+}
+
+export interface NexusLocalSetup {
+  state: NexusLocalSetupState;
+  completed: number;
+  total: number;
+  updatedAt: string;
+  /** @nullable */
+  error: string | null;
+  models: NexusLocalModelState[];
+}
+
 export interface NexusVoiceCatalog {
   localSetup: NexusLocalSetup;
   canRetryLocalSetup: boolean;
@@ -3797,41 +3967,3 @@ export type DeleteReplitProject200 = {
   ok: boolean;
 };
 
-
-export type NexusLocalModelStateState = typeof NexusLocalModelStateState[keyof typeof NexusLocalModelStateState];
-
-export const NexusLocalModelStateState = {
-  idle: 'idle',
-  downloading: 'downloading',
-  verifying: 'verifying',
-  ready: 'ready',
-  failed: 'failed',
-} as const;
-
-export const NexusLocalSetupState = {
-  idle: 'idle',
-  running: 'running',
-  ready: 'ready',
-  failed: 'failed',
-} as const;
-
-export interface NexusLocalModelState {
-  id: string;
-  state: NexusLocalModelStateState;
-}
-
-export interface NexusLocalSetup {
-  state: NexusLocalSetupState;
-  completed: number;
-  total: number;
-  updatedAt: string;
-  /** @nullable */
-  error: string | null;
-  models: NexusLocalModelState[];
-}
-
-export const NexusSpeechUsageWarning = {
-  none: 'none',
-  approaching: 'approaching',
-  reached: 'reached',
-} as const;

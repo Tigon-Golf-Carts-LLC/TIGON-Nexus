@@ -9,15 +9,17 @@ export const nexusReply = z.object({
   reply: z.string().min(1).max(20000),
   action: nexusAction.nullable().optional(),
 });
-export type NexusAction = z.infer<typeof nexusAction>;
+export type NexusAction = z.infer<typeof nexusAction> | { kind: "google_change"; proposalId: string };
 export interface Proposal {
   id: string; kind: NexusAction["kind"]; description: string;
   action: NexusAction; before: unknown; after: unknown;
-  status: "pending" | "approved" | "rejected" | "stale";
+  status: "pending" | "approved" | "rejected" | "stale" | "executing" | "uncertain" | "failed";
   expiresAt: string;
 }
 export interface NexusMessage {
   role: "user" | "assistant"; content: string; createdAt: string; proposal?: Proposal;
+  googlePrivate?: boolean;
+  sources?: { title: string; url: string }[];
 }
 export function canApprove(role: string | undefined) { return role === "admin" || role === "analyst"; }
 export function isStale(proposal: Proposal, current: unknown, now = Date.now()) {

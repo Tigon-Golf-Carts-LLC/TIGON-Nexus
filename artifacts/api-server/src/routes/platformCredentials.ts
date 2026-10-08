@@ -19,13 +19,14 @@ type PlatformDef = {
 const PLATFORMS: PlatformDef[] = [
   {
     platform: "google",
-    displayName: "Google (Search Console, Analytics, YouTube, Merchant Center)",
+    displayName: "Google (Search Console, Analytics, YouTube, Merchant Center, NEXUS Gmail and Calendar)",
     oauthSupported: true,
     consoleUrl: "https://console.cloud.google.com/",
     setupSteps: [
       "Open Google Cloud Console",
       "Create a new project (or select existing)",
-      "Enable the APIs for the products you'll connect: Search Console API, Analytics Data API, YouTube Data API v3 + YouTube Analytics API, Content API for Shopping",
+      "Enable the APIs for the products you'll connect: Search Console API, Analytics Data API, YouTube Data API v3 + YouTube Analytics API, Content API for Shopping. For personal NEXUS connections, also enable Gmail API and Google Calendar API.",
+      "For NEXUS, configure Google OAuth consent for openid, email, gmail.readonly, gmail.send, calendar.events and calendar.calendarlist.readonly. While the app is in testing, add each Google account as a test user. External production use may require Google's sensitive/restricted-scope verification.",
       "Go to APIs & Services → Credentials → Create OAuth 2.0 Client ID",
       "Set Application type to 'Web application'",
       "Add this Redirect URI: {redirectUri}",

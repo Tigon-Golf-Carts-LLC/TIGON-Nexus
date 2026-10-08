@@ -8,6 +8,7 @@ import {
   Globe,
   Link as LinkIcon,
   Settings,
+  Mail,
   Users,
   RefreshCw,
   LogOut,
@@ -337,6 +338,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/settings/nexus">
                         <Volume2 />
                         <span>NEXUS Voice</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/settings/nexus-google"}>
+                      <Link href="/settings/nexus-google">
+                        <Mail />
+                        <span>My Gmail and Calendar</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

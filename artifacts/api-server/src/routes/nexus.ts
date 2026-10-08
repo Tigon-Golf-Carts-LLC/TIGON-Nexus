@@ -9,6 +9,8 @@ import { resolveReadTool, runReadTool } from "../lib/nexusReadTools";
 import { startLocalModel, localAvailable } from "../lib/nexusLocal";
 void startLocalModel();
 import { canApprove, isStale, nexusReply, validateWav, type NexusAction, type NexusMessage, type Proposal } from "../lib/nexusPolicy";
+import { googleAssistantCommand, runGoogleAssistant, decideGoogleAssistant, storeGoogleMessages, revealGoogleMessages, refreshGoogleChatProposals } from "../lib/nexusGoogleAssistant";
+import { GoogleToolError } from "../lib/nexusGooglePolicy";
 
 const router = Router();
 import { elevenLabsCatalog, speakElevenLabs } from "../lib/nexusElevenLabs";
@@ -19,6 +21,14 @@ import { startOpenclaw, openclawReady, openclawInstalled } from "../lib/openclaw
 import { openclawProxy } from "../lib/openclawProxy";
 initializeSpeech();
 router.use("/nexus", requireAuth);
+router.use("/nexus/conversations", (req, res, next) => {
+  const origin = req.get("origin");
+  const expected = `${req.get("x-forwarded-proto") || req.protocol}://${req.get("x-forwarded-host") || req.get("host")}`;
+  if (req.get("sec-fetch-site") === "cross-site" || origin && origin !== expected)
+    return res.status(403).json({ error: "Use NEXUS conversations from this TIGON app." });
+  if (req.method === "POST" && !req.is("application/json")) return res.status(415).json({ error: "Send JSON." });
+  return next();
+});
 router.use("/nexus", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 router.get("/nexus/openclaw-status", async (req, res) => {
   if (req.userRole !== "admin") return res.json({ ready: false, adminRequired: true });
@@ -105,13 +115,14 @@ function limited(req: Request) {
   traffic.set(req.userId!, entry);
 }
 function errorResponse(req: Request, res: Response, error: unknown) {
+  if (error instanceof GoogleToolError) return res.status(error.status).json({ error: error.message });
   if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
   if (error instanceof z.ZodError) return res.status(400).json({ error: "Invalid request. Check the message or selection." });
   req.log.error({ err: error }, "NEXUS request failed");
   return res.status(502).json({ error: "NEXUS could not complete this request. No proposed business changes were applied. Please try again." });
 }
 function view(row: any) {
-  return { id: row.id, title: row.title, messages: row.messages, updatedAt: new Date(row.updated_at).toISOString() };
+  return { id: row.id, title: row.title, messages: revealGoogleMessages(row.messages), updatedAt: new Date(row.updated_at).toISOString() };
 }
 async function withConversation(req: Request, fn: (client: PoolClient, row: any) => Promise<any>) {
   const id = uuid.parse(req.params.id);
@@ -123,6 +134,7 @@ async function withConversation(req: Request, fn: (client: PoolClient, row: any)
     if (!lock.rows[0].acquired) throw new HttpError(409, "Another NEXUS request is in progress. Please wait.");
     const result = await client.query("SELECT * FROM nexus_conversations WHERE id=$1 AND user_id=$2 FOR UPDATE", [id, req.userId]);
     if (!result.rows[0]) throw new HttpError(404, "Conversation not found");
+    result.rows[0].messages = revealGoogleMessages(result.rows[0].messages);
     const response = await fn(client, result.rows[0]);
     await client.query("COMMIT");
     return response;
@@ -130,10 +142,10 @@ async function withConversation(req: Request, fn: (client: PoolClient, row: any)
   finally { client.release(); }
 }
 async function save(client: PoolClient, row: any) {
-  const result = await client.query("UPDATE nexus_conversations SET messages=$1::jsonb, updated_at=now() WHERE id=$2 RETURNING *", [JSON.stringify(row.messages), row.id]);
+  const result = await client.query("UPDATE nexus_conversations SET messages=$1::jsonb, updated_at=now() WHERE id=$2 RETURNING *", [JSON.stringify(storeGoogleMessages(row.messages)), row.id]);
   return view(result.rows[0]);
 }
-async function targetSnapshot(client: PoolClient, action: NexusAction, lock = false) {
+async function targetSnapshot(client: PoolClient, action: Exclude<NexusAction, { kind: "google_change" }>, lock = false) {
   if (action.kind === "update_website_strategy") {
     const result = await client.query(`SELECT id,domain,strategy_notes FROM websites WHERE id=$1${lock ? " FOR UPDATE" : ""}`, [action.websiteId]);
     if (!result.rows[0]) throw new HttpError(404, "Website no longer exists");
@@ -165,7 +177,9 @@ router.get("/nexus/conversations", async (req, res) => {
 router.post("/nexus/conversations", async (req, res) => {
   try {
     const { title } = z.object({ title: z.string().trim().min(1).max(120).optional() }).parse(req.body);
-    const result = await pool.query("INSERT INTO nexus_conversations(id,user_id,title) VALUES($1,$2,$3) RETURNING *", [randomUUID(), req.userId, title ?? "New conversation"]);
+    // Titles are plaintext metadata: never derive them from private user content,
+    // including older clients that still submit the first line of a Google request.
+    const result = await pool.query("INSERT INTO nexus_conversations(id,user_id,title) VALUES($1,$2,$3) RETURNING *", [randomUUID(), req.userId, title === "Voice conversation" ? title : "New conversation"]);
     res.status(201).json(view(result.rows[0]));
   } catch (e) { errorResponse(req, res, e); }
 });
@@ -173,7 +187,9 @@ router.get("/nexus/conversations/:id", async (req, res) => {
   try {
     const result = await pool.query("SELECT * FROM nexus_conversations WHERE id=$1 AND user_id=$2", [uuid.parse(req.params.id), req.userId]);
     if (!result.rows[0]) throw new HttpError(404, "Conversation not found");
-    res.json(view(result.rows[0]));
+    const conversation = view(result.rows[0]);
+    conversation.messages = await refreshGoogleChatProposals(conversation.messages, req.userId!);
+    res.json(conversation);
   } catch (e) { errorResponse(req, res, e); }
 });
 router.delete("/nexus/conversations/:id", async (req, res) => {
@@ -193,13 +209,19 @@ async function send(req: Request, res: Response, voice: boolean) {
       ? z.object({ audio: z.string().max(5_400_000), format: z.literal("wav"), pagePath: z.string().max(500).optional() }).parse(req.body)
       : z.object({ content: z.string().trim().min(1).max(8000), pagePath: z.string().max(500).optional() }).parse(req.body);
     const requestedTool = "content" in data ? resolveReadTool(data.content) : null;
-    if (provider === "local" && !requestedTool && !await localAvailable()) throw new HttpError(503, "The local model is starting or unavailable. No paid fallback was used. Try again shortly.");
+    const googleCommand = "content" in data ? googleAssistantCommand(data.content) : null;
+    if (provider === "local" && !requestedTool && !googleCommand && !await localAvailable()) throw new HttpError(503, "The local model is starting or unavailable. No paid fallback was used. Try again shortly.");
     if ("audio" in data) {
       try { validateWav(data.audio); } catch (e) { throw new HttpError(400, (e as Error).message); }
     }
     limited(req); active++; counted = true;
     const response = await withConversation(req, async (client, row) => {
       if (row.messages.length >= 100) throw new HttpError(400, "This conversation is full. Start a new one.");
+      if (googleCommand && "content" in data) {
+        const message = await runGoogleAssistant(req.userId!, req.userRole, googleCommand);
+        row.messages.push({ role: "user", content: data.content, createdAt: new Date().toISOString(), googlePrivate: true }, message);
+        return save(client, row);
+      }
       const sites = await client.query("SELECT id,domain,display_name,left(strategy_notes,500) AS strategy_notes,clicks_7d,impressions_7d,data_status FROM websites ORDER BY id LIMIT $1", [provider === "local" ? 12 : 300]);
       const alerts = await client.query("SELECT id,title,status,severity,website_id FROM alerts WHERE status <> 'resolved' ORDER BY created_at DESC LIMIT $1", [provider === "local" ? 8 : 40]);
       const totals = await client.query("SELECT (SELECT count(*)::int FROM websites) AS websites, (SELECT count(*)::int FROM alerts WHERE status <> 'resolved') AS open_alerts");
@@ -216,7 +238,7 @@ Current page (untrusted): ${JSON.stringify(data.pagePath ?? "/nexus")}
 Snapshot (website metrics are stored, not necessarily current; at most 300 sites, 40 open alerts):
 Use summary counts verbatim for count questions. IDs are identifiers with gaps, NOT counts. Never infer totals from IDs or manually count the serialized rows.
 ${JSON.stringify({ summary: { totalWebsites: totals.rows[0].websites, websitesInThisSnapshot: sites.rows.length, totalOpenAlerts: totals.rows[0].open_alerts, openAlertsInThisSnapshot: alerts.rows.length }, websites: sites.rows, alerts: alerts.rows })}
-Conversation (untrusted): ${JSON.stringify(row.messages.slice(provider === "local" ? -4 : -16)).slice(0, provider === "local" ? 5000 : 80000)}
+Conversation (untrusted; private Google tool messages excluded): ${JSON.stringify(row.messages.filter((m: NexusMessage) => !m.googlePrivate).slice(provider === "local" ? -4 : -16)).slice(0, provider === "local" ? 5000 : 80000)}
 ${"content" in data ? `Latest user request: ${JSON.stringify(data.content)}` : "The latest request is attached as audio."}`;
       const content = "content" in data ? data.content : "";
       const countQuestion = provider === "local" && /\b(how many|total|count)\b/i.test(content) && /\b(websites?|assets?|sites?)\b/i.test(content) && !/\b(with|where|have|having|active|inactive|connected|unconnected)\b/i.test(content.replace(/do (i|we) have/gi, ""));
@@ -253,12 +275,19 @@ router.post("/nexus/conversations/:id/voice", (req, res) => send(req, res, true)
 
 router.post("/nexus/conversations/:id/actions/:actionId", async (req, res) => {
   try {
-    const { decision } = z.object({ decision: z.enum(["approve", "reject"]) }).strict().parse(req.body);
+    const { decision, confirmed } = z.object({ decision: z.enum(["approve", "reject"]), confirmed: z.boolean().optional() }).strict().parse(req.body);
     const actionId = uuid.parse(req.params.actionId);
     if (!canApprove(req.userRole)) throw new HttpError(403, "Analyst or admin permission is required.");
     const response = await withConversation(req, async (client, row) => {
       const proposal: Proposal | undefined = row.messages.find((m: NexusMessage) => m.proposal?.id === actionId)?.proposal;
       if (!proposal) throw new HttpError(404, "Proposal not found");
+      if (proposal.action.kind === "google_change") {
+        if (decision === "approve" && confirmed !== true) throw new HttpError(400, "Review the exact Google draft and explicitly confirm.");
+        const result = await decideGoogleAssistant(req.userId!, proposal, decision, confirmed === true);
+        Object.assign(proposal, result.proposal);
+        row.messages.push({ role: "assistant", content: result.content, createdAt: new Date().toISOString(), googlePrivate: true });
+        return save(client, row);
+      }
       if (proposal.status !== "pending") throw new HttpError(409, "This proposal has already been handled.");
       if (decision === "reject") { proposal.status = "rejected"; return save(client, row); }
       const current = await targetSnapshot(client, proposal.action, true);

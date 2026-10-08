@@ -49,6 +49,8 @@ import NexusConsole from "@/pages/NexusConsole";
 import NexusTools from "@/pages/NexusTools";
 import NexusOpenClaw from "@/pages/NexusOpenClaw";
 import NexusVoiceSettings from "@/pages/NexusVoiceSettings";
+import NexusGoogleSettings from "@/pages/NexusGoogleSettings";
+import NexusGoogleTools from "@/pages/NexusGoogleTools";
 import AppLayout from "@/components/layout/AppLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
@@ -304,6 +306,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/oauth/authorize" component={OAuthConsent} />
           <Route path="/nexus/openclaw"><ProtectedRoute standalone component={NexusOpenClaw} /></Route>
           <Route path="/nexus/console"><ProtectedRoute standalone component={NexusConsole} /></Route>
+          <Route path="/nexus/google"><ProtectedRoute component={NexusGoogleTools} /></Route>
           <Route path="/nexus/tools"><ProtectedRoute standalone component={NexusTools} /></Route>
           <Route path="/nexus"><ProtectedRoute standalone component={NexusOpenClaw} /></Route>
           <Route path="/dashboard"><ProtectedRoute component={Dashboard} /></Route>
@@ -338,6 +341,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/settings/utm"><ProtectedRoute component={UtmSettings} /></Route>
           <Route path="/settings/ai-usage"><ProtectedRoute component={AiUsage} /></Route>
           <Route path="/settings/audit"><ProtectedRoute component={AuditLog} /></Route>
+          <Route path="/settings/nexus-google"><ProtectedRoute component={NexusGoogleSettings} /></Route>
           <Route path="/settings/nexus"><ProtectedRoute component={NexusVoiceSettings} /></Route>
           <Route path="/settings/alerts"><ProtectedRoute component={AlertPreferences} /></Route>
           <Route component={NotFound} />

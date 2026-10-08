@@ -1,4 +1,5 @@
 import { Check, X, Clock, AlertTriangle } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PROPOSAL_LABELS, type NexusProposal } from "@/lib/nexus";
@@ -26,6 +27,9 @@ const STATUS = {
   approved: { label: "Approved and applied", icon: Check, cls: "text-emerald-500 border-emerald-500/40 bg-emerald-500/10" },
   rejected: { label: "Rejected", icon: X, cls: "text-muted-foreground border-border bg-muted/40" },
   stale: { label: "Stale: data changed since proposal", icon: AlertTriangle, cls: "text-destructive border-destructive/40 bg-destructive/10" },
+  executing: { label: "Outcome pending — do not retry", icon: Clock, cls: "text-amber-500 border-amber-500/40" },
+  uncertain: { label: "Outcome uncertain — check Google; do not retry", icon: AlertTriangle, cls: "text-amber-500 border-amber-500/40" },
+  failed: { label: "Failed — not retried", icon: AlertTriangle, cls: "text-destructive border-destructive/40" },
 } as const;
 
 export default function ProposalCard({
@@ -42,6 +46,8 @@ export default function ProposalCard({
   compact?: boolean;
 }) {
   const s = STATUS[proposal.status] ?? STATUS.pending;
+  const [confirmGoogle, setConfirmGoogle] = useState(false);
+  useEffect(() => { setConfirmGoogle(false); }, [proposal.id]);
   const Icon = s.icon;
   return (
     <div className="mt-3 overflow-hidden rounded-md border border-primary/30 bg-card">
@@ -67,9 +73,14 @@ export default function ProposalCard({
       </div>
       {proposal.status === "pending" && (
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2">
-          <Button size="sm" disabled={!canApprove || busy} onClick={() => onDecide("approve")}>
-            <Check className="mr-1 h-3.5 w-3.5" /> Approve
+          {proposal.kind === "google_change" && confirmGoogle && <p className="w-full text-sm" role="status">Send or change Google records exactly as shown above? This external action cannot be undone here.</p>}
+          <Button size="sm" disabled={!canApprove || busy} onClick={() => {
+            if (proposal.kind === "google_change" && !confirmGoogle) { setConfirmGoogle(true); return; }
+            onDecide("approve"); setConfirmGoogle(false);
+          }}>
+            <Check className="mr-1 h-3.5 w-3.5" /> {confirmGoogle ? "Confirm Google change" : "Approve"}
           </Button>
+          {confirmGoogle && <Button size="sm" variant="outline" onClick={() => setConfirmGoogle(false)}>Back</Button>}
           <Button size="sm" variant="outline" disabled={!canApprove || busy} onClick={() => onDecide("reject")}>
             <X className="mr-1 h-3.5 w-3.5" /> Reject
           </Button>

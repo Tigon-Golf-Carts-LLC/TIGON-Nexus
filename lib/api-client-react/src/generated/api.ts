@@ -122,6 +122,9 @@ import type {
   MerchantOverview,
   NexusGeoInput,
   NexusGeoPayload,
+  NexusGoogleInput,
+  NexusGoogleResult,
+  NexusGoogleStatus,
   NexusLocalSetup,
   NexusSkillInput,
   NexusSkillUpdate,
@@ -232,12 +235,217 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+
+export const getGetNexusGoogleUrl = () => {
+
+
+
+
+  return `/api/nexus/google`
+}
+
+export const getNexusGoogle = async ( options?: RequestInit): Promise<NexusGoogleStatus> => {
+
+  return customFetch<NexusGoogleStatus>(getGetNexusGoogleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNexusGoogleQueryKey = () => {
+    return [
+    `/api/nexus/google`
+    ] as const;
+    }
+
+
+export const getGetNexusGoogleQueryOptions = <TData = Awaited<ReturnType<typeof getNexusGoogle>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusGoogle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNexusGoogleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusGoogle>>> = ({ signal }) => getNexusGoogle({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusGoogle>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNexusGoogleQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusGoogle>>>
+export type GetNexusGoogleQueryError = ErrorType<unknown>
+
+
+
+export function useGetNexusGoogle<TData = Awaited<ReturnType<typeof getNexusGoogle>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusGoogle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNexusGoogleQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunNexusGoogleCommandUrl = () => {
+
+
+
+
+  return `/api/nexus/google/command`
+}
+
+export const runNexusGoogleCommand = async (nexusGoogleInput: NexusGoogleInput, options?: RequestInit): Promise<NexusGoogleResult> => {
+
+  return customFetch<NexusGoogleResult>(getRunNexusGoogleCommandUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusGoogleInput,)
+  }
+);}
+
+
+
+
+export const getRunNexusGoogleCommandMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runNexusGoogleCommand>>, TError,{data: BodyType<NexusGoogleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runNexusGoogleCommand>>, TError,{data: BodyType<NexusGoogleInput>}, TContext> => {
+
+const mutationKey = ['runNexusGoogleCommand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runNexusGoogleCommand>>, {data: BodyType<NexusGoogleInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  runNexusGoogleCommand(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunNexusGoogleCommandMutationResult = NonNullable<Awaited<ReturnType<typeof runNexusGoogleCommand>>>
+    export type RunNexusGoogleCommandMutationBody = BodyType<NexusGoogleInput>
+    export type RunNexusGoogleCommandMutationError = ErrorType<void>
+
+    export const useRunNexusGoogleCommand = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runNexusGoogleCommand>>, TError,{data: BodyType<NexusGoogleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runNexusGoogleCommand>>,
+        TError,
+        {data: BodyType<NexusGoogleInput>},
+        TContext
+      > => {
+      return useMutation(getRunNexusGoogleCommandMutationOptions(options));
+    }
+
 export const getRetryNexusVoiceSetupUrl = () => {
+
+
 
 
   return `/api/nexus/voices/retry`
 }
+
+/**
+ * @summary Retry local model setup (administrator only, single flight)
+ */
+export const retryNexusVoiceSetup = async ( options?: RequestInit): Promise<NexusLocalSetup> => {
+
+  return customFetch<NexusLocalSetup>(getRetryNexusVoiceSetupUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRetryNexusVoiceSetupMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, TError,void, TContext> => {
+
+const mutationKey = ['retryNexusVoiceSetup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, void> = () => {
+
+
+          return  retryNexusVoiceSetup(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryNexusVoiceSetupMutationResult = NonNullable<Awaited<ReturnType<typeof retryNexusVoiceSetup>>>
+
+    export type RetryNexusVoiceSetupMutationError = ErrorType<void>
+
+    /**
+ * @summary Retry local model setup (administrator only, single flight)
+ */
+export const useRetryNexusVoiceSetup = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retryNexusVoiceSetup>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRetryNexusVoiceSetupMutationOptions(options));
+    }
+
 export const getGetNexusVoicesUrl = () => {
+
+
 
 
   return `/api/nexus/voices`
@@ -258,6 +466,9 @@ export const getNexusVoices = async ( options?: RequestInit): Promise<NexusVoice
 );}
 
 
+
+
+
 export const getGetNexusVoicesQueryKey = () => {
     return [
     `/api/nexus/voices`
@@ -273,7 +484,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetNexusVoicesQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusVoices>>> = ({ signal }) => getNexusVoices({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusVoices>>, TError, TData> & { queryKey: QueryKey }
@@ -300,7 +515,14 @@ export function useGetNexusVoices<TData = Awaited<ReturnType<typeof getNexusVoic
 }
 
 
+
+
+
+
+
 export const getSynthesizeNexusSpeechUrl = () => {
+
+
 
 
   return `/api/nexus/speech`
@@ -322,6 +544,8 @@ export const synthesizeNexusSpeech = async (nexusSpeechRequest: NexusSpeechReque
 );}
 
 
+
+
 export const getSynthesizeNexusSpeechMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, TError,{data: BodyType<NexusSpeechRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, TError,{data: BodyType<NexusSpeechRequest>}, TContext> => {
@@ -334,11 +558,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof synthesizeNexusSpeech>>, {data: BodyType<NexusSpeechRequest>}> = (props) => {
           const {data} = props ?? {};
 
           return  synthesizeNexusSpeech(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -364,6 +594,8 @@ export const useSynthesizeNexusSpeech = <TError = ErrorType<void>,
 export const getGetNexusSpeechModelUrl = () => {
 
 
+
+
   return `/api/nexus/speech-model`
 }
 
@@ -382,6 +614,9 @@ export const getNexusSpeechModel = async ( options?: RequestInit): Promise<Blob>
 );}
 
 
+
+
+
 export const getGetNexusSpeechModelQueryKey = () => {
     return [
     `/api/nexus/speech-model`
@@ -397,7 +632,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetNexusSpeechModelQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusSpeechModel>>> = ({ signal }) => getNexusSpeechModel({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechModel>>, TError, TData> & { queryKey: QueryKey }
@@ -424,8 +663,15 @@ export function useGetNexusSpeechModel<TData = Awaited<ReturnType<typeof getNexu
 }
 
 
+
+
+
+
+
 export const getDownloadGeoOutputUrl = (runId: number,
     outputId: string,) => {
+
+
 
 
   return `/api/geo/outputs/${runId}/${outputId}`
@@ -442,6 +688,9 @@ export const downloadGeoOutput = async (runId: number,
 
   }
 );}
+
+
+
 
 
 export const getDownloadGeoOutputQueryKey = (runId: number,
@@ -461,7 +710,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getDownloadGeoOutputQueryKey(runId,outputId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadGeoOutput>>> = ({ signal }) => downloadGeoOutput(runId,outputId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(runId && outputId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadGeoOutput>>, TError, TData> & { queryKey: QueryKey }
@@ -469,6 +722,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 export type DownloadGeoOutputQueryResult = NonNullable<Awaited<ReturnType<typeof downloadGeoOutput>>>
 export type DownloadGeoOutputQueryError = ErrorType<void>
+
 
 
 export function useDownloadGeoOutput<TData = Awaited<ReturnType<typeof downloadGeoOutput>>, TError = ErrorType<void>>(
@@ -485,7 +739,14 @@ export function useDownloadGeoOutput<TData = Awaited<ReturnType<typeof downloadG
 }
 
 
+
+
+
+
+
 export const getGetGeoConfigUrl = () => {
+
+
 
 
   return `/api/geo/config`
@@ -503,6 +764,9 @@ export const getGeoConfig = async ( options?: RequestInit): Promise<NexusGeoPayl
 );}
 
 
+
+
+
 export const getGetGeoConfigQueryKey = () => {
     return [
     `/api/geo/config`
@@ -518,7 +782,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetGeoConfigQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getGeoConfig>>> = ({ signal }) => getGeoConfig({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGeoConfig>>, TError, TData> & { queryKey: QueryKey }
@@ -526,6 +794,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 export type GetGeoConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getGeoConfig>>>
 export type GetGeoConfigQueryError = ErrorType<unknown>
+
 
 
 export function useGetGeoConfig<TData = Awaited<ReturnType<typeof getGeoConfig>>, TError = ErrorType<unknown>>(
@@ -539,6 +808,11 @@ export function useGetGeoConfig<TData = Awaited<ReturnType<typeof getGeoConfig>>
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getListGeoRunsUrl = (params?: ListGeoRunsParams,) => {
@@ -568,6 +842,9 @@ export const listGeoRuns = async (params?: ListGeoRunsParams, options?: RequestI
 );}
 
 
+
+
+
 export const getListGeoRunsQueryKey = (params?: ListGeoRunsParams,) => {
     return [
     `/api/geo/runs`, ...(params ? [params] : [])
@@ -583,7 +860,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListGeoRunsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listGeoRuns>>> = ({ signal }) => listGeoRuns(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGeoRuns>>, TError, TData> & { queryKey: QueryKey }
@@ -591,6 +872,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 export type ListGeoRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listGeoRuns>>>
 export type ListGeoRunsQueryError = ErrorType<unknown>
+
 
 
 export function useListGeoRuns<TData = Awaited<ReturnType<typeof listGeoRuns>>, TError = ErrorType<unknown>>(
@@ -606,7 +888,14 @@ export function useListGeoRuns<TData = Awaited<ReturnType<typeof listGeoRuns>>, 
 }
 
 
+
+
+
+
+
 export const getCreateGeoRunUrl = () => {
+
+
 
 
   return `/api/geo/runs`
@@ -625,6 +914,8 @@ export const createGeoRun = async (nexusGeoInput: NexusGeoInput, options?: Reque
 );}
 
 
+
+
 export const getCreateGeoRunMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGeoRun>>, TError,{data: BodyType<NexusGeoInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createGeoRun>>, TError,{data: BodyType<NexusGeoInput>}, TContext> => {
@@ -637,11 +928,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGeoRun>>, {data: BodyType<NexusGeoInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  createGeoRun(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -664,6 +961,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export const getGetToolkitBrandUrl = () => {
 
 
+
+
   return `/api/skills/brand-config`
 }
 
@@ -677,6 +976,9 @@ export const getToolkitBrand = async ( options?: RequestInit): Promise<ToolkitBr
 
   }
 );}
+
+
+
 
 
 export const getGetToolkitBrandQueryKey = () => {
@@ -694,7 +996,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetToolkitBrandQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getToolkitBrand>>> = ({ signal }) => getToolkitBrand({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getToolkitBrand>>, TError, TData> & { queryKey: QueryKey }
@@ -702,6 +1008,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 export type GetToolkitBrandQueryResult = NonNullable<Awaited<ReturnType<typeof getToolkitBrand>>>
 export type GetToolkitBrandQueryError = ErrorType<unknown>
+
 
 
 export function useGetToolkitBrand<TData = Awaited<ReturnType<typeof getToolkitBrand>>, TError = ErrorType<unknown>>(
@@ -717,7 +1024,14 @@ export function useGetToolkitBrand<TData = Awaited<ReturnType<typeof getToolkitB
 }
 
 
+
+
+
+
+
 export const getSaveToolkitBrandUrl = () => {
+
+
 
 
   return `/api/skills/brand-config`
@@ -736,6 +1050,8 @@ export const saveToolkitBrand = async (toolkitBrandInput: ToolkitBrandInput, opt
 );}
 
 
+
+
 export const getSaveToolkitBrandMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveToolkitBrand>>, TError,{data: BodyType<ToolkitBrandInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof saveToolkitBrand>>, TError,{data: BodyType<ToolkitBrandInput>}, TContext> => {
@@ -748,11 +1064,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveToolkitBrand>>, {data: BodyType<ToolkitBrandInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  saveToolkitBrand(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -775,6 +1097,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export const getResetToolkitBrandUrl = () => {
 
 
+
+
   return `/api/skills/brand-config`
 }
 
@@ -790,6 +1114,8 @@ export const resetToolkitBrand = async ( options?: RequestInit): Promise<void> =
 );}
 
 
+
+
 export const getResetToolkitBrandMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetToolkitBrand>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resetToolkitBrand>>, TError,void, TContext> => {
@@ -802,11 +1128,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetToolkitBrand>>, void> = () => {
 
 
           return  resetToolkitBrand(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -829,6 +1161,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export const getListNexusSkillsUrl = () => {
 
 
+
+
   return `/api/skills`
 }
 
@@ -842,6 +1176,9 @@ export const listNexusSkills = async ( options?: RequestInit): Promise<NexusGeoP
 
   }
 );}
+
+
+
 
 
 export const getListNexusSkillsQueryKey = () => {
@@ -859,7 +1196,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListNexusSkillsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listNexusSkills>>> = ({ signal }) => listNexusSkills({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNexusSkills>>, TError, TData> & { queryKey: QueryKey }
@@ -867,6 +1208,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 export type ListNexusSkillsQueryResult = NonNullable<Awaited<ReturnType<typeof listNexusSkills>>>
 export type ListNexusSkillsQueryError = ErrorType<unknown>
+
 
 
 export function useListNexusSkills<TData = Awaited<ReturnType<typeof listNexusSkills>>, TError = ErrorType<unknown>>(
@@ -882,7 +1224,14 @@ export function useListNexusSkills<TData = Awaited<ReturnType<typeof listNexusSk
 }
 
 
+
+
+
+
+
 export const getCreateNexusSkillUrl = () => {
+
+
 
 
   return `/api/skills`
@@ -901,6 +1250,8 @@ export const createNexusSkill = async (nexusSkillInput: NexusSkillInput, options
 );}
 
 
+
+
 export const getCreateNexusSkillMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createNexusSkill>>, TError,{data: BodyType<NexusSkillInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createNexusSkill>>, TError,{data: BodyType<NexusSkillInput>}, TContext> => {
@@ -913,11 +1264,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createNexusSkill>>, {data: BodyType<NexusSkillInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  createNexusSkill(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -940,6 +1297,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export const getGetNexusSkillUrl = (id: number,) => {
 
 
+
+
   return `/api/skills/${id}`
 }
 
@@ -953,6 +1312,9 @@ export const getNexusSkill = async (id: number, options?: RequestInit): Promise<
 
   }
 );}
+
+
+
 
 
 export const getGetNexusSkillQueryKey = (id: number,) => {
@@ -970,7 +1332,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetNexusSkillQueryKey(id);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusSkill>>> = ({ signal }) => getNexusSkill(id, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusSkill>>, TError, TData> & { queryKey: QueryKey }
@@ -978,6 +1344,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 export type GetNexusSkillQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusSkill>>>
 export type GetNexusSkillQueryError = ErrorType<unknown>
+
 
 
 export function useGetNexusSkill<TData = Awaited<ReturnType<typeof getNexusSkill>>, TError = ErrorType<unknown>>(
@@ -993,7 +1360,14 @@ export function useGetNexusSkill<TData = Awaited<ReturnType<typeof getNexusSkill
 }
 
 
+
+
+
+
+
 export const getUpdateNexusSkillUrl = (id: number,) => {
+
+
 
 
   return `/api/skills/${id}`
@@ -1013,6 +1387,8 @@ export const updateNexusSkill = async (id: number,
 );}
 
 
+
+
 export const getUpdateNexusSkillMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNexusSkill>>, TError,{id: number;data: BodyType<NexusSkillUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateNexusSkill>>, TError,{id: number;data: BodyType<NexusSkillUpdate>}, TContext> => {
@@ -1025,11 +1401,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateNexusSkill>>, {id: number;data: BodyType<NexusSkillUpdate>}> = (props) => {
           const {id,data} = props ?? {};
 
           return  updateNexusSkill(id,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1052,6 +1434,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export const getDeleteNexusSkillUrl = (id: number,) => {
 
 
+
+
   return `/api/skills/${id}`
 }
 
@@ -1067,6 +1451,8 @@ export const deleteNexusSkill = async (id: number, options?: RequestInit): Promi
 );}
 
 
+
+
 export const getDeleteNexusSkillMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNexusSkill>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteNexusSkill>>, TError,{id: number}, TContext> => {
@@ -1079,11 +1465,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteNexusSkill>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  deleteNexusSkill(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1106,6 +1498,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export const getHealthCheckUrl = () => {
 
 
+
+
   return `/api/healthz`
 }
 
@@ -1124,6 +1518,9 @@ export const healthCheck = async ( options?: RequestInit): Promise<HealthStatus>
 );}
 
 
+
+
+
 export const getHealthCheckQueryKey = () => {
     return [
     `/api/healthz`
@@ -1139,7 +1536,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getHealthCheckQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof healthCheck>>> = ({ signal }) => healthCheck({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: QueryKey }
@@ -1166,7 +1567,14 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 }
 
 
+
+
+
+
+
 export const getGetMeUrl = () => {
+
+
 
 
   return `/api/me`
@@ -1187,6 +1595,9 @@ export const getMe = async ( options?: RequestInit): Promise<User> => {
 );}
 
 
+
+
+
 export const getGetMeQueryKey = () => {
     return [
     `/api/me`
@@ -1202,7 +1613,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetMeQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({ signal }) => getMe({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData> & { queryKey: QueryKey }
@@ -1229,7 +1644,14 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 }
 
 
+
+
+
+
+
 export const getListUsersUrl = () => {
+
+
 
 
   return `/api/users`
@@ -1250,6 +1672,9 @@ export const listUsers = async ( options?: RequestInit): Promise<User[]> => {
 );}
 
 
+
+
+
 export const getListUsersQueryKey = () => {
     return [
     `/api/users`
@@ -1265,7 +1690,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListUsersQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsers>>> = ({ signal }) => listUsers({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData> & { queryKey: QueryKey }
@@ -1292,7 +1721,14 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
 }
 
 
+
+
+
+
+
 export const getUpdateUserRoleUrl = (userId: number,) => {
+
+
 
 
   return `/api/users/${userId}/role`
@@ -1315,6 +1751,8 @@ export const updateUserRole = async (userId: number,
 );}
 
 
+
+
 export const getUpdateUserRoleMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUserRole>>, TError,{userId: number;data: BodyType<UserRoleUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateUserRole>>, TError,{userId: number;data: BodyType<UserRoleUpdate>}, TContext> => {
@@ -1327,11 +1765,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUserRole>>, {userId: number;data: BodyType<UserRoleUpdate>}> = (props) => {
           const {userId,data} = props ?? {};
 
           return  updateUserRole(userId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1357,6 +1801,8 @@ export const useUpdateUserRole = <TError = ErrorType<void>,
 export const getListPlatformCredentialsUrl = () => {
 
 
+
+
   return `/api/platform-credentials`
 }
 
@@ -1375,6 +1821,9 @@ export const listPlatformCredentials = async ( options?: RequestInit): Promise<P
 );}
 
 
+
+
+
 export const getListPlatformCredentialsQueryKey = () => {
     return [
     `/api/platform-credentials`
@@ -1390,7 +1839,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListPlatformCredentialsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlatformCredentials>>> = ({ signal }) => listPlatformCredentials({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlatformCredentials>>, TError, TData> & { queryKey: QueryKey }
@@ -1417,7 +1870,14 @@ export function useListPlatformCredentials<TData = Awaited<ReturnType<typeof lis
 }
 
 
+
+
+
+
+
 export const getSavePlatformCredentialUrl = (platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail',) => {
+
+
 
 
   return `/api/platform-credentials/${platform}`
@@ -1440,6 +1900,8 @@ export const savePlatformCredential = async (platform: 'google' | 'meta' | 'clou
 );}
 
 
+
+
 export const getSavePlatformCredentialMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof savePlatformCredential>>, TError,{platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>}, TContext> => {
@@ -1452,11 +1914,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePlatformCredential>>, {platform: 'google' | 'meta' | 'cloudflare' | 'bing' | 'yandex' | 'youtube' | 'merchant_center' | 'google_business' | 'x' | 'linkedin' | 'pinterest' | 'tiktok' | 'mastodon' | 'bluesky' | 'telegram' | 'discord' | 'reddit' | 'tumblr' | 'medium' | 'wordpress' | 'threads' | 'google_ads' | 'microsoft_ads' | 'callrail';data: BodyType<PlatformCredentialInput>}> = (props) => {
           const {platform,data} = props ?? {};
 
           return  savePlatformCredential(platform,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1482,6 +1950,8 @@ export const useSavePlatformCredential = <TError = ErrorType<unknown>,
 export const getDeletePlatformCredentialUrl = (platform: string,) => {
 
 
+
+
   return `/api/platform-credentials/${platform}`
 }
 
@@ -1500,6 +1970,8 @@ export const deletePlatformCredential = async (platform: string, options?: Reque
 );}
 
 
+
+
 export const getDeletePlatformCredentialMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformCredential>>, TError,{platform: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePlatformCredential>>, TError,{platform: string}, TContext> => {
@@ -1512,11 +1984,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePlatformCredential>>, {platform: string}> = (props) => {
           const {platform} = props ?? {};
 
           return  deletePlatformCredential(platform,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1542,6 +2020,8 @@ export const useDeletePlatformCredential = <TError = ErrorType<unknown>,
 export const getTestPlatformCredentialUrl = (platform: string,) => {
 
 
+
+
   return `/api/platform-credentials/${platform}/test`
 }
 
@@ -1560,6 +2040,8 @@ export const testPlatformCredential = async (platform: string, options?: Request
 );}
 
 
+
+
 export const getTestPlatformCredentialMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testPlatformCredential>>, TError,{platform: string}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof testPlatformCredential>>, TError,{platform: string}, TContext> => {
@@ -1572,11 +2054,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof testPlatformCredential>>, {platform: string}> = (props) => {
           const {platform} = props ?? {};
 
           return  testPlatformCredential(platform,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1602,6 +2090,8 @@ export const useTestPlatformCredential = <TError = ErrorType<unknown>,
 export const getListConnectionsUrl = () => {
 
 
+
+
   return `/api/connections`
 }
 
@@ -1620,6 +2110,9 @@ export const listConnections = async ( options?: RequestInit): Promise<Connectio
 );}
 
 
+
+
+
 export const getListConnectionsQueryKey = () => {
     return [
     `/api/connections`
@@ -1635,7 +2128,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListConnectionsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listConnections>>> = ({ signal }) => listConnections({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConnections>>, TError, TData> & { queryKey: QueryKey }
@@ -1662,7 +2159,14 @@ export function useListConnections<TData = Awaited<ReturnType<typeof listConnect
 }
 
 
+
+
+
+
+
 export const getInitiateOAuthUrl = () => {
+
+
 
 
   return `/api/connections/oauth/initiate`
@@ -1684,6 +2188,8 @@ export const initiateOAuth = async (oAuthInitiateInput: OAuthInitiateInput, opti
 );}
 
 
+
+
 export const getInitiateOAuthMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof initiateOAuth>>, TError,{data: BodyType<OAuthInitiateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof initiateOAuth>>, TError,{data: BodyType<OAuthInitiateInput>}, TContext> => {
@@ -1696,11 +2202,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof initiateOAuth>>, {data: BodyType<OAuthInitiateInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  initiateOAuth(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1726,6 +2238,8 @@ export const useInitiateOAuth = <TError = ErrorType<unknown>,
 export const getConnectWithTokenUrl = () => {
 
 
+
+
   return `/api/connections/token`
 }
 
@@ -1745,6 +2259,8 @@ export const connectWithToken = async (tokenConnectInput: TokenConnectInput, opt
 );}
 
 
+
+
 export const getConnectWithTokenMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectWithToken>>, TError,{data: BodyType<TokenConnectInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof connectWithToken>>, TError,{data: BodyType<TokenConnectInput>}, TContext> => {
@@ -1757,11 +2273,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectWithToken>>, {data: BodyType<TokenConnectInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  connectWithToken(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1787,6 +2309,8 @@ export const useConnectWithToken = <TError = ErrorType<unknown>,
 export const getDeleteConnectionUrl = (connectionId: number,) => {
 
 
+
+
   return `/api/connections/${connectionId}`
 }
 
@@ -1805,6 +2329,8 @@ export const deleteConnection = async (connectionId: number, options?: RequestIn
 );}
 
 
+
+
 export const getDeleteConnectionMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteConnection>>, TError,{connectionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteConnection>>, TError,{connectionId: number}, TContext> => {
@@ -1817,11 +2343,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteConnection>>, {connectionId: number}> = (props) => {
           const {connectionId} = props ?? {};
 
           return  deleteConnection(connectionId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1847,6 +2379,8 @@ export const useDeleteConnection = <TError = ErrorType<unknown>,
 export const getReconnectConnectionUrl = (connectionId: number,) => {
 
 
+
+
   return `/api/connections/${connectionId}/reconnect`
 }
 
@@ -1865,6 +2399,8 @@ export const reconnectConnection = async (connectionId: number, options?: Reques
 );}
 
 
+
+
 export const getReconnectConnectionMutationOptions = <TError = ErrorType<ReconnectConnection422>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconnectConnection>>, TError,{connectionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof reconnectConnection>>, TError,{connectionId: number}, TContext> => {
@@ -1877,11 +2413,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof reconnectConnection>>, {connectionId: number}> = (props) => {
           const {connectionId} = props ?? {};
 
           return  reconnectConnection(connectionId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -1907,6 +2449,8 @@ export const useReconnectConnection = <TError = ErrorType<ReconnectConnection422
 export const getListYoutubeChannelsForConnectionUrl = (connectionId: number,) => {
 
 
+
+
   return `/api/connections/${connectionId}/youtube-channels`
 }
 
@@ -1925,6 +2469,9 @@ export const listYoutubeChannelsForConnection = async (connectionId: number, opt
 );}
 
 
+
+
+
 export const getListYoutubeChannelsForConnectionQueryKey = (connectionId: number,) => {
     return [
     `/api/connections/${connectionId}/youtube-channels`
@@ -1940,7 +2487,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListYoutubeChannelsForConnectionQueryKey(connectionId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>> = ({ signal }) => listYoutubeChannelsForConnection(connectionId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(connectionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listYoutubeChannelsForConnection>>, TError, TData> & { queryKey: QueryKey }
@@ -1967,7 +2518,14 @@ export function useListYoutubeChannelsForConnection<TData = Awaited<ReturnType<t
 }
 
 
+
+
+
+
+
 export const getListMerchantAccountsForConnectionUrl = (connectionId: number,) => {
+
+
 
 
   return `/api/connections/${connectionId}/merchant-accounts`
@@ -1988,6 +2546,9 @@ export const listMerchantAccountsForConnection = async (connectionId: number, op
 );}
 
 
+
+
+
 export const getListMerchantAccountsForConnectionQueryKey = (connectionId: number,) => {
     return [
     `/api/connections/${connectionId}/merchant-accounts`
@@ -2003,7 +2564,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListMerchantAccountsForConnectionQueryKey(connectionId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listMerchantAccountsForConnection>>> = ({ signal }) => listMerchantAccountsForConnection(connectionId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(connectionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMerchantAccountsForConnection>>, TError, TData> & { queryKey: QueryKey }
@@ -2030,7 +2595,14 @@ export function useListMerchantAccountsForConnection<TData = Awaited<ReturnType<
 }
 
 
+
+
+
+
+
 export const getRefreshConnectionUrl = (connectionId: number,) => {
+
+
 
 
   return `/api/connections/${connectionId}/refresh`
@@ -2051,6 +2623,8 @@ export const refreshConnection = async (connectionId: number, options?: RequestI
 );}
 
 
+
+
 export const getRefreshConnectionMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshConnection>>, TError,{connectionId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof refreshConnection>>, TError,{connectionId: number}, TContext> => {
@@ -2063,11 +2637,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshConnection>>, {connectionId: number}> = (props) => {
           const {connectionId} = props ?? {};
 
           return  refreshConnection(connectionId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -2120,6 +2700,9 @@ export const listWebsites = async (params?: ListWebsitesParams, options?: Reques
 );}
 
 
+
+
+
 export const getListWebsitesQueryKey = (params?: ListWebsitesParams,) => {
     return [
     `/api/websites`, ...(params ? [params] : [])
@@ -2135,7 +2718,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListWebsitesQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listWebsites>>> = ({ signal }) => listWebsites(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWebsites>>, TError, TData> & { queryKey: QueryKey }
@@ -2162,7 +2749,14 @@ export function useListWebsites<TData = Awaited<ReturnType<typeof listWebsites>>
 }
 
 
+
+
+
+
+
 export const getGetWebsiteUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}`
@@ -2183,6 +2777,9 @@ export const getWebsite = async (websiteId: number, options?: RequestInit): Prom
 );}
 
 
+
+
+
 export const getGetWebsiteQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}`
@@ -2198,7 +2795,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsiteQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsite>>> = ({ signal }) => getWebsite(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsite>>, TError, TData> & { queryKey: QueryKey }
@@ -2225,7 +2826,14 @@ export function useGetWebsite<TData = Awaited<ReturnType<typeof getWebsite>>, TE
 }
 
 
+
+
+
+
+
 export const getDeleteWebsiteUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}`
@@ -2246,6 +2854,8 @@ export const deleteWebsite = async (websiteId: number, options?: RequestInit): P
 );}
 
 
+
+
 export const getDeleteWebsiteMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWebsite>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteWebsite>>, TError,{websiteId: number}, TContext> => {
@@ -2258,11 +2868,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteWebsite>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  deleteWebsite(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -2288,6 +2904,8 @@ export const useDeleteWebsite = <TError = ErrorType<void>,
 export const getToggleWebsiteStarUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/star`
 }
 
@@ -2306,6 +2924,8 @@ export const toggleWebsiteStar = async (websiteId: number, options?: RequestInit
 );}
 
 
+
+
 export const getToggleWebsiteStarMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleWebsiteStar>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof toggleWebsiteStar>>, TError,{websiteId: number}, TContext> => {
@@ -2318,11 +2938,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof toggleWebsiteStar>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  toggleWebsiteStar(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -2348,6 +2974,8 @@ export const useToggleWebsiteStar = <TError = ErrorType<unknown>,
 export const getMarkWebsiteSeenUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/mark-seen`
 }
 
@@ -2366,6 +2994,8 @@ export const markWebsiteSeen = async (websiteId: number, options?: RequestInit):
 );}
 
 
+
+
 export const getMarkWebsiteSeenMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markWebsiteSeen>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markWebsiteSeen>>, TError,{websiteId: number}, TContext> => {
@@ -2378,11 +3008,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof markWebsiteSeen>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  markWebsiteSeen(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -2408,6 +3044,8 @@ export const useMarkWebsiteSeen = <TError = ErrorType<unknown>,
 export const getGetWebsiteMetricsUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/metrics`
 }
 
@@ -2426,6 +3064,9 @@ export const getWebsiteMetrics = async (websiteId: number, options?: RequestInit
 );}
 
 
+
+
+
 export const getGetWebsiteMetricsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/metrics`
@@ -2441,7 +3082,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsiteMetricsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteMetrics>>> = ({ signal }) => getWebsiteMetrics(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteMetrics>>, TError, TData> & { queryKey: QueryKey }
@@ -2468,7 +3113,14 @@ export function useGetWebsiteMetrics<TData = Awaited<ReturnType<typeof getWebsit
 }
 
 
+
+
+
+
+
 export const getGetWebsiteTopQueriesUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/queries`
@@ -2489,6 +3141,9 @@ export const getWebsiteTopQueries = async (websiteId: number, options?: RequestI
 );}
 
 
+
+
+
 export const getGetWebsiteTopQueriesQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/queries`
@@ -2504,7 +3159,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsiteTopQueriesQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteTopQueries>>> = ({ signal }) => getWebsiteTopQueries(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteTopQueries>>, TError, TData> & { queryKey: QueryKey }
@@ -2531,7 +3190,14 @@ export function useGetWebsiteTopQueries<TData = Awaited<ReturnType<typeof getWeb
 }
 
 
+
+
+
+
+
 export const getGetWebsiteBreakdownsUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/breakdowns`
@@ -2552,6 +3218,9 @@ export const getWebsiteBreakdowns = async (websiteId: number, options?: RequestI
 );}
 
 
+
+
+
 export const getGetWebsiteBreakdownsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/breakdowns`
@@ -2567,7 +3236,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsiteBreakdownsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteBreakdowns>>> = ({ signal }) => getWebsiteBreakdowns(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteBreakdowns>>, TError, TData> & { queryKey: QueryKey }
@@ -2594,7 +3267,14 @@ export function useGetWebsiteBreakdowns<TData = Awaited<ReturnType<typeof getWeb
 }
 
 
+
+
+
+
+
 export const getGetWebsiteSearchSurfacesUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/search-surfaces`
@@ -2615,6 +3295,9 @@ export const getWebsiteSearchSurfaces = async (websiteId: number, options?: Requ
 );}
 
 
+
+
+
 export const getGetWebsiteSearchSurfacesQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/search-surfaces`
@@ -2630,7 +3313,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsiteSearchSurfacesQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>> = ({ signal }) => getWebsiteSearchSurfaces(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteSearchSurfaces>>, TError, TData> & { queryKey: QueryKey }
@@ -2657,7 +3344,14 @@ export function useGetWebsiteSearchSurfaces<TData = Awaited<ReturnType<typeof ge
 }
 
 
+
+
+
+
+
 export const getGetWebsiteYoutubeUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/youtube`
@@ -2678,6 +3372,9 @@ export const getWebsiteYoutube = async (websiteId: number, options?: RequestInit
 );}
 
 
+
+
+
 export const getGetWebsiteYoutubeQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/youtube`
@@ -2693,7 +3390,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsiteYoutubeQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteYoutube>>> = ({ signal }) => getWebsiteYoutube(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteYoutube>>, TError, TData> & { queryKey: QueryKey }
@@ -2720,7 +3421,14 @@ export function useGetWebsiteYoutube<TData = Awaited<ReturnType<typeof getWebsit
 }
 
 
+
+
+
+
+
 export const getLinkYoutubeChannelUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/youtube-channel`
@@ -2743,6 +3451,8 @@ export const linkYoutubeChannel = async (websiteId: number,
 );}
 
 
+
+
 export const getLinkYoutubeChannelMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkYoutubeChannel>>, TError,{websiteId: number;data: BodyType<YoutubeChannelLinkRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof linkYoutubeChannel>>, TError,{websiteId: number;data: BodyType<YoutubeChannelLinkRequest>}, TContext> => {
@@ -2755,11 +3465,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkYoutubeChannel>>, {websiteId: number;data: BodyType<YoutubeChannelLinkRequest>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  linkYoutubeChannel(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -2785,6 +3501,8 @@ export const useLinkYoutubeChannel = <TError = ErrorType<unknown>,
 export const getUnlinkYoutubeChannelUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/youtube-channel`
 }
 
@@ -2803,6 +3521,8 @@ export const unlinkYoutubeChannel = async (websiteId: number, options?: RequestI
 );}
 
 
+
+
 export const getUnlinkYoutubeChannelMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkYoutubeChannel>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof unlinkYoutubeChannel>>, TError,{websiteId: number}, TContext> => {
@@ -2815,11 +3535,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkYoutubeChannel>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  unlinkYoutubeChannel(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -2845,6 +3571,8 @@ export const useUnlinkYoutubeChannel = <TError = ErrorType<unknown>,
 export const getGetWebsiteMerchantUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/merchant`
 }
 
@@ -2863,6 +3591,9 @@ export const getWebsiteMerchant = async (websiteId: number, options?: RequestIni
 );}
 
 
+
+
+
 export const getGetWebsiteMerchantQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/merchant`
@@ -2878,7 +3609,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsiteMerchantQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsiteMerchant>>> = ({ signal }) => getWebsiteMerchant(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsiteMerchant>>, TError, TData> & { queryKey: QueryKey }
@@ -2905,7 +3640,14 @@ export function useGetWebsiteMerchant<TData = Awaited<ReturnType<typeof getWebsi
 }
 
 
+
+
+
+
+
 export const getLinkMerchantCenterUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/merchant-center`
@@ -2928,6 +3670,8 @@ export const linkMerchantCenter = async (websiteId: number,
 );}
 
 
+
+
 export const getLinkMerchantCenterMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof linkMerchantCenter>>, TError,{websiteId: number;data: BodyType<MerchantCenterLinkRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof linkMerchantCenter>>, TError,{websiteId: number;data: BodyType<MerchantCenterLinkRequest>}, TContext> => {
@@ -2940,11 +3684,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof linkMerchantCenter>>, {websiteId: number;data: BodyType<MerchantCenterLinkRequest>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  linkMerchantCenter(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -2970,6 +3720,8 @@ export const useLinkMerchantCenter = <TError = ErrorType<unknown>,
 export const getUnlinkMerchantCenterUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/merchant-center`
 }
 
@@ -2988,6 +3740,8 @@ export const unlinkMerchantCenter = async (websiteId: number, options?: RequestI
 );}
 
 
+
+
 export const getUnlinkMerchantCenterMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unlinkMerchantCenter>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof unlinkMerchantCenter>>, TError,{websiteId: number}, TContext> => {
@@ -3000,11 +3754,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof unlinkMerchantCenter>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  unlinkMerchantCenter(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3030,6 +3790,8 @@ export const useUnlinkMerchantCenter = <TError = ErrorType<unknown>,
 export const getUpdateStrategyNotesUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/strategy-notes`
 }
 
@@ -3050,6 +3812,8 @@ export const updateStrategyNotes = async (websiteId: number,
 );}
 
 
+
+
 export const getUpdateStrategyNotesMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStrategyNotes>>, TError,{websiteId: number;data: BodyType<StrategyNotesUpdateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateStrategyNotes>>, TError,{websiteId: number;data: BodyType<StrategyNotesUpdateRequest>}, TContext> => {
@@ -3062,11 +3826,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStrategyNotes>>, {websiteId: number;data: BodyType<StrategyNotesUpdateRequest>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  updateStrategyNotes(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3092,6 +3862,8 @@ export const useUpdateStrategyNotes = <TError = ErrorType<unknown>,
 export const getDeleteStrategyNotesUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/strategy-notes`
 }
 
@@ -3110,6 +3882,8 @@ export const deleteStrategyNotes = async (websiteId: number, options?: RequestIn
 );}
 
 
+
+
 export const getDeleteStrategyNotesMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStrategyNotes>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteStrategyNotes>>, TError,{websiteId: number}, TContext> => {
@@ -3122,11 +3896,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteStrategyNotes>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  deleteStrategyNotes(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3152,6 +3932,8 @@ export const useDeleteStrategyNotes = <TError = ErrorType<unknown>,
 export const getListPriorityKeywordsUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/keywords`
 }
 
@@ -3170,6 +3952,9 @@ export const listPriorityKeywords = async (websiteId: number, options?: RequestI
 );}
 
 
+
+
+
 export const getListPriorityKeywordsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/keywords`
@@ -3185,7 +3970,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListPriorityKeywordsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listPriorityKeywords>>> = ({ signal }) => listPriorityKeywords(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriorityKeywords>>, TError, TData> & { queryKey: QueryKey }
@@ -3212,7 +4001,14 @@ export function useListPriorityKeywords<TData = Awaited<ReturnType<typeof listPr
 }
 
 
+
+
+
+
+
 export const getAddPriorityKeywordUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/keywords`
@@ -3235,6 +4031,8 @@ export const addPriorityKeyword = async (websiteId: number,
 );}
 
 
+
+
 export const getAddPriorityKeywordMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addPriorityKeyword>>, TError,{websiteId: number;data: BodyType<KeywordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addPriorityKeyword>>, TError,{websiteId: number;data: BodyType<KeywordInput>}, TContext> => {
@@ -3247,11 +4045,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof addPriorityKeyword>>, {websiteId: number;data: BodyType<KeywordInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  addPriorityKeyword(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3277,6 +4081,8 @@ export const useAddPriorityKeyword = <TError = ErrorType<unknown>,
 export const getListGlobalCompetitorsUrl = () => {
 
 
+
+
   return `/api/global-competitors`
 }
 
@@ -3295,6 +4101,9 @@ export const listGlobalCompetitors = async ( options?: RequestInit): Promise<Glo
 );}
 
 
+
+
+
 export const getListGlobalCompetitorsQueryKey = () => {
     return [
     `/api/global-competitors`
@@ -3310,7 +4119,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListGlobalCompetitorsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listGlobalCompetitors>>> = ({ signal }) => listGlobalCompetitors({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGlobalCompetitors>>, TError, TData> & { queryKey: QueryKey }
@@ -3337,7 +4150,14 @@ export function useListGlobalCompetitors<TData = Awaited<ReturnType<typeof listG
 }
 
 
+
+
+
+
+
 export const getAddGlobalCompetitorUrl = () => {
+
+
 
 
   return `/api/global-competitors`
@@ -3359,6 +4179,8 @@ export const addGlobalCompetitor = async (globalCompetitorInput: GlobalCompetito
 );}
 
 
+
+
 export const getAddGlobalCompetitorMutationOptions = <TError = ErrorType<AddGlobalCompetitor409>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addGlobalCompetitor>>, TError,{data: BodyType<GlobalCompetitorInput>}, TContext> => {
@@ -3371,11 +4193,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof addGlobalCompetitor>>, {data: BodyType<GlobalCompetitorInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  addGlobalCompetitor(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3401,6 +4229,8 @@ export const useAddGlobalCompetitor = <TError = ErrorType<AddGlobalCompetitor409
 export const getImportGlobalCompetitorsUrl = () => {
 
 
+
+
   return `/api/global-competitors/import`
 }
 
@@ -3420,6 +4250,8 @@ export const importGlobalCompetitors = async (globalCompetitorsImportInput: Glob
 );}
 
 
+
+
 export const getImportGlobalCompetitorsMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importGlobalCompetitors>>, TError,{data: BodyType<GlobalCompetitorsImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof importGlobalCompetitors>>, TError,{data: BodyType<GlobalCompetitorsImportInput>}, TContext> => {
@@ -3432,11 +4264,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof importGlobalCompetitors>>, {data: BodyType<GlobalCompetitorsImportInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  importGlobalCompetitors(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3462,6 +4300,8 @@ export const useImportGlobalCompetitors = <TError = ErrorType<unknown>,
 export const getAddCompetitorsFromDirectoryUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/competitors/from-directory`
 }
 
@@ -3482,6 +4322,8 @@ export const addCompetitorsFromDirectory = async (websiteId: number,
 );}
 
 
+
+
 export const getAddCompetitorsFromDirectoryMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>, TError,{websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>, TError,{websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>}, TContext> => {
@@ -3494,11 +4336,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCompetitorsFromDirectory>>, {websiteId: number;data: BodyType<CompetitorsFromDirectoryInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  addCompetitorsFromDirectory(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3524,6 +4372,8 @@ export const useAddCompetitorsFromDirectory = <TError = ErrorType<unknown>,
 export const getUpdateGlobalCompetitorUrl = (competitorId: number,) => {
 
 
+
+
   return `/api/global-competitors/${competitorId}`
 }
 
@@ -3544,6 +4394,8 @@ export const updateGlobalCompetitor = async (competitorId: number,
 );}
 
 
+
+
 export const getUpdateGlobalCompetitorMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGlobalCompetitor>>, TError,{competitorId: number;data: BodyType<GlobalCompetitorUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateGlobalCompetitor>>, TError,{competitorId: number;data: BodyType<GlobalCompetitorUpdate>}, TContext> => {
@@ -3556,11 +4408,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGlobalCompetitor>>, {competitorId: number;data: BodyType<GlobalCompetitorUpdate>}> = (props) => {
           const {competitorId,data} = props ?? {};
 
           return  updateGlobalCompetitor(competitorId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3586,6 +4444,8 @@ export const useUpdateGlobalCompetitor = <TError = ErrorType<unknown>,
 export const getDeleteGlobalCompetitorUrl = (competitorId: number,) => {
 
 
+
+
   return `/api/global-competitors/${competitorId}`
 }
 
@@ -3604,6 +4464,8 @@ export const deleteGlobalCompetitor = async (competitorId: number, options?: Req
 );}
 
 
+
+
 export const getDeleteGlobalCompetitorMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGlobalCompetitor>>, TError,{competitorId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteGlobalCompetitor>>, TError,{competitorId: number}, TContext> => {
@@ -3616,11 +4478,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGlobalCompetitor>>, {competitorId: number}> = (props) => {
           const {competitorId} = props ?? {};
 
           return  deleteGlobalCompetitor(competitorId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3673,6 +4541,9 @@ export const searchPriorityKeywords = async (params: SearchPriorityKeywordsParam
 );}
 
 
+
+
+
 export const getSearchPriorityKeywordsQueryKey = (params?: SearchPriorityKeywordsParams,) => {
     return [
     `/api/priority-keywords`, ...(params ? [params] : [])
@@ -3688,7 +4559,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getSearchPriorityKeywordsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof searchPriorityKeywords>>> = ({ signal }) => searchPriorityKeywords(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchPriorityKeywords>>, TError, TData> & { queryKey: QueryKey }
@@ -3715,7 +4590,14 @@ export function useSearchPriorityKeywords<TData = Awaited<ReturnType<typeof sear
 }
 
 
+
+
+
+
+
 export const getBulkAddPriorityKeywordsUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/keywords/bulk`
@@ -3738,6 +4620,8 @@ export const bulkAddPriorityKeywords = async (websiteId: number,
 );}
 
 
+
+
 export const getBulkAddPriorityKeywordsMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>, TError,{websiteId: number;data: BodyType<BulkKeywordsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>, TError,{websiteId: number;data: BodyType<BulkKeywordsInput>}, TContext> => {
@@ -3750,11 +4634,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkAddPriorityKeywords>>, {websiteId: number;data: BodyType<BulkKeywordsInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  bulkAddPriorityKeywords(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3781,6 +4671,8 @@ export const getDeletePriorityKeywordUrl = (websiteId: number,
     keywordId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/keywords/${keywordId}`
 }
 
@@ -3800,6 +4692,8 @@ export const deletePriorityKeyword = async (websiteId: number,
 );}
 
 
+
+
 export const getDeletePriorityKeywordMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePriorityKeyword>>, TError,{websiteId: number;keywordId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePriorityKeyword>>, TError,{websiteId: number;keywordId: number}, TContext> => {
@@ -3812,11 +4706,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePriorityKeyword>>, {websiteId: number;keywordId: number}> = (props) => {
           const {websiteId,keywordId} = props ?? {};
 
           return  deletePriorityKeyword(websiteId,keywordId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3842,6 +4742,8 @@ export const useDeletePriorityKeyword = <TError = ErrorType<unknown>,
 export const getListCompetitorsUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/competitors`
 }
 
@@ -3860,6 +4762,9 @@ export const listCompetitors = async (websiteId: number, options?: RequestInit):
 );}
 
 
+
+
+
 export const getListCompetitorsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/competitors`
@@ -3875,7 +4780,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListCompetitorsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listCompetitors>>> = ({ signal }) => listCompetitors(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCompetitors>>, TError, TData> & { queryKey: QueryKey }
@@ -3902,7 +4811,14 @@ export function useListCompetitors<TData = Awaited<ReturnType<typeof listCompeti
 }
 
 
+
+
+
+
+
 export const getAddCompetitorUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/competitors`
@@ -3925,6 +4841,8 @@ export const addCompetitor = async (websiteId: number,
 );}
 
 
+
+
 export const getAddCompetitorMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCompetitor>>, TError,{websiteId: number;data: BodyType<CompetitorInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addCompetitor>>, TError,{websiteId: number;data: BodyType<CompetitorInput>}, TContext> => {
@@ -3937,11 +4855,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCompetitor>>, {websiteId: number;data: BodyType<CompetitorInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  addCompetitor(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -3968,6 +4892,8 @@ export const getDeleteCompetitorUrl = (websiteId: number,
     competitorId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/competitors/${competitorId}`
 }
 
@@ -3987,6 +4913,8 @@ export const deleteCompetitor = async (websiteId: number,
 );}
 
 
+
+
 export const getDeleteCompetitorMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCompetitor>>, TError,{websiteId: number;competitorId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteCompetitor>>, TError,{websiteId: number;competitorId: number}, TContext> => {
@@ -3999,11 +4927,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCompetitor>>, {websiteId: number;competitorId: number}> = (props) => {
           const {websiteId,competitorId} = props ?? {};
 
           return  deleteCompetitor(websiteId,competitorId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4029,6 +4963,8 @@ export const useDeleteCompetitor = <TError = ErrorType<unknown>,
 export const getGetSerpConfigUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-config`
 }
 
@@ -4047,6 +4983,9 @@ export const getSerpConfig = async (websiteId: number, options?: RequestInit): P
 );}
 
 
+
+
+
 export const getGetSerpConfigQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/serp-config`
@@ -4062,7 +5001,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSerpConfigQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpConfig>>> = ({ signal }) => getSerpConfig(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpConfig>>, TError, TData> & { queryKey: QueryKey }
@@ -4089,7 +5032,14 @@ export function useGetSerpConfig<TData = Awaited<ReturnType<typeof getSerpConfig
 }
 
 
+
+
+
+
+
 export const getUpdateSerpConfigUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/serp-config`
@@ -4112,6 +5062,8 @@ export const updateSerpConfig = async (websiteId: number,
 );}
 
 
+
+
 export const getUpdateSerpConfigMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSerpConfig>>, TError,{websiteId: number;data: BodyType<SerpConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateSerpConfig>>, TError,{websiteId: number;data: BodyType<SerpConfigInput>}, TContext> => {
@@ -4124,11 +5076,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSerpConfig>>, {websiteId: number;data: BodyType<SerpConfigInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  updateSerpConfig(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4154,6 +5112,8 @@ export const useUpdateSerpConfig = <TError = ErrorType<unknown>,
 export const getCrawlSitemapUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/sitemap/crawl`
 }
 
@@ -4172,6 +5132,8 @@ export const crawlSitemap = async (websiteId: number, options?: RequestInit): Pr
 );}
 
 
+
+
 export const getCrawlSitemapMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crawlSitemap>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof crawlSitemap>>, TError,{websiteId: number}, TContext> => {
@@ -4184,11 +5146,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof crawlSitemap>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  crawlSitemap(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4214,6 +5182,8 @@ export const useCrawlSitemap = <TError = ErrorType<unknown>,
 export const getListSitemapsUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/sitemaps`
 }
 
@@ -4232,6 +5202,9 @@ export const listSitemaps = async (websiteId: number, options?: RequestInit): Pr
 );}
 
 
+
+
+
 export const getListSitemapsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/sitemaps`
@@ -4247,7 +5220,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListSitemapsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listSitemaps>>> = ({ signal }) => listSitemaps(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSitemaps>>, TError, TData> & { queryKey: QueryKey }
@@ -4274,7 +5251,14 @@ export function useListSitemaps<TData = Awaited<ReturnType<typeof listSitemaps>>
 }
 
 
+
+
+
+
+
 export const getAddSitemapUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/sitemaps`
@@ -4297,6 +5281,8 @@ export const addSitemap = async (websiteId: number,
 );}
 
 
+
+
 export const getAddSitemapMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSitemap>>, TError,{websiteId: number;data: BodyType<AddSitemapRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addSitemap>>, TError,{websiteId: number;data: BodyType<AddSitemapRequest>}, TContext> => {
@@ -4309,11 +5295,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSitemap>>, {websiteId: number;data: BodyType<AddSitemapRequest>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  addSitemap(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4340,6 +5332,8 @@ export const getDeleteSitemapUrl = (websiteId: number,
     sitemapId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/sitemaps/${sitemapId}`
 }
 
@@ -4359,6 +5353,8 @@ export const deleteSitemap = async (websiteId: number,
 );}
 
 
+
+
 export const getDeleteSitemapMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSitemap>>, TError,{websiteId: number;sitemapId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteSitemap>>, TError,{websiteId: number;sitemapId: number}, TContext> => {
@@ -4371,11 +5367,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSitemap>>, {websiteId: number;sitemapId: number}> = (props) => {
           const {websiteId,sitemapId} = props ?? {};
 
           return  deleteSitemap(websiteId,sitemapId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4402,6 +5404,8 @@ export const getCrawlSitemapEntryUrl = (websiteId: number,
     sitemapId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/sitemaps/${sitemapId}/crawl`
 }
 
@@ -4421,6 +5425,8 @@ export const crawlSitemapEntry = async (websiteId: number,
 );}
 
 
+
+
 export const getCrawlSitemapEntryMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof crawlSitemapEntry>>, TError,{websiteId: number;sitemapId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof crawlSitemapEntry>>, TError,{websiteId: number;sitemapId: number}, TContext> => {
@@ -4433,11 +5439,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof crawlSitemapEntry>>, {websiteId: number;sitemapId: number}> = (props) => {
           const {websiteId,sitemapId} = props ?? {};
 
           return  crawlSitemapEntry(websiteId,sitemapId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4463,6 +5475,8 @@ export const useCrawlSitemapEntry = <TError = ErrorType<unknown>,
 export const getGetShareOfVoiceUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/share-of-voice`
 }
 
@@ -4481,6 +5495,9 @@ export const getShareOfVoice = async (websiteId: number, options?: RequestInit):
 );}
 
 
+
+
+
 export const getGetShareOfVoiceQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/share-of-voice`
@@ -4496,7 +5513,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetShareOfVoiceQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getShareOfVoice>>> = ({ signal }) => getShareOfVoice(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShareOfVoice>>, TError, TData> & { queryKey: QueryKey }
@@ -4523,8 +5544,15 @@ export function useGetShareOfVoice<TData = Awaited<ReturnType<typeof getShareOfV
 }
 
 
+
+
+
+
+
 export const getGetCompetitorMovementsUrl = (websiteId: number,
     period: 'week' | 'month',) => {
+
+
 
 
   return `/api/websites/${websiteId}/competitor-movements/${period}`
@@ -4546,6 +5574,9 @@ export const getCompetitorMovements = async (websiteId: number,
 );}
 
 
+
+
+
 export const getGetCompetitorMovementsQueryKey = (websiteId: number,
     period: 'week' | 'month',) => {
     return [
@@ -4563,7 +5594,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetCompetitorMovementsQueryKey(websiteId,period);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompetitorMovements>>> = ({ signal }) => getCompetitorMovements(websiteId,period, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId && period), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompetitorMovements>>, TError, TData> & { queryKey: QueryKey }
@@ -4591,7 +5626,14 @@ export function useGetCompetitorMovements<TData = Awaited<ReturnType<typeof getC
 }
 
 
+
+
+
+
+
 export const getGetSerpFeaturesUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/serp-features`
@@ -4612,6 +5654,9 @@ export const getSerpFeatures = async (websiteId: number, options?: RequestInit):
 );}
 
 
+
+
+
 export const getGetSerpFeaturesQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/serp-features`
@@ -4627,7 +5672,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSerpFeaturesQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpFeatures>>> = ({ signal }) => getSerpFeatures(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpFeatures>>, TError, TData> & { queryKey: QueryKey }
@@ -4654,7 +5703,14 @@ export function useGetSerpFeatures<TData = Awaited<ReturnType<typeof getSerpFeat
 }
 
 
+
+
+
+
+
 export const getGetKeywordRankingsUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/keyword-rankings`
@@ -4675,6 +5731,9 @@ export const getKeywordRankings = async (websiteId: number, options?: RequestIni
 );}
 
 
+
+
+
 export const getGetKeywordRankingsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/keyword-rankings`
@@ -4690,7 +5749,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetKeywordRankingsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getKeywordRankings>>> = ({ signal }) => getKeywordRankings(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getKeywordRankings>>, TError, TData> & { queryKey: QueryKey }
@@ -4717,8 +5780,15 @@ export function useGetKeywordRankings<TData = Awaited<ReturnType<typeof getKeywo
 }
 
 
+
+
+
+
+
 export const getGetCompetitorRankedKeywordsUrl = (websiteId: number,
     competitorId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/competitors/${competitorId}/ranked-keywords`
@@ -4740,6 +5810,9 @@ export const getCompetitorRankedKeywords = async (websiteId: number,
 );}
 
 
+
+
+
 export const getGetCompetitorRankedKeywordsQueryKey = (websiteId: number,
     competitorId: number,) => {
     return [
@@ -4757,7 +5830,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetCompetitorRankedKeywordsQueryKey(websiteId,competitorId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompetitorRankedKeywords>>> = ({ signal }) => getCompetitorRankedKeywords(websiteId,competitorId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId && competitorId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompetitorRankedKeywords>>, TError, TData> & { queryKey: QueryKey }
@@ -4785,8 +5862,15 @@ export function useGetCompetitorRankedKeywords<TData = Awaited<ReturnType<typeof
 }
 
 
+
+
+
+
+
 export const getDiscoverCompetitorKeywordsUrl = (websiteId: number,
     competitorId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/competitors/${competitorId}/discover-keywords`
@@ -4810,6 +5894,8 @@ export const discoverCompetitorKeywords = async (websiteId: number,
 );}
 
 
+
+
 export const getDiscoverCompetitorKeywordsMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof discoverCompetitorKeywords>>, TError,{websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof discoverCompetitorKeywords>>, TError,{websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>}, TContext> => {
@@ -4822,11 +5908,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof discoverCompetitorKeywords>>, {websiteId: number;competitorId: number;data?: BodyType<DiscoverCompetitorKeywordsInput>}> = (props) => {
           const {websiteId,competitorId,data} = props ?? {};
 
           return  discoverCompetitorKeywords(websiteId,competitorId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4853,6 +5945,8 @@ export const getGetCompetitorStrategyNotesUrl = (websiteId: number,
     competitorId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/competitors/${competitorId}/strategy-notes`
 }
 
@@ -4872,6 +5966,9 @@ export const getCompetitorStrategyNotes = async (websiteId: number,
 );}
 
 
+
+
+
 export const getGetCompetitorStrategyNotesQueryKey = (websiteId: number,
     competitorId: number,) => {
     return [
@@ -4889,7 +5986,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetCompetitorStrategyNotesQueryKey(websiteId,competitorId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompetitorStrategyNotes>>> = ({ signal }) => getCompetitorStrategyNotes(websiteId,competitorId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId && competitorId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompetitorStrategyNotes>>, TError, TData> & { queryKey: QueryKey }
@@ -4917,8 +6018,15 @@ export function useGetCompetitorStrategyNotes<TData = Awaited<ReturnType<typeof 
 }
 
 
+
+
+
+
+
 export const getUpsertCompetitorStrategyNotesUrl = (websiteId: number,
     competitorId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/competitors/${competitorId}/strategy-notes`
@@ -4942,6 +6050,8 @@ export const upsertCompetitorStrategyNotes = async (websiteId: number,
 );}
 
 
+
+
 export const getUpsertCompetitorStrategyNotesMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>, TError,{websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>, TError,{websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>}, TContext> => {
@@ -4954,11 +6064,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertCompetitorStrategyNotes>>, {websiteId: number;competitorId: number;data: BodyType<UpsertCompetitorStrategyNoteBody>}> = (props) => {
           const {websiteId,competitorId,data} = props ?? {};
 
           return  upsertCompetitorStrategyNotes(websiteId,competitorId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -4984,6 +6100,8 @@ export const useUpsertCompetitorStrategyNotes = <TError = ErrorType<unknown>,
 export const getGetSerpRecommendationsUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-recommendations`
 }
 
@@ -5002,6 +6120,9 @@ export const getSerpRecommendations = async (websiteId: number, options?: Reques
 );}
 
 
+
+
+
 export const getGetSerpRecommendationsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/serp-recommendations`
@@ -5017,7 +6138,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSerpRecommendationsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpRecommendations>>> = ({ signal }) => getSerpRecommendations(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpRecommendations>>, TError, TData> & { queryKey: QueryKey }
@@ -5044,7 +6169,14 @@ export function useGetSerpRecommendations<TData = Awaited<ReturnType<typeof getS
 }
 
 
+
+
+
+
+
 export const getGenerateSerpRecommendationsUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/serp-recommendations/generate`
@@ -5067,6 +6199,8 @@ export const generateSerpRecommendations = async (websiteId: number,
 );}
 
 
+
+
 export const getGenerateSerpRecommendationsMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateSerpRecommendations>>, TError,{websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof generateSerpRecommendations>>, TError,{websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>}, TContext> => {
@@ -5079,11 +6213,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateSerpRecommendations>>, {websiteId: number;data?: BodyType<SerpRecommendationGenerateInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  generateSerpRecommendations(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5111,6 +6251,8 @@ export const getCompleteRecommendationStepUrl = (websiteId: number,
     stepIndex: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/steps/${stepIndex}/complete`
 }
 
@@ -5131,6 +6273,8 @@ export const completeRecommendationStep = async (websiteId: number,
 );}
 
 
+
+
 export const getCompleteRecommendationStepMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof completeRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext> => {
@@ -5143,11 +6287,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeRecommendationStep>>, {websiteId: number;recommendationId: number;stepIndex: number}> = (props) => {
           const {websiteId,recommendationId,stepIndex} = props ?? {};
 
           return  completeRecommendationStep(websiteId,recommendationId,stepIndex,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5175,6 +6325,8 @@ export const getUncompleteRecommendationStepUrl = (websiteId: number,
     stepIndex: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/steps/${stepIndex}/complete`
 }
 
@@ -5195,6 +6347,8 @@ export const uncompleteRecommendationStep = async (websiteId: number,
 );}
 
 
+
+
 export const getUncompleteRecommendationStepMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uncompleteRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof uncompleteRecommendationStep>>, TError,{websiteId: number;recommendationId: number;stepIndex: number}, TContext> => {
@@ -5207,11 +6361,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof uncompleteRecommendationStep>>, {websiteId: number;recommendationId: number;stepIndex: number}> = (props) => {
           const {websiteId,recommendationId,stepIndex} = props ?? {};
 
           return  uncompleteRecommendationStep(websiteId,recommendationId,stepIndex,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5237,6 +6397,8 @@ export const useUncompleteRecommendationStep = <TError = ErrorType<unknown>,
 export const getGetPageFocusKeywordsUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/focus-keywords`
 }
 
@@ -5255,6 +6417,9 @@ export const getPageFocusKeywords = async (websiteId: number, options?: RequestI
 );}
 
 
+
+
+
 export const getGetPageFocusKeywordsQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/focus-keywords`
@@ -5270,7 +6435,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetPageFocusKeywordsQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getPageFocusKeywords>>> = ({ signal }) => getPageFocusKeywords(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPageFocusKeywords>>, TError, TData> & { queryKey: QueryKey }
@@ -5297,7 +6466,14 @@ export function useGetPageFocusKeywords<TData = Awaited<ReturnType<typeof getPag
 }
 
 
+
+
+
+
+
 export const getSetPageFocusKeywordUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/focus-keywords`
@@ -5320,6 +6496,8 @@ export const setPageFocusKeyword = async (websiteId: number,
 );}
 
 
+
+
 export const getSetPageFocusKeywordMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPageFocusKeyword>>, TError,{websiteId: number;data: BodyType<PageFocusKeywordInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof setPageFocusKeyword>>, TError,{websiteId: number;data: BodyType<PageFocusKeywordInput>}, TContext> => {
@@ -5332,11 +6510,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPageFocusKeyword>>, {websiteId: number;data: BodyType<PageFocusKeywordInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  setPageFocusKeyword(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5363,6 +6547,8 @@ export const getDeclineSerpRecommendationUrl = (websiteId: number,
     recommendationId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/decline`
 }
 
@@ -5384,6 +6570,8 @@ export const declineSerpRecommendation = async (websiteId: number,
 );}
 
 
+
+
 export const getDeclineSerpRecommendationMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof declineSerpRecommendation>>, TError,{websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof declineSerpRecommendation>>, TError,{websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>}, TContext> => {
@@ -5396,11 +6584,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof declineSerpRecommendation>>, {websiteId: number;recommendationId: number;data: BodyType<SerpRecommendationDeclineInput>}> = (props) => {
           const {websiteId,recommendationId,data} = props ?? {};
 
           return  declineSerpRecommendation(websiteId,recommendationId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5427,6 +6621,8 @@ export const getUpdateRecommendationUrlUrl = (websiteId: number,
     recommendationId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-recommendations/${recommendationId}/update-url`
 }
 
@@ -5448,6 +6644,8 @@ export const updateRecommendationUrl = async (websiteId: number,
 );}
 
 
+
+
 export const getUpdateRecommendationUrlMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRecommendationUrl>>, TError,{websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateRecommendationUrl>>, TError,{websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>}, TContext> => {
@@ -5460,11 +6658,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRecommendationUrl>>, {websiteId: number;recommendationId: number;data: BodyType<UpdateRecommendationUrlInput>}> = (props) => {
           const {websiteId,recommendationId,data} = props ?? {};
 
           return  updateRecommendationUrl(websiteId,recommendationId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5490,6 +6694,8 @@ export const useUpdateRecommendationUrl = <TError = ErrorType<unknown>,
 export const getGetSerpDeclinesUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-declines`
 }
 
@@ -5508,6 +6714,9 @@ export const getSerpDeclines = async (websiteId: number, options?: RequestInit):
 );}
 
 
+
+
+
 export const getGetSerpDeclinesQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/serp-declines`
@@ -5523,7 +6732,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSerpDeclinesQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpDeclines>>> = ({ signal }) => getSerpDeclines(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpDeclines>>, TError, TData> & { queryKey: QueryKey }
@@ -5550,7 +6763,14 @@ export function useGetSerpDeclines<TData = Awaited<ReturnType<typeof getSerpDecl
 }
 
 
+
+
+
+
+
 export const getGetSerpStrategyNotesUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/serp-strategy-notes`
@@ -5571,6 +6791,9 @@ export const getSerpStrategyNotes = async (websiteId: number, options?: RequestI
 );}
 
 
+
+
+
 export const getGetSerpStrategyNotesQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/serp-strategy-notes`
@@ -5586,7 +6809,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSerpStrategyNotesQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpStrategyNotes>>> = ({ signal }) => getSerpStrategyNotes(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpStrategyNotes>>, TError, TData> & { queryKey: QueryKey }
@@ -5613,7 +6840,14 @@ export function useGetSerpStrategyNotes<TData = Awaited<ReturnType<typeof getSer
 }
 
 
+
+
+
+
+
 export const getRunSerpTrackingUrl = () => {
+
+
 
 
   return `/api/serp-tracking/run`
@@ -5634,6 +6868,8 @@ export const runSerpTracking = async ( options?: RequestInit): Promise<SerpTrack
 );}
 
 
+
+
 export const getRunSerpTrackingMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSerpTracking>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runSerpTracking>>, TError,void, TContext> => {
@@ -5646,11 +6882,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSerpTracking>>, void> = () => {
 
 
           return  runSerpTracking(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5676,6 +6918,8 @@ export const useRunSerpTracking = <TError = ErrorType<unknown>,
 export const getRunSerpTrackingForSiteUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/serp-tracking/run`
 }
 
@@ -5694,6 +6938,8 @@ export const runSerpTrackingForSite = async (websiteId: number, options?: Reques
 );}
 
 
+
+
 export const getRunSerpTrackingForSiteMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSerpTrackingForSite>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runSerpTrackingForSite>>, TError,{websiteId: number}, TContext> => {
@@ -5706,11 +6952,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSerpTrackingForSite>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  runSerpTrackingForSite(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5736,6 +6988,8 @@ export const useRunSerpTrackingForSite = <TError = ErrorType<unknown>,
 export const getGetTechnicalHealthUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/websites/${websiteId}/technical`
 }
 
@@ -5754,6 +7008,9 @@ export const getTechnicalHealth = async (websiteId: number, options?: RequestIni
 );}
 
 
+
+
+
 export const getGetTechnicalHealthQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/technical`
@@ -5769,7 +7026,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetTechnicalHealthQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getTechnicalHealth>>> = ({ signal }) => getTechnicalHealth(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTechnicalHealth>>, TError, TData> & { queryKey: QueryKey }
@@ -5796,7 +7057,14 @@ export function useGetTechnicalHealth<TData = Awaited<ReturnType<typeof getTechn
 }
 
 
+
+
+
+
+
 export const getGetTechnicalConfigUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/technical-config`
@@ -5817,6 +7085,9 @@ export const getTechnicalConfig = async (websiteId: number, options?: RequestIni
 );}
 
 
+
+
+
 export const getGetTechnicalConfigQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/technical-config`
@@ -5832,7 +7103,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetTechnicalConfigQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getTechnicalConfig>>> = ({ signal }) => getTechnicalConfig(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTechnicalConfig>>, TError, TData> & { queryKey: QueryKey }
@@ -5859,7 +7134,14 @@ export function useGetTechnicalConfig<TData = Awaited<ReturnType<typeof getTechn
 }
 
 
+
+
+
+
+
 export const getUpdateTechnicalConfigUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/technical-config`
@@ -5882,6 +7164,8 @@ export const updateTechnicalConfig = async (websiteId: number,
 );}
 
 
+
+
 export const getUpdateTechnicalConfigMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTechnicalConfig>>, TError,{websiteId: number;data: BodyType<TechnicalConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateTechnicalConfig>>, TError,{websiteId: number;data: BodyType<TechnicalConfigInput>}, TContext> => {
@@ -5894,11 +7178,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTechnicalConfig>>, {websiteId: number;data: BodyType<TechnicalConfigInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  updateTechnicalConfig(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -5951,6 +7241,9 @@ export const listTechnicalIssues = async (params?: ListTechnicalIssuesParams, op
 );}
 
 
+
+
+
 export const getListTechnicalIssuesQueryKey = (params?: ListTechnicalIssuesParams,) => {
     return [
     `/api/technical/issues`, ...(params ? [params] : [])
@@ -5966,7 +7259,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListTechnicalIssuesQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listTechnicalIssues>>> = ({ signal }) => listTechnicalIssues(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTechnicalIssues>>, TError, TData> & { queryKey: QueryKey }
@@ -5993,7 +7290,14 @@ export function useListTechnicalIssues<TData = Awaited<ReturnType<typeof listTec
 }
 
 
+
+
+
+
+
 export const getRunTechnicalCrawlUrl = () => {
+
+
 
 
   return `/api/technical/run-crawl`
@@ -6014,6 +7318,8 @@ export const runTechnicalCrawl = async ( options?: RequestInit): Promise<Technic
 );}
 
 
+
+
 export const getRunTechnicalCrawlMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runTechnicalCrawl>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runTechnicalCrawl>>, TError,void, TContext> => {
@@ -6026,11 +7332,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runTechnicalCrawl>>, void> = () => {
 
 
           return  runTechnicalCrawl(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -6056,6 +7368,8 @@ export const useRunTechnicalCrawl = <TError = ErrorType<unknown>,
 export const getGetAiVisibilityPortfolioUrl = () => {
 
 
+
+
   return `/api/ai-visibility`
 }
 
@@ -6074,6 +7388,9 @@ export const getAiVisibilityPortfolio = async ( options?: RequestInit): Promise<
 );}
 
 
+
+
+
 export const getGetAiVisibilityPortfolioQueryKey = () => {
     return [
     `/api/ai-visibility`
@@ -6089,7 +7406,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetAiVisibilityPortfolioQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiVisibilityPortfolio>>> = ({ signal }) => getAiVisibilityPortfolio({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiVisibilityPortfolio>>, TError, TData> & { queryKey: QueryKey }
@@ -6116,7 +7437,14 @@ export function useGetAiVisibilityPortfolio<TData = Awaited<ReturnType<typeof ge
 }
 
 
+
+
+
+
+
 export const getGetAiVisibilityUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/ai-visibility`
@@ -6137,6 +7465,9 @@ export const getAiVisibility = async (websiteId: number, options?: RequestInit):
 );}
 
 
+
+
+
 export const getGetAiVisibilityQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/ai-visibility`
@@ -6152,7 +7483,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetAiVisibilityQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiVisibility>>> = ({ signal }) => getAiVisibility(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiVisibility>>, TError, TData> & { queryKey: QueryKey }
@@ -6179,7 +7514,14 @@ export function useGetAiVisibility<TData = Awaited<ReturnType<typeof getAiVisibi
 }
 
 
+
+
+
+
+
 export const getRunAiVisibilityChecksUrl = () => {
+
+
 
 
   return `/api/ai-visibility/run-checks`
@@ -6200,6 +7542,8 @@ export const runAiVisibilityChecks = async ( options?: RequestInit): Promise<AiV
 );}
 
 
+
+
 export const getRunAiVisibilityChecksMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAiVisibilityChecks>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runAiVisibilityChecks>>, TError,void, TContext> => {
@@ -6212,11 +7556,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runAiVisibilityChecks>>, void> = () => {
 
 
           return  runAiVisibilityChecks(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -6269,6 +7619,9 @@ export const getPaidPerformance = async (params?: GetPaidPerformanceParams, opti
 );}
 
 
+
+
+
 export const getGetPaidPerformanceQueryKey = (params?: GetPaidPerformanceParams,) => {
     return [
     `/api/paid-performance`, ...(params ? [params] : [])
@@ -6284,7 +7637,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetPaidPerformanceQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getPaidPerformance>>> = ({ signal }) => getPaidPerformance(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPaidPerformance>>, TError, TData> & { queryKey: QueryKey }
@@ -6311,7 +7668,14 @@ export function useGetPaidPerformance<TData = Awaited<ReturnType<typeof getPaidP
 }
 
 
+
+
+
+
+
 export const getGetWebsitePaidPerformanceUrl = (websiteId: number,) => {
+
+
 
 
   return `/api/websites/${websiteId}/paid-performance`
@@ -6332,6 +7696,9 @@ export const getWebsitePaidPerformance = async (websiteId: number, options?: Req
 );}
 
 
+
+
+
 export const getGetWebsitePaidPerformanceQueryKey = (websiteId: number,) => {
     return [
     `/api/websites/${websiteId}/paid-performance`
@@ -6347,7 +7714,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetWebsitePaidPerformanceQueryKey(websiteId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getWebsitePaidPerformance>>> = ({ signal }) => getWebsitePaidPerformance(websiteId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(websiteId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWebsitePaidPerformance>>, TError, TData> & { queryKey: QueryKey }
@@ -6372,6 +7743,11 @@ export function useGetWebsitePaidPerformance<TData = Awaited<ReturnType<typeof g
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getGetCallConversionsUrl = (params?: GetCallConversionsParams,) => {
@@ -6404,6 +7780,9 @@ export const getCallConversions = async (params?: GetCallConversionsParams, opti
 );}
 
 
+
+
+
 export const getGetCallConversionsQueryKey = (params?: GetCallConversionsParams,) => {
     return [
     `/api/call-conversions`, ...(params ? [params] : [])
@@ -6419,7 +7798,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetCallConversionsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallConversions>>> = ({ signal }) => getCallConversions(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallConversions>>, TError, TData> & { queryKey: QueryKey }
@@ -6446,7 +7829,14 @@ export function useGetCallConversions<TData = Awaited<ReturnType<typeof getCallC
 }
 
 
+
+
+
+
+
 export const getRunPaidIngestionUrl = () => {
+
+
 
 
   return `/api/paid-channels/run-ingestion`
@@ -6467,6 +7857,8 @@ export const runPaidIngestion = async ( options?: RequestInit): Promise<PaidRunR
 );}
 
 
+
+
 export const getRunPaidIngestionMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runPaidIngestion>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runPaidIngestion>>, TError,void, TContext> => {
@@ -6479,11 +7871,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runPaidIngestion>>, void> = () => {
 
 
           return  runPaidIngestion(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -6536,6 +7934,9 @@ export const listAnnotations = async (params?: ListAnnotationsParams, options?: 
 );}
 
 
+
+
+
 export const getListAnnotationsQueryKey = (params?: ListAnnotationsParams,) => {
     return [
     `/api/annotations`, ...(params ? [params] : [])
@@ -6551,7 +7952,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListAnnotationsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnnotations>>> = ({ signal }) => listAnnotations(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnnotations>>, TError, TData> & { queryKey: QueryKey }
@@ -6578,7 +7983,14 @@ export function useListAnnotations<TData = Awaited<ReturnType<typeof listAnnotat
 }
 
 
+
+
+
+
+
 export const getCreateAnnotationUrl = () => {
+
+
 
 
   return `/api/annotations`
@@ -6600,6 +8012,8 @@ export const createAnnotation = async (annotationInput: AnnotationInput, options
 );}
 
 
+
+
 export const getCreateAnnotationMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAnnotation>>, TError,{data: BodyType<AnnotationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createAnnotation>>, TError,{data: BodyType<AnnotationInput>}, TContext> => {
@@ -6612,11 +8026,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAnnotation>>, {data: BodyType<AnnotationInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  createAnnotation(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -6642,6 +8062,8 @@ export const useCreateAnnotation = <TError = ErrorType<void>,
 export const getUpdateAnnotationUrl = (annotationId: number,) => {
 
 
+
+
   return `/api/annotations/${annotationId}`
 }
 
@@ -6662,6 +8084,8 @@ export const updateAnnotation = async (annotationId: number,
 );}
 
 
+
+
 export const getUpdateAnnotationMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotation>>, TError,{annotationId: number;data: BodyType<AnnotationUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotation>>, TError,{annotationId: number;data: BodyType<AnnotationUpdate>}, TContext> => {
@@ -6674,11 +8098,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotation>>, {annotationId: number;data: BodyType<AnnotationUpdate>}> = (props) => {
           const {annotationId,data} = props ?? {};
 
           return  updateAnnotation(annotationId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -6704,6 +8134,8 @@ export const useUpdateAnnotation = <TError = ErrorType<void>,
 export const getDeleteAnnotationUrl = (annotationId: number,) => {
 
 
+
+
   return `/api/annotations/${annotationId}`
 }
 
@@ -6722,6 +8154,8 @@ export const deleteAnnotation = async (annotationId: number, options?: RequestIn
 );}
 
 
+
+
 export const getDeleteAnnotationMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAnnotation>>, TError,{annotationId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteAnnotation>>, TError,{annotationId: number}, TContext> => {
@@ -6734,11 +8168,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAnnotation>>, {annotationId: number}> = (props) => {
           const {annotationId} = props ?? {};
 
           return  deleteAnnotation(annotationId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -6764,6 +8204,8 @@ export const useDeleteAnnotation = <TError = ErrorType<void>,
 export const getListAlgorithmUpdatesUrl = () => {
 
 
+
+
   return `/api/algorithm-updates`
 }
 
@@ -6782,6 +8224,9 @@ export const listAlgorithmUpdates = async ( options?: RequestInit): Promise<Anno
 );}
 
 
+
+
+
 export const getListAlgorithmUpdatesQueryKey = () => {
     return [
     `/api/algorithm-updates`
@@ -6797,7 +8242,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListAlgorithmUpdatesQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listAlgorithmUpdates>>> = ({ signal }) => listAlgorithmUpdates({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAlgorithmUpdates>>, TError, TData> & { queryKey: QueryKey }
@@ -6824,7 +8273,14 @@ export function useListAlgorithmUpdates<TData = Awaited<ReturnType<typeof listAl
 }
 
 
+
+
+
+
+
 export const getListAssetReviewsUrl = () => {
+
+
 
 
   return `/api/asset-reviews`
@@ -6845,6 +8301,9 @@ export const listAssetReviews = async ( options?: RequestInit): Promise<AssetRev
 );}
 
 
+
+
+
 export const getListAssetReviewsQueryKey = () => {
     return [
     `/api/asset-reviews`
@@ -6860,7 +8319,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListAssetReviewsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listAssetReviews>>> = ({ signal }) => listAssetReviews({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAssetReviews>>, TError, TData> & { queryKey: QueryKey }
@@ -6887,7 +8350,14 @@ export function useListAssetReviews<TData = Awaited<ReturnType<typeof listAssetR
 }
 
 
+
+
+
+
+
 export const getMarkAssetReviewedUrl = () => {
+
+
 
 
   return `/api/asset-reviews`
@@ -6909,6 +8379,8 @@ export const markAssetReviewed = async (assetReviewInput: AssetReviewInput, opti
 );}
 
 
+
+
 export const getMarkAssetReviewedMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAssetReviewed>>, TError,{data: BodyType<AssetReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markAssetReviewed>>, TError,{data: BodyType<AssetReviewInput>}, TContext> => {
@@ -6921,11 +8393,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAssetReviewed>>, {data: BodyType<AssetReviewInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  markAssetReviewed(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -6951,6 +8429,8 @@ export const useMarkAssetReviewed = <TError = ErrorType<void>,
 export const getMarkAssetsReviewedBulkUrl = () => {
 
 
+
+
   return `/api/asset-reviews/bulk`
 }
 
@@ -6970,6 +8450,8 @@ export const markAssetsReviewedBulk = async (assetReviewBulkInput: AssetReviewBu
 );}
 
 
+
+
 export const getMarkAssetsReviewedBulkMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAssetsReviewedBulk>>, TError,{data: BodyType<AssetReviewBulkInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markAssetsReviewedBulk>>, TError,{data: BodyType<AssetReviewBulkInput>}, TContext> => {
@@ -6982,11 +8464,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAssetsReviewedBulk>>, {data: BodyType<AssetReviewBulkInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  markAssetsReviewedBulk(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -7012,6 +8500,8 @@ export const useMarkAssetsReviewedBulk = <TError = ErrorType<unknown>,
 export const getClearAssetReviewUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/asset-reviews/${websiteId}`
 }
 
@@ -7030,6 +8520,8 @@ export const clearAssetReview = async (websiteId: number, options?: RequestInit)
 );}
 
 
+
+
 export const getClearAssetReviewMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearAssetReview>>, TError,{websiteId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof clearAssetReview>>, TError,{websiteId: number}, TContext> => {
@@ -7042,11 +8534,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearAssetReview>>, {websiteId: number}> = (props) => {
           const {websiteId} = props ?? {};
 
           return  clearAssetReview(websiteId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -7072,6 +8570,8 @@ export const useClearAssetReview = <TError = ErrorType<unknown>,
 export const getGetCompletedWorkReportUrl = () => {
 
 
+
+
   return `/api/reports/completed-work`
 }
 
@@ -7090,6 +8590,9 @@ export const getCompletedWorkReport = async ( options?: RequestInit): Promise<Co
 );}
 
 
+
+
+
 export const getGetCompletedWorkReportQueryKey = () => {
     return [
     `/api/reports/completed-work`
@@ -7105,7 +8608,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetCompletedWorkReportQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getCompletedWorkReport>>> = ({ signal }) => getCompletedWorkReport({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCompletedWorkReport>>, TError, TData> & { queryKey: QueryKey }
@@ -7132,7 +8639,14 @@ export function useGetCompletedWorkReport<TData = Awaited<ReturnType<typeof getC
 }
 
 
+
+
+
+
+
 export const getGetPerformanceReportUrl = () => {
+
+
 
 
   return `/api/reports/performance`
@@ -7153,6 +8667,9 @@ export const getPerformanceReport = async ( options?: RequestInit): Promise<Perf
 );}
 
 
+
+
+
 export const getGetPerformanceReportQueryKey = () => {
     return [
     `/api/reports/performance`
@@ -7168,7 +8685,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetPerformanceReportQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getPerformanceReport>>> = ({ signal }) => getPerformanceReport({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPerformanceReport>>, TError, TData> & { queryKey: QueryKey }
@@ -7193,6 +8714,11 @@ export function useGetPerformanceReport<TData = Awaited<ReturnType<typeof getPer
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getGetMarketingReportUrl = (params?: GetMarketingReportParams,) => {
@@ -7225,6 +8751,9 @@ export const getMarketingReport = async (params?: GetMarketingReportParams, opti
 );}
 
 
+
+
+
 export const getGetMarketingReportQueryKey = (params?: GetMarketingReportParams,) => {
     return [
     `/api/reports/marketing`, ...(params ? [params] : [])
@@ -7240,7 +8769,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetMarketingReportQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getMarketingReport>>> = ({ signal }) => getMarketingReport(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMarketingReport>>, TError, TData> & { queryKey: QueryKey }
@@ -7267,7 +8800,14 @@ export function useGetMarketingReport<TData = Awaited<ReturnType<typeof getMarke
 }
 
 
+
+
+
+
+
 export const getGetReportPrioritiesUrl = () => {
+
+
 
 
   return `/api/reports/priorities`
@@ -7288,6 +8828,9 @@ export const getReportPriorities = async ( options?: RequestInit): Promise<Prior
 );}
 
 
+
+
+
 export const getGetReportPrioritiesQueryKey = () => {
     return [
     `/api/reports/priorities`
@@ -7303,7 +8846,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetReportPrioritiesQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getReportPriorities>>> = ({ signal }) => getReportPriorities({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReportPriorities>>, TError, TData> & { queryKey: QueryKey }
@@ -7330,7 +8877,14 @@ export function useGetReportPriorities<TData = Awaited<ReturnType<typeof getRepo
 }
 
 
+
+
+
+
+
 export const getGetSerpCostReportUrl = () => {
+
+
 
 
   return `/api/reports/serp-cost`
@@ -7351,6 +8905,9 @@ export const getSerpCostReport = async ( options?: RequestInit): Promise<SerpCos
 );}
 
 
+
+
+
 export const getGetSerpCostReportQueryKey = () => {
     return [
     `/api/reports/serp-cost`
@@ -7366,7 +8923,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSerpCostReportQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSerpCostReport>>> = ({ signal }) => getSerpCostReport({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSerpCostReport>>, TError, TData> & { queryKey: QueryKey }
@@ -7393,7 +8954,14 @@ export function useGetSerpCostReport<TData = Awaited<ReturnType<typeof getSerpCo
 }
 
 
+
+
+
+
+
 export const getListDiscoveriesUrl = () => {
+
+
 
 
   return `/api/discoveries`
@@ -7414,6 +8982,9 @@ export const listDiscoveries = async ( options?: RequestInit): Promise<Discovery
 );}
 
 
+
+
+
 export const getListDiscoveriesQueryKey = () => {
     return [
     `/api/discoveries`
@@ -7429,7 +9000,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListDiscoveriesQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listDiscoveries>>> = ({ signal }) => listDiscoveries({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDiscoveries>>, TError, TData> & { queryKey: QueryKey }
@@ -7456,7 +9031,14 @@ export function useListDiscoveries<TData = Awaited<ReturnType<typeof listDiscove
 }
 
 
+
+
+
+
+
 export const getRunDiscoveryUrl = () => {
+
+
 
 
   return `/api/discoveries/run`
@@ -7477,6 +9059,8 @@ export const runDiscovery = async ( options?: RequestInit): Promise<DiscoveryRun
 );}
 
 
+
+
 export const getRunDiscoveryMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runDiscovery>>, TError,void, TContext> => {
@@ -7489,11 +9073,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runDiscovery>>, void> = () => {
 
 
           return  runDiscovery(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -7519,6 +9109,8 @@ export const useRunDiscovery = <TError = ErrorType<void>,
 export const getUpdateDiscoveryUrl = (discoveryId: number,) => {
 
 
+
+
   return `/api/discoveries/${discoveryId}`
 }
 
@@ -7539,6 +9131,8 @@ export const updateDiscovery = async (discoveryId: number,
 );}
 
 
+
+
 export const getUpdateDiscoveryMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDiscovery>>, TError,{discoveryId: number;data: BodyType<DiscoveryUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateDiscovery>>, TError,{discoveryId: number;data: BodyType<DiscoveryUpdateInput>}, TContext> => {
@@ -7551,11 +9145,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDiscovery>>, {discoveryId: number;data: BodyType<DiscoveryUpdateInput>}> = (props) => {
           const {discoveryId,data} = props ?? {};
 
           return  updateDiscovery(discoveryId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -7581,6 +9181,8 @@ export const useUpdateDiscovery = <TError = ErrorType<void>,
 export const getGetPortfolioSummaryUrl = () => {
 
 
+
+
   return `/api/portfolio/summary`
 }
 
@@ -7599,6 +9201,9 @@ export const getPortfolioSummary = async ( options?: RequestInit): Promise<Portf
 );}
 
 
+
+
+
 export const getGetPortfolioSummaryQueryKey = () => {
     return [
     `/api/portfolio/summary`
@@ -7614,7 +9219,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetPortfolioSummaryQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortfolioSummary>>> = ({ signal }) => getPortfolioSummary({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPortfolioSummary>>, TError, TData> & { queryKey: QueryKey }
@@ -7641,7 +9250,14 @@ export function useGetPortfolioSummary<TData = Awaited<ReturnType<typeof getPort
 }
 
 
+
+
+
+
+
 export const getGetPortfolioMoversUrl = () => {
+
+
 
 
   return `/api/portfolio/movers`
@@ -7662,6 +9278,9 @@ export const getPortfolioMovers = async ( options?: RequestInit): Promise<Portfo
 );}
 
 
+
+
+
 export const getGetPortfolioMoversQueryKey = () => {
     return [
     `/api/portfolio/movers`
@@ -7677,7 +9296,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetPortfolioMoversQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortfolioMovers>>> = ({ signal }) => getPortfolioMovers({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPortfolioMovers>>, TError, TData> & { queryKey: QueryKey }
@@ -7704,7 +9327,14 @@ export function useGetPortfolioMovers<TData = Awaited<ReturnType<typeof getPortf
 }
 
 
+
+
+
+
+
 export const getGetPortfolioSearchSurfacesUrl = () => {
+
+
 
 
   return `/api/portfolio/search-surfaces`
@@ -7725,6 +9355,9 @@ export const getPortfolioSearchSurfaces = async ( options?: RequestInit): Promis
 );}
 
 
+
+
+
 export const getGetPortfolioSearchSurfacesQueryKey = () => {
     return [
     `/api/portfolio/search-surfaces`
@@ -7740,7 +9373,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetPortfolioSearchSurfacesQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>> = ({ signal }) => getPortfolioSearchSurfaces({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPortfolioSearchSurfaces>>, TError, TData> & { queryKey: QueryKey }
@@ -7767,7 +9404,14 @@ export function useGetPortfolioSearchSurfaces<TData = Awaited<ReturnType<typeof 
 }
 
 
+
+
+
+
+
 export const getGetSyncStatusUrl = () => {
+
+
 
 
   return `/api/sync/status`
@@ -7788,6 +9432,9 @@ export const getSyncStatus = async ( options?: RequestInit): Promise<SyncJobStat
 );}
 
 
+
+
+
 export const getGetSyncStatusQueryKey = () => {
     return [
     `/api/sync/status`
@@ -7803,7 +9450,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSyncStatusQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSyncStatus>>> = ({ signal }) => getSyncStatus({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSyncStatus>>, TError, TData> & { queryKey: QueryKey }
@@ -7828,6 +9479,11 @@ export function useGetSyncStatus<TData = Awaited<ReturnType<typeof getSyncStatus
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getListAiInsightsUrl = (params: ListAiInsightsParams,) => {
@@ -7860,6 +9516,9 @@ export const listAiInsights = async (params: ListAiInsightsParams, options?: Req
 );}
 
 
+
+
+
 export const getListAiInsightsQueryKey = (params?: ListAiInsightsParams,) => {
     return [
     `/api/ai/insights`, ...(params ? [params] : [])
@@ -7875,7 +9534,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListAiInsightsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listAiInsights>>> = ({ signal }) => listAiInsights(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAiInsights>>, TError, TData> & { queryKey: QueryKey }
@@ -7900,6 +9563,11 @@ export function useListAiInsights<TData = Awaited<ReturnType<typeof listAiInsigh
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getGetLastAiRunUrl = (params: GetLastAiRunParams,) => {
@@ -7932,6 +9600,9 @@ export const getLastAiRun = async (params: GetLastAiRunParams, options?: Request
 );}
 
 
+
+
+
 export const getGetLastAiRunQueryKey = (params?: GetLastAiRunParams,) => {
     return [
     `/api/ai/insights/last-run`, ...(params ? [params] : [])
@@ -7947,7 +9618,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetLastAiRunQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getLastAiRun>>> = ({ signal }) => getLastAiRun(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLastAiRun>>, TError, TData> & { queryKey: QueryKey }
@@ -7974,7 +9649,14 @@ export function useGetLastAiRun<TData = Awaited<ReturnType<typeof getLastAiRun>>
 }
 
 
+
+
+
+
+
 export const getGenerateAiInsightsUrl = () => {
+
+
 
 
   return `/api/ai/insights/generate`
@@ -7996,6 +9678,8 @@ export const generateAiInsights = async (generateAiInsightsInput: GenerateAiInsi
 );}
 
 
+
+
 export const getGenerateAiInsightsMutationOptions = <TError = ErrorType<GenerateAiInsightsResult>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateAiInsights>>, TError,{data: BodyType<GenerateAiInsightsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof generateAiInsights>>, TError,{data: BodyType<GenerateAiInsightsInput>}, TContext> => {
@@ -8008,11 +9692,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateAiInsights>>, {data: BodyType<GenerateAiInsightsInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  generateAiInsights(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8038,6 +9728,8 @@ export const useGenerateAiInsights = <TError = ErrorType<GenerateAiInsightsResul
 export const getUpdateAiInsightUrl = (insightId: number,) => {
 
 
+
+
   return `/api/ai/insights/${insightId}`
 }
 
@@ -8058,6 +9750,8 @@ export const updateAiInsight = async (insightId: number,
 );}
 
 
+
+
 export const getUpdateAiInsightMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAiInsight>>, TError,{insightId: number;data: BodyType<AiInsightUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateAiInsight>>, TError,{insightId: number;data: BodyType<AiInsightUpdateInput>}, TContext> => {
@@ -8070,11 +9764,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAiInsight>>, {insightId: number;data: BodyType<AiInsightUpdateInput>}> = (props) => {
           const {insightId,data} = props ?? {};
 
           return  updateAiInsight(insightId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8100,6 +9800,8 @@ export const useUpdateAiInsight = <TError = ErrorType<void>,
 export const getMarkAllAiInsightsReviewedUrl = () => {
 
 
+
+
   return `/api/ai/insights/mark-all-reviewed`
 }
 
@@ -8119,6 +9821,8 @@ export const markAllAiInsightsReviewed = async (markAllReviewedInput: MarkAllRev
 );}
 
 
+
+
 export const getMarkAllAiInsightsReviewedMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>, TError,{data: BodyType<MarkAllReviewedInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>, TError,{data: BodyType<MarkAllReviewedInput>}, TContext> => {
@@ -8131,11 +9835,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllAiInsightsReviewed>>, {data: BodyType<MarkAllReviewedInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  markAllAiInsightsReviewed(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8161,6 +9871,8 @@ export const useMarkAllAiInsightsReviewed = <TError = ErrorType<unknown>,
 export const getGetAiResultsUrl = () => {
 
 
+
+
   return `/api/ai/results`
 }
 
@@ -8179,6 +9891,9 @@ export const getAiResults = async ( options?: RequestInit): Promise<AiResult[]> 
 );}
 
 
+
+
+
 export const getGetAiResultsQueryKey = () => {
     return [
     `/api/ai/results`
@@ -8194,7 +9909,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetAiResultsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiResults>>> = ({ signal }) => getAiResults({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiResults>>, TError, TData> & { queryKey: QueryKey }
@@ -8221,7 +9940,14 @@ export function useGetAiResults<TData = Awaited<ReturnType<typeof getAiResults>>
 }
 
 
+
+
+
+
+
 export const getGetAiDigestUrl = () => {
+
+
 
 
   return `/api/ai/digest`
@@ -8242,6 +9968,9 @@ export const getAiDigest = async ( options?: RequestInit): Promise<AiDigestOrNul
 );}
 
 
+
+
+
 export const getGetAiDigestQueryKey = () => {
     return [
     `/api/ai/digest`
@@ -8257,7 +9986,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetAiDigestQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiDigest>>> = ({ signal }) => getAiDigest({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiDigest>>, TError, TData> & { queryKey: QueryKey }
@@ -8284,7 +10017,14 @@ export function useGetAiDigest<TData = Awaited<ReturnType<typeof getAiDigest>>, 
 }
 
 
+
+
+
+
+
 export const getGenerateAiDigestUrl = () => {
+
+
 
 
   return `/api/ai/digest/generate`
@@ -8305,6 +10045,8 @@ export const generateAiDigest = async ( options?: RequestInit): Promise<AiDigest
 );}
 
 
+
+
 export const getGenerateAiDigestMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateAiDigest>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof generateAiDigest>>, TError,void, TContext> => {
@@ -8317,11 +10059,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateAiDigest>>, void> = () => {
 
 
           return  generateAiDigest(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8347,6 +10095,8 @@ export const useGenerateAiDigest = <TError = ErrorType<unknown>,
 export const getGetAiUsageUrl = () => {
 
 
+
+
   return `/api/ai/usage`
 }
 
@@ -8365,6 +10115,9 @@ export const getAiUsage = async ( options?: RequestInit): Promise<AiUsage> => {
 );}
 
 
+
+
+
 export const getGetAiUsageQueryKey = () => {
     return [
     `/api/ai/usage`
@@ -8380,7 +10133,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetAiUsageQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getAiUsage>>> = ({ signal }) => getAiUsage({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAiUsage>>, TError, TData> & { queryKey: QueryKey }
@@ -8407,7 +10164,14 @@ export function useGetAiUsage<TData = Awaited<ReturnType<typeof getAiUsage>>, TE
 }
 
 
+
+
+
+
+
 export const getTriggerSyncUrl = () => {
+
+
 
 
   return `/api/sync/trigger`
@@ -8429,6 +10193,8 @@ export const triggerSync = async (syncTriggerInput: SyncTriggerInput, options?: 
 );}
 
 
+
+
 export const getTriggerSyncMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof triggerSync>>, TError,{data: BodyType<SyncTriggerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof triggerSync>>, TError,{data: BodyType<SyncTriggerInput>}, TContext> => {
@@ -8441,11 +10207,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof triggerSync>>, {data: BodyType<SyncTriggerInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  triggerSync(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8498,6 +10270,9 @@ export const listPosts = async (params?: ListPostsParams, options?: RequestInit)
 );}
 
 
+
+
+
 export const getListPostsQueryKey = (params?: ListPostsParams,) => {
     return [
     `/api/posts`, ...(params ? [params] : [])
@@ -8513,7 +10288,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListPostsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listPosts>>> = ({ signal }) => listPosts(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPosts>>, TError, TData> & { queryKey: QueryKey }
@@ -8540,7 +10319,14 @@ export function useListPosts<TData = Awaited<ReturnType<typeof listPosts>>, TErr
 }
 
 
+
+
+
+
+
 export const getCreatePostUrl = () => {
+
+
 
 
   return `/api/posts`
@@ -8562,6 +10348,8 @@ export const createPost = async (createSocialPostInput: CreateSocialPostInput, o
 );}
 
 
+
+
 export const getCreatePostMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPost>>, TError,{data: BodyType<CreateSocialPostInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createPost>>, TError,{data: BodyType<CreateSocialPostInput>}, TContext> => {
@@ -8574,11 +10362,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPost>>, {data: BodyType<CreateSocialPostInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  createPost(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8604,6 +10398,8 @@ export const useCreatePost = <TError = ErrorType<unknown>,
 export const getGetPostUrl = (postId: number,) => {
 
 
+
+
   return `/api/posts/${postId}`
 }
 
@@ -8622,6 +10418,9 @@ export const getPost = async (postId: number, options?: RequestInit): Promise<So
 );}
 
 
+
+
+
 export const getGetPostQueryKey = (postId: number,) => {
     return [
     `/api/posts/${postId}`
@@ -8637,7 +10436,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetPostQueryKey(postId);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getPost>>> = ({ signal }) => getPost(postId, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(postId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPost>>, TError, TData> & { queryKey: QueryKey }
@@ -8664,7 +10467,14 @@ export function useGetPost<TData = Awaited<ReturnType<typeof getPost>>, TError =
 }
 
 
+
+
+
+
+
 export const getUpdatePostUrl = (postId: number,) => {
+
+
 
 
   return `/api/posts/${postId}`
@@ -8687,6 +10497,8 @@ export const updatePost = async (postId: number,
 );}
 
 
+
+
 export const getUpdatePostMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePost>>, TError,{postId: number;data: BodyType<UpdateSocialPostInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updatePost>>, TError,{postId: number;data: BodyType<UpdateSocialPostInput>}, TContext> => {
@@ -8699,11 +10511,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePost>>, {postId: number;data: BodyType<UpdateSocialPostInput>}> = (props) => {
           const {postId,data} = props ?? {};
 
           return  updatePost(postId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8729,6 +10547,8 @@ export const useUpdatePost = <TError = ErrorType<unknown>,
 export const getDeletePostUrl = (postId: number,) => {
 
 
+
+
   return `/api/posts/${postId}`
 }
 
@@ -8747,6 +10567,8 @@ export const deletePost = async (postId: number, options?: RequestInit): Promise
 );}
 
 
+
+
 export const getDeletePostMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePost>>, TError,{postId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePost>>, TError,{postId: number}, TContext> => {
@@ -8759,11 +10581,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePost>>, {postId: number}> = (props) => {
           const {postId} = props ?? {};
 
           return  deletePost(postId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8789,6 +10617,8 @@ export const useDeletePost = <TError = ErrorType<unknown>,
 export const getUpdatePostStatusUrl = (postId: number,) => {
 
 
+
+
   return `/api/posts/${postId}/status`
 }
 
@@ -8809,6 +10639,8 @@ export const updatePostStatus = async (postId: number,
 );}
 
 
+
+
 export const getUpdatePostStatusMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePostStatus>>, TError,{postId: number;data: BodyType<UpdatePostStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updatePostStatus>>, TError,{postId: number;data: BodyType<UpdatePostStatusInput>}, TContext> => {
@@ -8821,11 +10653,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePostStatus>>, {postId: number;data: BodyType<UpdatePostStatusInput>}> = (props) => {
           const {postId,data} = props ?? {};
 
           return  updatePostStatus(postId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8851,6 +10689,8 @@ export const useUpdatePostStatus = <TError = ErrorType<unknown>,
 export const getPublishPostUrl = (postId: number,) => {
 
 
+
+
   return `/api/posts/${postId}/publish`
 }
 
@@ -8869,6 +10709,8 @@ export const publishPost = async (postId: number, options?: RequestInit): Promis
 );}
 
 
+
+
 export const getPublishPostMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishPost>>, TError,{postId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof publishPost>>, TError,{postId: number}, TContext> => {
@@ -8881,11 +10723,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishPost>>, {postId: number}> = (props) => {
           const {postId} = props ?? {};
 
           return  publishPost(postId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -8938,6 +10786,9 @@ export const getAttribution = async (params?: GetAttributionParams, options?: Re
 );}
 
 
+
+
+
 export const getGetAttributionQueryKey = (params?: GetAttributionParams,) => {
     return [
     `/api/attribution`, ...(params ? [params] : [])
@@ -8953,7 +10804,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetAttributionQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getAttribution>>> = ({ signal }) => getAttribution(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAttribution>>, TError, TData> & { queryKey: QueryKey }
@@ -8980,7 +10835,14 @@ export function useGetAttribution<TData = Awaited<ReturnType<typeof getAttributi
 }
 
 
+
+
+
+
+
 export const getRegenerateAttributionUrl = () => {
+
+
 
 
   return `/api/attribution/regenerate`
@@ -9001,6 +10863,8 @@ export const regenerateAttribution = async ( options?: RequestInit): Promise<Reg
 );}
 
 
+
+
 export const getRegenerateAttributionMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateAttribution>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof regenerateAttribution>>, TError,void, TContext> => {
@@ -9013,11 +10877,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateAttribution>>, void> = () => {
 
 
           return  regenerateAttribution(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9043,6 +10913,8 @@ export const useRegenerateAttribution = <TError = ErrorType<unknown>,
 export const getGetUtmSettingsUrl = () => {
 
 
+
+
   return `/api/settings/utm`
 }
 
@@ -9061,6 +10933,9 @@ export const getUtmSettings = async ( options?: RequestInit): Promise<UtmSetting
 );}
 
 
+
+
+
 export const getGetUtmSettingsQueryKey = () => {
     return [
     `/api/settings/utm`
@@ -9076,7 +10951,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetUtmSettingsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getUtmSettings>>> = ({ signal }) => getUtmSettings({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUtmSettings>>, TError, TData> & { queryKey: QueryKey }
@@ -9103,7 +10982,14 @@ export function useGetUtmSettings<TData = Awaited<ReturnType<typeof getUtmSettin
 }
 
 
+
+
+
+
+
 export const getSetUtmSettingsUrl = () => {
+
+
 
 
   return `/api/settings/utm`
@@ -9125,6 +11011,8 @@ export const setUtmSettings = async (utmSettingsInput: UtmSettingsInput, options
 );}
 
 
+
+
 export const getSetUtmSettingsMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setUtmSettings>>, TError,{data: BodyType<UtmSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof setUtmSettings>>, TError,{data: BodyType<UtmSettingsInput>}, TContext> => {
@@ -9137,11 +11025,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof setUtmSettings>>, {data: BodyType<UtmSettingsInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  setUtmSettings(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9167,6 +11061,8 @@ export const useSetUtmSettings = <TError = ErrorType<unknown>,
 export const getListMediaUrl = () => {
 
 
+
+
   return `/api/media`
 }
 
@@ -9185,6 +11081,9 @@ export const listMedia = async ( options?: RequestInit): Promise<MediaAsset[]> =
 );}
 
 
+
+
+
 export const getListMediaQueryKey = () => {
     return [
     `/api/media`
@@ -9200,7 +11099,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListMediaQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listMedia>>> = ({ signal }) => listMedia({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMedia>>, TError, TData> & { queryKey: QueryKey }
@@ -9227,7 +11130,14 @@ export function useListMedia<TData = Awaited<ReturnType<typeof listMedia>>, TErr
 }
 
 
+
+
+
+
+
 export const getCreateMediaUrl = () => {
+
+
 
 
   return `/api/media`
@@ -9249,6 +11159,8 @@ export const createMedia = async (createMediaInput: CreateMediaInput, options?: 
 );}
 
 
+
+
 export const getCreateMediaMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMedia>>, TError,{data: BodyType<CreateMediaInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createMedia>>, TError,{data: BodyType<CreateMediaInput>}, TContext> => {
@@ -9261,11 +11173,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMedia>>, {data: BodyType<CreateMediaInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  createMedia(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9291,6 +11209,8 @@ export const useCreateMedia = <TError = ErrorType<unknown>,
 export const getDeleteMediaUrl = (mediaId: number,) => {
 
 
+
+
   return `/api/media/${mediaId}`
 }
 
@@ -9309,6 +11229,8 @@ export const deleteMedia = async (mediaId: number, options?: RequestInit): Promi
 );}
 
 
+
+
 export const getDeleteMediaMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMedia>>, TError,{mediaId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteMedia>>, TError,{mediaId: number}, TContext> => {
@@ -9321,11 +11243,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMedia>>, {mediaId: number}> = (props) => {
           const {mediaId} = props ?? {};
 
           return  deleteMedia(mediaId,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9351,6 +11279,8 @@ export const useDeleteMedia = <TError = ErrorType<unknown>,
 export const getAiAssistUrl = () => {
 
 
+
+
   return `/api/ai/assist`
 }
 
@@ -9370,6 +11300,8 @@ export const aiAssist = async (aiAssistInput: AiAssistInput, options?: RequestIn
 );}
 
 
+
+
 export const getAiAssistMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof aiAssist>>, TError,{data: BodyType<AiAssistInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof aiAssist>>, TError,{data: BodyType<AiAssistInput>}, TContext> => {
@@ -9382,11 +11314,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof aiAssist>>, {data: BodyType<AiAssistInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  aiAssist(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9439,6 +11377,9 @@ export const listAuditLogs = async (params?: ListAuditLogsParams, options?: Requ
 );}
 
 
+
+
+
 export const getListAuditLogsQueryKey = (params?: ListAuditLogsParams,) => {
     return [
     `/api/audit-logs`, ...(params ? [params] : [])
@@ -9454,7 +11395,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListAuditLogsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuditLogs>>> = ({ signal }) => listAuditLogs(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuditLogs>>, TError, TData> & { queryKey: QueryKey }
@@ -9481,7 +11426,14 @@ export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs
 }
 
 
+
+
+
+
+
 export const getListDataSourcesUrl = () => {
+
+
 
 
   return `/api/data-sources`
@@ -9502,6 +11454,9 @@ export const listDataSources = async ( options?: RequestInit): Promise<DataSourc
 );}
 
 
+
+
+
 export const getListDataSourcesQueryKey = () => {
     return [
     `/api/data-sources`
@@ -9517,7 +11472,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListDataSourcesQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listDataSources>>> = ({ signal }) => listDataSources({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDataSources>>, TError, TData> & { queryKey: QueryKey }
@@ -9544,7 +11503,14 @@ export function useListDataSources<TData = Awaited<ReturnType<typeof listDataSou
 }
 
 
+
+
+
+
+
 export const getUpdateDataSourceUrl = (source: string,) => {
+
+
 
 
   return `/api/data-sources/${source}`
@@ -9567,6 +11533,8 @@ export const updateDataSource = async (source: string,
 );}
 
 
+
+
 export const getUpdateDataSourceMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDataSource>>, TError,{source: string;data: BodyType<UpdateDataSourceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateDataSource>>, TError,{source: string;data: BodyType<UpdateDataSourceInput>}, TContext> => {
@@ -9579,11 +11547,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDataSource>>, {source: string;data: BodyType<UpdateDataSourceInput>}> = (props) => {
           const {source,data} = props ?? {};
 
           return  updateDataSource(source,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9609,6 +11583,8 @@ export const useUpdateDataSource = <TError = ErrorType<unknown>,
 export const getListConnectedAppsUrl = () => {
 
 
+
+
   return `/api/connected-apps`
 }
 
@@ -9627,6 +11603,9 @@ export const listConnectedApps = async ( options?: RequestInit): Promise<Connect
 );}
 
 
+
+
+
 export const getListConnectedAppsQueryKey = () => {
     return [
     `/api/connected-apps`
@@ -9642,7 +11621,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListConnectedAppsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listConnectedApps>>> = ({ signal }) => listConnectedApps({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConnectedApps>>, TError, TData> & { queryKey: QueryKey }
@@ -9669,7 +11652,14 @@ export function useListConnectedApps<TData = Awaited<ReturnType<typeof listConne
 }
 
 
+
+
+
+
+
 export const getRevokeConnectedAppUrl = (id: number,) => {
+
+
 
 
   return `/api/connected-apps/${id}`
@@ -9690,6 +11680,8 @@ export const revokeConnectedApp = async (id: number, options?: RequestInit): Pro
 );}
 
 
+
+
 export const getRevokeConnectedAppMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeConnectedApp>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof revokeConnectedApp>>, TError,{id: number}, TContext> => {
@@ -9702,11 +11694,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeConnectedApp>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  revokeConnectedApp(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9759,6 +11757,9 @@ export const listAlerts = async (params?: ListAlertsParams, options?: RequestIni
 );}
 
 
+
+
+
 export const getListAlertsQueryKey = (params?: ListAlertsParams,) => {
     return [
     `/api/alerts`, ...(params ? [params] : [])
@@ -9774,7 +11775,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListAlertsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listAlerts>>> = ({ signal }) => listAlerts(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAlerts>>, TError, TData> & { queryKey: QueryKey }
@@ -9801,7 +11806,14 @@ export function useListAlerts<TData = Awaited<ReturnType<typeof listAlerts>>, TE
 }
 
 
+
+
+
+
+
 export const getFireTestAlertUrl = () => {
+
+
 
 
   return `/api/alerts/test`
@@ -9823,6 +11835,8 @@ export const fireTestAlert = async (alertTestInput: AlertTestInput, options?: Re
 );}
 
 
+
+
 export const getFireTestAlertMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fireTestAlert>>, TError,{data: BodyType<AlertTestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof fireTestAlert>>, TError,{data: BodyType<AlertTestInput>}, TContext> => {
@@ -9835,11 +11849,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof fireTestAlert>>, {data: BodyType<AlertTestInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  fireTestAlert(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9865,6 +11885,8 @@ export const useFireTestAlert = <TError = ErrorType<unknown>,
 export const getRunAlertDetectionUrl = () => {
 
 
+
+
   return `/api/alerts/run-detection`
 }
 
@@ -9883,6 +11905,8 @@ export const runAlertDetection = async ( options?: RequestInit): Promise<AlertDe
 );}
 
 
+
+
 export const getRunAlertDetectionMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runAlertDetection>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runAlertDetection>>, TError,void, TContext> => {
@@ -9895,11 +11919,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runAlertDetection>>, void> = () => {
 
 
           return  runAlertDetection(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -9925,6 +11955,8 @@ export const useRunAlertDetection = <TError = ErrorType<unknown>,
 export const getGetUptimeSummaryUrl = () => {
 
 
+
+
   return `/api/alerts/uptime-summary`
 }
 
@@ -9943,6 +11975,9 @@ export const getUptimeSummary = async ( options?: RequestInit): Promise<UptimeSu
 );}
 
 
+
+
+
 export const getGetUptimeSummaryQueryKey = () => {
     return [
     `/api/alerts/uptime-summary`
@@ -9958,7 +11993,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetUptimeSummaryQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getUptimeSummary>>> = ({ signal }) => getUptimeSummary({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUptimeSummary>>, TError, TData> & { queryKey: QueryKey }
@@ -9985,7 +12024,14 @@ export function useGetUptimeSummary<TData = Awaited<ReturnType<typeof getUptimeS
 }
 
 
+
+
+
+
+
 export const getAcknowledgeAlertUrl = (id: number,) => {
+
+
 
 
   return `/api/alerts/${id}/acknowledge`
@@ -10006,6 +12052,8 @@ export const acknowledgeAlert = async (id: number, options?: RequestInit): Promi
 );}
 
 
+
+
 export const getAcknowledgeAlertMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,{id: number}, TContext> => {
@@ -10018,11 +12066,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof acknowledgeAlert>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  acknowledgeAlert(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10048,6 +12102,8 @@ export const useAcknowledgeAlert = <TError = ErrorType<unknown>,
 export const getResolveAlertUrl = (id: number,) => {
 
 
+
+
   return `/api/alerts/${id}/resolve`
 }
 
@@ -10066,6 +12122,8 @@ export const resolveAlert = async (id: number, options?: RequestInit): Promise<A
 );}
 
 
+
+
 export const getResolveAlertMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveAlert>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resolveAlert>>, TError,{id: number}, TContext> => {
@@ -10078,11 +12136,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveAlert>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  resolveAlert(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10135,6 +12199,9 @@ export const listNotifications = async (params?: ListNotificationsParams, option
 );}
 
 
+
+
+
 export const getListNotificationsQueryKey = (params?: ListNotificationsParams,) => {
     return [
     `/api/notifications`, ...(params ? [params] : [])
@@ -10150,7 +12217,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListNotificationsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listNotifications>>> = ({ signal }) => listNotifications(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNotifications>>, TError, TData> & { queryKey: QueryKey }
@@ -10177,7 +12248,14 @@ export function useListNotifications<TData = Awaited<ReturnType<typeof listNotif
 }
 
 
+
+
+
+
+
 export const getGetUnreadNotificationCountUrl = () => {
+
+
 
 
   return `/api/notifications/unread-count`
@@ -10198,6 +12276,9 @@ export const getUnreadNotificationCount = async ( options?: RequestInit): Promis
 );}
 
 
+
+
+
 export const getGetUnreadNotificationCountQueryKey = () => {
     return [
     `/api/notifications/unread-count`
@@ -10213,7 +12294,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetUnreadNotificationCountQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getUnreadNotificationCount>>> = ({ signal }) => getUnreadNotificationCount({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUnreadNotificationCount>>, TError, TData> & { queryKey: QueryKey }
@@ -10240,7 +12325,14 @@ export function useGetUnreadNotificationCount<TData = Awaited<ReturnType<typeof 
 }
 
 
+
+
+
+
+
 export const getMarkAllNotificationsReadUrl = () => {
+
+
 
 
   return `/api/notifications/read-all`
@@ -10261,6 +12353,8 @@ export const markAllNotificationsRead = async ( options?: RequestInit): Promise<
 );}
 
 
+
+
 export const getMarkAllNotificationsReadMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext> => {
@@ -10273,11 +12367,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllNotificationsRead>>, void> = () => {
 
 
           return  markAllNotificationsRead(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10303,6 +12403,8 @@ export const useMarkAllNotificationsRead = <TError = ErrorType<unknown>,
 export const getMarkNotificationReadUrl = (id: number,) => {
 
 
+
+
   return `/api/notifications/${id}/read`
 }
 
@@ -10321,6 +12423,8 @@ export const markNotificationRead = async (id: number, options?: RequestInit): P
 );}
 
 
+
+
 export const getMarkNotificationReadMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{id: number}, TContext> => {
@@ -10333,11 +12437,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof markNotificationRead>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  markNotificationRead(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10363,6 +12473,8 @@ export const useMarkNotificationRead = <TError = ErrorType<unknown>,
 export const getGetAlertPreferencesUrl = () => {
 
 
+
+
   return `/api/alert-preferences`
 }
 
@@ -10381,6 +12493,9 @@ export const getAlertPreferences = async ( options?: RequestInit): Promise<Alert
 );}
 
 
+
+
+
 export const getGetAlertPreferencesQueryKey = () => {
     return [
     `/api/alert-preferences`
@@ -10396,7 +12511,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetAlertPreferencesQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getAlertPreferences>>> = ({ signal }) => getAlertPreferences({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAlertPreferences>>, TError, TData> & { queryKey: QueryKey }
@@ -10423,7 +12542,14 @@ export function useGetAlertPreferences<TData = Awaited<ReturnType<typeof getAler
 }
 
 
+
+
+
+
+
 export const getUpdateAlertPreferencesUrl = () => {
+
+
 
 
   return `/api/alert-preferences`
@@ -10445,6 +12571,8 @@ export const updateAlertPreferences = async (alertPreferencesInput: AlertPrefere
 );}
 
 
+
+
 export const getUpdateAlertPreferencesMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAlertPreferences>>, TError,{data: BodyType<AlertPreferencesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateAlertPreferences>>, TError,{data: BodyType<AlertPreferencesInput>}, TContext> => {
@@ -10457,11 +12585,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAlertPreferences>>, {data: BodyType<AlertPreferencesInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  updateAlertPreferences(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10487,6 +12621,8 @@ export const useUpdateAlertPreferences = <TError = ErrorType<unknown>,
 export const getGetSlackWebhookUrl = () => {
 
 
+
+
   return `/api/settings/slack-webhook`
 }
 
@@ -10505,6 +12641,9 @@ export const getSlackWebhook = async ( options?: RequestInit): Promise<SlackWebh
 );}
 
 
+
+
+
 export const getGetSlackWebhookQueryKey = () => {
     return [
     `/api/settings/slack-webhook`
@@ -10520,7 +12659,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetSlackWebhookQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getSlackWebhook>>> = ({ signal }) => getSlackWebhook({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSlackWebhook>>, TError, TData> & { queryKey: QueryKey }
@@ -10547,7 +12690,14 @@ export function useGetSlackWebhook<TData = Awaited<ReturnType<typeof getSlackWeb
 }
 
 
+
+
+
+
+
 export const getSetSlackWebhookUrl = () => {
+
+
 
 
   return `/api/settings/slack-webhook`
@@ -10569,6 +12719,8 @@ export const setSlackWebhook = async (slackWebhookInput: SlackWebhookInput, opti
 );}
 
 
+
+
 export const getSetSlackWebhookMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSlackWebhook>>, TError,{data: BodyType<SlackWebhookInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof setSlackWebhook>>, TError,{data: BodyType<SlackWebhookInput>}, TContext> => {
@@ -10581,11 +12733,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSlackWebhook>>, {data: BodyType<SlackWebhookInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  setSlackWebhook(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10611,6 +12769,8 @@ export const useSetSlackWebhook = <TError = ErrorType<unknown>,
 export const getDeleteSlackWebhookUrl = () => {
 
 
+
+
   return `/api/settings/slack-webhook`
 }
 
@@ -10629,6 +12789,8 @@ export const deleteSlackWebhook = async ( options?: RequestInit): Promise<void> 
 );}
 
 
+
+
 export const getDeleteSlackWebhookMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSlackWebhook>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteSlackWebhook>>, TError,void, TContext> => {
@@ -10641,11 +12803,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSlackWebhook>>, void> = () => {
 
 
           return  deleteSlackWebhook(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10698,6 +12866,9 @@ export const getLocalReputation = async (params?: GetLocalReputationParams, opti
 );}
 
 
+
+
+
 export const getGetLocalReputationQueryKey = (params?: GetLocalReputationParams,) => {
     return [
     `/api/local-reputation`, ...(params ? [params] : [])
@@ -10713,7 +12884,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetLocalReputationQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getLocalReputation>>> = ({ signal }) => getLocalReputation(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLocalReputation>>, TError, TData> & { queryKey: QueryKey }
@@ -10738,6 +12913,11 @@ export function useGetLocalReputation<TData = Awaited<ReturnType<typeof getLocal
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getListReviewsUrl = (params?: ListReviewsParams,) => {
@@ -10770,6 +12950,9 @@ export const listReviews = async (params?: ListReviewsParams, options?: RequestI
 );}
 
 
+
+
+
 export const getListReviewsQueryKey = (params?: ListReviewsParams,) => {
     return [
     `/api/reviews`, ...(params ? [params] : [])
@@ -10785,7 +12968,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListReviewsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listReviews>>> = ({ signal }) => listReviews(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData> & { queryKey: QueryKey }
@@ -10812,7 +12999,14 @@ export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, 
 }
 
 
+
+
+
+
+
 export const getDraftReviewResponseUrl = (id: number,) => {
+
+
 
 
   return `/api/reviews/${id}/draft-response`
@@ -10833,6 +13027,8 @@ export const draftReviewResponse = async (id: number, options?: RequestInit): Pr
 );}
 
 
+
+
 export const getDraftReviewResponseMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftReviewResponse>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof draftReviewResponse>>, TError,{id: number}, TContext> => {
@@ -10845,11 +13041,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftReviewResponse>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  draftReviewResponse(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10875,6 +13077,8 @@ export const useDraftReviewResponse = <TError = ErrorType<unknown>,
 export const getApproveReviewResponseUrl = (id: number,) => {
 
 
+
+
   return `/api/reviews/${id}/approve-response`
 }
 
@@ -10895,6 +13099,8 @@ export const approveReviewResponse = async (id: number,
 );}
 
 
+
+
 export const getApproveReviewResponseMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveReviewResponse>>, TError,{id: number;data?: BodyType<ApproveReviewResponseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof approveReviewResponse>>, TError,{id: number;data?: BodyType<ApproveReviewResponseInput>}, TContext> => {
@@ -10907,11 +13113,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveReviewResponse>>, {id: number;data?: BodyType<ApproveReviewResponseInput>}> = (props) => {
           const {id,data} = props ?? {};
 
           return  approveReviewResponse(id,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10937,6 +13149,8 @@ export const useApproveReviewResponse = <TError = ErrorType<unknown>,
 export const getRunReviewsIngestionUrl = () => {
 
 
+
+
   return `/api/reviews/run-ingestion`
 }
 
@@ -10955,6 +13169,8 @@ export const runReviewsIngestion = async ( options?: RequestInit): Promise<Revie
 );}
 
 
+
+
 export const getRunReviewsIngestionMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runReviewsIngestion>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runReviewsIngestion>>, TError,void, TContext> => {
@@ -10967,11 +13183,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runReviewsIngestion>>, void> = () => {
 
 
           return  runReviewsIngestion(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -10997,6 +13219,8 @@ export const useRunReviewsIngestion = <TError = ErrorType<unknown>,
 export const getGetDataArchiveUrl = () => {
 
 
+
+
   return `/api/data-archive`
 }
 
@@ -11015,6 +13239,9 @@ export const getDataArchive = async ( options?: RequestInit): Promise<DataArchiv
 );}
 
 
+
+
+
 export const getGetDataArchiveQueryKey = () => {
     return [
     `/api/data-archive`
@@ -11030,7 +13257,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetDataArchiveQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getDataArchive>>> = ({ signal }) => getDataArchive({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDataArchive>>, TError, TData> & { queryKey: QueryKey }
@@ -11057,7 +13288,14 @@ export function useGetDataArchive<TData = Awaited<ReturnType<typeof getDataArchi
 }
 
 
+
+
+
+
+
 export const getGetBackupOverviewUrl = () => {
+
+
 
 
   return `/api/backups`
@@ -11078,6 +13316,9 @@ export const getBackupOverview = async ( options?: RequestInit): Promise<BackupO
 );}
 
 
+
+
+
 export const getGetBackupOverviewQueryKey = () => {
     return [
     `/api/backups`
@@ -11093,7 +13334,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetBackupOverviewQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getBackupOverview>>> = ({ signal }) => getBackupOverview({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBackupOverview>>, TError, TData> & { queryKey: QueryKey }
@@ -11120,7 +13365,14 @@ export function useGetBackupOverview<TData = Awaited<ReturnType<typeof getBackup
 }
 
 
+
+
+
+
+
 export const getRunBackupUrl = () => {
+
+
 
 
   return `/api/backups/run`
@@ -11141,6 +13393,8 @@ export const runBackup = async ( options?: RequestInit): Promise<RunBackupResult
 );}
 
 
+
+
 export const getRunBackupMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBackup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runBackup>>, TError,void, TContext> => {
@@ -11153,11 +13407,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runBackup>>, void> = () => {
 
 
           return  runBackup(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11183,6 +13443,8 @@ export const useRunBackup = <TError = ErrorType<unknown>,
 export const getDownloadBackupUrl = (id: number,) => {
 
 
+
+
   return `/api/backups/${id}/download`
 }
 
@@ -11201,6 +13463,9 @@ export const downloadBackup = async (id: number, options?: RequestInit): Promise
 );}
 
 
+
+
+
 export const getDownloadBackupQueryKey = (id: number,) => {
     return [
     `/api/backups/${id}/download`
@@ -11216,7 +13481,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getDownloadBackupQueryKey(id);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadBackup>>> = ({ signal }) => downloadBackup(id, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadBackup>>, TError, TData> & { queryKey: QueryKey }
@@ -11243,7 +13512,14 @@ export function useDownloadBackup<TData = Awaited<ReturnType<typeof downloadBack
 }
 
 
+
+
+
+
+
 export const getVerifyBackupUrl = (id: number,) => {
+
+
 
 
   return `/api/backups/${id}/verify`
@@ -11264,6 +13540,8 @@ export const verifyBackup = async (id: number, options?: RequestInit): Promise<B
 );}
 
 
+
+
 export const getVerifyBackupMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyBackup>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof verifyBackup>>, TError,{id: number}, TContext> => {
@@ -11276,11 +13554,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyBackup>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  verifyBackup(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11306,6 +13590,8 @@ export const useVerifyBackup = <TError = ErrorType<unknown>,
 export const getRestoreBackupCheckUrl = (id: number,) => {
 
 
+
+
   return `/api/backups/${id}/restore-check`
 }
 
@@ -11324,6 +13610,8 @@ export const restoreBackupCheck = async (id: number, options?: RequestInit): Pro
 );}
 
 
+
+
 export const getRestoreBackupCheckMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreBackupCheck>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof restoreBackupCheck>>, TError,{id: number}, TContext> => {
@@ -11336,11 +13624,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreBackupCheck>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  restoreBackupCheck(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11366,6 +13660,8 @@ export const useRestoreBackupCheck = <TError = ErrorType<unknown>,
 export const getUpdateIntegrityScheduleUrl = () => {
 
 
+
+
   return `/api/backups/integrity-schedule`
 }
 
@@ -11385,6 +13681,8 @@ export const updateIntegritySchedule = async (updateIntegritySchedule: UpdateInt
 );}
 
 
+
+
 export const getUpdateIntegrityScheduleMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIntegritySchedule>>, TError,{data: BodyType<UpdateIntegritySchedule>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateIntegritySchedule>>, TError,{data: BodyType<UpdateIntegritySchedule>}, TContext> => {
@@ -11397,11 +13695,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateIntegritySchedule>>, {data: BodyType<UpdateIntegritySchedule>}> = (props) => {
           const {data} = props ?? {};
 
           return  updateIntegritySchedule(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11427,6 +13731,8 @@ export const useUpdateIntegritySchedule = <TError = ErrorType<unknown>,
 export const getRunBackupIntegrityCheckUrl = () => {
 
 
+
+
   return `/api/backups/integrity-check`
 }
 
@@ -11445,6 +13751,8 @@ export const runBackupIntegrityCheck = async ( options?: RequestInit): Promise<S
 );}
 
 
+
+
 export const getRunBackupIntegrityCheckMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBackupIntegrityCheck>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof runBackupIntegrityCheck>>, TError,void, TContext> => {
@@ -11457,11 +13765,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof runBackupIntegrityCheck>>, void> = () => {
 
 
           return  runBackupIntegrityCheck(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11515,6 +13829,9 @@ export const exportIntegrityHistoryCsv = async (params?: ExportIntegrityHistoryC
 );}
 
 
+
+
+
 export const getExportIntegrityHistoryCsvQueryKey = (params?: ExportIntegrityHistoryCsvParams,) => {
     return [
     `/api/backups/integrity-history/export`, ...(params ? [params] : [])
@@ -11530,7 +13847,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getExportIntegrityHistoryCsvQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>> = ({ signal }) => exportIntegrityHistoryCsv(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportIntegrityHistoryCsv>>, TError, TData> & { queryKey: QueryKey }
@@ -11555,6 +13876,11 @@ export function useExportIntegrityHistoryCsv<TData = Awaited<ReturnType<typeof e
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getGetIntegrityHistoryUrl = (params?: GetIntegrityHistoryParams,) => {
@@ -11587,6 +13913,9 @@ export const getIntegrityHistory = async (params?: GetIntegrityHistoryParams, op
 );}
 
 
+
+
+
 export const getGetIntegrityHistoryQueryKey = (params?: GetIntegrityHistoryParams,) => {
     return [
     `/api/backups/integrity-history`, ...(params ? [params] : [])
@@ -11602,7 +13931,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetIntegrityHistoryQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getIntegrityHistory>>> = ({ signal }) => getIntegrityHistory(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIntegrityHistory>>, TError, TData> & { queryKey: QueryKey }
@@ -11629,7 +13962,14 @@ export function useGetIntegrityHistory<TData = Awaited<ReturnType<typeof getInte
 }
 
 
+
+
+
+
+
 export const getResetSampleDataUrl = () => {
+
+
 
 
   return `/api/admin/reset-sample-data`
@@ -11650,6 +13990,8 @@ export const resetSampleData = async ( options?: RequestInit): Promise<ResetSamp
 );}
 
 
+
+
 export const getResetSampleDataMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetSampleData>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof resetSampleData>>, TError,void, TContext> => {
@@ -11662,11 +14004,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetSampleData>>, void> = () => {
 
 
           return  resetSampleData(requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11692,6 +14040,8 @@ export const useResetSampleData = <TError = ErrorType<unknown>,
 export const getGetTwilioStatusUrl = () => {
 
 
+
+
   return `/api/twilio/status`
 }
 
@@ -11710,6 +14060,9 @@ export const getTwilioStatus = async ( options?: RequestInit): Promise<TwilioSta
 );}
 
 
+
+
+
 export const getGetTwilioStatusQueryKey = () => {
     return [
     `/api/twilio/status`
@@ -11725,7 +14078,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetTwilioStatusQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getTwilioStatus>>> = ({ signal }) => getTwilioStatus({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTwilioStatus>>, TError, TData> & { queryKey: QueryKey }
@@ -11750,6 +14107,11 @@ export function useGetTwilioStatus<TData = Awaited<ReturnType<typeof getTwilioSt
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getSearchTwilioNumbersUrl = (params: SearchTwilioNumbersParams,) => {
@@ -11782,6 +14144,9 @@ export const searchTwilioNumbers = async (params: SearchTwilioNumbersParams, opt
 );}
 
 
+
+
+
 export const getSearchTwilioNumbersQueryKey = (params?: SearchTwilioNumbersParams,) => {
     return [
     `/api/twilio/available-numbers`, ...(params ? [params] : [])
@@ -11797,7 +14162,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getSearchTwilioNumbersQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof searchTwilioNumbers>>> = ({ signal }) => searchTwilioNumbers(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchTwilioNumbers>>, TError, TData> & { queryKey: QueryKey }
@@ -11824,7 +14193,14 @@ export function useSearchTwilioNumbers<TData = Awaited<ReturnType<typeof searchT
 }
 
 
+
+
+
+
+
 export const getPurchaseTwilioNumberUrl = () => {
+
+
 
 
   return `/api/twilio/purchase-number`
@@ -11846,6 +14222,8 @@ export const purchaseTwilioNumber = async (twilioPurchaseInput: TwilioPurchaseIn
 );}
 
 
+
+
 export const getPurchaseTwilioNumberMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purchaseTwilioNumber>>, TError,{data: BodyType<TwilioPurchaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof purchaseTwilioNumber>>, TError,{data: BodyType<TwilioPurchaseInput>}, TContext> => {
@@ -11858,11 +14236,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof purchaseTwilioNumber>>, {data: BodyType<TwilioPurchaseInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  purchaseTwilioNumber(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11888,6 +14272,8 @@ export const usePurchaseTwilioNumber = <TError = ErrorType<unknown>,
 export const getSetTwilioNumberUrl = (websiteId: number,) => {
 
 
+
+
   return `/api/twilio/websites/${websiteId}/number`
 }
 
@@ -11908,6 +14294,8 @@ export const setTwilioNumber = async (websiteId: number,
 );}
 
 
+
+
 export const getSetTwilioNumberMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTwilioNumber>>, TError,{websiteId: number;data: BodyType<TwilioNumberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof setTwilioNumber>>, TError,{websiteId: number;data: BodyType<TwilioNumberInput>}, TContext> => {
@@ -11920,11 +14308,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTwilioNumber>>, {websiteId: number;data: BodyType<TwilioNumberInput>}> = (props) => {
           const {websiteId,data} = props ?? {};
 
           return  setTwilioNumber(websiteId,data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -11977,6 +14371,9 @@ export const getCallAnalytics = async (params: GetCallAnalyticsParams, options?:
 );}
 
 
+
+
+
 export const getGetCallAnalyticsQueryKey = (params?: GetCallAnalyticsParams,) => {
     return [
     `/api/twilio/call-analytics`, ...(params ? [params] : [])
@@ -11992,7 +14389,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetCallAnalyticsQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallAnalytics>>> = ({ signal }) => getCallAnalytics(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallAnalytics>>, TError, TData> & { queryKey: QueryKey }
@@ -12017,6 +14418,11 @@ export function useGetCallAnalytics<TData = Awaited<ReturnType<typeof getCallAna
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+
+
+
+
 
 
 export const getGetCallReportUrl = (params: GetCallReportParams,) => {
@@ -12049,6 +14455,9 @@ export const getCallReport = async (params: GetCallReportParams, options?: Reque
 );}
 
 
+
+
+
 export const getGetCallReportQueryKey = (params?: GetCallReportParams,) => {
     return [
     `/api/twilio/call-report`, ...(params ? [params] : [])
@@ -12064,7 +14473,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetCallReportQueryKey(params);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallReport>>> = ({ signal }) => getCallReport(params, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallReport>>, TError, TData> & { queryKey: QueryKey }
@@ -12091,7 +14504,14 @@ export function useGetCallReport<TData = Awaited<ReturnType<typeof getCallReport
 }
 
 
+
+
+
+
+
 export const getListReplitProjectsUrl = () => {
+
+
 
 
   return `/api/replit-projects`
@@ -12112,6 +14532,9 @@ export const listReplitProjects = async ( options?: RequestInit): Promise<Replit
 );}
 
 
+
+
+
 export const getListReplitProjectsQueryKey = () => {
     return [
     `/api/replit-projects`
@@ -12127,7 +14550,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListReplitProjectsQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listReplitProjects>>> = ({ signal }) => listReplitProjects({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReplitProjects>>, TError, TData> & { queryKey: QueryKey }
@@ -12154,7 +14581,14 @@ export function useListReplitProjects<TData = Awaited<ReturnType<typeof listRepl
 }
 
 
+
+
+
+
+
 export const getCreateReplitProjectUrl = () => {
+
+
 
 
   return `/api/replit-projects`
@@ -12176,6 +14610,8 @@ export const createReplitProject = async (createReplitProjectRequest: CreateRepl
 );}
 
 
+
+
 export const getCreateReplitProjectMutationOptions = <TError = ErrorType<CreateReplitProject422>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createReplitProject>>, TError,{data: BodyType<CreateReplitProjectRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createReplitProject>>, TError,{data: BodyType<CreateReplitProjectRequest>}, TContext> => {
@@ -12188,11 +14624,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createReplitProject>>, {data: BodyType<CreateReplitProjectRequest>}> = (props) => {
           const {data} = props ?? {};
 
           return  createReplitProject(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -12218,6 +14660,8 @@ export const useCreateReplitProject = <TError = ErrorType<CreateReplitProject422
 export const getDeleteReplitProjectUrl = (id: number,) => {
 
 
+
+
   return `/api/replit-projects/${id}`
 }
 
@@ -12236,6 +14680,8 @@ export const deleteReplitProject = async (id: number, options?: RequestInit): Pr
 );}
 
 
+
+
 export const getDeleteReplitProjectMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteReplitProject>>, TError,{id: number}, TContext> => {
@@ -12248,11 +14694,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteReplitProject>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  deleteReplitProject(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -12278,6 +14730,8 @@ export const useDeleteReplitProject = <TError = ErrorType<unknown>,
 export const getVerifyReplitProjectUrl = (id: number,) => {
 
 
+
+
   return `/api/replit-projects/${id}/verify`
 }
 
@@ -12296,6 +14750,8 @@ export const verifyReplitProject = async (id: number, options?: RequestInit): Pr
 );}
 
 
+
+
 export const getVerifyReplitProjectMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof verifyReplitProject>>, TError,{id: number}, TContext> => {
@@ -12308,11 +14764,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyReplitProject>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  verifyReplitProject(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -12338,6 +14800,8 @@ export const useVerifyReplitProject = <TError = ErrorType<unknown>,
 export const getFixAndDeployReplitProjectUrl = (id: number,) => {
 
 
+
+
   return `/api/replit-projects/${id}/fix-and-deploy`
 }
 
@@ -12356,6 +14820,8 @@ export const fixAndDeployReplitProject = async (id: number, options?: RequestIni
 );}
 
 
+
+
 export const getFixAndDeployReplitProjectMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fixAndDeployReplitProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof fixAndDeployReplitProject>>, TError,{id: number}, TContext> => {
@@ -12368,11 +14834,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof fixAndDeployReplitProject>>, {id: number}> = (props) => {
           const {id} = props ?? {};
 
           return  fixAndDeployReplitProject(id,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -12398,6 +14870,8 @@ export const useFixAndDeployReplitProject = <TError = ErrorType<unknown>,
 export const getListReplitFixJobsUrl = (id: number,) => {
 
 
+
+
   return `/api/replit-projects/${id}/jobs`
 }
 
@@ -12416,6 +14890,9 @@ export const listReplitFixJobs = async (id: number, options?: RequestInit): Prom
 );}
 
 
+
+
+
 export const getListReplitFixJobsQueryKey = (id: number,) => {
     return [
     `/api/replit-projects/${id}/jobs`
@@ -12431,7 +14908,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getListReplitFixJobsQueryKey(id);
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof listReplitFixJobs>>> = ({ signal }) => listReplitFixJobs(id, { signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReplitFixJobs>>, TError, TData> & { queryKey: QueryKey }
@@ -12458,7 +14939,14 @@ export function useListReplitFixJobs<TData = Awaited<ReturnType<typeof listRepli
 }
 
 
+
+
+
+
+
 export const getGetNexusSpeechUsageUrl = () => {
+
+
 
 
   return `/api/nexus/speech-usage`
@@ -12476,6 +14964,9 @@ export const getNexusSpeechUsage = async ( options?: RequestInit): Promise<Nexus
 );}
 
 
+
+
+
 export const getGetNexusSpeechUsageQueryKey = () => {
     return [
     `/api/nexus/speech-usage`
@@ -12491,7 +14982,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
   const queryKey =  queryOptions?.queryKey ?? getGetNexusSpeechUsageQueryKey();
 
 
+
     const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusSpeechUsage>>> = ({ signal }) => getNexusSpeechUsage({ signal, ...requestOptions });
+
+
+
 
 
    return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechUsage>>, TError, TData> & { queryKey: QueryKey }
@@ -12499,6 +14994,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 export type GetNexusSpeechUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusSpeechUsage>>>
 export type GetNexusSpeechUsageQueryError = ErrorType<unknown>
+
 
 
 export function useGetNexusSpeechUsage<TData = Awaited<ReturnType<typeof getNexusSpeechUsage>>, TError = ErrorType<unknown>>(
@@ -12514,7 +15010,14 @@ export function useGetNexusSpeechUsage<TData = Awaited<ReturnType<typeof getNexu
 }
 
 
+
+
+
+
+
 export const getUpdateNexusSpeechQuotaUrl = () => {
+
+
 
 
   return `/api/nexus/speech-quota`
@@ -12533,6 +15036,8 @@ export const updateNexusSpeechQuota = async (nexusSpeechQuotaInput: NexusSpeechQ
 );}
 
 
+
+
 export const getUpdateNexusSpeechQuotaMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNexusSpeechQuota>>, TError,{data: BodyType<NexusSpeechQuotaInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateNexusSpeechQuota>>, TError,{data: BodyType<NexusSpeechQuotaInput>}, TContext> => {
@@ -12545,11 +15050,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       : {mutation: { mutationKey, }, request: undefined};
 
 
+
+
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateNexusSpeechQuota>>, {data: BodyType<NexusSpeechQuotaInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  updateNexusSpeechQuota(data,requestOptions)
         }
+
+
+
+
 
 
   return  { mutationFn, ...mutationOptions }}
@@ -12569,56 +15080,3 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateNexusSpeechQuotaMutationOptions(options));
     }
 
-
-export const getRetryNexusVoiceSetupMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, TError,void, TContext> => {
-
-const mutationKey = ['retryNexusVoiceSetup'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, void> = () => {
-
-
-          return  retryNexusVoiceSetup(requestOptions)
-        }
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    /**
- * @summary Retry local model setup (administrator only, single flight)
- */
-export const useRetryNexusVoiceSetup = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryNexusVoiceSetup>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof retryNexusVoiceSetup>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getRetryNexusVoiceSetupMutationOptions(options));
-    }
-
-    export type RetryNexusVoiceSetupMutationError = ErrorType<void>
-
-    export type RetryNexusVoiceSetupMutationResult = NonNullable<Awaited<ReturnType<typeof retryNexusVoiceSetup>>>
-
-/**
- * @summary Retry local model setup (administrator only, single flight)
- */
-export const retryNexusVoiceSetup = async ( options?: RequestInit): Promise<NexusLocalSetup> => {
-
-  return customFetch<NexusLocalSetup>(getRetryNexusVoiceSetupUrl(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}

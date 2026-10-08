@@ -36,6 +36,9 @@ export default function NexusConsole() {
         <Link href="/nexus/tools" className="mb-2 block rounded-md border border-primary/40 px-3 py-2 text-sm text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
           All NEXUS tools
         </Link>
+        <Link href="/nexus/google" className="mb-2 block rounded-md border border-primary/40 px-3 py-2 text-sm text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          My Gmail and Calendar
+        </Link>
         <Link href="/nexus/openclaw" className="block rounded-md border border-primary/40 px-3 py-2 text-sm text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" data-testid="link-openclaw">
           OpenClaw settings
         </Link>

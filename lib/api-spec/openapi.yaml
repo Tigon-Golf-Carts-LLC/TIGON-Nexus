@@ -48,6 +48,42 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /nexus/google:
+    get:
+      operationId: getNexusGoogle
+      tags: [nexus]
+      responses:
+        "200":
+          description: Personal Google settings and private approval history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NexusGoogleStatus"
+  /nexus/google/command:
+    post:
+      operationId: runNexusGoogleCommand
+      tags: [nexus]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NexusGoogleInput"
+      responses:
+        "200":
+          description: Result; writes require a separate approved proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NexusGoogleResult"
+        "400":
+          description: Invalid input or missing confirmation
+        "403":
+          description: Insufficient role or Google permissions
+        "409":
+          description: Stale proposal or concurrent operation
+        "502":
+          description: Google unavailable or write outcome unknown
   /nexus/voices/retry:
     post:
       operationId: retryNexusVoiceSetup
@@ -4016,6 +4052,86 @@ paths:
                 $ref: "#/components/schemas/NexusSpeechUsage"
 components:
   schemas:
+    NexusGoogleInput:
+      type: object
+      additionalProperties: false
+      required: [command]
+      properties:
+        command:
+          type: string
+          enum: [connect, disconnect, settings, calendars, searchMail, searchEvents, draftMail, draftEvent, decide]
+        q: { type: string, maxLength: 500 }
+        timeMin: { type: string }
+        timeMax: { type: string }
+        emailEnabled: { type: boolean }
+        calendarEnabled: { type: boolean }
+        calendarId: { type: string, maxLength: 1024 }
+        timeZone: { type: string, maxLength: 100 }
+        to: { type: string, maxLength: 254 }
+        subject: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 10000 }
+        eventId: { type: string, maxLength: 1024 }
+        title: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 5000 }
+        location: { type: string, maxLength: 500 }
+        start: { type: string }
+        end: { type: string }
+        proposalId: { type: string, format: uuid }
+        decision: { type: string, enum: [approve, reject] }
+        confirmed: { type: boolean }
+    NexusGoogleItem:
+      type: object
+      required: [id, title, text, owner, sourceUrl]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        text: { type: string }
+        owner: { type: string }
+        sourceUrl: { type: string }
+        start: { type: string }
+        end: { type: string }
+        timeZone: { type: string }
+        editable: { type: boolean }
+        location: { type: string }
+    NexusGoogleProposal:
+      type: object
+      required: [id, kind, status, before, after, expiresAt, createdAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [mail, event] }
+        status: { type: string, enum: [pending, rejected, executing, completed, uncertain, stale, failed] }
+        before: { type: object, additionalProperties: true }
+        after: { type: object, additionalProperties: true }
+        expiresAt: { type: string }
+        createdAt: { type: string }
+        sourceUrl: { type: string }
+    NexusGoogleStatus:
+      type: object
+      required: [configured, connected, accountEmail, emailEnabled, calendarEnabled, calendarId, timeZone, canApprove, mailPermission, mailSendPermission, calendarPermission, proposals]
+      properties:
+        configured: { type: boolean }
+        connected: { type: boolean }
+        accountEmail: { type: string }
+        emailEnabled: { type: boolean }
+        calendarEnabled: { type: boolean }
+        calendarId: { type: string }
+        timeZone: { type: string }
+        canApprove: { type: boolean }
+        mailPermission: { type: boolean }
+        mailSendPermission: { type: boolean }
+        calendarPermission: { type: boolean }
+        proposals:
+          type: array
+          items: { $ref: "#/components/schemas/NexusGoogleProposal" }
+    NexusGoogleResult:
+      type: object
+      properties:
+        authUrl: { type: string }
+        message: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/NexusGoogleItem" }
+        proposal: { $ref: "#/components/schemas/NexusGoogleProposal" }
     NexusSpeechQuotaInput:
       type: object
       required: [monthlyCharacters]

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@clerk/react";
 
-export type NexusProposalStatus = "pending" | "approved" | "rejected" | "stale";
+export type NexusProposalStatus = "pending" | "approved" | "rejected" | "stale" | "executing" | "uncertain" | "failed";
 export interface NexusProposal {
   id: string;
   kind: string;
@@ -16,6 +16,7 @@ export interface NexusMessage {
   content: string;
   createdAt: string;
   proposal?: NexusProposal;
+  sources?: { title: string; url: string }[];
 }
 export interface NexusConversationSummary {
   id: string;
@@ -152,7 +153,7 @@ export function useDecideNexusAction() {
     mutationFn: (v: { id: string; actionId: string; decision: "approve" | "reject" }) =>
       nexusFetch<NexusConversation>(
         `/conversations/${encodeURIComponent(v.id)}/actions/${encodeURIComponent(v.actionId)}`,
-        { method: "POST", body: JSON.stringify({ decision: v.decision }) },
+        { method: "POST", body: JSON.stringify({ decision: v.decision, confirmed: true }) },
       ),
     onSuccess: (conversation, request) => {
       store(conversation);
@@ -232,6 +233,7 @@ export function ackCost() {
 }
 
 export const PROPOSAL_LABELS: Record<string, string> = {
+  google_change: "Personal Google change",
   update_website_strategy: "Update website strategy",
   resolve_alert: "Resolve alert",
 };
