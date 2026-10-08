@@ -7,6 +7,15 @@ The assistant is named **NEXUS**, not Jarvis. It belongs inside TIGON Nexus,
 with voice interaction, a login destination choice between assistant and
 dashboard, and access throughout the authenticated system.
 
+KAT/Odysseus adoption is limited to features that improve the NEXUS voice
+assistant, not replacement of TIGON or import of the entire workspace suite.
+
+**Why:** The user explicitly said to use only what enhances this project's
+voice assistant.
+
+**How to apply:** Preserve existing assets, authentication, approval and paid
+speech controls; exclude unrelated email, documents and system-shell tools.
+
 Use a top-header NEXUS button that navigates directly to /nexus/console,
 not a floating right-side launcher or a side-panel trigger.
 The main sidebar's “NEXUS Assistant” entry must also open /nexus/console,
