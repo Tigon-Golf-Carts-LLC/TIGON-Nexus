@@ -4023,12 +4023,16 @@ components:
         monthlyCharacters: { type: integer, minimum: 0, maximum: 2147483647 }
     NexusSpeechUsage:
       type: object
-      required: [month, monthlyCharacters, usedCharacters, canManage, recent]
+      required: [month, monthlyCharacters, usedCharacters, canManage, warning, recent]
       properties:
         month: { type: string }
         monthlyCharacters: { type: integer }
         usedCharacters: { type: number }
         canManage: { type: boolean }
+        warning:
+          type: string
+          enum: [none, approaching, reached]
+          description: Administrator-only character safety warning; approaching at 80 percent, reached at 100 percent. None for disabled quotas or non-administrators. Not provider credits or costs.
         recent:
           type: array
           items:

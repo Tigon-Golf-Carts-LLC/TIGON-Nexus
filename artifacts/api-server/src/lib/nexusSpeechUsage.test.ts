@@ -45,6 +45,39 @@ describe("durable speech quota (real PostgreSQL, isolated schema)", () => {
     const data = await speechUsage(false);
     expect(data.usedCharacters).toBe(0);
     expect(data.recent[0].result).toBe("blocked");
+    expect((await speechUsage(true)).warning).toBe("none");
+  });
+  it("warns administrators at 80%, updates one derived warning, and reaches the limit", async () => {
+    await setSpeechQuota(100, 1, "test");
+    await reserveSpeech("model", 79);
+    expect((await speechUsage(true)).warning).toBe("none");
+    const id = await reserveSpeech("model", 1);
+    await finishSpeech(id, "failed", null);
+    for (let i = 0; i < 3; i++) {
+      const data = await speechUsage(true);
+      expect(data.warning).toBe("approaching");
+      expect(data.recent).toHaveLength(2);
+    }
+    expect((await speechUsage(false)).warning).toBe("none");
+    await reserveSpeech("model", 20);
+    expect((await speechUsage(true)).warning).toBe("reached");
+    await expect(reserveSpeech("model", 1)).rejects.toThrow();
+    expect((await speechUsage(true)).warning).toBe("reached");
+    await setSpeechQuota(200, 1, "test");
+    expect((await speechUsage(true)).warning).toBe("none");
+    await setSpeechQuota(50, 1, "test");
+    expect((await speechUsage(true)).warning).toBe("reached");
+    await setSpeechQuota(0, 1, "test");
+    expect((await speechUsage(true)).warning).toBe("none");
+  });
+  it("clears last month's warning without deleting usage history", async () => {
+    await setSpeechQuota(100, 1, "test");
+    const id = await reserveSpeech("model", 80);
+    expect((await speechUsage(true)).warning).toBe("approaching");
+    await pool.query("UPDATE nexus_speech_usage SET created_at='2020-01-01T00:00:00Z' WHERE id=$1", [id]);
+    const data = await speechUsage(true);
+    expect(data.warning).toBe("none");
+    expect(data.recent).toHaveLength(1);
   });
   it("serializes concurrent requests without exceeding the budget", async () => {
     await setSpeechQuota(100, 1, "test");

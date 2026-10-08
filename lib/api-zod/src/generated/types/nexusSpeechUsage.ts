@@ -6,11 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NexusSpeechUsageRun } from './nexusSpeechUsageRun';
+import type { NexusSpeechUsageWarning } from './nexusSpeechUsageWarning';
 
 export interface NexusSpeechUsage {
   month: string;
   monthlyCharacters: number;
   usedCharacters: number;
   canManage: boolean;
+  /** Administrator-only character safety warning; approaching at 80 percent, reached at 100 percent. None for disabled quotas or non-administrators. Not provider credits or costs. */
+  warning: NexusSpeechUsageWarning;
   recent: NexusSpeechUsageRun[];
 }

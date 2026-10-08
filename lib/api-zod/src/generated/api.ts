@@ -4246,6 +4246,7 @@ export const GetNexusSpeechUsageResponse = zod.object({
   "monthlyCharacters": zod.number(),
   "usedCharacters": zod.number(),
   "canManage": zod.boolean(),
+  "warning": zod.enum(['none', 'approaching', 'reached']).describe('Administrator-only character safety warning; approaching at 80 percent, reached at 100 percent. None for disabled quotas or non-administrators. Not provider credits or costs.'),
   "recent": zod.array(zod.object({
   "id": zod.string(),
   "provider": zod.string(),
@@ -4271,6 +4272,7 @@ export const UpdateNexusSpeechQuotaResponse = zod.object({
   "monthlyCharacters": zod.number(),
   "usedCharacters": zod.number(),
   "canManage": zod.boolean(),
+  "warning": zod.enum(['none', 'approaching', 'reached']).describe('Administrator-only character safety warning; approaching at 80 percent, reached at 100 percent. None for disabled quotas or non-administrators. Not provider credits or costs.'),
   "recent": zod.array(zod.object({
   "id": zod.string(),
   "provider": zod.string(),
@@ -4281,4 +4283,3 @@ export const UpdateNexusSpeechQuotaResponse = zod.object({
   "createdAt": zod.coerce.date()
 }))
 })
-

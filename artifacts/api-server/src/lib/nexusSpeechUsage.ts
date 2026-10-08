@@ -51,7 +51,13 @@ export async function speechUsage(canManage: boolean) {
   const recent = await pool.query(`SELECT id, provider, model, requested_characters AS "requestedCharacters",
     result, provider_usage AS "providerUsage", created_at AS "createdAt"
     FROM nexus_speech_usage ORDER BY created_at DESC, id DESC LIMIT 50`);
-  return { ...summary.rows[0], canManage, recent: recent.rows };
+  const { monthlyCharacters, usedCharacters } = summary.rows[0];
+  // Derived state, not a notification write: polling/reloads cannot create duplicate alerts.
+  // A disabled quota is explained separately and must not produce a 0/0 warning.
+  const warning = !canManage || monthlyCharacters <= 0 ? "none"
+    : usedCharacters >= monthlyCharacters ? "reached"
+    : usedCharacters >= monthlyCharacters * 0.8 ? "approaching" : "none";
+  return { ...summary.rows[0], canManage, warning, recent: recent.rows };
 }
 
 export async function setSpeechQuota(monthlyCharacters: number, userId: number, email: string) {

@@ -13,6 +13,10 @@ export interface NexusSpeechQuotaInput {
   monthlyCharacters: number;
 }
 
+/**
+ * Administrator-only character safety warning; approaching at 80 percent, reached at 100 percent. None for disabled quotas or non-administrators. Not provider credits or costs.
+ */
+export type NexusSpeechUsageWarning = typeof NexusSpeechUsageWarning[keyof typeof NexusSpeechUsageWarning];
 export type NexusSpeechUsageRunResult = typeof NexusSpeechUsageRunResult[keyof typeof NexusSpeechUsageRunResult];
 
 
@@ -44,6 +48,8 @@ export interface NexusSpeechUsage {
   monthlyCharacters: number;
   usedCharacters: number;
   canManage: boolean;
+  /** Administrator-only character safety warning; approaching at 80 percent, reached at 100 percent. None for disabled quotas or non-administrators. Not provider credits or costs. */
+  warning: NexusSpeechUsageWarning;
   recent: NexusSpeechUsageRun[];
 }
 
@@ -3823,3 +3829,9 @@ export interface NexusLocalSetup {
   error: string | null;
   models: NexusLocalModelState[];
 }
+
+export const NexusSpeechUsageWarning = {
+  none: 'none',
+  approaching: 'approaching',
+  reached: 'reached',
+} as const;

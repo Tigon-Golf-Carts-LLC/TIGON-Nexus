@@ -28,6 +28,13 @@ export default function NexusSpeechUsage() {
     {data && <>
       <p className="text-sm">{data.month} (UTC): <strong>{data.usedCharacters.toLocaleString()} / {data.monthlyCharacters.toLocaleString()}</strong> characters counted · {Math.max(0, data.monthlyCharacters - data.usedCharacters).toLocaleString()} remaining</p>
       {data.monthlyCharacters === 0 && <p className="text-sm">Paid speech is disabled until an administrator sets a limit.</p>}
+      {data.canManage && (data.warning === "approaching" || data.warning === "reached") && <div role="status" aria-live="polite" className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+        <p className="font-medium">{data.warning === "reached" ? "Monthly voice character safety limit reached" : "Monthly voice character safety limit nearly reached"}</p>
+        <p className="mt-1">{data.warning === "reached"
+          ? "New ElevenLabs generations are blocked until the next UTC calendar month or an administrator raises the limit."
+          : "At least 80% of this month’s requested-character allowance has been used. Review usage and the limit below before it runs out."}</p>
+        <p className="mt-1">This is the shared character safety limit, not ElevenLabs credits, a provider balance, or dollar costs. Each paid generation still requires your confirmation.</p>
+      </div>}
       {data.canManage ? <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (valid) save.mutate(Number(value)); }}>
         <Label htmlFor="speech-quota">Monthly character limit (0 disables paid speech)</Label>
         <div className="flex flex-wrap gap-2">

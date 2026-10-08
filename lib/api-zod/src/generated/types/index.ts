@@ -245,6 +245,7 @@ export * from './nexusSpeechUsage';
 export * from './nexusSpeechUsageRun';
 export * from './nexusSpeechUsageRunProviderUsage';
 export * from './nexusSpeechUsageRunResult';
+export * from './nexusSpeechUsageWarning';
 export * from './nexusVoiceCatalog';
 export * from './nexusVoiceOption';
 export * from './notification';

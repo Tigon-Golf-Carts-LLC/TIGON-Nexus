@@ -44,17 +44,20 @@ router.get("/nexus/speech-model", (_req, res) => {
   return res.sendFile(join(voiceDir, "model.tar.gz"), { dotfiles: "allow" });
 });
 router.post("/nexus/voices/retry", requireAdmin, (_req, res) => {
-  const started = initializeSpeech();
-  return res.status(started ? 202 : 200).json(localSetupStatus());
+  if (!initializeSpeech()) {
+    res.status(409).json({ error: "Local voice setup is already running." });
+    return;
+  }
+  res.status(202).json(localSetupStatus());
 });
 router.get("/nexus/voices", async (req, res) => {
   const setup = () => ({ localSetup: localSetupStatus(), canRetryLocalSetup: req.userRole === "admin" });
   const local = localVoices.map(v => ({ ...v, available: localVoiceAvailable(v.id) }));
   try {
     const catalog = await elevenLabsCatalog();
-    res.json(GetNexusVoicesResponse.parse({ local, elevenlabs: catalog.voices, models: catalog.models, elevenLabsError: null, ...setup() }));
+    res.json(GetNexusVoicesResponse.parse({ ...setup(), local, elevenlabs: catalog.voices, models: catalog.models, elevenLabsError: null }));
   } catch (e) {
-    res.json({ local, elevenlabs: [], models: [], elevenLabsError: e instanceof Error ? e.message : "ElevenLabs connection unavailable.", ...setup() });
+    res.json(GetNexusVoicesResponse.parse({ ...setup(), local, elevenlabs: [], models: [], elevenLabsError: e instanceof Error ? e.message : "ElevenLabs connection unavailable." }));
   }
 });
 router.get("/nexus/speech-usage", async (req, res) => {
