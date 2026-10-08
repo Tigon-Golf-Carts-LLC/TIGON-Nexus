@@ -8,6 +8,93 @@
 import * as zod from 'zod';
 
 
+export const GetSalesConfigResponse = zod.object({
+  "modes": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "description": zod.string(),
+  "requiresUrl": zod.boolean(),
+  "calls": zod.number()
+})),
+  "providers": zod.array(zod.string())
+})
+
+
+export const ListSalesRunsResponseItem = zod.object({
+  "id": zod.string(),
+  "mode": zod.string(),
+  "provider": zod.string(),
+  "target": zod.string(),
+  "context": zod.string(),
+  "url": zod.string().nullable(),
+  "websiteId": zod.number().nullable(),
+  "status": zod.enum(['running', 'completed', 'failed']),
+  "progress": zod.string(),
+  "report": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "evidence": zod.array(zod.object({
+  "url": zod.string(),
+  "status": zod.enum(['observed', 'unavailable'])
+}))
+})
+export const ListSalesRunsResponse = zod.array(ListSalesRunsResponseItem)
+
+
+export const createSalesRunBodyTargetMax = 300;
+
+export const createSalesRunBodyContextMax = 12000;
+
+export const createSalesRunBodyUrlMax = 2000;
+
+
+
+export const CreateSalesRunBody = zod.object({
+  "id": zod.string().uuid(),
+  "mode": zod.string(),
+  "provider": zod.enum(['claude', 'openai', 'gemini']),
+  "target": zod.string().min(1).max(createSalesRunBodyTargetMax),
+  "context": zod.string().max(createSalesRunBodyContextMax),
+  "url": zod.string().max(createSalesRunBodyUrlMax).nullish(),
+  "websiteId": zod.number().nullish(),
+  "confirmPaid": zod.boolean()
+})
+
+
+export const GetSalesRunParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetSalesRunResponse = zod.object({
+  "id": zod.string(),
+  "mode": zod.string(),
+  "provider": zod.string(),
+  "target": zod.string(),
+  "context": zod.string(),
+  "url": zod.string().nullable(),
+  "websiteId": zod.number().nullable(),
+  "status": zod.enum(['running', 'completed', 'failed']),
+  "progress": zod.string(),
+  "report": zod.string().nullable(),
+  "error": zod.string().nullable(),
+  "createdAt": zod.string(),
+  "evidence": zod.array(zod.object({
+  "url": zod.string(),
+  "status": zod.enum(['observed', 'unavailable'])
+}))
+})
+
+
+export const DeleteSalesRunParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+
+export const DownloadSalesPdfParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+
 export const ProposeNexusWorkflowParams = zod.object({
   "id": zod.coerce.string().uuid()
 })

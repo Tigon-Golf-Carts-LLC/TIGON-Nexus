@@ -14,6 +14,7 @@ export const PROGRAMS: ProgramLink[] = [
   ]),
   ...P("GEO and search", [
     ["/geo", "GEO Tool", "All GEO command modes; scans run only when you start them there"],
+    ["/sales", "AI Sales Team", "Prospect research and sales drafts; runs only when you confirm paid AI credits there"],
     ["/skills", "Skills", "Saved GEO skills and playbooks"],
     ["/search-surfaces", "Search Surfaces", "Where your sites appear in search"],
     ["/ai-search", "AI Search", "AI visibility across assistants"],

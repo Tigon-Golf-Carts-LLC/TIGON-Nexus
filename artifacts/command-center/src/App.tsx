@@ -45,6 +45,7 @@ import OAuthConsent from "@/pages/OAuthConsent";
 import ReplitProjects from "@/pages/ReplitProjects";
 import GeoTool from "@/pages/GeoTool";
 import Skills from "@/pages/Skills";
+import SalesTeam from "@/pages/SalesTeam";
 import NexusConsole from "@/pages/NexusConsole";
 import NexusTools from "@/pages/NexusTools";
 import NexusOpenClaw from "@/pages/NexusOpenClaw";
@@ -328,6 +329,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/attribution"><ProtectedRoute component={Attribution} /></Route>
           <Route path="/alerts"><ProtectedRoute component={Alerts} /></Route>
           <Route path="/geo"><ProtectedRoute component={GeoTool} /></Route>
+          <Route path="/sales"><ProtectedRoute component={SalesTeam} /></Route>
           <Route path="/skills"><ProtectedRoute component={Skills} /></Route>
           <Route path="/reports"><ProtectedRoute component={Reports} /></Route>
           <Route path="/digest"><ProtectedRoute component={Digest} /></Route>

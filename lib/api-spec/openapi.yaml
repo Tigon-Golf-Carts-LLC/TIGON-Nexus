@@ -48,6 +48,83 @@ tags:
     description: Replit Project Connector — connect other Replit projects, auto-fix SEO and content issues, and deploy
 
 paths:
+  /sales/config:
+    get:
+      operationId: getSalesConfig
+      responses:
+        "200":
+          description: Sales command catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesConfig"
+  /sales/runs:
+    get:
+      operationId: listSalesRuns
+      responses:
+        "200":
+          description: Your latest 50 runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SalesRun"
+    post:
+      operationId: createSalesRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesRunInput"
+      responses:
+        "202":
+          description: Started or existing idempotent run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesRun"
+  /sales/runs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getSalesRun
+      responses:
+        "200":
+          description: Run details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesRun"
+    delete:
+      operationId: deleteSalesRun
+      responses:
+        "204":
+          description: Deleted
+  /sales/runs/{id}/pdf:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: downloadSalesPdf
+      responses:
+        "200":
+          description: Locally rendered report PDF, no extra AI charge
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
   /nexus/conversations/{id}/workflows:
     post:
       operationId: proposeNexusWorkflow
@@ -4081,6 +4158,62 @@ paths:
                 $ref: "#/components/schemas/NexusSpeechUsage"
 components:
   schemas:
+    SalesRunInput:
+      type: object
+      required: [id, mode, provider, target, context, confirmPaid]
+      properties:
+        id: { type: string, format: uuid }
+        mode: { type: string }
+        provider: { type: string, enum: [claude, openai, gemini] }
+        target: { type: string, minLength: 1, maxLength: 300 }
+        context: { type: string, maxLength: 12000 }
+        url: { type: [string, "null"], maxLength: 2000 }
+        websiteId: { type: [integer, "null"] }
+        confirmPaid: { type: boolean }
+    SalesCommand:
+      type: object
+      required: [key, label, description, requiresUrl, calls]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        description: { type: string }
+        requiresUrl: { type: boolean }
+        calls: { type: integer }
+    SalesConfig:
+      type: object
+      required: [modes, providers]
+      properties:
+        modes:
+          type: array
+          items: { $ref: "#/components/schemas/SalesCommand" }
+        providers:
+          type: array
+          items: { type: string }
+    SalesEvidence:
+      type: object
+      required: [url, status]
+      properties:
+        url: { type: string }
+        status: { type: string, enum: [observed, unavailable] }
+    SalesRun:
+      type: object
+      required: [id, mode, provider, target, context, url, websiteId, status, progress, report, error, createdAt, evidence]
+      properties:
+        id: { type: string }
+        mode: { type: string }
+        provider: { type: string }
+        target: { type: string }
+        context: { type: string }
+        url: { type: [string, "null"] }
+        websiteId: { type: [integer, "null"] }
+        status: { type: string, enum: [running, completed, failed] }
+        progress: { type: string }
+        report: { type: [string, "null"] }
+        error: { type: [string, "null"] }
+        createdAt: { type: string }
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/SalesEvidence" }
     NexusWorkflowInput:
       type: object
       additionalProperties: false

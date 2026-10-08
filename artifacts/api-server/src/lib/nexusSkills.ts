@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { db, nexusSkillsTable, type SkillAssignment } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { storageClient } from "./backupStorage";
-import bundle from "./geoBundle.json";
+import geoBundle from "./geoBundle.json";
+import salesBundle from "./salesBundle.json";
 import { parseBrand, brandState, type BrandConfig } from "./toolkitBrand";
+const bundle = [...geoBundle, ...salesBundle];
 
 function brandFile() {
   const base = process.env.PRIVATE_OBJECT_DIR?.replace(/\/$/, "");
@@ -38,6 +40,16 @@ export function skillKind(filename: string): "script" | "instruction" | "referen
 }
 
 function defaultAssignments(path: string): SkillAssignment[] {
+  if (path === "sales-team/sales/SKILL.md") return [{ program: "sales", section: "all" }];
+  const salesMode = path.match(/^sales-team\/skills\/sales-([^/]+)\/SKILL.md$/)?.[1];
+  if (salesMode) return [{ program: "sales", section: salesMode }];
+  const salesAgent = path.match(/^sales-team\/agents\/sales-([^/]+)\.md$/)?.[1];
+  if (salesAgent) return [{ program: "sales", section: `agent-${salesAgent}` }];
+  const template = path.match(/^sales-team\/templates\/([^/]+)\.md$/)?.[1];
+  if (template) {
+    const section = template.startsWith("outreach-") ? "outreach" : template === "meeting-prep" ? "prep" : template === "objection-playbook" ? "objections" : "proposal";
+    return [{ program: "sales", section }];
+  }
   if (path === "geo/SKILL.md") return [{ program: "geo", section: "all" }];
   const mode = path.match(/^skills\/geo-([^/]+)\/SKILL.md$/)?.[1];
   if (!mode) return [];

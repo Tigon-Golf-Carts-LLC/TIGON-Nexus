@@ -164,6 +164,9 @@ import type {
   ReviewResponsePosted,
   ReviewsRunResult,
   RunBackupResult,
+  SalesConfig,
+  SalesRun,
+  SalesRunInput,
   ScheduledIntegrityResult,
   SearchPriorityKeywordsParams,
   SearchQuery,
@@ -236,6 +239,419 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+export const getGetSalesConfigUrl = () => {
+
+
+
+
+  return `/api/sales/config`
+}
+
+export const getSalesConfig = async ( options?: RequestInit): Promise<SalesConfig> => {
+
+  return customFetch<SalesConfig>(getGetSalesConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesConfigQueryKey = () => {
+    return [
+    `/api/sales/config`
+    ] as const;
+    }
+
+
+export const getGetSalesConfigQueryOptions = <TData = Awaited<ReturnType<typeof getSalesConfig>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSalesConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesConfig>>> = ({ signal }) => getSalesConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSalesConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesConfig>>>
+export type GetSalesConfigQueryError = ErrorType<unknown>
+
+
+
+export function useGetSalesConfig<TData = Awaited<ReturnType<typeof getSalesConfig>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSalesConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSalesConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListSalesRunsUrl = () => {
+
+
+
+
+  return `/api/sales/runs`
+}
+
+export const listSalesRuns = async ( options?: RequestInit): Promise<SalesRun[]> => {
+
+  return customFetch<SalesRun[]>(getListSalesRunsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalesRunsQueryKey = () => {
+    return [
+    `/api/sales/runs`
+    ] as const;
+    }
+
+
+export const getListSalesRunsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesRuns>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalesRunsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesRuns>>> = ({ signal }) => listSalesRuns({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesRuns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSalesRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesRuns>>>
+export type ListSalesRunsQueryError = ErrorType<unknown>
+
+
+
+export function useListSalesRuns<TData = Awaited<ReturnType<typeof listSalesRuns>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSalesRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateSalesRunUrl = () => {
+
+
+
+
+  return `/api/sales/runs`
+}
+
+export const createSalesRun = async (salesRunInput: SalesRunInput, options?: RequestInit): Promise<SalesRun> => {
+
+  return customFetch<SalesRun>(getCreateSalesRunUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      salesRunInput,)
+  }
+);}
+
+
+
+
+export const getCreateSalesRunMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesRun>>, TError,{data: BodyType<SalesRunInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSalesRun>>, TError,{data: BodyType<SalesRunInput>}, TContext> => {
+
+const mutationKey = ['createSalesRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSalesRun>>, {data: BodyType<SalesRunInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSalesRun(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSalesRunMutationResult = NonNullable<Awaited<ReturnType<typeof createSalesRun>>>
+    export type CreateSalesRunMutationBody = BodyType<SalesRunInput>
+    export type CreateSalesRunMutationError = ErrorType<unknown>
+
+    export const useCreateSalesRun = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSalesRun>>, TError,{data: BodyType<SalesRunInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSalesRun>>,
+        TError,
+        {data: BodyType<SalesRunInput>},
+        TContext
+      > => {
+      return useMutation(getCreateSalesRunMutationOptions(options));
+    }
+
+export const getGetSalesRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/sales/runs/${id}`
+}
+
+export const getSalesRun = async (id: string, options?: RequestInit): Promise<SalesRun> => {
+
+  return customFetch<SalesRun>(getGetSalesRunUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSalesRunQueryKey = (id: string,) => {
+    return [
+    `/api/sales/runs/${id}`
+    ] as const;
+    }
+
+
+export const getGetSalesRunQueryOptions = <TData = Awaited<ReturnType<typeof getSalesRun>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSalesRun>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSalesRunQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSalesRun>>> = ({ signal }) => getSalesRun(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSalesRun>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSalesRunQueryResult = NonNullable<Awaited<ReturnType<typeof getSalesRun>>>
+export type GetSalesRunQueryError = ErrorType<unknown>
+
+
+
+export function useGetSalesRun<TData = Awaited<ReturnType<typeof getSalesRun>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSalesRun>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSalesRunQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeleteSalesRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/sales/runs/${id}`
+}
+
+export const deleteSalesRun = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteSalesRunUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteSalesRunMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSalesRun>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteSalesRun'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSalesRun>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteSalesRun(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSalesRunMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSalesRun>>>
+
+    export type DeleteSalesRunMutationError = ErrorType<unknown>
+
+    export const useDeleteSalesRun = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSalesRun>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSalesRun>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteSalesRunMutationOptions(options));
+    }
+
+export const getDownloadSalesPdfUrl = (id: string,) => {
+
+
+
+
+  return `/api/sales/runs/${id}/pdf`
+}
+
+export const downloadSalesPdf = async (id: string, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadSalesPdfUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadSalesPdfQueryKey = (id: string,) => {
+    return [
+    `/api/sales/runs/${id}/pdf`
+    ] as const;
+    }
+
+
+export const getDownloadSalesPdfQueryOptions = <TData = Awaited<ReturnType<typeof downloadSalesPdf>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSalesPdf>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadSalesPdfQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadSalesPdf>>> = ({ signal }) => downloadSalesPdf(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadSalesPdf>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadSalesPdfQueryResult = NonNullable<Awaited<ReturnType<typeof downloadSalesPdf>>>
+export type DownloadSalesPdfQueryError = ErrorType<unknown>
+
+
+
+export function useDownloadSalesPdf<TData = Awaited<ReturnType<typeof downloadSalesPdf>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSalesPdf>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadSalesPdfQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
 
 
 

@@ -1,4 +1,5 @@
 export * from "./nexus-google";
+export * from "./sales";
 export * from "./users";
 export * from "./platformCredentials";
 export * from "./connections";

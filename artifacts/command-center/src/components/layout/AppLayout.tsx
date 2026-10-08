@@ -37,7 +37,8 @@ import {
   Swords,
   Orbit,
   FileCode2,
-  AudioLines
+  AudioLines,
+  Briefcase
 } from "lucide-react";
 import { Volume2 } from "lucide-react";
 import NexusDock from "@/components/nexus/NexusDock";
@@ -256,6 +257,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
                       <Link href="/geo">
                         <Orbit />
                         <span>GEO Tool</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild isActive={location === "/sales"}>
+                      <Link href="/sales">
+                        <Briefcase />
+                        <span>AI Sales Team</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

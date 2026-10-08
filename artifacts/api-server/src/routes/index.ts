@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import geoRouter from "./geo";
+import salesRouter from "./sales";
 import nexusRouter from "./nexus";
 import nexusGoogleRouter from "./nexusGoogle";
 import meRouter from "./me";
@@ -38,6 +39,7 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(geoRouter);
+router.use(salesRouter);
 router.use(nexusGoogleRouter);
 router.use(nexusRouter);
 router.use(meRouter);

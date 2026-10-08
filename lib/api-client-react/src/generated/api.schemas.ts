@@ -5,6 +5,91 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export type SalesRunInputProvider = typeof SalesRunInputProvider[keyof typeof SalesRunInputProvider];
+
+
+export const SalesRunInputProvider = {
+  claude: 'claude',
+  openai: 'openai',
+  gemini: 'gemini',
+} as const;
+
+export interface SalesRunInput {
+  id: string;
+  mode: string;
+  provider: SalesRunInputProvider;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  target: string;
+  /** @maxLength 12000 */
+  context: string;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  url?: string | null;
+  /** @nullable */
+  websiteId?: number | null;
+  confirmPaid: boolean;
+}
+
+export interface SalesCommand {
+  key: string;
+  label: string;
+  description: string;
+  requiresUrl: boolean;
+  calls: number;
+}
+
+export interface SalesConfig {
+  modes: SalesCommand[];
+  providers: string[];
+}
+
+export type SalesEvidenceStatus = typeof SalesEvidenceStatus[keyof typeof SalesEvidenceStatus];
+
+
+export const SalesEvidenceStatus = {
+  observed: 'observed',
+  unavailable: 'unavailable',
+} as const;
+
+export interface SalesEvidence {
+  url: string;
+  status: SalesEvidenceStatus;
+}
+
+export type SalesRunStatus = typeof SalesRunStatus[keyof typeof SalesRunStatus];
+
+
+export const SalesRunStatus = {
+  running: 'running',
+  completed: 'completed',
+  failed: 'failed',
+} as const;
+
+export interface SalesRun {
+  id: string;
+  mode: string;
+  provider: string;
+  target: string;
+  context: string;
+  /** @nullable */
+  url: string | null;
+  /** @nullable */
+  websiteId: number | null;
+  status: SalesRunStatus;
+  progress: string;
+  /** @nullable */
+  report: string | null;
+  /** @nullable */
+  error: string | null;
+  createdAt: string;
+  evidence: SalesEvidence[];
+}
+
 export type NexusWorkflowInputKind = typeof NexusWorkflowInputKind[keyof typeof NexusWorkflowInputKind];
 
 
