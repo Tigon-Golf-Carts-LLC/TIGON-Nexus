@@ -124,8 +124,10 @@ import type {
   NexusGeoPayload,
   NexusSkillInput,
   NexusSkillUpdate,
+  NexusSpeechQuotaInput,
   NexusSpeechRequest,
   NexusSpeechResponse,
+  NexusSpeechUsage,
   NexusVoiceCatalog,
   Notification,
   OAuthInitiateInput,
@@ -14731,4 +14733,140 @@ export function useListReplitFixJobs<TData = Awaited<ReturnType<typeof listRepli
 
 
 
+
+export const getGetNexusSpeechUsageUrl = () => {
+
+
+
+
+  return `/api/nexus/speech-usage`
+}
+
+export const getNexusSpeechUsage = async ( options?: RequestInit): Promise<NexusSpeechUsage> => {
+
+  return customFetch<NexusSpeechUsage>(getGetNexusSpeechUsageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNexusSpeechUsageQueryKey = () => {
+    return [
+    `/api/nexus/speech-usage`
+    ] as const;
+    }
+
+
+export const getGetNexusSpeechUsageQueryOptions = <TData = Awaited<ReturnType<typeof getNexusSpeechUsage>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNexusSpeechUsageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusSpeechUsage>>> = ({ signal }) => getNexusSpeechUsage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechUsage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNexusSpeechUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getNexusSpeechUsage>>>
+export type GetNexusSpeechUsageQueryError = ErrorType<unknown>
+
+
+
+export function useGetNexusSpeechUsage<TData = Awaited<ReturnType<typeof getNexusSpeechUsage>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusSpeechUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNexusSpeechUsageQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateNexusSpeechQuotaUrl = () => {
+
+
+
+
+  return `/api/nexus/speech-quota`
+}
+
+export const updateNexusSpeechQuota = async (nexusSpeechQuotaInput: NexusSpeechQuotaInput, options?: RequestInit): Promise<NexusSpeechUsage> => {
+
+  return customFetch<NexusSpeechUsage>(getUpdateNexusSpeechQuotaUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nexusSpeechQuotaInput,)
+  }
+);}
+
+
+
+
+export const getUpdateNexusSpeechQuotaMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNexusSpeechQuota>>, TError,{data: BodyType<NexusSpeechQuotaInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateNexusSpeechQuota>>, TError,{data: BodyType<NexusSpeechQuotaInput>}, TContext> => {
+
+const mutationKey = ['updateNexusSpeechQuota'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateNexusSpeechQuota>>, {data: BodyType<NexusSpeechQuotaInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateNexusSpeechQuota(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateNexusSpeechQuotaMutationResult = NonNullable<Awaited<ReturnType<typeof updateNexusSpeechQuota>>>
+    export type UpdateNexusSpeechQuotaMutationBody = BodyType<NexusSpeechQuotaInput>
+    export type UpdateNexusSpeechQuotaMutationError = ErrorType<unknown>
+
+    export const useUpdateNexusSpeechQuota = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateNexusSpeechQuota>>, TError,{data: BodyType<NexusSpeechQuotaInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateNexusSpeechQuota>>,
+        TError,
+        {data: BodyType<NexusSpeechQuotaInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateNexusSpeechQuotaMutationOptions(options));
+    }
 

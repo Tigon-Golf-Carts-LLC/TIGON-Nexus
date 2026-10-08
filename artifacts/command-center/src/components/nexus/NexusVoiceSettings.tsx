@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
+import NexusSpeechUsage from "./NexusSpeechUsage";
 
 const SAMPLE = "Hello. I am Nexus. This is a sample of my selected voice.";
 const sel = "w-full rounded-md border border-border bg-background px-3 py-2 text-sm";
@@ -85,6 +86,7 @@ export default function NexusVoiceSettings() {
   const setProvider = (v: VoiceProvider) => { release(); setStatus("idle"); setMessage(""); setPrefs({ ...prefs, provider: v }); };
 
   return <section className="space-y-5 rounded-md border border-border bg-card p-5" aria-label="Voice settings">
+    <NexusSpeechUsage />
     <div className="flex items-center justify-between gap-4">
       <div>
         <Label htmlFor="spoken">Spoken replies</Label>

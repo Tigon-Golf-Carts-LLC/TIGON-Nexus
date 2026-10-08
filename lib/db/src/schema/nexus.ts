@@ -8,3 +8,19 @@ export const nexusConversationsTable = pgTable("nexus_conversations", {
   messages: jsonb("messages").notNull().default([]),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("nexus_conversations_user_idx").on(t.userId)]);
+
+export const nexusSpeechQuotaTable = pgTable("nexus_speech_quota", {
+  provider: text("provider").primaryKey(),
+  monthlyCharacters: integer("monthly_characters").notNull().default(0),
+});
+
+export const nexusSpeechUsageTable = pgTable("nexus_speech_usage", {
+  id: uuid("id").primaryKey(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  requestedCharacters: integer("requested_characters").notNull(),
+  countedCharacters: integer("counted_characters").notNull(),
+  result: text("result").notNull(),
+  providerUsage: jsonb("provider_usage").$type<Record<string, number>>(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("nexus_speech_usage_created_idx").on(t.createdAt)]);

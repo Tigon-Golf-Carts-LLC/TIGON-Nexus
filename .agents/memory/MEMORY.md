@@ -34,3 +34,4 @@
 - [NEXUS assistant scope](nexus-assistant-scope.md) — OpenJarvis-based assistant inside TIGON; business changes require explicit approval and existing role permissions.
 - [NEXUS voice testing](nexus-voice-testing.md) — inject audio after recognition readiness; poll slow local replies in short browser calls; worker self-close is not Worker.terminate().
 - [Mobile coverage scope](mobile-scope.md) — phone-friendly design applies to all pages, including settings, admin and details.
+- [Speech quota policy](speech-quota-policy.md) — conservative character accounting retains failures/unknown outcomes; no text retention or invented dollar costs.

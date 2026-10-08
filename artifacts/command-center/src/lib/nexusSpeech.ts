@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { nexusFetch } from "@/lib/nexus";
+import { queryClient } from "@/lib/queryClient";
 import type { VoicePrefs } from "@/lib/voicePrefs";
 
 import type { NexusVoiceCatalog, NexusSpeechRequest, NexusSpeechResponse } from "@workspace/api-client-react";
@@ -42,6 +43,8 @@ export function synthesize(text: string, prefs: VoicePrefs, confirmPaid: boolean
   return nexusFetch<SpeechResult>("/speech", {
     method: "POST",
     body: JSON.stringify(body),
+  }).finally(() => {
+    if (paid) void queryClient.invalidateQueries({ queryKey: ["nexus", "speech-usage"] });
   });
 }
 

@@ -2,7 +2,8 @@ import { Router, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { pool, type PoolClient } from "@workspace/db";
 import { z } from "zod/v4";
-import { requireAuth } from "../middlewares/requireAuth";
+import { requireAuth, requireAdmin } from "../middlewares/requireAuth";
+import { speechUsage, setSpeechQuota, SpeechQuotaError } from "../lib/nexusSpeechUsage";
 import { runNexusAgent, checkNexusRuntime, NEXUS_MODEL } from "../lib/nexusAgent";
 import { startLocalModel, localAvailable } from "../lib/nexusLocal";
 void startLocalModel();
@@ -11,7 +12,7 @@ import { canApprove, isStale, nexusReply, validateWav, type NexusAction, type Ne
 const router = Router();
 import { initializeSpeech, speechAvailable, speakLocal, voiceDir, localVoices, localVoiceAvailable } from "../lib/nexusSpeech";
 import { elevenLabsCatalog, speakElevenLabs } from "../lib/nexusElevenLabs";
-import { SynthesizeNexusSpeechBody } from "@workspace/api-zod";
+import { SynthesizeNexusSpeechBody, UpdateNexusSpeechQuotaBody } from "@workspace/api-zod";
 import { join } from "node:path";
 import { startOpenclaw, openclawReady, openclawInstalled } from "../lib/openclawService";
 import { openclawProxy } from "../lib/openclawProxy";
@@ -54,6 +55,17 @@ router.get("/nexus/voices", async (_req, res) => {
     res.json({ local, elevenlabs: [], models: [], elevenLabsError: e instanceof Error ? e.message : "ElevenLabs connection unavailable." });
   }
 });
+router.get("/nexus/speech-usage", async (req, res) => {
+  try { res.json(await speechUsage(req.userRole === "admin")); }
+  catch (e) { errorResponse(req, res, e); }
+});
+router.put("/nexus/speech-quota", requireAdmin, async (req, res) => {
+  try {
+    const { monthlyCharacters } = UpdateNexusSpeechQuotaBody.parse(req.body);
+    await setSpeechQuota(monthlyCharacters, req.userId!, req.userEmail!);
+    res.json(await speechUsage(true));
+  } catch (e) { errorResponse(req, res, e); }
+});
 router.post("/nexus/speech", async (req, res) => {
   try {
     const { text: raw, provider, voiceId, modelId, confirmPaid } = SynthesizeNexusSpeechBody.parse(req.body);
@@ -71,6 +83,7 @@ router.post("/nexus/speech", async (req, res) => {
         ? { data: await speakElevenLabs(text, voiceId!, modelId!), format: "mp3" }
         : { data: await speakLocal(text, localId), format: "wav" });
     } catch (e) {
+      if (e instanceof SpeechQuotaError) throw new HttpError(429, e.message);
       throw new HttpError(502, e instanceof Error ? e.message : "Speech generation failed.");
     } finally { active--; }
   } catch (e) { errorResponse(req, res, e); }

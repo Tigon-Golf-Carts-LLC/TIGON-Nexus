@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { proxy } = vi.hoisted(() => ({ proxy: vi.fn() }));
+const { reserve, finish } = vi.hoisted(() => ({ reserve: vi.fn(), finish: vi.fn() }));
+vi.mock("./nexusSpeechUsage", () => ({ reserveSpeech: reserve, finishSpeech: finish }));
 vi.mock("@replit/connectors-sdk", () => ({
   ReplitConnectors: class { proxy = proxy; },
 }));
@@ -10,7 +12,7 @@ function catalog() {
     { model_id: "stt1", name: "Transcription", can_do_text_to_speech: false },
   ])));
 }
-beforeEach(() => { vi.resetModules(); proxy.mockReset(); });
+beforeEach(() => { vi.resetModules(); proxy.mockReset(); reserve.mockReset().mockResolvedValue("id"); finish.mockReset().mockResolvedValue(undefined); });
 describe("ElevenLabs speech connector", () => {
   it("loads only real TTS-capable models, caches metadata, never generates speech", async () => {
     catalog();
@@ -43,5 +45,22 @@ describe("ElevenLabs speech connector", () => {
     const { speakElevenLabs } = await import("./nexusElevenLabs");
     await expect(speakElevenLabs("Hello", "voice1", "tts1")).rejects.toThrow("HTTP 402");
     expect(proxy).toHaveBeenCalledTimes(3);
+    expect(finish).toHaveBeenCalledWith("id", "failed", null);
+  });
+  it("never makes a paid request when reservation fails", async () => {
+    catalog();
+    reserve.mockRejectedValue(new Error("quota"));
+    const { speakElevenLabs } = await import("./nexusElevenLabs");
+    await expect(speakElevenLabs("Hello", "voice1", "tts1")).rejects.toThrow("quota");
+    expect(proxy).toHaveBeenCalledTimes(2);
+  });
+  it("counts Unicode characters and records only numeric reported usage", async () => {
+    catalog();
+    proxy.mockResolvedValueOnce(new Response("audio", { headers: { "content-type": "audio/mpeg", "character-cost": "2", "reply-text": "private" } }));
+    const { speakElevenLabs, reportedSpeechUsage } = await import("./nexusElevenLabs");
+    await speakElevenLabs("A😀", "voice1", "tts1");
+    expect(reserve).toHaveBeenCalledWith("tts1", 2);
+    expect(finish).toHaveBeenCalledWith("id", "success", { "character-cost": 2 });
+    expect(reportedSpeechUsage(new Headers({ "character-cost": "invalid" }))).toBeNull();
   });
 });

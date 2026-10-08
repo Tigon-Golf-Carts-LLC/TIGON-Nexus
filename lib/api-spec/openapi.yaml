@@ -3974,8 +3974,64 @@ paths:
                 items:
                   $ref: "#/components/schemas/ReplitFixJob"
 
+  /nexus/speech-usage:
+    get:
+      operationId: getNexusSpeechUsage
+      responses:
+        "200":
+          description: Account-wide speech usage, UTC calendar month and latest 50 attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NexusSpeechUsage"
+  /nexus/speech-quota:
+    put:
+      operationId: updateNexusSpeechQuota
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NexusSpeechQuotaInput"
+      responses:
+        "200":
+          description: Administrator-updated account-wide quota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NexusSpeechUsage"
 components:
   schemas:
+    NexusSpeechQuotaInput:
+      type: object
+      required: [monthlyCharacters]
+      properties:
+        monthlyCharacters: { type: integer, minimum: 0, maximum: 2147483647 }
+    NexusSpeechUsage:
+      type: object
+      required: [month, monthlyCharacters, usedCharacters, canManage, recent]
+      properties:
+        month: { type: string }
+        monthlyCharacters: { type: integer }
+        usedCharacters: { type: number }
+        canManage: { type: boolean }
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/NexusSpeechUsageRun"
+    NexusSpeechUsageRun:
+      type: object
+      required: [id, provider, model, requestedCharacters, result, providerUsage, createdAt]
+      properties:
+        id: { type: string }
+        provider: { type: string }
+        model: { type: string }
+        requestedCharacters: { type: integer }
+        result: { type: string, enum: [pending, success, failed, blocked] }
+        providerUsage:
+          type: [object, "null"]
+          additionalProperties: { type: number }
+        createdAt: { type: string, format: date-time }
     NexusSpeechRequest:
       type: object
       required: [text]

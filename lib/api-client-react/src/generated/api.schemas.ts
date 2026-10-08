@@ -5,6 +5,48 @@
  * Command Center API — unified marketing intelligence platform
  * OpenAPI spec version: 0.1.0
  */
+export interface NexusSpeechQuotaInput {
+  /**
+     * @minimum 0
+     * @maximum 2147483647
+     */
+  monthlyCharacters: number;
+}
+
+export type NexusSpeechUsageRunResult = typeof NexusSpeechUsageRunResult[keyof typeof NexusSpeechUsageRunResult];
+
+
+export const NexusSpeechUsageRunResult = {
+  pending: 'pending',
+  success: 'success',
+  failed: 'failed',
+  blocked: 'blocked',
+} as const;
+
+/**
+ * @nullable
+ */
+export type NexusSpeechUsageRunProviderUsage = {[key: string]: number} | null;
+
+export interface NexusSpeechUsageRun {
+  id: string;
+  provider: string;
+  model: string;
+  requestedCharacters: number;
+  result: NexusSpeechUsageRunResult;
+  /** @nullable */
+  providerUsage: NexusSpeechUsageRunProviderUsage;
+  createdAt: string;
+}
+
+export interface NexusSpeechUsage {
+  month: string;
+  monthlyCharacters: number;
+  usedCharacters: number;
+  canManage: boolean;
+  recent: NexusSpeechUsageRun[];
+}
+
 export type NexusSpeechRequestProvider = typeof NexusSpeechRequestProvider[keyof typeof NexusSpeechRequestProvider];
 
 

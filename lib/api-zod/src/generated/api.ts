@@ -4271,3 +4271,46 @@ export const ListReplitFixJobsResponseItem = zod.object({
 export const ListReplitFixJobsResponse = zod.array(ListReplitFixJobsResponseItem)
 
 
+export const GetNexusSpeechUsageResponse = zod.object({
+  "month": zod.string(),
+  "monthlyCharacters": zod.number(),
+  "usedCharacters": zod.number(),
+  "canManage": zod.boolean(),
+  "recent": zod.array(zod.object({
+  "id": zod.string(),
+  "provider": zod.string(),
+  "model": zod.string(),
+  "requestedCharacters": zod.number(),
+  "result": zod.enum(['pending', 'success', 'failed', 'blocked']),
+  "providerUsage": zod.record(zod.string(), zod.number()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const updateNexusSpeechQuotaBodyMonthlyCharactersMin = 0;
+export const updateNexusSpeechQuotaBodyMonthlyCharactersMax = 2147483647;
+
+
+
+export const UpdateNexusSpeechQuotaBody = zod.object({
+  "monthlyCharacters": zod.number().min(updateNexusSpeechQuotaBodyMonthlyCharactersMin).max(updateNexusSpeechQuotaBodyMonthlyCharactersMax)
+})
+
+export const UpdateNexusSpeechQuotaResponse = zod.object({
+  "month": zod.string(),
+  "monthlyCharacters": zod.number(),
+  "usedCharacters": zod.number(),
+  "canManage": zod.boolean(),
+  "recent": zod.array(zod.object({
+  "id": zod.string(),
+  "provider": zod.string(),
+  "model": zod.string(),
+  "requestedCharacters": zod.number(),
+  "result": zod.enum(['pending', 'success', 'failed', 'blocked']),
+  "providerUsage": zod.record(zod.string(), zod.number()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
