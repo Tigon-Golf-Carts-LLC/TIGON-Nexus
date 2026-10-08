@@ -76,6 +76,15 @@ export const NexusGoogleInputCommand = {
 } as const;
 
 export type NexusGoogleInputRetentionDays = typeof NexusGoogleInputRetentionDays[keyof typeof NexusGoogleInputRetentionDays];
+
+
+export const NexusGoogleInputRetentionDays = {
+  NUMBER_0: 0,
+  NUMBER_7: 7,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+} as const;
+
 export type NexusGoogleInputDecision = typeof NexusGoogleInputDecision[keyof typeof NexusGoogleInputDecision];
 
 
@@ -174,7 +183,9 @@ export interface NexusGoogleHistoryPreview {
   count: number;
   unknownCount: number;
 }
+
 export interface NexusGoogleStatus {
+  nextCursor?: string;
   configured: boolean;
   retentionDays?: number;
   connected: boolean;
@@ -3638,6 +3649,26 @@ export interface ScheduledIntegrityResult {
   message: string;
 }
 
+export type GetNexusGoogleParams = {
+status?: GetNexusGoogleStatus;
+cursor?: string;
+};
+
+export type GetNexusGoogleStatus = typeof GetNexusGoogleStatus[keyof typeof GetNexusGoogleStatus];
+
+
+export const GetNexusGoogleStatus = {
+  all: 'all',
+  unresolved: 'unresolved',
+  pending: 'pending',
+  rejected: 'rejected',
+  executing: 'executing',
+  completed: 'completed',
+  uncertain: 'uncertain',
+  stale: 'stale',
+  failed: 'failed',
+} as const;
+
 export type ListGeoRunsParams = {
 websiteId?: number;
 targetUrl?: string;
@@ -4033,10 +4064,3 @@ export type DeleteReplitProject200 = {
   ok: boolean;
 };
 
-
-export const NexusGoogleInputRetentionDays = {
-  NUMBER_0: 0,
-  NUMBER_7: 7,
-  NUMBER_30: 30,
-  NUMBER_90: 90,
-} as const;

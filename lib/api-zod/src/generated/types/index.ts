@@ -161,6 +161,8 @@ export * from './getLocalReputationParams';
 export * from './getLocalReputationPeriod';
 export * from './getMarketingReportGranularity';
 export * from './getMarketingReportParams';
+export * from './getNexusGoogleParams';
+export * from './getNexusGoogleStatus';
 export * from './getPaidPerformanceParams';
 export * from './getPaidPerformancePeriod';
 export * from './globalCompetitor';

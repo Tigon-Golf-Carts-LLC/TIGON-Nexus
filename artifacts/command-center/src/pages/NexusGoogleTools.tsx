@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { Link } from "wouter";
 import { AlertTriangle, CalendarDays, ExternalLink, Mail, RefreshCw, Search, Settings2 } from "lucide-react";
-import type { NexusGoogleItem, NexusGoogleProposal } from "@workspace/api-client-react";
+import type { GetNexusGoogleParams, NexusGoogleItem, NexusGoogleProposal } from "@workspace/api-client-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmtDate, STATUS_LABEL, STATUS_TONE, useGoogleCommand, useGoogleState } from "@/lib/nexusGoogle";
 
@@ -67,16 +67,41 @@ function PrivateGoogleTools() {
       <DraftEvent key={editEvent?.id ?? "new"} enabled={calOn} edit={editEvent} onClearEdit={() => setEditEvent(null)} calendarId={data.calendarId} defaultTz={data.timeZone} />
     </div> : <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">Preparing and approving email or event drafts is limited to admin and analyst roles.</p>}
 
-    <section aria-labelledby="hist" className="space-y-3">
+    <GoogleHistory />
+    <p className="text-xs text-muted-foreground">Private to you. Original implementation inspired by KAT; no AGPL code reused.</p>
+  </Shell>;
+}
+
+function GoogleHistory() {
+  const [status, setStatus] = useState<NonNullable<GetNexusGoogleParams["status"]>>("all");
+  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+  const { data, error, isFetching, refetch } = useGoogleState({ status, cursor: cursors.at(-1) });
+  return <section aria-labelledby="hist" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 id="hist" className="font-semibold">Your requests</h2>
         <button type="button" onClick={() => void refetch()} disabled={isFetching} className={`${btn} border border-border`}><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden />Reload</button>
       </div>
-      {data.proposals.length === 0 ? <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No requests yet. Drafts you prepare appear here for review; nothing reaches Google until you approve it.</div>
+      <label className="block text-sm">Request status
+        <select className={`${field} mt-1 max-w-sm`} value={status} onChange={e => {
+          setStatus(e.target.value as typeof status); setCursors([undefined]);
+        }}>
+          <option value="all">All statuses</option>
+          <option value="unresolved">Unresolved outcomes (uncertain or executing)</option>
+          {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <p className="text-xs text-muted-foreground">Content cleanup leaves safety records here, including unresolved outcomes. These requests cannot be retried.</p>
+      {error ? <p role="alert" className="text-sm text-destructive">Could not load requests. Use Reload to try again.</p>
+        : !data ? <p role="status" className="text-sm">Loading requests…</p>
+        : data.proposals.length === 0 ? <div className="rounded-md border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No requests on this page{status !== "all" ? " matching this status" : ""}. Change the filter or return to the newest requests.</div>
         : data.proposals.map(p => <ProposalCard key={p.id} p={p} account={data.accountEmail} canApprove={data.canApprove} />)}
-    </section>
-    <p className="text-xs text-muted-foreground">Private to you. Original implementation inspired by KAT; no AGPL code reused.</p>
-  </Shell>;
+      <nav aria-label="Request history pages" className="flex flex-wrap items-center gap-2">
+        <button className={`${btn} border border-border`} disabled={cursors.length === 1 || isFetching} onClick={() => setCursors([undefined])}>Newest</button>
+        <button className={`${btn} border border-border`} disabled={cursors.length === 1 || isFetching} onClick={() => setCursors(c => c.slice(0, -1))}>Newer</button>
+        <span className="text-sm" aria-live="polite">Page {cursors.length}</span>
+        <button className={`${btn} border border-border`} disabled={!!error || !data?.nextCursor || isFetching} onClick={() => { if (data?.nextCursor) setCursors(c => [...c, data.nextCursor]); }}>Older</button>
+      </nav>
+    </section>;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

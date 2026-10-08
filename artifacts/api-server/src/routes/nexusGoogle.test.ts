@@ -326,6 +326,44 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     expect((await admin.query("SELECT status FROM nexus_google_proposals ORDER BY created_at")).rows.map(r => r.status)).toEqual(["executing", "uncertain", "completed"]);
     expect(writes).toBe(0);
   });
+  it("pages private tombstones with stable ties, filters unresolved outcomes and never permits replay", async () => {
+    const seed = (await draft()).data.proposal.id;
+    await admin.query(`INSERT INTO nexus_google_proposals
+      (id,user_id,kind,status,before_encrypted,after_encrypted,generation,expires_at,created_at,content_deleted_at)
+      SELECT gen_random_uuid(),1,kind,
+        CASE WHEN n<=31 THEN 'uncertain' WHEN n=32 THEN 'executing' ELSE 'completed' END,
+        '','',generation,expires_at,'2020-01-01'::timestamptz,now()
+      FROM nexus_google_proposals CROSS JOIN generate_series(1,65) n WHERE id=$1`, [seed]);
+    const get = async (query = "", user = 1) => {
+      const response = await realFetch(`${base}/nexus/google${query}`, { headers: { "x-test-user": String(user) } });
+      return { status: response.status, data: await response.json() as any };
+    };
+    const first = (await get()).data;
+    const second = (await get(`?cursor=${first.nextCursor}`)).data;
+    const third = (await get(`?cursor=${second.nextCursor}`)).data;
+    expect([first.proposals.length, second.proposals.length, third.proposals.length]).toEqual([30,30,6]);
+    expect(third.nextCursor).toBeUndefined();
+    expect(new Set([...first.proposals, ...second.proposals, ...third.proposals].map(p => p.id)).size).toBe(66);
+    const unresolved = (await get("?status=unresolved")).data;
+    const tail = (await get(`?status=unresolved&cursor=${unresolved.nextCursor}`)).data;
+    expect(unresolved.proposals.length + tail.proposals.length).toBe(32);
+    for (const p of [...unresolved.proposals, ...tail.proposals]) {
+      expect(["uncertain", "executing"]).toContain(p.status);
+      expect(p.before).toEqual({}); expect(p.after).toEqual({});
+      expect(p.sourceUrl).toBeUndefined(); expect(p.contentDeletedAt).toBeTruthy();
+    }
+    for (const status of ["uncertain", "executing", "completed", "pending", "failed", "stale", "rejected"]) {
+      const page = (await get(`?status=${status}`)).data;
+      expect(page.proposals.every((p: any) => p.status === status)).toBe(true);
+    }
+    expect((await get(`?cursor=${first.nextCursor}`, 2)).data.proposals).toEqual([]);
+    expect((await get("?status=unresolved", 2)).data.proposals).toEqual([]);
+    expect((await get("?status=invalid")).status).toBe(400);
+    expect((await get("?cursor=invalid")).status).toBe(400);
+    expect((await get("?status=pending&status=completed")).status).toBe(400);
+    expect((await command({ command: "decide", proposalId: tail.proposals[0].id, decision: "approve", confirmed: true })).status).toBe(409);
+    expect(writes).toBe(0);
+  });
   it("excludes new requests from a preview and bounds manual deletion", async () => {
     await draft();
     const preview = (await command({ command: "historyPreview" })).data.historyPreview;

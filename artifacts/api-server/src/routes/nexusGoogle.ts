@@ -44,11 +44,23 @@ function fail(req: Request, res: Response, error: unknown) {
 }
 router.get("/nexus/google", async (req, res) => {
   try {
+    const history = z.object({
+      status: z.enum(["all", "unresolved", "pending", "rejected", "executing", "completed", "uncertain", "stale", "failed"]).default("all"),
+      cursor: z.string().uuid().optional(),
+    }).parse(req.query);
     const creds = await db.query.platformCredentialsTable.findFirst({ columns: { id: true }, where: eq(platformCredentialsTable.platform, "google") });
     const { rows } = await pool.query("SELECT account_email,access_token_encrypted <> '' AS connected,email_enabled,calendar_enabled,calendar_id,time_zone,scopes,retention_days FROM nexus_google_accounts WHERE user_id=$1", [req.userId]);
     const account = rows[0];
     await pool.query("UPDATE nexus_google_proposals SET status='stale' WHERE user_id=$1 AND status='pending' AND expires_at<=now()", [req.userId]);
-    const proposals = await pool.query("SELECT * FROM nexus_google_proposals WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30", [req.userId]);
+    // Keyset pagination uses the database timestamp (including microseconds)
+    // and ID for ties. Both the page and its anchor are private to this owner.
+    const proposals = await pool.query(`SELECT * FROM nexus_google_proposals
+      WHERE user_id=$1
+        AND ($2='all' OR status=$2 OR ($2='unresolved' AND status IN ('uncertain','executing')))
+        AND ($3::uuid IS NULL OR (created_at,id) < (
+          SELECT created_at,id FROM nexus_google_proposals WHERE user_id=$1 AND id=$3::uuid
+        ))
+      ORDER BY created_at DESC,id DESC LIMIT 31`, [req.userId, history.status, history.cursor ?? null]);
     res.json(GetNexusGoogleResponse.parse({
       configured: !!creds && !!process.env.SESSION_SECRET, connected: !!account?.connected,
       retentionDays: account?.retention_days ?? 0,
@@ -58,7 +70,8 @@ router.get("/nexus/google", async (req, res) => {
       mailPermission: hasScope(account?.scopes ?? "", "gmail.readonly"),
       mailSendPermission: hasScope(account?.scopes ?? "", "gmail.send"),
       calendarPermission: hasScope(account?.scopes ?? "", "calendar.events") && hasScope(account?.scopes ?? "", "calendar.calendarlist.readonly"),
-      proposals: proposals.rows.map(proposalView),
+      proposals: proposals.rows.slice(0, 30).map(proposalView),
+      nextCursor: proposals.rows.length > 30 ? proposals.rows[29].id : undefined,
     }));
   } catch (error) { fail(req, res, error); }
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/react";
-import type { NexusGoogleInput, NexusGoogleResult, NexusGoogleStatus, NexusGoogleProposal } from "@workspace/api-client-react";
+import type { GetNexusGoogleParams, NexusGoogleInput, NexusGoogleResult, NexusGoogleStatus, NexusGoogleProposal } from "@workspace/api-client-react";
 import { nexusFetch } from "@/lib/nexus";
 
 export const googleKeys = {
@@ -13,12 +13,17 @@ export function runGoogle(input: NexusGoogleInput) {
   return nexusFetch<NexusGoogleResult>("/google/command", { method: "POST", body: JSON.stringify(input) });
 }
 
-export function useGoogleState() {
+export function useGoogleState(params: GetNexusGoogleParams = {}) {
   const { userId } = useAuth();
   const uid = userId ?? "signed-out";
   const query = useQuery({
-    queryKey: googleKeys.state(uid),
-    queryFn: () => nexusFetch<NexusGoogleStatus>("/google"),
+    queryKey: [...googleKeys.state(uid), params],
+    queryFn: () => {
+      const search = new URLSearchParams();
+      if (params.status) search.set("status", params.status);
+      if (params.cursor) search.set("cursor", params.cursor);
+      return nexusFetch<NexusGoogleStatus>(`/google?${search}`);
+    },
     enabled: !!userId,
     staleTime: 30_000,
     refetchInterval: 30_000,

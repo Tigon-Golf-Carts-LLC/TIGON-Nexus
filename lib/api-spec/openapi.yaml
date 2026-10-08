@@ -72,6 +72,15 @@ paths:
     get:
       operationId: getNexusGoogle
       tags: [nexus]
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [all, unresolved, pending, rejected, executing, completed, uncertain, stale, failed]
+        - in: query
+          name: cursor
+          schema: { type: string, format: uuid }
       responses:
         "200":
           description: Personal Google settings and private approval history
@@ -4152,6 +4161,7 @@ components:
       type: object
       required: [configured, connected, accountEmail, emailEnabled, calendarEnabled, calendarId, timeZone, canApprove, mailPermission, mailSendPermission, calendarPermission, proposals]
       properties:
+        nextCursor: { type: string }
         configured: { type: boolean }
         retentionDays: { type: integer }
         connected: { type: boolean }

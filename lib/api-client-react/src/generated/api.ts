@@ -89,6 +89,7 @@ import type {
   GetLastAiRunParams,
   GetLocalReputationParams,
   GetMarketingReportParams,
+  GetNexusGoogleParams,
   GetPaidPerformanceParams,
   GlobalCompetitor,
   GlobalCompetitorInput,
@@ -304,17 +305,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getProposeNexusWorkflowMutationOptions(options));
     }
 
-export const getGetNexusGoogleUrl = () => {
+export const getGetNexusGoogleUrl = (params?: GetNexusGoogleParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/nexus/google`
+  return stringifiedParams.length > 0 ? `/api/nexus/google?${stringifiedParams}` : `/api/nexus/google`
 }
 
-export const getNexusGoogle = async ( options?: RequestInit): Promise<NexusGoogleStatus> => {
+export const getNexusGoogle = async (params?: GetNexusGoogleParams, options?: RequestInit): Promise<NexusGoogleStatus> => {
 
-  return customFetch<NexusGoogleStatus>(getGetNexusGoogleUrl(),
+  return customFetch<NexusGoogleStatus>(getGetNexusGoogleUrl(params),
   {
     ...options,
     method: 'GET'
@@ -327,23 +335,23 @@ export const getNexusGoogle = async ( options?: RequestInit): Promise<NexusGoogl
 
 
 
-export const getGetNexusGoogleQueryKey = () => {
+export const getGetNexusGoogleQueryKey = (params?: GetNexusGoogleParams,) => {
     return [
-    `/api/nexus/google`
+    `/api/nexus/google`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetNexusGoogleQueryOptions = <TData = Awaited<ReturnType<typeof getNexusGoogle>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusGoogle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetNexusGoogleQueryOptions = <TData = Awaited<ReturnType<typeof getNexusGoogle>>, TError = ErrorType<unknown>>(params?: GetNexusGoogleParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusGoogle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetNexusGoogleQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetNexusGoogleQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusGoogle>>> = ({ signal }) => getNexusGoogle({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNexusGoogle>>> = ({ signal }) => getNexusGoogle(params, { signal, ...requestOptions });
 
 
 
@@ -358,11 +366,11 @@ export type GetNexusGoogleQueryError = ErrorType<unknown>
 
 
 export function useGetNexusGoogle<TData = Awaited<ReturnType<typeof getNexusGoogle>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusGoogle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetNexusGoogleParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNexusGoogle>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetNexusGoogleQueryOptions(options)
+  const queryOptions = getGetNexusGoogleQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

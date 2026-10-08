@@ -8,6 +8,7 @@
 import type { NexusGoogleProposal } from './nexusGoogleProposal';
 
 export interface NexusGoogleStatus {
+  nextCursor?: string;
   configured: boolean;
   retentionDays?: number;
   connected: boolean;
