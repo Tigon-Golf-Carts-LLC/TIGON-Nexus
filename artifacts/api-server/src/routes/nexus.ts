@@ -42,8 +42,10 @@ router.get("/nexus/openclaw-status", async (req, res) => {
     const parsed = new URL(origin);
     if (!["https:", "http:"].includes(parsed.protocol) || parsed.origin !== origin) return res.status(400).json({ error: "Invalid console origin." });
   } catch { return res.status(400).json({ error: "Invalid console origin." }); }
-  await startOpenclaw(origin);
-  return res.json({ ready: await openclawReady(), adminRequired: false, setupRequired: !openclawInstalled() });
+  try {
+    await startOpenclaw(origin);
+    return res.json({ ready: await openclawReady(), adminRequired: false, setupRequired: !openclawInstalled() });
+  } catch (e) { return errorResponse(req, res, e); }
 });
 router.get("/nexus/openclaw-authorize", requireAdmin, (req, res) => res.json({ identity: String(req.userId) }));
 router.use("/nexus/openclaw", requireAdmin, (req, res, next) => {
@@ -58,12 +60,11 @@ router.get("/nexus/speech-model", (_req, res) => {
   if (!speechAvailable()) return res.status(503).json({ error: localSetupStatus().error ?? "Local speech models are still preparing." });
   return res.sendFile(join(voiceDir, "model.tar.gz"), { dotfiles: "allow" });
 });
-router.post("/nexus/voices/retry", requireAdmin, (_req, res) => {
-  if (!initializeSpeech()) {
-    res.status(409).json({ error: "Local voice setup is already running." });
-    return;
-  }
-  res.status(202).json(localSetupStatus());
+router.post("/nexus/voices/retry", requireAdmin, (req, res) => {
+  try {
+    if (!initializeSpeech()) return res.status(409).json({ error: "Local voice setup is already running." });
+    return res.status(202).json(localSetupStatus());
+  } catch (e) { return errorResponse(req, res, e); }
 });
 router.get("/nexus/voices", async (req, res) => {
   const setup = () => ({ localSetup: localSetupStatus(), canRetryLocalSetup: req.userRole === "admin" });
