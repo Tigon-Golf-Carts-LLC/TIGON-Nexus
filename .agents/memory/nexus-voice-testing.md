@@ -25,3 +25,15 @@ authentication cleanup failure, despite individually driven scenarios passing.
 
 **How to apply:** Do not treat syntax checking or manual scenario evidence as
 proof the exported runner passes; retain its actual returned report separately.
+
+Keep the recognition model URL stable and verify the full download, not only
+its availability check.
+
+**Why:** The published server reported an available archive while the large
+body transfer aborted and Vosk reported HTTP 500. Vosk also derives its
+persistent extracted-model path from the supplied URL, so a new blob URL
+per load can accumulate redundant model caches.
+
+**How to apply:** Use bounded range downloads behind the stable model URL.
+Verify a cold-cache worker reaches recognition readiness with real model
+bytes; a successful HEAD request or a cached-model run cannot prove that.

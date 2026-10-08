@@ -6,6 +6,7 @@ import { Link, useLocation } from "wouter";
 import { useVoicePrefs } from "@/lib/voicePrefs";
 import { speechBlobUrl, speechProblem, synthesize, useNexusVoices, usePaidConfirm } from "@/lib/nexusSpeech";
 import PaidVoiceConfirm from "@/components/nexus/PaidVoiceConfirm";
+import { prepareRecognitionDownload } from "@/lib/recognitionDownload";
 import { voiceModelError } from "@/lib/voiceModelError";
 
 type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "error";
@@ -142,6 +143,7 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
       const url = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/nexus/speech-model`;
       const check = await fetch(url, { method: "HEAD", credentials: "include", signal: AbortSignal.timeout(10000) });
       if (!check.ok) throw new Error(`Local speech model unavailable (${check.status}). Try again shortly.`);
+      await prepareRecognitionDownload();
       if (!live()) return;
       model = new Model(url, -1);
       await new Promise<void>((resolve, reject) => {
