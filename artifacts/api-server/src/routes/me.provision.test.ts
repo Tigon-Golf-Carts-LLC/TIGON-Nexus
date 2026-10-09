@@ -28,6 +28,9 @@ const mocks = vi.hoisted(() => ({
   insertReturning: vi.fn(),
   updateReturning: vi.fn(),
   audit: vi.fn(),
+  auditRows: [] as Record<string, unknown>[],
+  transaction: vi.fn(),
+  commit: vi.fn(),
 }));
 
 vi.mock("@clerk/express", () => ({
@@ -40,8 +43,10 @@ vi.mock("@workspace/db", () => ({
     select: mocks.select,
     insert: mocks.insert,
     update: mocks.update,
+    transaction: mocks.transaction,
   },
   usersTable: { id: "id", clerkId: "clerkId", email: "email" },
+  auditLogsTable: { name: "audit_logs" },
 }));
 vi.mock("drizzle-orm", () => ({
   eq: (column: keyof UserRow, value: unknown) => ({ column, value }),
@@ -145,6 +150,39 @@ beforeEach(() => {
     },
   }));
   mocks.audit.mockResolvedValue(undefined);
+  mocks.auditRows = [];
+  mocks.transaction.mockImplementation(async (callback) => {
+    const before = structuredClone(mocks.rows);
+    const auditsBefore = structuredClone(mocks.auditRows);
+    try {
+      const result = await callback({
+        select: () => ({
+          from: () => ({
+            where: (where: Predicate) => ({
+              for: async (mode: string) => {
+                expect(mode).toBe("update");
+                return mocks.rows.filter((user) => user[where.column] === where.value);
+              },
+            }),
+          }),
+        }),
+        update: mocks.update,
+        insert: (table: { name: string }) => {
+          expect(table.name).toBe("audit_logs");
+          return { values: async (entry: Record<string, unknown>) => {
+            await mocks.audit(entry);
+            mocks.auditRows.push(entry);
+          } };
+        },
+      });
+      await mocks.commit();
+      return result;
+    } catch (error) {
+      mocks.rows = before;
+      mocks.auditRows = auditsBefore;
+      throw error;
+    }
+  });
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -153,7 +191,7 @@ async function provision(body: object = {}) {
   const response = await fetch(`${baseUrl}/me/provision`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, body: await response.json() as Record<string, unknown> };
 }
 
 // Preserve the profile-validation coverage merged alongside the identity tests.
@@ -367,7 +405,7 @@ describe("POST /me/provision — verified email relink", () => {
     expect(mocks.rows.find((user) => user.id === 11)).toMatchObject({ clerkId: "user_operator", email: adminEmail });
     expect(mocks.audit).toHaveBeenCalledExactlyOnceWith({
       actorUserId: 10, actorEmail: email, action: "user.clerk_id_relinked",
-      entityType: "user", entityId: 10,
+      entityType: "user", entityId: "10",
       summary: `Re-linked account for ${email} to a new sign-in identity (previous id was stale).`,
       metadata: { previousClerkId: "old_clerk_identity", newClerkId: clerkId },
     });
@@ -614,7 +652,7 @@ describe("POST /me/provision — write failure recovery", () => {
       expect(mocks.rows).toHaveLength(before.length);
       expect(mocks.rows[0]).toEqual(before[0]);
       expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-        actorUserId: 10, entityId: 10, action: "user.clerk_id_relinked",
+        actorUserId: 10, entityId: "10", action: "user.clerk_id_relinked",
         metadata: { previousClerkId: "old_clerk_identity", newClerkId: clerkId },
       }));
 
@@ -625,35 +663,39 @@ describe("POST /me/provision — write failure recovery", () => {
     },
   );
 
-  it.each([false, true])(
-    "recovers a persisted relink after the audit helper rejects with allowlisted=%s",
-    async (allowlisted) => {
+  it.each([false, true].flatMap((allowlisted) =>
+    ["audit insert", "commit"].map((stage) => ({ allowlisted, stage })),
+  ))(
+    "rolls back a failed $stage and retries with a durable audit, allowlisted=$allowlisted",
+    async ({ allowlisted, stage }) => {
       if (allowlisted) vi.stubEnv("ADMIN_EMAILS", email);
       mocks.rows.push(row({ clerkId: "old_clerk_identity" }));
       const before = structuredClone(mocks.rows);
-      // Inject a rejection at the route boundary. The real best-effort helper
-      // normally swallows DB failures; this tests an escaping helper error,
-      // not transactional rollback or guaranteed audit delivery.
-      mocks.audit.mockRejectedValueOnce(new Error("Audit failed: private DB details"));
+      (stage === "audit insert" ? mocks.audit : mocks.commit)
+        .mockRejectedValueOnce(new Error("Storage failed: private DB details"));
 
       expect(await provision(forgedBody)).toEqual(failure);
-      expect(mocks.rows).toEqual([
-        before[0], { ...before[1], clerkId, role: allowlisted ? "admin" : "viewer" },
-      ]);
+      expect(mocks.rows).toEqual(before);
+      expect(mocks.auditRows).toEqual([]);
       expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-        actorUserId: 10, entityId: 10, action: "user.clerk_id_relinked",
+        actorUserId: 10, entityId: "10", action: "user.clerk_id_relinked",
         metadata: { previousClerkId: "old_clerk_identity", newClerkId: clerkId },
       }));
 
       const retry = await provision(forgedBody);
       expect(retry.status).toBe(200);
+      expect(retry.body.role).toBe(allowlisted ? "admin" : "viewer");
       expectPersistedUser(retry, 10);
       expect(mocks.rows).toHaveLength(before.length);
+      expect(mocks.auditRows).toEqual([expect.objectContaining({
+        actorUserId: 10, actorEmail: email, entityId: "10",
+        action: "user.clerk_id_relinked",
+        metadata: { previousClerkId: "old_clerk_identity", newClerkId: clerkId },
+      })]);
       expect(await provision(forgedBody)).toEqual(retry);
-      // Retry finds the already-committed Clerk-linked row, without another
-      // relink, promotion, insertion, or attempt to replay the missing audit.
-      expect(mocks.updateReturning).toHaveBeenCalledTimes(1);
-      expect(mocks.audit).toHaveBeenCalledTimes(1);
+      expect(mocks.auditRows).toHaveLength(1);
+      expect(mocks.updateReturning).toHaveBeenCalledTimes(2);
+      expect(mocks.audit).toHaveBeenCalledTimes(2);
       expect(mocks.insert).not.toHaveBeenCalled();
     },
   );

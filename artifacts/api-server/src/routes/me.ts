@@ -1,10 +1,9 @@
 import { Router } from "express";
 import { getAuth, clerkClient } from "@clerk/express";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, auditLogsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/requireAuth";
-import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
 
@@ -149,27 +148,39 @@ router.post("/me/provision", async (req, res) => {
       where: eq(usersTable.email, email),
     });
     if (byEmail) {
-      const [relinked] = await db
-        .update(usersTable)
-        .set({
-          clerkId: clerkUserId,
-          ...(adminEmails.has(email) && byEmail.role !== "admin"
-            ? { role: "admin" as const }
-            : {}),
-        })
-        .where(eq(usersTable.id, byEmail.id))
-        .returning();
+      const relinked = await db.transaction(async (tx) => {
+        // Read under a row lock so concurrent relinks record the actual prior
+        // identity, not the potentially stale email lookup above.
+        const [current] = await tx.select().from(usersTable)
+          .where(eq(usersTable.id, byEmail.id)).for("update");
+        if (!current || current.email !== email) {
+          throw new Error("Account changed during relink; retry provisioning");
+        }
+        if (current.clerkId === clerkUserId) return current;
 
-      // Re-linking changes which authenticated principal owns this account —
-      // record it so identity changes are auditable.
-      await writeAuditLog({
-        actorUserId: relinked.id,
-        actorEmail: relinked.email,
-        action: "user.clerk_id_relinked",
-        entityType: "user",
-        entityId: relinked.id,
-        summary: `Re-linked account for ${relinked.email} to a new sign-in identity (previous id was stale).`,
-        metadata: { previousClerkId: byEmail.clerkId, newClerkId: clerkUserId },
+        const [updated] = await tx
+          .update(usersTable)
+          .set({
+            clerkId: clerkUserId,
+            ...(adminEmails.has(email) && current.role !== "admin"
+              ? { role: "admin" as const }
+              : {}),
+          })
+          .where(eq(usersTable.id, current.id))
+          .returning();
+
+        // Unlike ordinary best-effort audit callers, identity ownership must
+        // not commit unless its audit entry commits in the same transaction.
+        await tx.insert(auditLogsTable).values({
+          actorUserId: updated.id,
+          actorEmail: updated.email,
+          action: "user.clerk_id_relinked",
+          entityType: "user",
+          entityId: String(updated.id),
+          summary: `Re-linked account for ${updated.email} to a new sign-in identity (previous id was stale).`,
+          metadata: { previousClerkId: current.clerkId, newClerkId: clerkUserId },
+        });
+        return updated;
       });
 
       res.json({
