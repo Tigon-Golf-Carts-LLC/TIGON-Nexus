@@ -1,91 +1,164 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import type { AddressInfo } from "node:net";
 
+type UserRow = {
+  id: number;
+  clerkId: string;
+  email: string;
+  name: string | null;
+  avatarUrl: string | null;
+  role: "viewer" | "admin";
+  createdAt: Date;
+};
+type Predicate = { column: keyof UserRow; value: unknown };
+type Email = { id: string; emailAddress: string; verification?: { status: string } };
+
 const mocks = vi.hoisted(() => ({
-  userId: "clerk-real" as string | null,
+  rows: [] as UserRow[],
+  getAuth: vi.fn(),
   getUser: vi.fn(),
   findFirst: vi.fn(),
-  insert: vi.fn(),
-  values: vi.fn(),
   select: vi.fn(),
+  insert: vi.fn(),
   update: vi.fn(),
+  values: vi.fn(),
+  set: vi.fn(),
+  updateWhere: vi.fn(),
+  audit: vi.fn(),
 }));
 
 vi.mock("@clerk/express", () => ({
-  getAuth: () => ({ userId: mocks.userId }),
+  getAuth: mocks.getAuth,
   clerkClient: { users: { getUser: mocks.getUser } },
 }));
 vi.mock("@workspace/db", () => ({
   db: {
     query: { usersTable: { findFirst: mocks.findFirst } },
-    insert: mocks.insert,
     select: mocks.select,
+    insert: mocks.insert,
     update: mocks.update,
   },
-  usersTable: {},
+  usersTable: { id: "id", clerkId: "clerkId", email: "email" },
 }));
-vi.mock("../lib/auditLog", () => ({ writeAuditLog: vi.fn() }));
+vi.mock("drizzle-orm", () => ({
+  eq: (column: keyof UserRow, value: unknown) => ({ column, value }),
+}));
+vi.mock("../lib/auditLog", () => ({ writeAuditLog: mocks.audit }));
+// POST provisions users before they have a DB row; it deliberately does not
+// use requireAuth. Keep the unrelated GET /me middleware out of this suite.
+vi.mock("../middlewares/requireAuth", () => ({
+  requireAuth: () => { throw new Error("Provision must not require an existing DB user"); },
+}));
 
 import router from "./me";
 
+const clerkId = "user_verified";
+const email = "viewer@tigongolfcarts.com";
+const adminEmail = "operator@tigongolfcarts.com";
+const forgedBody = { email: adminEmail, clerkId: "user_forged", userId: "user_forged", role: "admin" };
+const createdAt = new Date("2026-01-02T00:00:00.000Z");
+
+function row(overrides: Partial<UserRow> = {}): UserRow {
+  return { id: 10, clerkId, email, role: "viewer", name: "Existing Viewer", avatarUrl: null, createdAt, ...overrides };
+}
+
+function identity(address = email, status: string | null = "verified", secondary: Email[] = []) {
+  mocks.getUser.mockResolvedValue({
+    id: clerkId,
+    primaryEmailAddressId: "primary",
+    // Put secondary first so accidentally picking emailAddresses[0] fails.
+    emailAddresses: [...secondary, {
+      id: "primary", emailAddress: address,
+      verification: status === null ? undefined : { status },
+    }],
+    firstName: "Clerk",
+    lastName: "Viewer",
+    imageUrl: "https://example.test/avatar.png",
+  });
+}
+
 let server: ReturnType<express.Express["listen"]>;
-let url: string;
-const clerkUser = (email = "member@tigongolfcarts.com", status = "verified") => ({
-  primaryEmailAddressId: "primary",
-  emailAddresses: [{ id: "primary", emailAddress: email, verification: { status } }],
-  firstName: "Team",
-  lastName: "Member",
-  imageUrl: "https://example.com/clerk.png",
-});
+let baseUrl: string;
 
 beforeAll(async () => {
   const app = express();
   app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as unknown as { log: { error: () => void } }).log = { error: () => {} };
+    next();
+  });
   app.use(router);
-  await new Promise<void>((resolve) => { server = app.listen(0, resolve); });
-  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/me/provision`;
+  await new Promise<void>((resolve, reject) => {
+    server = app.listen(0, "127.0.0.1", (err?: Error) => err ? reject(err) : resolve());
+  });
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
+
 afterAll(async () => {
   await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
 });
+
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.userId = "clerk-real";
-  mocks.getUser.mockResolvedValue(clerkUser());
-  mocks.findFirst.mockResolvedValue(undefined);
-  mocks.select.mockReturnValue({ from: () => ({ limit: async () => [{ id: 1 }] }) });
-  mocks.insert.mockReturnValue({ values: mocks.values });
-  mocks.values.mockImplementation((data) => ({
-    returning: async () => [{ id: 2, ...data, createdAt: new Date("2026-01-01") }],
+  vi.stubEnv("ADMIN_EMAILS", "");
+  // Nonempty DB prevents the intentional first-user admin fallback.
+  mocks.rows = [row({ id: 1, clerkId: "user_other", email: "other@tigongolfcarts.com", role: "admin" })];
+  mocks.getAuth.mockReturnValue({ userId: clerkId });
+  identity();
+  mocks.findFirst.mockImplementation(async ({ where }: { where: Predicate }) =>
+    mocks.rows.find((user) => user[where.column] === where.value));
+  mocks.select.mockImplementation(() => ({
+    from: () => ({ limit: async (count: number) => mocks.rows.slice(0, count) }),
   }));
-  vi.stubEnv("ADMIN_EMAILS", "admin@tigongolfcarts.com");
+  mocks.insert.mockImplementation(() => ({ values: mocks.values }));
+  mocks.values.mockImplementation((values: Omit<UserRow, "id" | "createdAt">) => ({
+    returning: async () => {
+      const inserted = row({ ...values, id: 20 });
+      mocks.rows.push(inserted);
+      return [inserted];
+    },
+  }));
+  mocks.update.mockImplementation(() => ({ set: mocks.set }));
+  mocks.set.mockImplementation((values: Partial<UserRow>) => ({
+    where: (where: Predicate) => {
+      mocks.updateWhere(where);
+      return {
+        returning: async () => {
+          const index = mocks.rows.findIndex((user) => user[where.column] === where.value);
+          if (index < 0) throw new Error("Update targeted no user");
+          mocks.rows[index] = { ...mocks.rows[index], ...values };
+          return [mocks.rows[index]];
+        },
+      };
+    },
+  }));
+  mocks.audit.mockResolvedValue(undefined);
 });
-afterAll(() => vi.unstubAllEnvs());
 
-function post(body?: unknown) {
-  return fetch(url, {
-    method: "POST",
-    ...(body === undefined ? {} : {
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }),
+afterEach(() => vi.unstubAllEnvs());
+
+async function provision(body: object = {}) {
+  const response = await fetch(`${baseUrl}/me/provision`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
+  return { status: response.status, body: await response.json() };
 }
 
-function expectNoDatabaseAccess() {
-  for (const fn of [mocks.findFirst, mocks.insert, mocks.update, mocks.select]) {
-    expect(fn).not.toHaveBeenCalled();
-  }
-}
-
+// Preserve the profile-validation coverage merged alongside the identity tests.
 describe("POST /me/provision profile validation", () => {
   it.each([
     undefined, [], ["name"], { name: 42 }, { name: null }, { name: {} },
     { name: [] }, { avatarUrl: false }, { avatarUrl: null }, { avatarUrl: {} },
     { avatarUrl: [] },
   ])("rejects an invalid or missing profile: %j", async (body) => {
-    const response = await post(body);
+    const response = await fetch(`${baseUrl}/me/provision`, {
+      method: "POST",
+      ...(body === undefined ? {} : {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    });
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       error: "Expected a profile object with optional string fields: name and avatarUrl.",
@@ -96,50 +169,224 @@ describe("POST /me/provision profile validation", () => {
 
   it.each(['{"name":', "null", '"profile"', "42", "true"])(
     "rejects malformed JSON or a primitive JSON body: %s", async (body) => {
-      const response = await fetch(url, {
+      const response = await fetch(`${baseUrl}/me/provision`, {
         method: "POST", headers: { "content-type": "application/json" }, body,
       });
       expect(response.status).toBe(400);
+      expect(mocks.getUser).not.toHaveBeenCalled();
       expectNoDatabaseAccess();
     },
   );
 
   it("accepts omitted fields and falls back to Clerk profile values", async () => {
-    const response = await post({});
-    expect(response.status).toBe(201);
-    expect(await response.json()).toMatchObject({
-      name: "Team Member", avatarUrl: "https://example.com/clerk.png",
+    const result = await provision({});
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({
+      name: "Clerk Viewer", avatarUrl: "https://example.test/avatar.png",
     });
   });
 
   it("accepts string profile fields but ignores forged identity and role", async () => {
-    const response = await post({
-      name: "Display Name", avatarUrl: "https://example.com/profile.png",
-      clerkId: "forged", email: "admin@tigongolfcarts.com", role: "admin",
+    vi.stubEnv("ADMIN_EMAILS", adminEmail);
+    const result = await provision({
+      ...forgedBody, name: "Display Name", avatarUrl: "https://example.test/profile.png",
     });
-    expect(response.status).toBe(201);
-    expect(mocks.getUser).toHaveBeenCalledWith("clerk-real");
-    expect(mocks.values).toHaveBeenCalledWith({
-      clerkId: "clerk-real", email: "member@tigongolfcarts.com", role: "viewer",
-      name: "Display Name", avatarUrl: "https://example.com/profile.png",
+    expect(result.status).toBe(201);
+    expect(mocks.getUser).toHaveBeenCalledExactlyOnceWith(clerkId);
+    expect(mocks.values).toHaveBeenCalledExactlyOnceWith({
+      clerkId, email, role: "viewer",
+      name: "Display Name", avatarUrl: "https://example.test/profile.png",
     });
   });
 
   it("requires authentication even when the body is missing", async () => {
-    mocks.userId = null;
-    expect((await post()).status).toBe(401);
+    mocks.getAuth.mockReturnValue({ userId: null });
+    const response = await fetch(`${baseUrl}/me/provision`, { method: "POST" });
+    expect(response.status).toBe(401);
+    expect(mocks.getUser).not.toHaveBeenCalled();
+    expectNoDatabaseAccess();
+  });
+});
+
+function expectNoDatabaseAccess() {
+  expect(mocks.findFirst).not.toHaveBeenCalled();
+  expect(mocks.select).not.toHaveBeenCalled();
+  expect(mocks.insert).not.toHaveBeenCalled();
+  expect(mocks.update).not.toHaveBeenCalled();
+  expect(mocks.audit).not.toHaveBeenCalled();
+}
+
+describe("POST /me/provision — trusted identity", () => {
+  it("rejects an unauthenticated caller even with forged identity fields", async () => {
+    mocks.getAuth.mockReturnValue({ userId: null });
+    expect(await provision(forgedBody)).toEqual({ status: 401, body: { error: "Unauthorized" } });
     expect(mocks.getUser).not.toHaveBeenCalled();
     expectNoDatabaseAccess();
   });
 
-  it.each([
-    ["outsider@example.com", "verified"],
-    ["member@tigongolfcarts.com", "unverified"],
-    ["member@tigongolfcarts.com.evil.example", "verified"],
-  ])("rejects disallowed Clerk identity %s (%s) despite a forged body", async (email, status) => {
-    mocks.getUser.mockResolvedValue(clerkUser(email, status));
-    const response = await post({ email: "admin@tigongolfcarts.com", role: "admin" });
-    expect(response.status).toBe(403);
+  it("creates a viewer from Clerk, ignoring forged email, user ID and role", async () => {
+    vi.stubEnv("ADMIN_EMAILS", adminEmail);
+    identity("VIEWER@TIGONGOLFCARTS.COM", "verified", [
+      { id: "secondary", emailAddress: adminEmail, verification: { status: "verified" } },
+    ]);
+    const result = await provision(forgedBody);
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ clerkId, email, role: "viewer", name: "Clerk Viewer" });
+    expect(mocks.getUser).toHaveBeenCalledExactlyOnceWith(clerkId);
+    expect(mocks.findFirst.mock.calls).toEqual([
+      [{ where: { column: "clerkId", value: clerkId } }],
+      [{ where: { column: "email", value: email } }],
+    ]);
+    expect(mocks.values).toHaveBeenCalledExactlyOnceWith({
+      clerkId, email, role: "viewer", name: "Clerk Viewer", avatarUrl: "https://example.test/avatar.png",
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it.each(["absent", "unmatched", "empty"])("rejects a %s primary email rather than using body or secondary email", async (kind) => {
+    mocks.getUser.mockResolvedValue({
+      primaryEmailAddressId: kind === "unmatched" ? "missing" : "primary",
+      emailAddresses: kind === "absent" ? [] : [
+        { id: "secondary", emailAddress: adminEmail, verification: { status: "verified" } },
+        { id: "primary", emailAddress: kind === "empty" ? "" : email, verification: { status: "verified" } },
+      ],
+    });
+    expect(await provision(forgedBody)).toEqual({ status: 400, body: { error: "Email is required" } });
     expectNoDatabaseAccess();
+  });
+
+  it.each(["existing", "relink"].flatMap((branch) =>
+    ["unverified", "failed", "missing"].map((status) => ({ branch, status })),
+  ))("denies $status verification before $branch lookup or allowlist promotion", async ({ branch, status }) => {
+    vi.stubEnv("ADMIN_EMAILS", adminEmail);
+    mocks.rows.push(row({ clerkId: branch === "existing" ? clerkId : "old_identity", email: adminEmail }));
+    identity(adminEmail, status === "missing" ? null : status, [
+      { id: "secondary", emailAddress: email, verification: { status: "verified" } },
+    ]);
+    const before = structuredClone(mocks.rows);
+    expect(await provision(forgedBody)).toEqual({
+      status: 403, body: { error: "Please verify your email address before signing in." },
+    });
+    expectNoDatabaseAccess();
+    expect(mocks.rows).toEqual(before);
+  });
+
+  it.each(["outsider@example.com", "viewer@tigongolfcarts.com.evil.test", "viewer@sub.tigongolfcarts.com"])(
+    "denies verified non-corporate address %s even if allowlisted", async (address) => {
+      vi.stubEnv("ADMIN_EMAILS", `${address},${adminEmail}`);
+      identity(address);
+      expect(await provision(forgedBody)).toEqual({
+        status: 403, body: { error: "Access restricted to Tigon Golf Carts team members." },
+      });
+      expectNoDatabaseAccess();
+    },
+  );
+
+  it("fails closed when Clerk lookup fails", async () => {
+    mocks.getUser.mockRejectedValue(new Error("Clerk unavailable"));
+    expect(await provision(forgedBody)).toEqual({ status: 500, body: { error: "Internal server error" } });
+    expectNoDatabaseAccess();
+  });
+});
+
+describe("POST /me/provision — existing Clerk-linked account", () => {
+  it("keeps a viewer unchanged despite forged allowlisted email and admin role", async () => {
+    vi.stubEnv("ADMIN_EMAILS", adminEmail);
+    mocks.rows.push(row());
+    const result = await provision(forgedBody);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ id: 10, email, clerkId, role: "viewer" });
+    expect(mocks.findFirst).toHaveBeenCalledTimes(1);
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.select).not.toHaveBeenCalled();
+  });
+
+  it("syncs a stale allowlisted DB email without granting admin", async () => {
+    vi.stubEnv("ADMIN_EMAILS", adminEmail);
+    mocks.rows.push(row({ email: adminEmail }));
+    const result = await provision(forgedBody);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ email, role: "viewer" });
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({ email });
+    expect(mocks.updateWhere).toHaveBeenCalledExactlyOnceWith({ column: "id", value: 10 });
+    expect(mocks.rows.find((user) => user.id === 10)).toMatchObject({ email, role: "viewer" });
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("upgrades using the current verified Clerk email and normalizes ADMIN_EMAILS", async () => {
+    vi.stubEnv("ADMIN_EMAILS", ` , unused@example.test,  ${adminEmail.toUpperCase()} , `);
+    mocks.rows.push(row());
+    identity(adminEmail.toUpperCase());
+    const result = await provision({ email, role: "viewer" });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ email: adminEmail, role: "admin" });
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({ email: adminEmail, role: "admin" });
+    expect(mocks.updateWhere).toHaveBeenCalledExactlyOnceWith({ column: "id", value: 10 });
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("never downgrades an existing admin removed from the allowlist, even during email sync", async () => {
+    mocks.rows.push(row({ role: "admin", email: "old@tigongolfcarts.com" }));
+    const result = await provision({ role: "viewer" });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ email, role: "admin" });
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({ email });
+  });
+});
+
+describe("POST /me/provision — verified email relink", () => {
+  it.each([
+    { original: "viewer", allowlisted: false, expected: "viewer" },
+    { original: "viewer", allowlisted: true, expected: "admin" },
+    { original: "admin", allowlisted: false, expected: "admin" },
+  ] as const)("relinks $original with allowlisted=$allowlisted as $expected and records the identity change", async ({ original, allowlisted, expected }) => {
+    vi.stubEnv("ADMIN_EMAILS", allowlisted ? ` , ${email.toUpperCase()} , ` : adminEmail);
+    mocks.rows.push(row({ clerkId: "old_clerk_identity", role: original }));
+    // A forged body address must not claim this separate account.
+    mocks.rows.push(row({ id: 11, clerkId: "user_operator", email: adminEmail, role: "admin" }));
+    const result = await provision(forgedBody);
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({ id: 10, clerkId, email, role: expected, createdAt: createdAt.toISOString() });
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith({
+      clerkId, ...(allowlisted ? { role: "admin" } : {}),
+    });
+    expect(mocks.updateWhere).toHaveBeenCalledExactlyOnceWith({ column: "id", value: 10 });
+    expect(mocks.rows.find((user) => user.id === 11)).toMatchObject({ clerkId: "user_operator", email: adminEmail });
+    expect(mocks.audit).toHaveBeenCalledExactlyOnceWith({
+      actorUserId: 10, actorEmail: email, action: "user.clerk_id_relinked",
+      entityType: "user", entityId: 10,
+      summary: `Re-linked account for ${email} to a new sign-in identity (previous id was stale).`,
+      metadata: { previousClerkId: "old_clerk_identity", newClerkId: clerkId },
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.select).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /me/provision — initial roles", () => {
+  it("creates an allowlisted admin even when another user already exists", async () => {
+    vi.stubEnv("ADMIN_EMAILS", ` , ${email.toUpperCase()} , `);
+    const result = await provision({ role: "viewer" });
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ email, clerkId, role: "admin" });
+    expect(mocks.values).toHaveBeenCalledWith(expect.objectContaining({ role: "admin" }));
+  });
+
+  it("retains the first-user admin fallback only for an empty database", async () => {
+    mocks.rows = [];
+    const result = await provision();
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ email, role: "admin" });
+    expect(mocks.values).toHaveBeenCalledWith(expect.objectContaining({ role: "admin" }));
+  });
+
+  it("does not treat an allowlist substring as an exact match", async () => {
+    vi.stubEnv("ADMIN_EMAILS", `prefix-${email},${email}.evil.test`);
+    const result = await provision(forgedBody);
+    expect(result.status).toBe(201);
+    expect(result.body).toMatchObject({ email, role: "viewer" });
+    expect(mocks.values).toHaveBeenCalledWith(expect.objectContaining({ email, role: "viewer" }));
   });
 });
