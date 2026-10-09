@@ -117,6 +117,13 @@ beforeEach(() => {
   mocks.values.mockImplementation((values: Omit<UserRow, "id" | "createdAt">) => ({
     returning: async () => {
       await mocks.insertReturning();
+      // Model the real unique constraints at commit time, not lookup time.
+      // No await between checking and writing: concurrent inserts cannot both win.
+      const conflict = mocks.rows.find((user) =>
+        user.clerkId === values.clerkId || user.email === values.email);
+      if (conflict) {
+        throw Object.assign(new Error("Duplicate user: private DB details"), { code: "23505" });
+      }
       const inserted = row({ ...values, id: 20 });
       mocks.rows.push(inserted);
       return [inserted];
@@ -395,16 +402,132 @@ describe("POST /me/provision — initial roles", () => {
   });
 });
 
-describe("POST /me/provision — write failure recovery", () => {
-  const failure = { status: 500, body: { error: "Internal server error" } };
-
-  function expectPersistedUser(result: Awaited<ReturnType<typeof provision>>, id: number) {
+function expectPersistedUser(result: Awaited<ReturnType<typeof provision>>, id: number) {
     const persisted = mocks.rows.find((user) => user.id === id)!;
     expect(persisted).toBeDefined();
     expect(result.body).toEqual({ ...persisted, createdAt: persisted.createdAt.toISOString() });
     expect(mocks.rows.filter((user) => user.clerkId === clerkId)).toHaveLength(1);
     expect(mocks.rows.filter((user) => user.email === persisted.email)).toHaveLength(1);
-  }
+}
+
+// Explicit write gates prove both HTTP requests have completed their lookups
+// against the pre-write state. No sleeps or assumptions about fetch ordering.
+function overlappingWrites() {
+  const deferred = () => {
+    let resolve!: () => void;
+    const promise = new Promise<void>((done) => { resolve = done; });
+    return { promise, resolve };
+  };
+  const arrived = deferred();
+  const gates = [deferred(), deferred()];
+  let count = 0;
+  return {
+    arrived: arrived.promise,
+    wait: () => {
+      const gate = gates[count++];
+      if (!gate) throw new Error("Unexpected extra concurrent write");
+      if (count === 2) arrived.resolve();
+      return gate.promise;
+    },
+    release: (index: number) => gates[index].resolve(),
+    releaseAll: () => gates.forEach((gate) => gate.resolve()),
+  };
+}
+
+describe("POST /me/provision — overlapping requests", () => {
+  it.each(["viewer", "allowlisted admin", "first-user admin"])(
+    "persists one %s when both requests pass lookups, then safely retries the unique-conflict loser",
+    async (kind) => {
+      if (kind === "first-user admin") mocks.rows = [];
+      if (kind === "allowlisted admin") vi.stubEnv("ADMIN_EMAILS", email);
+      const before = structuredClone(mocks.rows);
+      const writes = overlappingWrites();
+      mocks.insertReturning.mockImplementation(writes.wait);
+      const requests = [provision(forgedBody), provision(forgedBody)];
+      try {
+        await writes.arrived;
+        expect(mocks.rows).toEqual(before);
+        expect(mocks.findFirst.mock.calls).toHaveLength(4);
+        for (const column of ["clerkId", "email"]) {
+          expect(mocks.findFirst.mock.calls.filter(([query]) => query.where.column === column)).toHaveLength(2);
+        }
+        expect(mocks.values).toHaveBeenCalledTimes(2);
+
+        writes.release(0);
+        const winner = await Promise.race(requests);
+        expect(winner.status).toBe(201);
+        expect(winner.body.role).toBe(kind === "viewer" ? "viewer" : "admin");
+        expectPersistedUser(winner, 20);
+        writes.release(1);
+        const results = await Promise.all(requests);
+        expect(results.filter((result) => result.status === 201)).toHaveLength(1);
+        expect(results.find((result) => result.status !== 201)).toEqual({
+          status: 500, body: { error: "Internal server error" },
+        });
+        expect(mocks.rows).toHaveLength(before.length + 1);
+        expect(mocks.rows.slice(0, before.length)).toEqual(before);
+
+        const retry = await provision(forgedBody);
+        expect(retry).toEqual({ status: 200, body: winner.body });
+        expectPersistedUser(retry, 20);
+        expect(await provision(forgedBody)).toEqual(retry);
+        expect(mocks.insertReturning).toHaveBeenCalledTimes(2);
+        expect(mocks.update).not.toHaveBeenCalled();
+        expect(mocks.audit).not.toHaveBeenCalled();
+      } finally {
+        writes.releaseAll();
+        await Promise.allSettled(requests);
+      }
+    },
+  );
+
+  it.each([
+    { original: "viewer", allowlisted: false, expected: "viewer" },
+    { original: "viewer", allowlisted: true, expected: "admin" },
+    { original: "admin", allowlisted: false, expected: "admin" },
+  ] as const)(
+    "simultaneously relinks $original with allowlisted=$allowlisted without duplicating or downgrading the account",
+    async ({ original, allowlisted, expected }) => {
+      vi.stubEnv("ADMIN_EMAILS", allowlisted ? email : adminEmail);
+      mocks.rows.push(row({ clerkId: "old_clerk_identity", role: original }));
+      const before = structuredClone(mocks.rows);
+      const writes = overlappingWrites();
+      mocks.updateReturning.mockImplementation(writes.wait);
+      const requests = [provision(forgedBody), provision(forgedBody)];
+      try {
+        await writes.arrived;
+        expect(mocks.rows).toEqual(before);
+        expect(mocks.findFirst).toHaveBeenCalledTimes(4);
+        expect(mocks.updateWhere.mock.calls).toEqual([
+          [{ column: "id", value: 10 }], [{ column: "id", value: 10 }],
+        ]);
+        writes.release(0);
+        const first = await Promise.race(requests);
+        expect(first.status).toBe(200);
+        expect(first.body).toMatchObject({ id: 10, clerkId, email, role: expected });
+        expectPersistedUser(first, 10);
+        writes.release(1);
+        for (const result of await Promise.all(requests)) {
+          expect(result).toEqual(first);
+          expectPersistedUser(result, 10);
+        }
+        expect(mocks.rows).toEqual([before[0], { ...before[1], clerkId, role: expected }]);
+        expect(mocks.audit).toHaveBeenCalledTimes(2);
+        expect(await provision(forgedBody)).toEqual(first);
+        expect(mocks.updateReturning).toHaveBeenCalledTimes(2);
+        expect(mocks.audit).toHaveBeenCalledTimes(2);
+        expect(mocks.insert).not.toHaveBeenCalled();
+        expect(mocks.select).not.toHaveBeenCalled();
+      } finally {
+        writes.releaseAll();
+        await Promise.allSettled(requests);
+      }
+    },
+  );
+});
+
+describe("POST /me/provision — write failure recovery", () => {
+  const failure = { status: 500, body: { error: "Internal server error" } };
 
   it.each(["viewer", "allowlisted admin", "first-user admin"])(
     "retries a failed %s insertion without returning an unpersisted account",
