@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   values: vi.fn(),
   set: vi.fn(),
   updateWhere: vi.fn(),
+  insertReturning: vi.fn(),
+  updateReturning: vi.fn(),
   audit: vi.fn(),
 }));
 
@@ -114,6 +116,7 @@ beforeEach(() => {
   mocks.insert.mockImplementation(() => ({ values: mocks.values }));
   mocks.values.mockImplementation((values: Omit<UserRow, "id" | "createdAt">) => ({
     returning: async () => {
+      await mocks.insertReturning();
       const inserted = row({ ...values, id: 20 });
       mocks.rows.push(inserted);
       return [inserted];
@@ -125,6 +128,7 @@ beforeEach(() => {
       mocks.updateWhere(where);
       return {
         returning: async () => {
+          await mocks.updateReturning();
           const index = mocks.rows.findIndex((user) => user[where.column] === where.value);
           if (index < 0) throw new Error("Update targeted no user");
           mocks.rows[index] = { ...mocks.rows[index], ...values };
@@ -389,4 +393,145 @@ describe("POST /me/provision — initial roles", () => {
     expect(result.body).toMatchObject({ email, role: "viewer" });
     expect(mocks.values).toHaveBeenCalledWith(expect.objectContaining({ email, role: "viewer" }));
   });
+});
+
+describe("POST /me/provision — write failure recovery", () => {
+  const failure = { status: 500, body: { error: "Internal server error" } };
+
+  function expectPersistedUser(result: Awaited<ReturnType<typeof provision>>, id: number) {
+    const persisted = mocks.rows.find((user) => user.id === id)!;
+    expect(persisted).toBeDefined();
+    expect(result.body).toEqual({ ...persisted, createdAt: persisted.createdAt.toISOString() });
+    expect(mocks.rows.filter((user) => user.clerkId === clerkId)).toHaveLength(1);
+    expect(mocks.rows.filter((user) => user.email === persisted.email)).toHaveLength(1);
+  }
+
+  it.each(["viewer", "allowlisted admin", "first-user admin"])(
+    "retries a failed %s insertion without returning an unpersisted account",
+    async (kind) => {
+      if (kind === "first-user admin") mocks.rows = [];
+      if (kind === "allowlisted admin") vi.stubEnv("ADMIN_EMAILS", email);
+      const before = structuredClone(mocks.rows);
+      mocks.insertReturning.mockRejectedValueOnce(new Error("Insert failed: private DB details"));
+
+      expect(await provision(forgedBody)).toEqual(failure);
+      expect(mocks.rows).toEqual(before);
+      expect(mocks.insertReturning).toHaveBeenCalledTimes(1);
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(mocks.audit).not.toHaveBeenCalled();
+
+      const retry = await provision(forgedBody);
+      expect(retry.status).toBe(201);
+      expect(retry.body.role).toBe(kind === "viewer" ? "viewer" : "admin");
+      expectPersistedUser(retry, 20);
+      expect(mocks.rows).toHaveLength(before.length + 1);
+      expect(mocks.rows.slice(0, before.length)).toEqual(before);
+
+      const repeated = await provision(forgedBody);
+      expect(repeated.status).toBe(200);
+      expect(repeated.body).toEqual(retry.body);
+      expectPersistedUser(repeated, 20);
+      expect(mocks.insertReturning).toHaveBeenCalledTimes(2);
+      expect(mocks.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["email sync", "role upgrade", "email sync and role upgrade"])(
+    "retries a failed existing-row %s using persisted state",
+    async (kind) => {
+      const promotes = kind !== "email sync";
+      if (promotes) vi.stubEnv("ADMIN_EMAILS", email);
+      mocks.rows.push(row({
+        email: kind === "role upgrade" ? email : "stale@tigongolfcarts.com",
+      }));
+      const before = structuredClone(mocks.rows);
+      mocks.updateReturning.mockRejectedValueOnce(new Error("Update failed: private DB details"));
+
+      expect(await provision(forgedBody)).toEqual(failure);
+      expect(mocks.rows).toEqual(before);
+      expect(mocks.set).toHaveBeenCalledExactlyOnceWith({
+        email, ...(promotes ? { role: "admin" } : {}),
+      });
+      expect(mocks.updateWhere).toHaveBeenCalledExactlyOnceWith({ column: "id", value: 10 });
+
+      const retry = await provision(forgedBody);
+      expect(retry.status).toBe(200);
+      expect(retry.body).toMatchObject({ email, role: promotes ? "admin" : "viewer" });
+      expectPersistedUser(retry, 10);
+      expect(mocks.rows).toHaveLength(before.length);
+      expect(mocks.rows[0]).toEqual(before[0]);
+
+      expect(await provision(forgedBody)).toEqual(retry);
+      expect(mocks.updateReturning).toHaveBeenCalledTimes(2);
+      expect(mocks.insert).not.toHaveBeenCalled();
+      expect(mocks.audit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    "retries a failed email relink with allowlisted=%s without creating another account",
+    async (allowlisted) => {
+      if (allowlisted) vi.stubEnv("ADMIN_EMAILS", email);
+      mocks.rows.push(row({ clerkId: "old_clerk_identity" }));
+      const before = structuredClone(mocks.rows);
+      mocks.updateReturning.mockRejectedValueOnce(new Error("Relink failed: private DB details"));
+
+      expect(await provision(forgedBody)).toEqual(failure);
+      expect(mocks.rows).toEqual(before);
+      expect(mocks.audit).not.toHaveBeenCalled();
+      expect(mocks.set).toHaveBeenCalledExactlyOnceWith({
+        clerkId, ...(allowlisted ? { role: "admin" } : {}),
+      });
+      expect(mocks.updateWhere).toHaveBeenCalledExactlyOnceWith({ column: "id", value: 10 });
+
+      const retry = await provision(forgedBody);
+      expect(retry.status).toBe(200);
+      expect(retry.body.role).toBe(allowlisted ? "admin" : "viewer");
+      expectPersistedUser(retry, 10);
+      expect(mocks.rows).toHaveLength(before.length);
+      expect(mocks.rows[0]).toEqual(before[0]);
+      expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        actorUserId: 10, entityId: 10, action: "user.clerk_id_relinked",
+        metadata: { previousClerkId: "old_clerk_identity", newClerkId: clerkId },
+      }));
+
+      expect(await provision(forgedBody)).toEqual(retry);
+      expect(mocks.updateReturning).toHaveBeenCalledTimes(2);
+      expect(mocks.audit).toHaveBeenCalledTimes(1);
+      expect(mocks.insert).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    "recovers a persisted relink after the audit helper rejects with allowlisted=%s",
+    async (allowlisted) => {
+      if (allowlisted) vi.stubEnv("ADMIN_EMAILS", email);
+      mocks.rows.push(row({ clerkId: "old_clerk_identity" }));
+      const before = structuredClone(mocks.rows);
+      // Inject a rejection at the route boundary. The real best-effort helper
+      // normally swallows DB failures; this tests an escaping helper error,
+      // not transactional rollback or guaranteed audit delivery.
+      mocks.audit.mockRejectedValueOnce(new Error("Audit failed: private DB details"));
+
+      expect(await provision(forgedBody)).toEqual(failure);
+      expect(mocks.rows).toEqual([
+        before[0], { ...before[1], clerkId, role: allowlisted ? "admin" : "viewer" },
+      ]);
+      expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        actorUserId: 10, entityId: 10, action: "user.clerk_id_relinked",
+        metadata: { previousClerkId: "old_clerk_identity", newClerkId: clerkId },
+      }));
+
+      const retry = await provision(forgedBody);
+      expect(retry.status).toBe(200);
+      expectPersistedUser(retry, 10);
+      expect(mocks.rows).toHaveLength(before.length);
+      expect(await provision(forgedBody)).toEqual(retry);
+      // Retry finds the already-committed Clerk-linked row, without another
+      // relink, promotion, insertion, or attempt to replay the missing audit.
+      expect(mocks.updateReturning).toHaveBeenCalledTimes(1);
+      expect(mocks.audit).toHaveBeenCalledTimes(1);
+      expect(mocks.insert).not.toHaveBeenCalled();
+    },
+  );
 });
