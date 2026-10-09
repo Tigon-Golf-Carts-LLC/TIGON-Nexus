@@ -6,12 +6,20 @@ import type { Server } from "node:http";
 import type { PoolClient } from "@workspace/db";
 import express from "express";
 
-const state = vi.hoisted(() => ({ schema: `google_test_${Date.now()}` }));
+const state = vi.hoisted(() => ({
+  schema: `google_test_${Date.now()}`,
+  beforeQuery: undefined as undefined | ((sql: string, params?: unknown[]) => Promise<void>),
+}));
 vi.mock("@workspace/db", async original => {
   const actual = await original<typeof import("@workspace/db")>();
   const connect = async () => {
     const client = await actual.pool.connect();
     await client.query(`SET search_path TO "${state.schema}"`);
+    const query = client.query.bind(client);
+    client.query = (async (sql: string, params?: unknown[]) => {
+      await state.beforeQuery?.(sql, params);
+      return query(sql, params);
+    }) as typeof client.query;
     const release = client.release.bind(client);
     client.release = () => release(true);
     return client;
@@ -48,7 +56,7 @@ import chatRouter from "./nexus";
 import { runNexusAgent } from "../lib/nexusAgent";
 import { cleanupGoogleHistory, HISTORY_BATCH_SIZE } from "../lib/nexusGoogleHistory";
 import { withGoogleOwner } from "../lib/nexusGoogleClient";
-import { cleanupChatHistory, withChatOwner } from "../lib/nexusChatRetention";
+import { cleanupChatHistory, createChatHistoryCleanup, withChatOwner, CHAT_BATCH_SIZE } from "../lib/nexusChatRetention";
 
 describe("personal Google ownership and approvals (isolated PostgreSQL, fake Google)", () => {
   let admin: PoolClient;
@@ -75,6 +83,150 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     });
     return { status: response.status, data: await response.json() as any };
   };
+  // Pause one real SQL operation, not a simulated database result. Independent
+  // cleanup instances have separate in-process guards, just like separate servers.
+  const pauseQuery = (matches: (sql: string, params?: unknown[]) => boolean) => {
+    let hit = false;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    state.beforeQuery = async (sql, params) => {
+      if (!hit && matches(sql, params)) { hit = true; await gate; }
+    };
+    return { reached: () => vi.waitFor(() => expect(hit).toBe(true)), release };
+  };
+  const healthRow = async (user = 1) => (await admin.query(`SELECT retention_days,
+    policy_since::text,last_attempt_at::text,last_success_at::text,last_outcome
+    FROM nexus_chat_retention WHERE user_id=$1`, [user])).rows[0];
+  const seedExpiredChats = async () => {
+    await admin.query("INSERT INTO nexus_chat_retention(user_id,retention_days) VALUES(1,7)");
+    await admin.query(`INSERT INTO nexus_conversations
+      SELECT gen_random_uuid(),1,'private','[]',now()-interval '8 days' FROM generate_series(1,$1)`,
+    [CHAT_BATCH_SIZE + 1]);
+    await admin.query(`INSERT INTO nexus_conversations VALUES
+      (gen_random_uuid(),1,'recent','[]',now()),
+      (gen_random_uuid(),2,'other','[]',now()-interval '100 days')`);
+  };
+  it("lets a concurrent worker skip a locked owner without marking uncommitted deletion successful", async () => {
+    await seedExpiredChats();
+    const gate = pauseQuery(sql => sql.includes("SET last_success_at="));
+    const first = createChatHistoryCleanup()();
+    try {
+      await gate.reached();
+      await createChatHistoryCleanup()();
+      expect((await chatRetention()).data.health).toMatchObject({
+        status: "skipped", eligibleCount: CHAT_BATCH_SIZE + 1, lastSuccessAt: null,
+      });
+      gate.release();
+      await first;
+      expect((await chatRetention()).data.health).toMatchObject({ status: "backlog", eligibleCount: 1 });
+      expect((await healthRow()).last_outcome).toBe("success");
+      expect((await admin.query("SELECT user_id,count(*)::int n FROM nexus_conversations GROUP BY user_id ORDER BY user_id")).rows)
+        .toEqual([{ user_id: 1, n: 2 }, { user_id: 2, n: 1 }]);
+    } finally { gate.release(); await first; state.beforeQuery = undefined; }
+  });
+  it("does not let a delayed advisory-lock skip overwrite a newer committed success", async () => {
+    await seedExpiredChats();
+    const gate = pauseQuery((_sql, params) => params?.[1] === "skipped");
+    let skipped!: Promise<void>;
+    try {
+      await withChatOwner(1, async () => {
+        skipped = createChatHistoryCleanup()();
+        await gate.reached();
+      });
+      await createChatHistoryCleanup()();
+      const committed = await healthRow();
+      gate.release();
+      await skipped;
+      expect(await healthRow()).toEqual(committed);
+      expect((await chatRetention()).data.health).toMatchObject({ status: "backlog", eligibleCount: 1 });
+    } finally { gate.release(); await skipped; state.beforeQuery = undefined; }
+  });
+  it("rechecks a skip waiting on the success row lock after commit", async () => {
+    await seedExpiredChats();
+    const gate = pauseQuery(sql => sql === "COMMIT");
+    const first = createChatHistoryCleanup()();
+    let second: Promise<void> | undefined;
+    try {
+      await gate.reached();
+      const paused = state.beforeQuery!;
+      let skipStarted = false;
+      state.beforeQuery = async (sql, params) => {
+        if (params?.[1] === "skipped") skipStarted = true;
+        await paused(sql, params);
+      };
+      second = createChatHistoryCleanup()();
+      await vi.waitFor(() => expect(skipStarted).toBe(true));
+      expect((await chatRetention()).data.health).toMatchObject({
+        status: "pending", eligibleCount: CHAT_BATCH_SIZE + 1, lastSuccessAt: null,
+      });
+      gate.release();
+      await Promise.all([first, second]);
+      expect((await healthRow()).last_outcome).toBe("success");
+      expect((await chatRetention()).data.health).toMatchObject({ status: "backlog", eligibleCount: 1 });
+    } finally { gate.release(); await Promise.all([first, second]); state.beforeQuery = undefined; }
+  });
+  it("continues past a locked owner and shares one deletion budget across owners", async () => {
+    await seedExpiredChats();
+    await admin.query("INSERT INTO nexus_chat_retention(user_id,retention_days) VALUES(2,7)");
+    await admin.query(`INSERT INTO nexus_conversations
+      SELECT gen_random_uuid(),2,'other','[]',now()-interval '8 days' FROM generate_series(1,$1)`,
+    [CHAT_BATCH_SIZE]);
+    await withChatOwner(1, async () => {
+      await createChatHistoryCleanup()();
+      expect((await chatRetention()).data.health).toMatchObject({ status: "skipped", eligibleCount: CHAT_BATCH_SIZE + 1 });
+      expect((await chatRetention(undefined, 2)).data.health).toMatchObject({ status: "backlog", eligibleCount: 1 });
+    });
+    // Give owner 2 priority so the following batch spans both owners.
+    await admin.query("UPDATE nexus_chat_retention SET last_success_at=NULL WHERE user_id=2");
+    await admin.query("UPDATE nexus_chat_retention SET last_success_at=now() WHERE user_id=1");
+    const before = (await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n;
+    await createChatHistoryCleanup()();
+    expect(before - (await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(CHAT_BATCH_SIZE);
+    expect((await chatRetention(undefined, 2)).data.health).toMatchObject({ status: "healthy", eligibleCount: 0 });
+    expect((await chatRetention()).data.health).toMatchObject({ status: "backlog", eligibleCount: 2 });
+  });
+  it.each(["success", "failure", "off", "changed"] as const)(
+    "does not let a delayed failure overwrite newer %s health or policy", async replacement => {
+      await seedExpiredChats();
+      await admin.query(`CREATE FUNCTION fail_chat_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'private row text'; END $$;
+        CREATE TRIGGER fail_chat_cleanup BEFORE DELETE ON nexus_conversations FOR EACH ROW EXECUTE FUNCTION fail_chat_cleanup()`);
+      const gate = pauseQuery((_sql, params) => params?.[1] === "failed");
+      const first = createChatHistoryCleanup()();
+      let triggerExists = true;
+      try {
+        await gate.reached();
+        // DELETE rolled back along with its success marker.
+        expect((await chatRetention()).data.health).toMatchObject({
+          status: "pending", eligibleCount: CHAT_BATCH_SIZE + 1, lastSuccessAt: null,
+        });
+        if (replacement === "failure") {
+          await createChatHistoryCleanup()();
+          expect((await chatRetention()).data.health.status).toBe("failed");
+        } else {
+          await admin.query("DROP TRIGGER fail_chat_cleanup ON nexus_conversations; DROP FUNCTION fail_chat_cleanup()");
+          triggerExists = false;
+          if (replacement === "success") await createChatHistoryCleanup()();
+          else {
+            const days = replacement === "off" ? 0 : 30;
+            const preview = (await chatRetention({ command: "preview", days })).data;
+            expect((await chatRetention({ command: "confirm", token: preview.token, confirmed: true })).status).toBe(200);
+          }
+        }
+        const newer = await healthRow();
+        const other = await chatRetention(undefined, 2);
+        gate.release();
+        await first;
+        expect(await healthRow()).toEqual(newer);
+        expect(await chatRetention(undefined, 2)).toEqual(other);
+        expect((await chatRetention()).data.health.status).toBe(
+          { success: "backlog", failure: "failed", off: "off", changed: "pending" }[replacement]);
+        expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations WHERE user_id=2")).rows[0].n).toBe(1);
+      } finally {
+        gate.release(); await first; state.beforeQuery = undefined;
+        if (triggerExists) await admin.query("DROP TRIGGER fail_chat_cleanup ON nexus_conversations; DROP FUNCTION fail_chat_cleanup()");
+      }
+    });
   it("requires a separate owner-bound preview and confirmation, independent of Google settings", async () => {
     expect((await chatRetention()).data.days).toBe(0);
     await admin.query("INSERT INTO nexus_conversations VALUES(gen_random_uuid(),1,'private','[]',now()-interval '8 days'),(gen_random_uuid(),2,'other','[]',now()-interval '8 days')");
@@ -168,6 +320,7 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     if (admin) { await admin.query(`DROP SCHEMA "${state.schema}" CASCADE`); admin.release(true); }
   });
   beforeEach(async () => {
+    state.beforeQuery = undefined;
     writes = 0; oauthExchanges = 0; uncertain = false; eventEtag = '"v1"'; writeBody = undefined;
     await admin.query("TRUNCATE nexus_google_accounts,nexus_google_oauth,nexus_google_proposals,nexus_conversations,nexus_chat_retention");
     for (const id of [1, 2]) await admin.query(`INSERT INTO nexus_google_accounts

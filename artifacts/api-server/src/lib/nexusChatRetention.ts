@@ -68,8 +68,10 @@ export async function clearExpiredChats(client: PoolClient, userId: number, days
   return result.rowCount ?? 0;
 }
 
+// Each server has its own overlap guard; PostgreSQL coordinates different servers.
+export function createChatHistoryCleanup() {
 let running = false;
-export async function cleanupChatHistory() {
+return async function cleanupChatHistory() {
   if (running) return;
   running = true;
   try {
@@ -78,23 +80,39 @@ export async function cleanupChatHistory() {
     let remaining = CHAT_BATCH_SIZE;
     for (const userId of new Set<number>(rows.map(r => r.user_id))) {
       if (!remaining) break;
+      // Preserve PostgreSQL's full timestamp precision (JS Date loses microseconds).
+      let observed: { policy_since: string; last_attempt_at: string | null; last_success_at: string | null } | undefined;
       try {
+        const snapshot = await pool.query(`SELECT policy_since::text,
+          last_attempt_at::text,last_success_at::text FROM nexus_chat_retention WHERE user_id=$1`, [userId]);
+        observed = snapshot.rows[0];
+        if (!observed) continue;
         remaining -= await withChatOwner(userId, async client => {
           const days = await chatRetentionDays(client, userId);
           if (!days) return 0;
           const deleted = await clearExpiredChats(client, userId, days, remaining);
           // Success and deletion commit together; a rollback cannot look successful.
-          await client.query(`UPDATE nexus_chat_retention SET last_success_at=now(),
-            last_attempt_at=now(),last_outcome='success' WHERE user_id=$1`, [userId]);
+          await client.query(`UPDATE nexus_chat_retention SET last_success_at=clock_timestamp(),
+            last_attempt_at=clock_timestamp(),last_outcome='success' WHERE user_id=$1`, [userId]);
           return deleted;
         });
       } catch (error) {
         const outcome = error instanceof GoogleToolError && error.status === 409 ? "skipped" : "failed";
         if (outcome === "failed") logger.warn("Private chat retention cleanup failed for an owner");
+        if (!observed) continue;
         // Do not attach errors: database errors can contain private row contents.
+        // A late failure/skip must not replace a newer result or policy. PostgreSQL
+        // rechecks these predicates after any concurrent row update commits.
         await pool.query(`UPDATE nexus_chat_retention SET last_attempt_at=now(),last_outcome=$2
-          WHERE user_id=$1`, [userId, outcome]).catch(() => logger.warn("Private chat cleanup health could not be recorded"));
+          WHERE user_id=$1 AND retention_days > 0 AND policy_since=$3::timestamptz
+          AND last_attempt_at IS NOT DISTINCT FROM $4::timestamptz
+          AND last_success_at IS NOT DISTINCT FROM $5::timestamptz`,
+        [userId, outcome, observed.policy_since, observed.last_attempt_at, observed.last_success_at])
+          .catch(() => logger.warn("Private chat cleanup health could not be recorded"));
       }
     }
   } finally { running = false; }
+};
 }
+
+export const cleanupChatHistory = createChatHistoryCleanup();
