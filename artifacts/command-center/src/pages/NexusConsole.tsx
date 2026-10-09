@@ -8,6 +8,7 @@ export default function NexusConsole() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const recovery = useMissingNexusConversation(conversationId, setConversationId);
   const [missingVoice, setMissingVoice] = useState(false);
+  const [voiceSession, setVoiceSession] = useState(0);
   const voice = useRef<VoiceConsoleControls>(null);
   const { state } = useNexusLiveState();
   const busy = state !== "idle" && state !== "error";
@@ -33,10 +34,16 @@ export default function NexusConsole() {
       <div className="w-full max-w-md text-center [&_.flex]:justify-center">
         {(recovery.missing || missingVoice) && <div role="status" className="mb-3 rounded border border-amber-500/40 p-3 text-sm">
           <p>{MISSING_CHAT_NOTICE}</p>
-          <button className="nx-btn mt-2 px-3 py-1" onClick={() => { recovery.startNew(); setMissingVoice(false); }}>Start a new chat</button>
+          <button className="nx-btn mt-2 px-3 py-1" onClick={() => {
+            recovery.startNew();
+            setMissingVoice(false);
+            // A failed first voice turn can leave both parent IDs null.
+            // Remount explicitly to clear the child's transcript/error too.
+            setVoiceSession(session => session + 1);
+          }}>Start a new chat</button>
         </div>}
         <div hidden={recovery.missing || missingVoice}>
-          <VoiceConsole controlsRef={voice} conversationId={conversationId} onConversationCreated={setConversationId} onConversationMissing={id => { recovery.recover(id); setMissingVoice(true); }} compact />
+          <VoiceConsole key={voiceSession} controlsRef={voice} conversationId={conversationId} onConversationCreated={setConversationId} onConversationMissing={id => { recovery.recover(id); setMissingVoice(true); }} compact />
         </div>
       </div>
     </main>
