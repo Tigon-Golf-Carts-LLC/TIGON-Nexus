@@ -2,10 +2,16 @@ import { Router } from "express";
 import { getAuth, clerkClient } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { writeAuditLog } from "../lib/auditLog";
 
 const router = Router();
+
+const provisionProfileSchema = z.object({
+  name: z.string().optional(),
+  avatarUrl: z.string().optional(),
+});
 
 // Emails (server-controlled) that are always admins, regardless of signup
 // order. Comma-separated in ADMIN_EMAILS. Case-insensitive.
@@ -54,6 +60,14 @@ router.post("/me/provision", async (req, res) => {
       return;
     }
 
+    const profile = provisionProfileSchema.safeParse(req.body);
+    if (!profile.success) {
+      res.status(400).json({
+        error: "Expected a profile object with optional string fields: name and avatarUrl.",
+      });
+      return;
+    }
+
     // Derive identity from Clerk server-side. NEVER trust client-supplied
     // email for domain/role decisions — that would let a logged-in user forge
     // an allowlisted email in the request body and self-provision as admin.
@@ -81,7 +95,7 @@ router.post("/me/provision", async (req, res) => {
       return;
     }
 
-    const { name, avatarUrl } = req.body as { name?: string; avatarUrl?: string };
+    const { name, avatarUrl } = profile.data;
     const resolvedName =
       name ?? ([clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") || null);
     const resolvedAvatar = avatarUrl ?? clerkUser.imageUrl ?? null;
