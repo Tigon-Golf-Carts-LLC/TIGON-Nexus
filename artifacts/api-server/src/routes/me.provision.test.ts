@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   auditRows: [] as Record<string, unknown>[],
   transaction: vi.fn(),
   commit: vi.fn(),
+  execute: vi.fn(),
 }));
 
 vi.mock("@clerk/express", () => ({
@@ -48,7 +49,8 @@ vi.mock("@workspace/db", () => ({
   usersTable: { id: "id", clerkId: "clerkId", email: "email" },
   auditLogsTable: { name: "audit_logs" },
 }));
-vi.mock("drizzle-orm", () => ({
+vi.mock("drizzle-orm", async (importOriginal) => ({
+  ...await importOriginal<typeof import("drizzle-orm")>(),
   eq: (column: keyof UserRow, value: unknown) => ({ column, value }),
 }));
 vi.mock("../lib/auditLog", () => ({ writeAuditLog: mocks.audit }));
@@ -151,7 +153,14 @@ beforeEach(() => {
   }));
   mocks.audit.mockResolvedValue(undefined);
   mocks.auditRows = [];
-  mocks.transaction.mockImplementation(async (callback) => {
+  mocks.transaction.mockImplementation(async (callback, options) => {
+    // Bootstrap locking is exercised with real PostgreSQL in the concurrent
+    // suite. Keep these forced unique-conflict interleavings independent of it.
+    if (options?.isolationLevel === "read committed") {
+      return callback({
+        execute: mocks.execute, select: mocks.select, insert: mocks.insert,
+      });
+    }
     const before = structuredClone(mocks.rows);
     const auditsBefore = structuredClone(mocks.auditRows);
     try {
@@ -258,6 +267,7 @@ describe("POST /me/provision profile validation", () => {
 });
 
 function expectNoDatabaseAccess() {
+  expect(mocks.transaction).not.toHaveBeenCalled();
   expect(mocks.findFirst).not.toHaveBeenCalled();
   expect(mocks.select).not.toHaveBeenCalled();
   expect(mocks.insert).not.toHaveBeenCalled();

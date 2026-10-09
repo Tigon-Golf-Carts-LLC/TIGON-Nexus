@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { getAuth, clerkClient } from "@clerk/express";
 import { db, usersTable, auditLogsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuth } from "../middlewares/requireAuth";
+import { eq, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -195,20 +195,26 @@ router.post("/me/provision", async (req, res) => {
       return;
     }
 
-    const allUsers = await db.select().from(usersTable).limit(1);
-    const isFirstUser = allUsers.length === 0;
-    const role = adminEmails.has(email.toLowerCase()) || isFirstUser ? "admin" : "viewer";
-
-    const [user] = await db
-      .insert(usersTable)
-      .values({
-        clerkId: clerkUserId,
-        email,
-        name: resolvedName,
-        avatarUrl: resolvedAvatar,
-        role,
-      })
-      .returning();
+    const user = await db.transaction(async (tx) => {
+      // Serialize the empty-table check and insert across server instances.
+      // Unlike a process mutex/advisory lock, this also excludes other user
+      // writers. Ordinary reads remain available; the lock releases on rollback
+      // as well as commit. READ COMMITTED gives a fresh snapshot after waiting.
+      await tx.execute(sql`LOCK TABLE ${usersTable} IN SHARE ROW EXCLUSIVE MODE`);
+      const allUsers = await tx.select().from(usersTable).limit(1);
+      const role = adminEmails.has(email) || allUsers.length === 0 ? "admin" : "viewer";
+      const [created] = await tx
+        .insert(usersTable)
+        .values({
+          clerkId: clerkUserId,
+          email,
+          name: resolvedName,
+          avatarUrl: resolvedAvatar,
+          role,
+        })
+        .returning();
+      return created;
+    }, { isolationLevel: "read committed" });
 
     res.status(201).json({
       id: user.id,
