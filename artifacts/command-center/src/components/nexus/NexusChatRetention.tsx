@@ -29,7 +29,7 @@ function Retention({ userId }: { userId: string }) {
     <p className="text-sm text-muted-foreground">Separate from Google proposal cleanup. Applies only to your chats, including text, voice transcripts, search results and proposal copies. Off by default, even if Google proposal retention is enabled.</p>
     {state.isLoading ? <p>Loading chat retention…</p> : state.error ? <p role="alert">Could not load chat retention. <button onClick={() => void state.refetch()} className="underline">Retry</button></p> : <>
       <p className="text-sm">Current setting: {state.data?.days ? `${state.data.days} days since last conversation update` : "Off — keep until manually deleted"}.</p>
-      {state.data?.health ? <div className="space-y-1 text-sm" role="status">
+      {!state.isFetchedAfterMount ? <p role="status" className="text-sm">Checking current cleanup health…</p> : state.data?.health ? <div className="space-y-1 text-sm" role="status">
         <p>Last successful cleanup: {state.data.health.lastSuccessAt ? new Date(state.data.health.lastSuccessAt).toLocaleString() : "No successful cleanup recorded"}.</p>
         <p>Your eligible backlog: {state.data.health.eligibleCount} conversations.</p>
         <p>{{
