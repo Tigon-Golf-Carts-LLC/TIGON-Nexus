@@ -9,6 +9,7 @@ import express from "express";
 const state = vi.hoisted(() => ({
   schema: `google_test_${Date.now()}`,
   beforeQuery: undefined as undefined | ((sql: string, params?: unknown[]) => Promise<void>),
+  beforeConnect: undefined as undefined | (() => Promise<void>),
 }));
 vi.mock("@workspace/db", async original => {
   const actual = await original<typeof import("@workspace/db")>();
@@ -24,7 +25,11 @@ vi.mock("@workspace/db", async original => {
     client.release = () => release(true);
     return client;
   };
-  return { ...actual, pool: { connect, query: async (sql: string, params?: unknown[]) => {
+  return { ...actual, pool: { connect: async () => {
+    // Only explicit transaction acquisition; pool.query uses its own connection.
+    await state.beforeConnect?.();
+    return connect();
+  }, query: async (sql: string, params?: unknown[]) => {
     const client = await connect();
     try { return await client.query(sql, params); } finally { client.release(); }
   } } };
@@ -57,6 +62,7 @@ import { runNexusAgent } from "../lib/nexusAgent";
 import { cleanupGoogleHistory, HISTORY_BATCH_SIZE } from "../lib/nexusGoogleHistory";
 import { withGoogleOwner } from "../lib/nexusGoogleClient";
 import { cleanupChatHistory, createChatHistoryCleanup, withChatOwner, CHAT_BATCH_SIZE } from "../lib/nexusChatRetention";
+import { logger } from "../lib/logger";
 
 describe("personal Google ownership and approvals (isolated PostgreSQL, fake Google)", () => {
   let admin: PoolClient;
@@ -106,6 +112,87 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
       (gen_random_uuid(),1,'recent','[]',now()),
       (gen_random_uuid(),2,'other','[]',now()-interval '100 days')`);
   };
+  it.each(["snapshot", "connection", "success health", "failure health"] as const)(
+    "continues after an owner %s failure and recovers using the same cleanup instance", async failure => {
+      await admin.query("INSERT INTO nexus_chat_retention(user_id,retention_days) VALUES(1,7),(2,7)");
+      await admin.query(`INSERT INTO nexus_conversations VALUES
+        (gen_random_uuid(),1,'private owner one','[]',now()-interval '8 days'),
+        (gen_random_uuid(),2,'private owner two','[]',now()-interval '8 days')`);
+      const originalHealth = await healthRow();
+      const cleanup = createChatHistoryCleanup();
+      const warning = vi.spyOn(logger, "warn").mockImplementation(() => {});
+      const injected = new Error("private database row content must not be logged");
+      let failures = 0;
+      let healthWrites = 0;
+      state.beforeConnect = async () => {
+        if (failure === "connection" && failures === 0) { failures++; throw injected; }
+      };
+      state.beforeQuery = async (sql, params) => {
+        if (params?.[0] !== 1) return;
+        if (sql.includes("UPDATE nexus_chat_retention")) healthWrites++;
+        if ((failure === "snapshot" && sql.includes("SELECT policy_since::text")) ||
+            (failure === "success health" && sql.includes("SET last_success_at=")) ||
+            (failure === "failure health" && (sql.includes("DELETE FROM nexus_conversations") ||
+              sql.includes("SET last_attempt_at=")))) {
+          failures++;
+          throw injected;
+        }
+      };
+      try {
+        await expect(cleanup()).resolves.toBeUndefined();
+        expect(failures).toBe(failure === "failure health" ? 2 : 1);
+        const failed = await healthRow();
+        expect(failed.last_success_at).toBeNull();
+        if (failure === "snapshot" || failure === "failure health") {
+          expect(failed).toEqual(originalHealth);
+        } else {
+          expect(failed).toMatchObject({ last_outcome: "failed", last_attempt_at: expect.any(String) });
+        }
+        // No unsafe attempt to record health without an observed owner snapshot.
+        if (failure === "snapshot") expect(healthWrites).toBe(0);
+        expect((await admin.query("SELECT user_id FROM nexus_conversations ORDER BY user_id")).rows)
+          .toEqual([{ user_id: 1 }]);
+        expect(await healthRow(2)).toMatchObject({
+          last_outcome: "success", last_success_at: expect.any(String), last_attempt_at: expect.any(String),
+        });
+        expect(warning.mock.calls).toEqual(failure === "failure health"
+          ? [["Private chat retention cleanup failed for an owner"], ["Private chat cleanup health could not be recorded"]]
+          : [["Private chat retention cleanup failed for an owner"]]);
+        state.beforeQuery = undefined;
+        state.beforeConnect = undefined;
+        // Reusing the function is essential: a fresh instance would hide a stuck guard.
+        await expect(cleanup()).resolves.toBeUndefined();
+        expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(0);
+        expect(await healthRow()).toMatchObject({
+          last_outcome: "success", last_success_at: expect.any(String), last_attempt_at: expect.any(String),
+        });
+      } finally {
+        state.beforeQuery = undefined;
+        state.beforeConnect = undefined;
+        warning.mockRestore();
+      }
+    });
+  it("resets the running guard when obtaining the owner list fails", async () => {
+    await seedExpiredChats();
+    const cleanup = createChatHistoryCleanup();
+    const before = await healthRow();
+    const injected = new Error("owner list connection unavailable");
+    let failures = 0;
+    state.beforeQuery = async sql => {
+      if (sql.includes("SELECT user_id FROM nexus_chat_retention")) { failures++; throw injected; }
+    };
+    try {
+      await expect(cleanup()).rejects.toBe(injected);
+      expect(failures).toBe(1);
+      expect(await healthRow()).toEqual(before);
+      expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n)
+        .toBe(CHAT_BATCH_SIZE + 3);
+      state.beforeQuery = undefined;
+      await expect(cleanup()).resolves.toBeUndefined();
+      expect(await healthRow()).toMatchObject({ last_outcome: "success", last_success_at: expect.any(String) });
+      expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(3);
+    } finally { state.beforeQuery = undefined; }
+  });
   it("lets a concurrent worker skip a locked owner without marking uncommitted deletion successful", async () => {
     await seedExpiredChats();
     const gate = pauseQuery(sql => sql.includes("SET last_success_at="));
@@ -321,6 +408,7 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
   });
   beforeEach(async () => {
     state.beforeQuery = undefined;
+    state.beforeConnect = undefined;
     writes = 0; oauthExchanges = 0; uncertain = false; eventEtag = '"v1"'; writeBody = undefined;
     await admin.query("TRUNCATE nexus_google_accounts,nexus_google_oauth,nexus_google_proposals,nexus_conversations,nexus_chat_retention");
     for (const id of [1, 2]) await admin.query(`INSERT INTO nexus_google_accounts
