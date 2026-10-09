@@ -2,9 +2,12 @@ import { useRef, useState } from "react";
 import { Link } from "wouter";
 import NexusOrb, { useNexusLiveState } from "@/components/nexus/NexusOrb";
 import VoiceConsole, { type VoiceConsoleControls } from "@/components/nexus/VoiceConsole";
+import { MISSING_CHAT_NOTICE, useMissingNexusConversation } from "@/lib/nexus";
 
 export default function NexusConsole() {
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const recovery = useMissingNexusConversation(conversationId, setConversationId);
+  const [missingVoice, setMissingVoice] = useState(false);
   const voice = useRef<VoiceConsoleControls>(null);
   const { state } = useNexusLiveState();
   const busy = state !== "idle" && state !== "error";
@@ -22,13 +25,19 @@ export default function NexusConsole() {
         title="Tap NEXUS to speak"
         data-testid="button-orb-listen"
         disabled={busy}
-        onClick={() => voice.current?.startListening()}
+        onClick={() => { if (!recovery.missing && !missingVoice) voice.current?.startListening(); }}
         className="max-[400px]:scale-[0.8] rounded-full p-2 transition-transform enabled:cursor-pointer enabled:hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-default"
       >
         <NexusOrb size={300} />
       </button>
       <div className="w-full max-w-md text-center [&_.flex]:justify-center">
-        <VoiceConsole controlsRef={voice} conversationId={conversationId} onConversationCreated={setConversationId} compact />
+        {(recovery.missing || missingVoice) && <div role="status" className="mb-3 rounded border border-amber-500/40 p-3 text-sm">
+          <p>{MISSING_CHAT_NOTICE}</p>
+          <button className="nx-btn mt-2 px-3 py-1" onClick={() => { recovery.startNew(); setMissingVoice(false); }}>Start a new chat</button>
+        </div>}
+        <div hidden={recovery.missing || missingVoice}>
+          <VoiceConsole controlsRef={voice} conversationId={conversationId} onConversationCreated={setConversationId} onConversationMissing={id => { recovery.recover(id); setMissingVoice(true); }} compact />
+        </div>
       </div>
     </main>
     <aside aria-label="NEXUS console navigation" className="mb-4 mr-4 w-48 justify-self-end self-start rounded-md border border-border bg-background/70 p-3 lg:mr-0 lg:mt-6 lg:w-full lg:rounded-r-none">

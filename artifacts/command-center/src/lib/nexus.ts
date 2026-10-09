@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 
 export type NexusProposalStatus = "pending" | "approved" | "rejected" | "stale" | "executing" | "uncertain" | "failed";
@@ -47,6 +47,19 @@ export class NexusError extends Error {
   constructor(message: string, status: number) {
     super(message);
     this.status = status;
+  }
+}
+
+export const isMissingConversation = (error: unknown) => error instanceof NexusError && error.status === 404;
+export const MISSING_CHAT_NOTICE = "This conversation expired or was deleted in another session. Your unsent input is kept. Start a new chat to continue; previous messages and actions will not be resubmitted.";
+
+export async function confirmMissingConversation(id: string, error: unknown): Promise<boolean> {
+  if (!isMissingConversation(error)) return false;
+  try {
+    await nexusFetch<NexusConversation>(`/conversations/${encodeURIComponent(id)}`);
+    return false;
+  } catch (detailError) {
+    return isMissingConversation(detailError);
   }
 }
 
@@ -99,8 +112,32 @@ export function useNexusConversation(id: string | null) {
     queryKey: nexusKeys.conv(id ?? "none"),
     queryFn: () => nexusFetch<NexusConversation>(`/conversations/${encodeURIComponent(id!)}`),
     enabled: !!id,
-    refetchInterval: query => query.state.data?.messages.some(m => m.proposal?.job && ["queued", "running"].includes(m.proposal.job.status)) ? 3000 : false,
+    retry: (count, error) => !isMissingConversation(error) && count < 2,
+    refetchOnWindowFocus: "always",
+    refetchInterval: query => query.state.data?.messages.some(m => m.proposal?.job && ["queued", "running"].includes(m.proposal.job.status)) ? 3000 : 30_000,
   });
+}
+
+/** Only a conversation endpoint's 404 proves deletion (an action's 404 may mean a missing target). */
+export function useMissingNexusConversation(id: string | null, select: (id: string | null) => void) {
+  const query = useNexusConversation(id);
+  const qc = useQueryClient();
+  const [missing, setMissing] = useState(false);
+  const current = useRef({ id, select });
+  current.current = { id, select };
+  const recover = useCallback((removedId: string) => {
+    qc.setQueryData<NexusConversationSummary[]>(nexusKeys.list, old => old?.filter(c => c.id !== removedId));
+    void qc.cancelQueries({ queryKey: nexusKeys.conv(removedId), exact: true });
+    qc.removeQueries({ queryKey: nexusKeys.conv(removedId), exact: true });
+    if (current.current.id && current.current.id !== removedId) return;
+    setMissing(true);
+    current.current.select(null);
+  }, [qc]);
+  useEffect(() => {
+    if (id && isMissingConversation(query.error)) recover(id);
+  }, [id, query.error, recover]);
+  useEffect(() => { if (id) setMissing(false); }, [id]);
+  return { missing, recover, startNew: () => setMissing(false) };
 }
 
 function useStoreConversation() {
@@ -197,18 +234,39 @@ function readActive(key: string): string | null {
 
 export function useActiveConversation(): [string | null, (id: string | null) => void] {
   const { userId } = useAuth();
+  const qc = useQueryClient();
   const activeKey = `${ACTIVE_KEY}:${userId ?? "signed-out"}`;
   const [id, setId] = useState<string | null>(() => readActive(activeKey));
+  const selected = useRef(id);
+  selected.current = id;
   useEffect(() => {
     const sync = () => setId(readActive(activeKey));
+    const syncStorage = (event: StorageEvent) => {
+      if (event.key !== activeKey && event.key !== null) return;
+      // A different tab clearing selection must not silently dismiss this tab's
+      // chat. Verify it with the server so deletion gets the same draft-safe notice.
+      if (!readActive(activeKey)) {
+        const previous = selected.current;
+        if (!previous) { sync(); return; }
+        void nexusFetch<NexusConversation>(`/conversations/${encodeURIComponent(previous)}`).then(() => {
+          if (selected.current === previous && !readActive(activeKey)) sync();
+        }).catch(error => {
+          if (isMissingConversation(error)) {
+            void qc.invalidateQueries({ queryKey: nexusKeys.conv(previous), exact: true });
+          }
+        });
+        return;
+      }
+      sync();
+    };
     sync();
     window.addEventListener(EVT, sync);
-    window.addEventListener("storage", sync);
+    window.addEventListener("storage", syncStorage);
     return () => {
       window.removeEventListener(EVT, sync);
-      window.removeEventListener("storage", sync);
+      window.removeEventListener("storage", syncStorage);
     };
-  }, [activeKey]);
+  }, [activeKey, qc]);
   const set = useCallback((next: string | null) => {
     try {
       if (next) localStorage.setItem(activeKey, next);

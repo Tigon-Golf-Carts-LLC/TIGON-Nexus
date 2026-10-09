@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Model } from "vosk-browser";
-import { useCreateNexusConversation, useSendNexusMessage } from "@/lib/nexus";
+import { confirmMissingConversation, MISSING_CHAT_NOTICE, useCreateNexusConversation, useSendNexusMessage } from "@/lib/nexus";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
 import { useVoicePrefs } from "@/lib/voicePrefs";
@@ -13,8 +13,9 @@ import type { NexusSpeechResponse } from "@workspace/api-client-react";
 
 type State = "idle" | "loading" | "listening" | "recording" | "thinking" | "speaking" | "paused" | "error";
 export interface VoiceConsoleControls { startListening: () => void }
-export default function VoiceConsole({ conversationId, onConversationCreated, compact: _compact, controlsRef }: {
-  conversationId: string | null; onConversationCreated: (id: string) => void; compact?: boolean;
+export default function VoiceConsole({ conversationId, onConversationCreated, onConversationMissing, compact: _compact, controlsRef }: {
+  conversationId: string | null; onConversationCreated: (id: string | null) => void; compact?: boolean;
+  onConversationMissing?: (id: string) => void;
   controlsRef?: Ref<VoiceConsoleControls>;
 }) {
   const [state, setState] = useState<State>("idle");
@@ -28,8 +29,8 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
   const [location] = useLocation();
   const create = useCreateNexusConversation();
   const send = useSendNexusMessage();
-  const current = useRef({ conversationId, onConversationCreated, location, create, send });
-  current.current = { conversationId, onConversationCreated, location, create, send };
+  const current = useRef({ conversationId, onConversationCreated, onConversationMissing, location, create, send });
+  current.current = { conversationId, onConversationCreated, onConversationMissing, location, create, send };
   const generation = useRef(0);
   const stateRef = useRef<State>("idle");
   const cleanup = useRef<() => void>(() => {});
@@ -228,7 +229,19 @@ export default function VoiceConsole({ conversationId, onConversationCreated, co
             sessionId.current = id;
           }
           if (!live()) return;
-          const result = await c.send.mutateAsync({ id, content: text, provider: "local", confirmPaid: false, pagePath: c.location });
+          const result = await c.send.mutateAsync({ id, content: text, provider: "local", confirmPaid: false, pagePath: c.location }).catch(async e => {
+            if (await confirmMissingConversation(id!, e) && live()) {
+              // Stop before notifying the parent: never resume the wake loop or replay a turn.
+              stop();
+              setError(MISSING_CHAT_NOTICE);
+              setReplay(null);
+              setReplyText("");
+              sessionId.current = null;
+              c.onConversationMissing?.(id!);
+              c.onConversationCreated(null);
+            }
+            throw e;
+          });
           if (!live()) return;
           const answer = result.messages.at(-1)?.content ?? "";
           setReplyText(answer);

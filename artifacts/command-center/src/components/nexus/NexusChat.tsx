@@ -9,6 +9,10 @@ import {
   useNexusConversation,
   useNexusStatus,
   useSendNexusMessage,
+  useMissingNexusConversation,
+  isMissingConversation,
+  confirmMissingConversation,
+  MISSING_CHAT_NOTICE,
 } from "@/lib/nexus";
 import VoiceConsole from "@/components/nexus/VoiceConsole";
 import ProposalCard from "./ProposalCard";
@@ -28,7 +32,7 @@ export default function NexusChat({
   compact,
 }: {
   conversationId: string | null;
-  onConversationCreated: (id: string) => void;
+  onConversationCreated: (id: string | null) => void;
   compact?: boolean;
 }) {
   const [location] = useLocation();
@@ -37,6 +41,7 @@ export default function NexusChat({
   const create = useCreateNexusConversation();
   const send = useSendNexusMessage();
   const decide = useDecideNexusAction();
+  const recovery = useMissingNexusConversation(conversationId, onConversationCreated);
 
   const [draft, setDraft] = useState("");
   const [provider, setProvider] = useState<"local" | "claude">("local");
@@ -46,12 +51,20 @@ export default function NexusChat({
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const messages = conv.data?.messages ?? [];
+  const messages = recovery.missing || isMissingConversation(conv.error) ? [] : conv.data?.messages ?? [];
   const canApprove = !!status.data?.canApprove;
   const available = status.data?.available !== false;
   const ext = (status.data ?? {}) as ExtStatus;
   const providerDown = provider === "local" ? ext.localAvailable === false : ext.claudeAvailable === false;
   const busy = send.isPending || create.isPending;
+
+  useEffect(() => {
+    if (!recovery.missing) return;
+    setConsent(null);
+    setDecisionError(null);
+    if (failed) setDraft(current => current ? `${failed.content}\n${current}` : failed.content);
+    setFailed(null);
+  }, [recovery.missing, failed]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("nexus:chat-state", { detail: { busy } }));
@@ -75,7 +88,12 @@ export default function NexusChat({
       }
       await send.mutateAsync({ id, content, pagePath: location, provider: prov, confirmPaid: prov === "claude" });
     } catch (e) {
-      setFailed({ content, error: e instanceof Error ? e.message : "Something went wrong." });
+      if (conversationId && await confirmMissingConversation(conversationId, e)) {
+        setDraft(current => current ? `${content}\n${current}` : content);
+        recovery.recover(conversationId);
+      } else {
+        setFailed({ content, error: e instanceof Error ? e.message : "Something went wrong." });
+      }
     } finally {
       setPendingText(null);
     }
@@ -84,7 +102,7 @@ export default function NexusChat({
   // Every Claude send (including retries) requires fresh consent.
   const submit = (content: string) => {
     const text = content.trim();
-    if (!text || busy) return;
+    if (!text || busy || recovery.missing) return;
     if (provider === "claude") { setConsent(text); return; }
     void doSend(text, "local");
   };
@@ -94,7 +112,10 @@ export default function NexusChat({
     setDecisionError(null);
     decide.mutate(
       { id: conversationId, actionId, decision },
-      { onError: (e) => setDecisionError(e instanceof Error ? e.message : "Decision failed.") },
+      { onError: (e) => {
+        setDecisionError(e instanceof Error ? e.message : "Decision failed.");
+        if (isMissingConversation(e)) void conv.refetch();
+      } },
     );
   };
 
@@ -135,7 +156,13 @@ export default function NexusChat({
             <Skeleton className="h-24 w-4/5 bg-cyan-900/30" />
           </div>
         )}
-        {conversationId && conv.isError && (
+        {recovery.missing && (
+          <div role="status" className="rounded border border-amber-500/40 p-3 text-sm">
+            <p>{MISSING_CHAT_NOTICE}</p>
+            <button type="button" className="nx-btn mt-2 px-3 py-1" onClick={recovery.startNew}>Start a new chat</button>
+          </div>
+        )}
+        {conversationId && conv.isError && !isMissingConversation(conv.error) && (
           <div className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
             Could not load this conversation. {conv.error instanceof Error ? conv.error.message : ""}
             <button className="nx-ghost ml-2 inline-flex items-center px-2 py-0.5 text-xs" onClick={() => conv.refetch()} data-testid="button-retry-conversation">
@@ -143,7 +170,7 @@ export default function NexusChat({
             </button>
           </div>
         )}
-        {!conversationId && !pendingText && (
+        {!conversationId && !pendingText && !recovery.missing && (
           <div className={cn("nx-rise flex flex-col justify-center", compact ? "py-3" : "py-6")}>
             <p className="nx-label">Awaiting command</p>
             <h2 className={cn("nx-display mt-2 font-bold uppercase", compact ? "text-lg" : "text-2xl md:text-3xl")}>
@@ -230,14 +257,16 @@ export default function NexusChat({
           rows={compact ? 2 : 2}
           className="min-h-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-base sm:text-sm outline-none placeholder:text-[hsl(var(--nx-dim))]"
         />
-        <button type="submit" className="nx-btn flex h-11 w-11 shrink-0 sm:h-9 sm:w-9 items-center justify-center" disabled={!draft.trim() || busy || !available || !!consent} aria-label="Send message" data-testid="button-send-message">
+        <button type="submit" className="nx-btn flex h-11 w-11 shrink-0 sm:h-9 sm:w-9 items-center justify-center" disabled={!draft.trim() || busy || !available || !!consent || recovery.missing} aria-label="Send message" data-testid="button-send-message">
           <Send className="h-4 w-4" />
         </button>
       </form>
 
       <div className="rounded border border-[hsl(var(--nx-line)/0.25)] p-2">
         <p className="nx-mono nx-dim mb-1.5 text-[10px] uppercase tracking-wider">Voice / local brain, read-only. Local speech has no API fee; keep this tab open.</p>
-        <VoiceConsole conversationId={conversationId} onConversationCreated={onConversationCreated} compact={compact} />
+        <div hidden={recovery.missing}>
+          <VoiceConsole conversationId={conversationId} onConversationCreated={onConversationCreated} onConversationMissing={recovery.recover} compact={compact} />
+        </div>
       </div>
     </div>
   );
