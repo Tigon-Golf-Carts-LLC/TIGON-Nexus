@@ -384,6 +384,49 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     const preview = (await chatRetention({ command: "preview", days: 30 })).data;
     expect((await chatRetention({ command: "confirm", token: preview.token, confirmed: true })).data.health.status).toBe("pending");
   });
+  it.each([false, true])("logs only fixed messages when deletion fails and health recording fails=%s", async failHealth => {
+    await admin.query("INSERT INTO nexus_chat_retention(user_id,retention_days) VALUES(1,7)");
+    await admin.query(`INSERT INTO nexus_conversations VALUES
+      (gen_random_uuid(),1,'synthetic private title','[{"content":"synthetic private chat text"}]',now()-interval '8 days')`);
+    await admin.query(`CREATE FUNCTION fail_private_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'synthetic private deletion error'
+          USING DETAIL = OLD.title || ' ' || OLD.messages::text,
+                HINT = 'synthetic private deletion hint';
+      END $$;
+      CREATE TRIGGER fail_private_cleanup BEFORE DELETE ON nexus_conversations
+        FOR EACH ROW EXECUTE FUNCTION fail_private_cleanup()`);
+    const levels = ["warn", "error", "info", "debug", "trace", "fatal"] as const;
+    const logs = levels.map(level => vi.spyOn(logger, level).mockImplementation(() => {}));
+    try {
+      if (failHealth) {
+        await admin.query(`CREATE FUNCTION fail_private_health() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN
+            RAISE EXCEPTION 'synthetic private health error'
+              USING DETAIL = 'synthetic private health row text',
+                    HINT = 'synthetic private health hint';
+          END $$;
+          CREATE TRIGGER fail_private_health BEFORE UPDATE ON nexus_chat_retention
+            FOR EACH ROW EXECUTE FUNCTION fail_private_health()`);
+      }
+      await expect(cleanupChatHistory()).resolves.toBeUndefined();
+      // Check every argument, not just the rendered message: passing an Error
+      // alongside safe text would still disclose PostgreSQL DETAIL/HINT fields.
+      expect(logs[0].mock.calls).toEqual([
+        ["Private chat retention cleanup failed for an owner"],
+        ...(failHealth ? [["Private chat cleanup health could not be recorded"]] : []),
+      ]);
+      for (const log of logs.slice(1)) expect(log).not.toHaveBeenCalled();
+      expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(1);
+      expect((await healthRow()).last_outcome).toBe(failHealth ? null : "failed");
+    } finally {
+      for (const log of logs) log.mockRestore();
+      await admin.query(`DROP TRIGGER IF EXISTS fail_private_health ON nexus_chat_retention;
+        DROP FUNCTION IF EXISTS fail_private_health();
+        DROP TRIGGER fail_private_cleanup ON nexus_conversations;
+        DROP FUNCTION fail_private_cleanup()`);
+    }
+  });
   beforeAll(async () => {
     const actual = await vi.importActual<typeof import("@workspace/db")>("@workspace/db");
     admin = await actual.pool.connect();
