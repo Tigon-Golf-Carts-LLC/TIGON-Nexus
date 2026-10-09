@@ -4199,6 +4199,14 @@ components:
         count: { type: integer }
         batchSize: { type: integer }
         token: { type: string }
+        health:
+          type: object
+          required: [status, eligibleCount, lastSuccessAt, lastAttemptAt]
+          properties:
+            status: { type: string, enum: [off, pending, healthy, backlog, delayed, failed, skipped] }
+            eligibleCount: { type: integer }
+            lastSuccessAt: { type: [string, "null"], format: date-time }
+            lastAttemptAt: { type: [string, "null"], format: date-time }
     SalesRunInput:
       type: object
       required: [id, mode, provider, target, context, confirmPaid]

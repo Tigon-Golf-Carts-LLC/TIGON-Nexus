@@ -16,7 +16,7 @@ import { ProposeNexusWorkflowBody } from "@workspace/api-zod";
 import { workflowSnapshot, updateWorkflowJob, hydrateWorkflowJobs } from "../lib/nexusWorkflows";
 import { executeGeoRun } from "./geo";
 import { GEO_MODES } from "../lib/geoCatalog";
-import { chatRetentionDays, previewChatRetention, confirmChatRetention } from "../lib/nexusChatRetention";
+import { chatRetentionHealth, previewChatRetention, confirmChatRetention } from "../lib/nexusChatRetention";
 import { ChangeNexusChatRetentionBody } from "@workspace/api-zod";
 
 const router = Router();
@@ -194,7 +194,7 @@ router.post("/nexus/conversations", async (req, res) => {
   } catch (e) { errorResponse(req, res, e); }
 });
 router.get("/nexus/conversations/retention", async (req, res) => {
-  try { res.json({ days: await chatRetentionDays(pool, req.userId!) }); }
+  try { res.json(await chatRetentionHealth(req.userId!)); }
   catch (error) { errorResponse(req, res, error); }
 });
 router.post("/nexus/conversations/retention", async (req, res) => {

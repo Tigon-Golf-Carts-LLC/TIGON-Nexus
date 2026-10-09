@@ -12,6 +12,10 @@ export const nexusConversationsTable = pgTable("nexus_conversations", {
 export const nexusChatRetentionTable = pgTable("nexus_chat_retention", {
   userId: integer("user_id").primaryKey().references(() => usersTable.id, { onDelete: "cascade" }),
   retentionDays: integer("retention_days").notNull().default(0),
+  policySince: timestamp("policy_since", { withTimezone: true }).notNull().defaultNow(),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  lastOutcome: text("last_outcome"),
 });
 
 export const nexusSpeechQuotaTable = pgTable("nexus_speech_quota", {

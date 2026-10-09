@@ -22,6 +22,23 @@ export async function chatRetentionDays(client: Pick<PoolClient, "query">, userI
   return result.rows[0]?.retention_days ?? 0;
 }
 
+export async function chatRetentionHealth(userId: number) {
+  // One owner-scoped snapshot; never select conversation content or titles.
+  const { rows } = await pool.query(`SELECT r.*,
+    (SELECT count(*)::int FROM nexus_conversations c WHERE c.user_id=r.user_id
+      AND r.retention_days > 0 AND c.updated_at <= now() - r.retention_days * interval '1 day') AS eligible_count,
+    now() - GREATEST(r.policy_since, COALESCE(r.last_success_at,r.policy_since)) > interval '2 hours' AS delayed
+    FROM nexus_chat_retention r WHERE r.user_id=$1`, [userId]);
+  const row = rows[0];
+  const days = row?.retention_days ?? 0;
+  const status = !days ? "off" : row.last_outcome === "failed" ? "failed"
+    : row.delayed ? "delayed" : row.last_outcome === "skipped" ? "skipped"
+    : !row.last_success_at || row.last_success_at < row.policy_since ? "pending"
+    : row.eligible_count > 0 ? "backlog" : "healthy";
+  return { days, health: { status, eligibleCount: row?.eligible_count ?? 0,
+    lastSuccessAt: row?.last_success_at ?? null, lastAttemptAt: row?.last_attempt_at ?? null } };
+}
+
 export async function previewChatRetention(userId: number, days: number) {
   const before = new Date(Date.now() - days * 86400000).toISOString();
   const result = await pool.query("SELECT count(*)::int AS count FROM nexus_conversations WHERE user_id=$1 AND updated_at <= $2", [userId, before]);
@@ -35,8 +52,9 @@ export async function confirmChatRetention(userId: number, token: string) {
       !Number.isFinite(preview.expires) || preview.expires < Date.now() || ![0,7,30,90].includes(preview.days))
     throw new GoogleToolError(400, "Preview expired or invalid. Review the setting again.");
   await withChatOwner(userId, client => client.query(`INSERT INTO nexus_chat_retention(user_id,retention_days) VALUES($1,$2)
-    ON CONFLICT(user_id) DO UPDATE SET retention_days=EXCLUDED.retention_days`, [userId, preview.days]));
-  return { days: preview.days };
+    ON CONFLICT(user_id) DO UPDATE SET retention_days=EXCLUDED.retention_days,
+    policy_since=now(),last_outcome=NULL`, [userId, preview.days]));
+  return chatRetentionHealth(userId);
 }
 
 // Only conversation copies are removed. Never touch the independent Google execution ledger.
@@ -55,17 +73,27 @@ export async function cleanupChatHistory() {
   if (running) return;
   running = true;
   try {
-    const { rows } = await pool.query(`SELECT c.user_id FROM nexus_conversations c JOIN nexus_chat_retention r ON r.user_id=c.user_id
-      WHERE r.retention_days > 0 AND c.updated_at <= now() - r.retention_days * interval '1 day'
-      ORDER BY c.updated_at,c.id LIMIT $1`, [CHAT_BATCH_SIZE]);
+    const { rows } = await pool.query(`SELECT user_id FROM nexus_chat_retention
+      WHERE retention_days > 0 ORDER BY last_success_at NULLS FIRST,user_id`);
     let remaining = CHAT_BATCH_SIZE;
     for (const userId of new Set<number>(rows.map(r => r.user_id))) {
       if (!remaining) break;
       try {
-        remaining -= await withChatOwner(userId, async client =>
-          clearExpiredChats(client, userId, await chatRetentionDays(client, userId), remaining));
+        remaining -= await withChatOwner(userId, async client => {
+          const days = await chatRetentionDays(client, userId);
+          if (!days) return 0;
+          const deleted = await clearExpiredChats(client, userId, days, remaining);
+          // Success and deletion commit together; a rollback cannot look successful.
+          await client.query(`UPDATE nexus_chat_retention SET last_success_at=now(),
+            last_attempt_at=now(),last_outcome='success' WHERE user_id=$1`, [userId]);
+          return deleted;
+        });
       } catch (error) {
-        if (!(error instanceof GoogleToolError && error.status === 409)) logger.warn("Private chat retention cleanup failed for an owner");
+        const outcome = error instanceof GoogleToolError && error.status === 409 ? "skipped" : "failed";
+        if (outcome === "failed") logger.warn("Private chat retention cleanup failed for an owner");
+        // Do not attach errors: database errors can contain private row contents.
+        await pool.query(`UPDATE nexus_chat_retention SET last_attempt_at=now(),last_outcome=$2
+          WHERE user_id=$1`, [userId, outcome]).catch(() => logger.warn("Private chat cleanup health could not be recorded"));
       }
     }
   } finally { running = false; }

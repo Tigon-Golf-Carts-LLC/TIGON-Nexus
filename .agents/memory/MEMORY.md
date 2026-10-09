@@ -39,3 +39,4 @@
 - [Speech quota policy](speech-quota-policy.md) — conservative character accounting retains failures/unknown outcomes; no text retention or invented dollar costs.
 - [Structural merge safety](structural-merge-safety.md) — concurrent NEXUS edits can be scrambled outside marked conflicts; validate the combined routes and tests.
 - [Personal NEXUS Google access](personal-nexus-google.md) — each user owns their mail/calendar settings; never substitute project connectors or shared organization accounts.
+- [Private cleanup observability](private-cleanup-observability.md) — cleanup health must stay content-free; raw database exceptions can reveal private row content.

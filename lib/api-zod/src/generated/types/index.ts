@@ -233,6 +233,8 @@ export * from './nexusChatRetentionInputCommand';
 export * from './nexusChatRetentionInputDays';
 export * from './nexusChatRetentionResult';
 export * from './nexusChatRetentionResultDays';
+export * from './nexusChatRetentionResultHealth';
+export * from './nexusChatRetentionResultHealthStatus';
 export * from './nexusGeoInput';
 export * from './nexusGeoInputProvider';
 export * from './nexusGeoPayload';

@@ -108,8 +108,11 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     await withChatOwner(1, async () => {
       await cleanupChatHistory();
       expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(203);
+      expect((await chatRetention()).data.health).toMatchObject({ status: "skipped", eligibleCount: 201, lastSuccessAt: null });
     });
     await cleanupChatHistory();
+    expect((await chatRetention()).data.health).toMatchObject({ status: "backlog", eligibleCount: 1, lastSuccessAt: expect.any(String) });
+    expect((await chatRetention(undefined, 2)).data.health).toEqual({ status: "off", eligibleCount: 0, lastSuccessAt: null, lastAttemptAt: null });
     expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(3);
     expect((await admin.query("SELECT status FROM nexus_google_proposals ORDER BY created_at")).rows.map(r => r.status)).toEqual(["completed", "uncertain", "executing"]);
     for (const id of proposals) expect((await command({ command: "decide", proposalId: id, decision: "approve", confirmed: true })).status).toBe(409);
@@ -119,6 +122,28 @@ describe("personal Google ownership and approvals (isolated PostgreSQL, fake Goo
     await chatRetention({ command: "confirm", token: preview.token, confirmed: true });
     await cleanupChatHistory();
     expect((await admin.query("SELECT count(*)::int n FROM nexus_conversations")).rows[0].n).toBe(3);
+  });
+  it("reports delayed and failed cleanup without exposing content, and recovers on an empty successful run", async () => {
+    await admin.query("INSERT INTO nexus_chat_retention(user_id,retention_days,policy_since) VALUES(1,7,now()-interval '3 hours')");
+    expect((await chatRetention()).data.health.status).toBe("delayed");
+    await admin.query("INSERT INTO nexus_conversations VALUES(gen_random_uuid(),1,'secret title','[]',now()-interval '8 days')");
+    await admin.query(`CREATE FUNCTION fail_chat_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'private row text'; END $$;
+      CREATE TRIGGER fail_chat_cleanup BEFORE DELETE ON nexus_conversations FOR EACH ROW EXECUTE FUNCTION fail_chat_cleanup()`);
+    try {
+      await cleanupChatHistory();
+      const result = (await chatRetention()).data;
+      expect(result.health).toMatchObject({ status: "failed", eligibleCount: 1, lastSuccessAt: null, lastAttemptAt: expect.any(String) });
+      expect(JSON.stringify(result)).not.toMatch(/private row text|secret title|user_id/);
+    } finally {
+      await admin.query("DROP TRIGGER fail_chat_cleanup ON nexus_conversations; DROP FUNCTION fail_chat_cleanup()");
+    }
+    await cleanupChatHistory();
+    expect((await chatRetention()).data.health).toMatchObject({ status: "healthy", eligibleCount: 0, lastSuccessAt: expect.any(String) });
+    await cleanupChatHistory();
+    expect((await chatRetention()).data.health.status).toBe("healthy");
+    const preview = (await chatRetention({ command: "preview", days: 30 })).data;
+    expect((await chatRetention({ command: "confirm", token: preview.token, confirmed: true })).data.health.status).toBe("pending");
   });
   beforeAll(async () => {
     const actual = await vi.importActual<typeof import("@workspace/db")>("@workspace/db");

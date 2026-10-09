@@ -41,12 +41,35 @@ export const NexusChatRetentionResultDays = {
   NUMBER_90: 90,
 } as const;
 
+export type NexusChatRetentionResultHealthStatus = typeof NexusChatRetentionResultHealthStatus[keyof typeof NexusChatRetentionResultHealthStatus];
+
+
+export const NexusChatRetentionResultHealthStatus = {
+  off: 'off',
+  pending: 'pending',
+  healthy: 'healthy',
+  backlog: 'backlog',
+  delayed: 'delayed',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
+export type NexusChatRetentionResultHealth = {
+  status: NexusChatRetentionResultHealthStatus;
+  eligibleCount: number;
+  /** @nullable */
+  lastSuccessAt: string | null;
+  /** @nullable */
+  lastAttemptAt: string | null;
+};
+
 export interface NexusChatRetentionResult {
   days: NexusChatRetentionResultDays;
   before?: string;
   count?: number;
   batchSize?: number;
   token?: string;
+  health?: NexusChatRetentionResultHealth;
 }
 
 export type SalesRunInputProvider = typeof SalesRunInputProvider[keyof typeof SalesRunInputProvider];

@@ -29,6 +29,20 @@ function Retention({ userId }: { userId: string }) {
     <p className="text-sm text-muted-foreground">Separate from Google proposal cleanup. Applies only to your chats, including text, voice transcripts, search results and proposal copies. Off by default, even if Google proposal retention is enabled.</p>
     {state.isLoading ? <p>Loading chat retention…</p> : state.error ? <p role="alert">Could not load chat retention. <button onClick={() => void state.refetch()} className="underline">Retry</button></p> : <>
       <p className="text-sm">Current setting: {state.data?.days ? `${state.data.days} days since last conversation update` : "Off — keep until manually deleted"}.</p>
+      {state.data?.health ? <div className="space-y-1 text-sm" role="status">
+        <p>Last successful cleanup: {state.data.health.lastSuccessAt ? new Date(state.data.health.lastSuccessAt).toLocaleString() : "No successful cleanup recorded"}.</p>
+        <p>Your eligible backlog: {state.data.health.eligibleCount} conversations.</p>
+        <p>{{
+          off: "Automatic cleanup is off.",
+          pending: "Policy saved; waiting for a successful scheduled cleanup under this policy.",
+          healthy: "Cleanup is up to date. No conversations currently qualify for deletion.",
+          backlog: "Cleanup succeeded, but eligible conversations remain. Further scheduled runs are needed.",
+          delayed: "Cleanup is delayed: no successful run for this policy in over 2 hours. Saving a policy does not complete deletion.",
+          failed: "The last cleanup attempt failed. Deletion is not confirmed; scheduled cleanup will retry.",
+          skipped: "The last cleanup attempt was skipped because another request was using your chats. Scheduled cleanup will retry.",
+        }[state.data.health.status]}</p>
+        {state.data.health.lastAttemptAt && <p className="text-xs text-muted-foreground">Last attempt: {new Date(state.data.health.lastAttemptAt).toLocaleString()}.</p>}
+      </div> : <p role="status" className="text-sm">Cleanup health is unavailable. Saving a policy does not confirm deletion.</p>}
       <label htmlFor="chat-retention-days" className="block text-sm">Automatically delete inactive conversations</label>
       <select id="chat-retention-days" value={days ?? state.data?.days ?? 0} disabled={cmd.isPending} className="max-w-full rounded border border-border bg-background p-2 text-sm"
         onChange={e => { setDays(Number(e.target.value) as 0 | 7 | 30 | 90); setPreview(null); setSaved(false); cmd.reset(); }}>

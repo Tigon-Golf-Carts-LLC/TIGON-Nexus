@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NexusChatRetentionResultDays } from './nexusChatRetentionResultDays';
+import type { NexusChatRetentionResultHealth } from './nexusChatRetentionResultHealth';
 
 export interface NexusChatRetentionResult {
   days: NexusChatRetentionResultDays;
@@ -13,4 +14,5 @@ export interface NexusChatRetentionResult {
   count?: number;
   batchSize?: number;
   token?: string;
+  health?: NexusChatRetentionResultHealth;
 }

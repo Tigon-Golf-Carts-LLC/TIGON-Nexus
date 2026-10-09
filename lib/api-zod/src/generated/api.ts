@@ -13,7 +13,13 @@ export const GetNexusChatRetentionResponse = zod.object({
   "before": zod.coerce.date().optional(),
   "count": zod.number().optional(),
   "batchSize": zod.number().optional(),
-  "token": zod.string().optional()
+  "token": zod.string().optional(),
+  "health": zod.object({
+  "status": zod.enum(['off', 'pending', 'healthy', 'backlog', 'delayed', 'failed', 'skipped']),
+  "eligibleCount": zod.number(),
+  "lastSuccessAt": zod.coerce.date().nullable(),
+  "lastAttemptAt": zod.coerce.date().nullable()
+}).optional()
 })
 
 
@@ -33,7 +39,13 @@ export const ChangeNexusChatRetentionResponse = zod.object({
   "before": zod.coerce.date().optional(),
   "count": zod.number().optional(),
   "batchSize": zod.number().optional(),
-  "token": zod.string().optional()
+  "token": zod.string().optional(),
+  "health": zod.object({
+  "status": zod.enum(['off', 'pending', 'healthy', 'backlog', 'delayed', 'failed', 'skipped']),
+  "eligibleCount": zod.number(),
+  "lastSuccessAt": zod.coerce.date().nullable(),
+  "lastAttemptAt": zod.coerce.date().nullable()
+}).optional()
 })
 
 
