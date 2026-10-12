@@ -87,15 +87,18 @@ async function provision() {
   return { status: response.status, body: await response.json() };
 }
 
-// SELECT remains available while real INSERT/UPDATE statements wait on the
-// table lock. Observe both blocked statements in pg_stat_activity before release;
+// Plain SELECT remains available while the initial transactional table lock
+// (insert) or SELECT FOR UPDATE (relink) waits. Observe both blocked statements
+// in pg_stat_activity before release;
 // merely launching Promise.all would not guarantee overlapping stale lookups.
 async function concurrentWrites(operation: "insert" | "update") {
   const lock = await database.pool.connect();
   let requests: ReturnType<typeof provision>[] = [];
   try {
     await lock.query("BEGIN");
-    await lock.query("LOCK TABLE users IN SHARE MODE");
+    await lock.query(operation === "insert"
+      ? "LOCK TABLE users IN SHARE MODE"
+      : "LOCK TABLE users IN EXCLUSIVE MODE");
     requests = [provision(), provision()];
     const settled = Promise.all(requests);
     const deadline = Date.now() + 10_000;
@@ -104,7 +107,7 @@ async function concurrentWrites(operation: "insert" | "update") {
         `SELECT count(*)::int AS count FROM pg_stat_activity
          WHERE datname = current_database() AND wait_event_type = 'Lock'
            AND lower(query) LIKE $1`,
-        [`${operation} %`],
+        [operation === "insert" ? "lock table %" : "select %for update%"],
       );
       if (rows[0].count === 2) break;
       if (Date.now() > deadline) throw new Error(`Two ${operation} statements did not reach the database lock`);
@@ -138,6 +141,58 @@ function postgresError(error: unknown): { code?: string; constraint?: string } {
 }
 
 describe("provisioning against isolated PostgreSQL constraints", () => {
+  it.each([
+    { original: "viewer", allowlisted: false },
+    { original: "viewer", allowlisted: true },
+    { original: "admin", allowlisted: false },
+  ] as const)("rejects an existing-account email collision atomically, role=$original, allowlisted=$allowlisted", async ({ original, allowlisted }) => {
+    const occupiedEmail = "occupied@tigongolfcarts.com";
+    const recoveredEmail = "recovered@tigongolfcarts.com";
+    const [account] = await database.db.insert(database.usersTable).values({
+      email, clerkId, role: original, name: "Existing Account",
+    }).returning();
+    await database.db.insert(database.usersTable).values({
+      email: occupiedEmail, clerkId: "user_email_owner", role: "viewer",
+      name: "Other Account",
+    });
+    const snapshot = () => database.db.select().from(database.usersTable).orderBy(database.usersTable.id);
+    const before = await snapshot();
+    vi.stubEnv("ADMIN_EMAILS", allowlisted ? occupiedEmail.toUpperCase() : "");
+    const verifiedProfile = (address: string) => ({
+      id: clerkId, primaryEmailAddressId: "primary",
+      emailAddresses: [{ id: "primary", emailAddress: address, verification: { status: "verified" } }],
+      firstName: "Disposable", lastName: "Fixture", imageUrl: null,
+    });
+    clerk.getUser.mockResolvedValue(verifiedProfile(occupiedEmail));
+
+    // The Clerk-ID lookup must select this existing account, not relink the
+    // email owner's row. Real PostgreSQL must reject email + role together.
+    expect(await provision()).toEqual({
+      status: 500, body: { error: "Internal server error" },
+    });
+    expect(errors).toHaveLength(1);
+    expect(postgresError(errors[0])).toMatchObject({
+      code: "23505", constraint: "users_email_unique",
+    });
+    expect(await snapshot()).toEqual(before);
+    expect(await database.db.select().from(database.auditLogsTable)).toEqual([]);
+
+    // Keep the colliding email allowlisted: the failed promotion must not
+    // persist when a later, non-allowlisted verified email successfully syncs.
+    clerk.getUser.mockResolvedValue(verifiedProfile(recoveredEmail));
+    const retry = await provision();
+    expect(retry).toEqual({
+      status: 200,
+      body: { ...account, email: recoveredEmail, createdAt: account.createdAt.toISOString() },
+    });
+    expect(await snapshot()).toEqual(before.map((user) =>
+      user.id === account.id ? { ...user, email: recoveredEmail } : user,
+    ));
+    expect(await provision()).toEqual(retry);
+    expect(errors).toHaveLength(1);
+    expect(await database.db.select().from(database.auditLogsTable)).toEqual([]);
+  });
+
   it.each(["email", "clerkId"] as const)("enforces the actual %s unique constraint independently", async (field) => {
     await database.db.insert(database.usersTable).values({ email, clerkId });
     let caught: unknown;
@@ -159,13 +214,10 @@ describe("provisioning against isolated PostgreSQL constraints", () => {
   it.each([false, true])("recovers after overlapping inserts, allowlisted=%s", async (allowlisted) => {
     vi.stubEnv("ADMIN_EMAILS", allowlisted ? email.toUpperCase() : "");
     const results = await concurrentWrites("insert");
-    expect(results.map((result) => result.status).sort()).toEqual([201, 500]);
-    expect(results.find((result) => result.status === 500)).toEqual({
-      status: 500, body: { error: "Internal server error" },
-    });
-    expect(errors).toHaveLength(1);
-    expect(postgresError(errors[0]).code).toBe("23505");
+    expect(results.map((result) => result.status).sort()).toEqual([200, 201]);
+    expect(errors).toEqual([]);
     const winner = results.find((result) => result.status === 201)!;
+    expect(results.find((result) => result.status === 200)?.body).toEqual(winner.body);
     await expectAccount(allowlisted ? "admin" : "viewer", winner);
     const retry = await provision();
     expect(retry).toEqual({ status: 200, body: winner.body });
@@ -193,7 +245,7 @@ describe("provisioning against isolated PostgreSQL constraints", () => {
     expect(errors).toEqual([]);
     const audits = await database.db.select().from(database.auditLogsTable)
       .where(eq(database.auditLogsTable.action, "user.clerk_id_relinked"));
-    expect(audits).toHaveLength(2);
+    expect(audits).toHaveLength(1);
     for (const audit of audits) expect(audit).toMatchObject({
       actorUserId: before.id, entityId: String(before.id),
       metadata: { previousClerkId: "user_stale", newClerkId: clerkId },
