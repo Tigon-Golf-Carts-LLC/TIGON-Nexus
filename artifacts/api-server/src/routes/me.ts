@@ -12,6 +12,18 @@ const provisionProfileSchema = z.object({
   avatarUrl: z.string().optional(),
 });
 
+function isUniqueViolation(error: unknown): boolean {
+  // Drizzle wraps the PostgreSQL error in `cause`; never classify by message.
+  const seen = new Set<object>();
+  while (typeof error === "object" && error !== null && !seen.has(error)) {
+    seen.add(error);
+    const candidate = error as { code?: unknown; cause?: unknown };
+    if (candidate.code === "23505") return true;
+    error = candidate.cause;
+  }
+  return false;
+}
+
 // Emails (server-controlled) that are always admins, regardless of signup
 // order. Comma-separated in ADMIN_EMAILS. Case-insensitive.
 function getAdminEmails(): Set<string> {
@@ -195,7 +207,10 @@ router.post("/me/provision", async (req, res) => {
       return;
     }
 
-    const user = await db.transaction(async (tx) => {
+    let user: typeof usersTable.$inferSelect;
+    let created = true;
+    try {
+      user = await db.transaction(async (tx) => {
       // Serialize the empty-table check and insert across server instances.
       // Unlike a process mutex/advisory lock, this also excludes other user
       // writers. Ordinary reads remain available; the lock releases on rollback
@@ -214,9 +229,21 @@ router.post("/me/provision", async (req, res) => {
         })
         .returning();
       return created;
-    }, { isolationLevel: "read committed" });
+      }, { isolationLevel: "read committed" });
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      // A concurrent insert may have won after our lookups. Only return a
+      // persisted row owned by this verified identity, never an email-only
+      // match or the proposed role/profile from the losing insert.
+      const persisted = await db.query.usersTable.findFirst({
+        where: eq(usersTable.clerkId, clerkUserId),
+      });
+      if (!persisted) throw err;
+      user = persisted;
+      created = false;
+    }
 
-    res.status(201).json({
+    res.status(created ? 201 : 200).json({
       id: user.id,
       clerkId: user.clerkId,
       email: user.email,

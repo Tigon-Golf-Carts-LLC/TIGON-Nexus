@@ -484,7 +484,7 @@ function overlappingWrites() {
 
 describe("POST /me/provision — overlapping requests", () => {
   it.each(["viewer", "allowlisted admin", "first-user admin"])(
-    "persists one %s when both requests pass lookups, then safely retries the unique-conflict loser",
+    "persists one %s and returns it immediately to the unique-conflict loser",
     async (kind) => {
       if (kind === "first-user admin") mocks.rows = [];
       if (kind === "allowlisted admin") vi.stubEnv("ADMIN_EMAILS", email);
@@ -504,13 +504,13 @@ describe("POST /me/provision — overlapping requests", () => {
         writes.release(0);
         const winner = await Promise.race(requests);
         expect(winner.status).toBe(201);
-        expect(winner.body.role).toBe(kind === "viewer" ? "viewer" : "admin");
+        expect(winner.body).toMatchObject({ role: kind === "viewer" ? "viewer" : "admin" });
         expectPersistedUser(winner, 20);
         writes.release(1);
         const results = await Promise.all(requests);
         expect(results.filter((result) => result.status === 201)).toHaveLength(1);
         expect(results.find((result) => result.status !== 201)).toEqual({
-          status: 500, body: { error: "Internal server error" },
+          status: 200, body: winner.body,
         });
         expect(mocks.rows).toHaveLength(before.length + 1);
         expect(mocks.rows.slice(0, before.length)).toEqual(before);
@@ -577,6 +577,49 @@ describe("POST /me/provision — overlapping requests", () => {
 describe("POST /me/provision — write failure recovery", () => {
   const failure = { status: 500, body: { error: "Internal server error" } };
 
+  it.each([false, true])("recovers a unique insert conflict (wrapped=%s) using persisted state only", async (wrapped) => {
+    const duplicate = Object.assign(new Error("Private duplicate details"), { code: "23505" });
+    mocks.insertReturning.mockImplementationOnce(async () => {
+      mocks.rows.push(row({ name: "Persisted profile", role: "admin" }));
+      throw wrapped ? new Error("Drizzle query failed", { cause: duplicate }) : duplicate;
+    });
+    const result = await provision(forgedBody);
+    expect(result.status).toBe(200);
+    expectPersistedUser(result, 10);
+    expect(result.body).toMatchObject({ name: "Persisted profile", role: "admin" });
+    expect(mocks.findFirst).toHaveBeenLastCalledWith({ where: { column: "clerkId", value: clerkId } });
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it.each(["no row", "email-only row", "lookup failure"])("fails closed on a unique conflict with %s", async (kind) => {
+    mocks.insertReturning.mockImplementationOnce(async () => {
+      if (kind === "email-only row") mocks.rows.push(row({ clerkId: "different_identity" }));
+      if (kind === "lookup failure") mocks.findFirst.mockRejectedValueOnce(new Error("Private read failure"));
+      throw Object.assign(new Error("Private duplicate details"), { code: "23505" });
+    });
+    expect(await provision(forgedBody)).toEqual(failure);
+    expect(mocks.findFirst).toHaveBeenCalledTimes(3);
+    expect(mocks.findFirst).toHaveBeenLastCalledWith({ where: { column: "clerkId", value: clerkId } });
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    new Error("duplicate key violates unique constraint 23505"),
+    Object.assign(new Error("Private database failure"), { code: "08006" }),
+    new Error("Drizzle query failed", { cause: { code: "23503" } }),
+  ])("does not recover unrelated insert errors even when an account exists: %s", async (error) => {
+    mocks.insertReturning.mockImplementationOnce(async () => {
+      mocks.rows.push(row());
+      throw error;
+    });
+    expect(await provision(forgedBody)).toEqual(failure);
+    expect(mocks.findFirst).toHaveBeenCalledTimes(2);
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
   it.each(["viewer", "allowlisted admin", "first-user admin"])(
     "retries a failed %s insertion without returning an unpersisted account",
     async (kind) => {
@@ -593,7 +636,7 @@ describe("POST /me/provision — write failure recovery", () => {
 
       const retry = await provision(forgedBody);
       expect(retry.status).toBe(201);
-      expect(retry.body.role).toBe(kind === "viewer" ? "viewer" : "admin");
+      expect(retry.body).toMatchObject({ role: kind === "viewer" ? "viewer" : "admin" });
       expectPersistedUser(retry, 20);
       expect(mocks.rows).toHaveLength(before.length + 1);
       expect(mocks.rows.slice(0, before.length)).toEqual(before);
@@ -657,7 +700,7 @@ describe("POST /me/provision — write failure recovery", () => {
 
       const retry = await provision(forgedBody);
       expect(retry.status).toBe(200);
-      expect(retry.body.role).toBe(allowlisted ? "admin" : "viewer");
+      expect(retry.body).toMatchObject({ role: allowlisted ? "admin" : "viewer" });
       expectPersistedUser(retry, 10);
       expect(mocks.rows).toHaveLength(before.length);
       expect(mocks.rows[0]).toEqual(before[0]);
