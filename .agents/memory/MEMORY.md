@@ -42,3 +42,4 @@
 - [Private cleanup observability](private-cleanup-observability.md) — cleanup health must stay content-free; raw database exceptions can reveal private row content.
 - [NEXUS missing-chat recovery](nexus-missing-chat.md) — send/action 404s can mean a missing target, not a deleted chat; verify detail before clearing history.
 - [Protected NEXUS testing](protected-nexus-testing.md) — use a development corporate Clerk identity override and real viewer provisioning, not a domain-access bypass.
+- [GitHub LFS remote mismatch](github-lfs-remote.md) — a GitHub remote can retain an internal Replit LFS override; check both URLs before treating host-key failures as SSH problems.
